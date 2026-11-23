@@ -9,7 +9,20 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { MiniRow, SystemBox, TaskCard } from "./DispatchCards";
 import { DispatchEdges } from "./DispatchEdges";
 import { DispatchPanel } from "./DispatchPanel";
-import { columnOf, costOf, dollars, isSettled, isWorking, stateOf, type Column } from "./dispatchRun";
+import {
+  columnOf,
+  costOf,
+  currentRun,
+  dollars,
+  integNote,
+  isSettled,
+  isWorking,
+  jobStatusOf,
+  runPill,
+  runPr,
+  stateOf,
+  type Column,
+} from "./dispatchRun";
 import { useNavStore } from "@/store/navStore";
 import { syncServerClock } from "./useNow";
 
@@ -18,17 +31,23 @@ const POLL_MS = 3000;
 function usePlan(plan: string) {
   const [data, setData] = useState<DispatchPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const settled = data ? isSettled(data.tasks) && (!data.job_id || !!data.pr_url) : false;
+  const [jobSince, setJobSince] = useState(0);
+  const job = data ? jobStatusOf(data) : null;
+  const settled = data ? isSettled(data, jobSince ? Date.now() - jobSince : 0) : false;
 
   useEffect(() => {
     setData(null);
   }, [plan]);
 
   useEffect(() => {
+    setJobSince(Date.now());
+  }, [plan, job]);
+
+  useEffect(() => {
     let live = true;
     const load = () =>
       getDispatchPlan(plan)
-        .then((p) => live && (syncServerClock(p.now), setData(p), setError(null)))
+        .then((p) => live && (syncServerClock(p.now), setData(currentRun(p)), setError(null)))
         .catch((err) => live && setError(errorText(err)));
     load();
     if (settled) return () => void (live = false);
@@ -86,10 +105,11 @@ export function DispatchLive({ plan, onBack, onOpenPlan }: { plan: string; onBac
   const workingCount = tasks.filter(isWorking).length;
   const landing = inColumn("landing");
   const next = inColumn("next");
-  const allLanded = tasks.length > 0 && landed.length === tasks.length;
   const active = tasks.find((t) => ["running", "waiting"].includes(stateOf(t)));
   const selected = (picked && byId.get(picked)) || active || tasks[0];
   const spent = tasks.reduce((sum, t) => sum + costOf(t), 0);
+  const pill = data && runPill(data);
+  const pr = data && runPr(data);
   const select = (id: string) => setPicked(id);
 
   const body = (
@@ -108,9 +128,9 @@ export function DispatchLive({ plan, onBack, onOpenPlan }: { plan: string; onBac
           </>
         )}
         <h2 className="font-mono text-title font-semibold [overflow-wrap:anywhere] text-ink">{plan}</h2>
-        {data && (
-          <StatusPill tone={allLanded ? "ok" : "accent"} pulse={!allLanded}>
-            {allLanded ? "all landed" : "running"}
+        {pill && (
+          <StatusPill tone={pill.tone} pulse={pill.pulse}>
+            {pill.word}
           </StatusPill>
         )}
       </div>
@@ -134,10 +154,10 @@ export function DispatchLive({ plan, onBack, onOpenPlan }: { plan: string; onBac
             <span>
               {data.repo} · onto <span className="font-mono">integ/{data.plan}</span>
             </span>
-            <span className="font-mono">{data.host}</span>
-            {data.pr_url && (
-              <a href={data.pr_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                Draft PR{data.pr_number != null && ` #${data.pr_number}`}
+            {data.host && <span className="font-mono">{data.host}</span>}
+            {pr && (
+              <a href={pr.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                {pr.label}
               </a>
             )}
             {data.job_id && (
@@ -199,7 +219,7 @@ export function DispatchLive({ plan, onBack, onOpenPlan }: { plan: string; onBac
                       <TaskCard key={t.id} task={t} byId={byId} selected={t.id === selected?.id} fresh={fresh.has(t.id)} onSelect={select} />
                     ))}
                     <SystemBox node="integ" title={`integ/${data.plan}`} mono>
-                      {`${landed.length} landed. ${data.pr_url ? "Draft PR open." : allLanded ? "Draft PR opens on export." : "Draft PR when all land."}`}
+                      {integNote(data)}
                     </SystemBox>
                   </div>
                 </div>

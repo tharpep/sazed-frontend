@@ -22,12 +22,10 @@ export function DispatchPanel({ task }: { task: DispatchTask }) {
         <h2 className="min-w-0 truncate font-mono text-body font-semibold text-ink">{task.id}</h2>
         <StateLabel state={state} />
       </div>
-      <p className="border-b border-line px-3.5 py-2.5 text-meta text-ink-2">{task.goal}</p>
+      <p className="border-b border-line px-3.5 py-2.5 text-meta whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">{task.goal}</p>
       <dl className="grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-2.5 gap-y-1 border-b border-line px-3.5 py-2.5 text-caption">
         <dt className="text-muted">Runs on</dt>
-        <dd>
-          {task.profile} · {task.model}
-        </dd>
+        <dd className="min-w-0 [overflow-wrap:anywhere]">{[task.profile, task.model].filter(Boolean).join(" · ")}</dd>
         <dt className="text-muted">Owns</dt>
         <dd className="font-mono [overflow-wrap:anywhere]">
           {task.owns.map((o) => (
@@ -35,7 +33,7 @@ export function DispatchPanel({ task }: { task: DispatchTask }) {
           ))}
         </dd>
         <dt className="text-muted">After</dt>
-        <dd>{task.depends_on.join(", ") || "nothing"}</dd>
+        <dd className="min-w-0 [overflow-wrap:anywhere]">{task.depends_on.join(", ") || "nothing"}</dd>
         <dt className="text-muted">Cost</dt>
         <dd>{dollars(costOf(task))}</dd>
       </dl>
