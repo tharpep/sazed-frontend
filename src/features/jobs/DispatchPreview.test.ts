@@ -1,56 +1,102 @@
 import { describe, expect, it } from "vitest";
 
-import { hoursMinutes, readDispatchJob } from "./DispatchPreview";
+import { fullPlan, hoursMinutes, readDispatchJob } from "./DispatchPreview";
+
+const params = {
+  plan_id: "check-additive-v1",
+  plan: {
+    id: "check-additive-v1",
+    tasks: [
+      { id: "t1", goal: "Add it", done: "it runs", owns: ["a.py"], depends_on: [], check: "x", profile: "code-small" },
+      { id: "t2", goal: "Test it", owns: ["tests/"], depends_on: ["t1"], model: "opus", budget_usd: 2 },
+    ],
+    check: "plan check",
+    regen: "make gen",
+    regen_outputs: ["gen/**"],
+    interface_files: { "api.py": "x = 1\n" },
+  },
+  config: { check: "config check", defaults: { effort: "high" } },
+  plan_hash: "0123456789abcdef0123",
+  repo: "tharpep/sazed-worker",
+  base: "main",
+  budget_usd: 5,
+  task_caps: { t1: 1.5, t2: 2 },
+  timeout_s: 7200,
+  parallel: 1,
+  title: "PR title",
+  body: "Preface",
+  board_card: "item:1",
+};
+
+const withParams = (over: Record<string, unknown>) => readDispatchJob({ params: { ...params, ...over }, meta: {} });
 
 describe("readDispatchJob", () => {
-  it("reads the contract's params and a finished job's meta", () => {
-    const d = readDispatchJob({
-      params: {
-        plan_id: "check-additive-v1",
-        plan: {
-          id: "check-additive-v1",
-          tasks: [
-            { id: "t1", goal: "Add it", owns: ["a.py"], depends_on: [], check: "x", profile: "code-small" },
-            { id: "t2", goal: "Test it", owns: ["tests/"], depends_on: ["t1"], profile: "code-small" },
-          ],
-        },
-        plan_hash: "0123456789abcdef0123",
-        repo: "tharpep/sazed-worker",
-        base: "main",
-        budget_usd: 5,
-        task_caps: { t1: 1.5, t2: 2 },
-        timeout_s: 7200,
-        parallel: 1,
-        title: "PR title",
-      },
-      meta: { cost_usd: 1.25, tasks: { t1: "succeeded" } },
-    });
+  it("reads everything approved, and a finished job's meta", () => {
+    const d = readDispatchJob({ params, meta: { cost_usd: 1.25, tasks: { t1: "landed" } } });
     expect(d).toMatchObject({
+      planId: "check-additive-v1",
       repo: "tharpep/sazed-worker",
       base: "main",
       title: "PR title",
       budget: 5,
       capsTotal: 3.5,
+      overBudget: false,
       timeout_s: 7200,
       parallel: 1,
       hash: "0123456789ab",
       spent: 1.25,
+      regen: "make gen",
+      regenOutputs: ["gen/**"],
+      files: [["api.py", "x = 1\n"]],
     });
-    expect(d.tasks).toEqual([
-      { id: "t1", goal: "Add it", profile: "code-small", owns: ["a.py"], depends_on: [], cap: 1.5, state: "succeeded" },
-      { id: "t2", goal: "Test it", profile: "code-small", owns: ["tests/"], depends_on: ["t1"], cap: 2, state: null },
-    ]);
+    expect(JSON.parse(d.config!)).toEqual(params.config);
+    expect(d.tasks[0]).toEqual({
+      id: "t1",
+      goal: "Add it",
+      done: "it runs",
+      check: { command: "x", from: "task" },
+      profile: "code-small",
+      owns: ["a.py"],
+      depends_on: [],
+      extra: [],
+      cap: 1.5,
+      state: "landed",
+    });
+  });
+
+  it("fills a task's check and profile from what would run, and keeps its other keys", () => {
+    const { tasks } = withParams({});
+    expect(tasks[1]).toMatchObject({ profile: "implement", check: { command: "plan check", from: "plan" } });
+    expect(tasks[1].extra).toEqual([["model", "opus"], ["budget_usd", "2"]]);
+    const noPlanCheck = withParams({ plan: { ...params.plan, check: undefined } });
+    expect(noPlanCheck.tasks[1].check).toEqual({ command: "config check", from: "config" });
+    expect(withParams({ plan: { ...params.plan, check: undefined }, config: {} }).tasks[1].check).toBeNull();
+  });
+
+  it("leaves out an empty config", () => {
+    expect(withParams({ config: {} }).config).toBeNull();
+  });
+
+  it("compares the caps with the budget to 6 decimals", () => {
+    expect(withParams({ task_caps: { t1: 1.1, t2: 2.2 }, budget_usd: 3.3 })).toMatchObject({ overBudget: false, capsTotal: 3.3 });
+    expect(withParams({ task_caps: { t1: 1.1, t2: 2.200001 }, budget_usd: 3.3 }).overBudget).toBe(true);
   });
 
   it("survives missing and malformed fields", () => {
     const empty = readDispatchJob({ params: undefined as never, meta: undefined as never });
-    expect(empty).toMatchObject({ repo: null, tasks: [], budget: null, capsTotal: null, hash: null, spent: null });
-    const odd = readDispatchJob({
-      params: { plan: { tasks: [null, { goal: 3, owns: "a.py" }] }, task_caps: [], budget_usd: "5" },
-      meta: {},
-    });
-    expect(odd.tasks).toEqual([{ id: "task 1", goal: null, profile: null, owns: [], depends_on: [], cap: null, state: null }]);
-    expect(odd.budget).toBeNull();
+    expect(empty).toMatchObject({ repo: null, tasks: [], budget: null, capsTotal: null, overBudget: false, hash: null, planId: null, files: [] });
+    const odd = withParams({ plan: { tasks: [null, { goal: 3, owns: "a.py" }] }, config: {}, task_caps: [], budget_usd: "5" });
+    expect(odd.tasks).toEqual([
+      { id: "task 1", goal: null, done: null, check: null, profile: "implement", owns: [], depends_on: [], extra: [], cap: null, state: null },
+    ]);
+  });
+});
+
+describe("fullPlan", () => {
+  it("holds the plan, config, body and board card as approved", () => {
+    const { plan, config, body, board_card } = params;
+    expect(JSON.parse(fullPlan({ params, meta: {} })!)).toEqual({ plan, config, body, board_card });
+    expect(fullPlan({ params: undefined as never, meta: {} })).toBeNull();
   });
 });
 
@@ -59,7 +105,6 @@ describe("hoursMinutes", () => {
     expect(hoursMinutes(7200)).toBe("2h");
     expect(hoursMinutes(5400)).toBe("1h 30m");
     expect(hoursMinutes(600)).toBe("10m");
-    expect(hoursMinutes(3599)).toBe("1h");
     expect(hoursMinutes(3599)).toBe("1h");
     expect(hoursMinutes(30)).toBe("30s");
   });
