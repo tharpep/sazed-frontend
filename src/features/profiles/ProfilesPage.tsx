@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { EmptyState, ListRow, ListSection, Page, PageBody } from "@/components/system";
 import { ToolsRow } from "@/components/shell/ToolsRow";
+import { Badge } from "@/components/ui/badge";
 import { errorText } from "@/api/homelab";
 import { listMcpServers, saveMcpServer, type McpServer } from "@/api/mcpServers";
 import { listProfiles, saveProfile, type Profile } from "@/api/profiles";
@@ -14,10 +15,6 @@ import { McpServers } from "./McpServers";
 import { BLANK, ProfileForm } from "./ProfileForm";
 import { ProfileView } from "./ProfileView";
 
-function Tag({ children }: { children: string }) {
-  return <span className="rounded border border-line px-1.5 font-mono text-caption text-ink-2">{children}</span>;
-}
-
 function Row({ profile, onOpen }: { profile: Profile; onOpen: () => void }) {
   return (
     <ListRow
@@ -29,8 +26,14 @@ function Row({ profile, onOpen }: { profile: Profile; onOpen: () => void }) {
           <span className="font-mono text-caption text-muted">
             {profile.model} · {effort(profile.effort)} · {budget(profile.budget_usd)} · {timeout(profile.timeout_s)}
           </span>
-          <Tag>{profile.capability}</Tag>
-          {profile.evidence_required && <Tag>evidence</Tag>}
+          <Badge variant="tag" className="font-mono">
+            {profile.capability}
+          </Badge>
+          {profile.evidence_required && (
+            <Badge variant="tag" className="font-mono">
+              evidence
+            </Badge>
+          )}
         </span>
       }
       meta={

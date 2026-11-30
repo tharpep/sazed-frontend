@@ -3,6 +3,7 @@ import { useState } from "react";
 import { errorText } from "@/api/homelab";
 import { createProject, type Project } from "@/api/projects";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
 import { field, slugify } from "./fields";
 
@@ -56,7 +57,7 @@ export function NewProjectForm({ onCreated, onCancel }: Props) {
       </div>
       <label className="flex flex-col gap-1 text-caption text-muted">
         What it is
-        <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={2} className={`${field} resize-y`} />
+        <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={2} className="resize-y" />
       </label>
       {error && <p className="text-caption text-err">{error}</p>}
       <div className="flex justify-end gap-2">

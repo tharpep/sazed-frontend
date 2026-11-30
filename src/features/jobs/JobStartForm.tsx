@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { DetailPanel } from "@/components/shell/DetailPanel";
 import { cn } from "@/lib/utils";
@@ -90,7 +91,7 @@ export function JobStartForm({ open, onClose, onStarted, onChanged }: Props) {
           className={field}
         />
       )}
-      <textarea
+      <Textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={mode === "research" ? 3 : 5}
@@ -102,7 +103,7 @@ export function JobStartForm({ open, onClose, onStarted, onChanged }: Props) {
               ? "What should Claude Code look at? e.g. review the error handling in the job runner"
               : "Paste the plan, decision or answer you want a second opinion on"
         }
-        className={cn(field, "resize-y")}
+        className={cn("resize-y", mode !== "research" && "min-h-28")}
       />
       {mode === "code_review" && (
         <label className="flex min-h-11 items-center justify-between gap-3 text-sm text-ink sm:min-h-0">

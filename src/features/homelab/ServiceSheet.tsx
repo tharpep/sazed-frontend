@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { ExternalLink } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -221,7 +222,7 @@ export function ServiceSheet({ service, allServices, onClose, onChanged }: Props
                   }
                 />
               </label>
-              <textarea
+              <Textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 onBlur={() => {
@@ -229,7 +230,7 @@ export function ServiceSheet({ service, allServices, onClose, onChanged }: Props
                 }}
                 placeholder="Notes (saved when you leave the field)"
                 rows={2}
-                className="w-full resize-none rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-ink outline-none placeholder:text-muted focus-visible:border-primary"
+                className="resize-none"
               />
             </section>
           )}

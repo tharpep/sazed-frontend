@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Page } from "@/components/system";
 import { ToolsRow } from "@/components/shell/ToolsRow";
 import { ViewPicker } from "@/components/shell/ViewPicker";
@@ -364,13 +365,13 @@ export function BacklogPage() {
               className={field}
             />
           </div>
-          <textarea
+          <Textarea
             value={draft.summary}
             onChange={(e) => setDraft({ ...draft, summary: e.target.value })}
             rows={3}
             aria-label="Details"
             placeholder="Details (optional, markdown)"
-            className={cn(field, "resize-y")}
+            className="resize-y"
           />
           {addError && <p className="text-sm text-destructive">{addError}</p>}
           <Button className="h-11 self-end px-4 sm:h-7 sm:px-2.5" disabled={draft.title.trim().length < 3} onClick={add}>

@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { DetailPanel } from "@/components/shell/DetailPanel";
 import { cn } from "@/lib/utils";
 import {
@@ -409,12 +410,12 @@ export function BacklogSheet({
               </label>
               <label className="flex flex-col gap-1 text-body text-ink">
                 Note for Claude Code (optional)
-                <textarea
+                <Textarea
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   rows={3}
                   placeholder="Scope it down, pick an approach, things to avoid…"
-                  className={cn(field, "resize-y")}
+                  className="resize-y"
                 />
               </label>
               <p className="text-caption text-muted">

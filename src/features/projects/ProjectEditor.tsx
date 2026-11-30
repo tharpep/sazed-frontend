@@ -12,6 +12,7 @@ import {
   type Workstream,
 } from "@/api/projects";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { STATUS_LABEL, STATUS_TEXT } from "@/widgets/projectParts";
 
@@ -84,11 +85,11 @@ function Details({ project, onChanged }: { project: Project; onChanged: () => vo
       </div>
       <label className="flex flex-col gap-1 text-caption text-muted">
         What it is
-        <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={2} className={cn(field, "resize-y")} />
+        <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={2} className="resize-y" />
       </label>
       <label className="flex flex-col gap-1 text-caption text-muted">
         Latest update
-        <textarea value={update} onChange={(e) => setUpdate(e.target.value)} rows={2} className={cn(field, "resize-y")} />
+        <Textarea value={update} onChange={(e) => setUpdate(e.target.value)} rows={2} className="resize-y" />
       </label>
       {error && <p className="text-caption text-err">{error}</p>}
       <div className="flex justify-end">

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { MAX_UPLOAD_MB, UPLOAD_ACCEPT, ingestFile, ingestText, ingestUrl, type KbIngestResult } from "@/api/kb";
 import { errorText } from "@/api/homelab";
@@ -102,13 +103,13 @@ export function AddContent({ categories, onAdded }: Props) {
       {mode === "text" && (
         <>
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Title" className={field} />
-          <textarea
+          <Textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={5}
             placeholder="Notes, a decision, anything Sazed should be able to find later"
             aria-label="Text"
-            className={cn(field, "resize-y")}
+            className="min-h-28 resize-y"
           />
         </>
       )}

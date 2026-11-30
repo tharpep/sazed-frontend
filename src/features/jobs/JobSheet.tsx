@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { DetailPanel } from "@/components/shell/DetailPanel";
 import { cn } from "@/lib/utils";
 import {
@@ -30,9 +31,6 @@ interface Props {
 }
 
 const FOOTER_BUTTON = "h-11 min-w-24 px-4 sm:h-8";
-
-const followField =
-  "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-ink outline-none placeholder:text-muted focus-visible:border-primary";
 
 export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
   const [job, setJob] = useState<JobDetail | null>(null);
@@ -248,7 +246,7 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
 
           {job && CONTINUABLE_STATUSES.includes(job.status) && (
             <section aria-label="Follow up" className="flex flex-col gap-2">
-              <textarea
+              <Textarea
                 value={followUp}
                 onChange={(e) => setFollowUp(e.target.value)}
                 rows={2}
@@ -260,7 +258,7 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
                       ? "Follow up: the same agent continues with its context"
                       : "Redirect: new directions; the same agent resumes where it was stopped"
                 }
-                className={cn(followField, "resize-y")}
+                className="resize-y"
               />
               <Button size="sm" className={cn("self-end", TOUCH_BUTTON)} disabled={busy || followUp.trim().length < 2} onClick={sendFollowUp}>
                 {job.status === "needs_input" ? "Answer" : job.status === "succeeded" ? "Continue" : "Redirect"}
