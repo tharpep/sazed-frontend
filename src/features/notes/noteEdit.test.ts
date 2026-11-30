@@ -15,6 +15,8 @@ function note(time: Date, folder: Note["folder"] = "notes"): Note {
     match: null,
     topic: null,
     filed: null,
+    pinned: false,
+    list: null,
   };
 }
 

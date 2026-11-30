@@ -1,11 +1,13 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import {
   deleteNote,
+  markNote,
   moveNote,
   readNote,
   saveNote,
   type FullNote,
+  type MarkedNote,
   type MovedNote,
   type Note,
   type Topic,
@@ -22,6 +24,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { ListView } from "./ListView";
+import { makeSaver } from "./listSaver";
+import { asList, countItems, listTitle } from "./lists";
 import { MoveDialog } from "./MoveDialog";
 import { canFix, canSave, isDirty, noteFacts, saveError } from "./noteEdit";
 import { filedText, quickTopics } from "./topics";
@@ -50,6 +55,15 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
   const [leaving, setLeaving] = useState<Leave | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [listSaving, setListSaving] = useState(false);
+  const version = useRef("");
+  const saver = useRef<ReturnType<typeof makeSaver> | null>(null);
+  const wasSaving = useRef(false);
+
+  useEffect(() => {
+    if (wasSaving.current && !listSaving) onChanged();
+    wasSaving.current = listSaving;
+  }, [listSaving, onChanged]);
 
   useEffect(() => {
     setFull(null);
@@ -60,13 +74,43 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
     setLeaving(null);
     setConfirmDelete(false);
     setMoving(false);
+    setListSaving(false);
+    wasSaving.current = false;
+    saver.current = null;
     if (!path) return;
     let cancelled = false;
-    readNote(path)
-      .then((f) => !cancelled && setFull(f))
-      .catch((err) => !cancelled && setError(errorText(err)));
+    let generation = 0;
+    function load(notePath: string) {
+      readNote(notePath)
+        .then((f) => {
+          if (cancelled) return;
+          generation += 1;
+          const mine = generation;
+          const live = () => !cancelled && generation === mine;
+          version.current = f.version;
+          setFull(f);
+          saver.current = makeSaver({
+            version: () => version.current,
+            save: (text, current) => saveNote(notePath, text, current),
+            onSaved: (_text, saved) => {
+              if (!live()) return;
+              version.current = saved;
+              setFull((now) => (now ? { ...now, version: saved } : now));
+            },
+            onBusy: (now) => live() && setListSaving(now),
+            onFailed: (err) => {
+              if (!live()) return;
+              setError(saveError(err));
+              load(notePath);
+            },
+          });
+        })
+        .catch((err) => !cancelled && setError(errorText(err)));
+    }
+    load(path);
     return () => {
       cancelled = true;
+      saver.current = null;
     };
   }, [path]);
 
@@ -113,6 +157,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
     setError(null);
     try {
       const saved = await saveNote(path, text, full.version);
+      version.current = saved.version;
       setFull({ ...full, text, version: saved.version });
       setFixing(false);
       onChanged();
@@ -132,6 +177,80 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
       await deleteNote(path);
       onChanged();
       onClose();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function onListText(next: string) {
+    setFull((now) => (now ? { ...now, text: next, list: countItems(next) } : now));
+    saver.current?.push(next);
+  }
+
+  function applyMark(target: string, marked: MarkedNote, text?: string) {
+    version.current = marked.version;
+    setFull((now) =>
+      now && now.path === target
+        ? {
+            ...now,
+            text: text ?? now.text,
+            pinned: marked.pinned,
+            list: marked.list,
+            version: marked.version,
+          }
+        : now
+    );
+  }
+
+  async function togglePin() {
+    if (!full || !path || busy || listSaving) return;
+    setBusy(true);
+    setError(null);
+    try {
+      applyMark(path, await markNote(path, { pinned: !full.pinned }));
+      onChanged();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function makeList() {
+    if (!full || !path || busy || listSaving) return;
+    const text = asList(full.text);
+    setBusy(true);
+    setError(null);
+    if (text !== full.text) {
+      try {
+        const saved = await saveNote(path, text, version.current);
+        version.current = saved.version;
+        setFull((now) => (now && now.path === path ? { ...now, text, version: saved.version } : now));
+      } catch (err) {
+        setError(saveError(err));
+        setBusy(false);
+        return;
+      }
+    }
+    try {
+      applyMark(path, await markNote(path, { list: true }), text);
+      onChanged();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function plainText() {
+    if (!full || !path || busy || listSaving) return;
+    setBusy(true);
+    setError(null);
+    try {
+      applyMark(path, await markNote(path, { list: false }));
+      onChanged();
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -185,13 +304,26 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
       </>
     ) : (
       <>
-        <Button variant="outline" className={FOOTER_BUTTON} disabled={busy || !full} onClick={startFix}>
+        <Button
+          variant="outline"
+          className={FOOTER_BUTTON}
+          disabled={busy || listSaving || !full}
+          onClick={startFix}
+        >
           Fix
+        </Button>
+        <Button
+          variant="outline"
+          className={FOOTER_BUTTON}
+          disabled={busy || listSaving || !full}
+          onClick={togglePin}
+        >
+          {full?.pinned ? "Unpin" : "Pin"}
         </Button>
         <Button
           variant="destructive"
           className={FOOTER_BUTTON}
-          disabled={busy}
+          disabled={busy || listSaving}
           onClick={() => setConfirmDelete(true)}
         >
           Delete
@@ -200,11 +332,20 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
     );
   }
 
+  const listed = full !== null && full.list !== null && !fixing;
+  let title = "Note";
+  let description = note ? noteFacts(note, new Date()) : undefined;
+  if (listed) {
+    const counts = countItems(full.text);
+    title = listTitle(full.text);
+    description = `List · ${counts.done} of ${counts.total} done${full.pinned ? " · pinned" : ""}`;
+  }
+
   return (
     <DetailPanel
       open={note !== null}
-      title="Note"
-      description={note ? noteFacts(note, new Date()) : undefined}
+      title={title}
+      description={description}
       onClose={() => leave("close")}
       footer={footer}
     >
@@ -222,12 +363,25 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
       ) : (
         <>
           {!error && full === null && <p className="text-sm text-muted">Loading…</p>}
-          {full !== null && (
+          {listed && note && (
+            <ListView text={full.text} disabled={!canFix(note.folder) || busy} onText={onListText} />
+          )}
+          {full !== null && !listed && (
             <div className="rounded-md border border-border bg-surface p-3 text-sm whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">
               {full.text}
             </div>
           )}
         </>
+      )}
+      {full !== null && !fixing && note && canFix(note.folder) && (
+        <Button
+          variant="ghost"
+          disabled={busy || listSaving}
+          className="min-h-11 self-start sm:min-h-0"
+          onClick={full.list ? plainText : makeList}
+        >
+          {full.list ? "Back to plain text" : "Make this a list"}
+        </Button>
       )}
       {full !== null && !fixing && note && canFix(note.folder) && (
         <FiledUnder

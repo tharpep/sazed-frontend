@@ -7,9 +7,11 @@ import { EmptyState } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { CaptureBox } from "./CaptureBox";
 import { MoveDialog } from "./MoveDialog";
+import { NewListDialog } from "./NewListDialog";
 import { NoteSheet } from "./NoteSheet";
 import { NoteHits, NotesSearch } from "./NotesSearch";
 import { NoteWall } from "./NoteWall";
+import { PinnedBlock } from "./PinnedBlock";
 
 const LIMIT = 100;
 const ALL = "all";
@@ -45,6 +47,8 @@ export function NotesPage() {
   const [reloads, setReloads] = useState(0);
   const [open, setOpen] = useState<Note | null>(null);
   const [moving, setMoving] = useState<Note | null>(null);
+  const [newList, setNewList] = useState(false);
+  const [pinned, setPinned] = useState<Note[] | null>(null);
   const [topics, setTopics] = useState<Topic[]>(NO_TOPICS);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +64,24 @@ export function NotesPage() {
     reload();
     fileNote(path).then(reload, () => undefined);
   }
+
+  function listCreated(path: string) {
+    setNewList(false);
+    captured(path);
+  }
+
+  useEffect(() => {
+    let current = true;
+    listNotes({ folders: ["inbox", "notes"], pinned: true, limit: 50 }).then(
+      (result) => {
+        if (current) setPinned(result.notes);
+      },
+      () => undefined
+    );
+    return () => {
+      current = false;
+    };
+  }, [reloads]);
 
   useEffect(() => {
     let current = true;
@@ -127,9 +149,13 @@ export function NotesPage() {
             }
           />
 
+          {chip === ALL && !q && pinned && (
+            <PinnedBlock notes={pinned} onOpen={setOpen} onNewList={() => setNewList(true)} />
+          )}
+
           {error && <p className="text-sm text-destructive">Couldn't load notes: {error}</p>}
           {!shown && !error && <p className="text-sm text-muted">Loading…</p>}
-          {shown && <NotesBody {...shown} onOpen={setOpen} onMove={setMoving} />}
+          {shown && <NotesBody {...shown} pinnedCount={pinned?.length ?? 0} onOpen={setOpen} onMove={setMoving} />}
         </div>
       </div>
       <NoteSheet
@@ -140,6 +166,7 @@ export function NotesPage() {
         onKeep={setOpen}
         onMoved={setOpen}
       />
+      <NewListDialog open={newList} onClose={() => setNewList(false)} onCreated={listCreated} />
       <MoveDialog
         note={moving}
         topics={topics}
@@ -157,13 +184,16 @@ export function NotesPage() {
 }
 
 interface BodyProps extends Loaded {
+  pinnedCount: number;
   onOpen: (note: Note) => void;
   onMove: (note: Note) => void;
 }
 
-function NotesBody({ chip, q, notes, total, onOpen, onMove }: BodyProps) {
+function NotesBody({ chip, q, notes, total, pinnedCount, onOpen, onMove }: BodyProps) {
   if (q) return <NoteHits q={q} notes={notes} total={total} onOpen={onOpen} />;
-  if (notes.length > 0) return <NoteWall notes={notes} onOpen={onOpen} onMove={onMove} />;
+  const wall = chip === ALL ? notes.filter((note) => !note.pinned) : notes;
+  if (wall.length > 0) return <NoteWall notes={wall} onOpen={onOpen} onMove={onMove} />;
+  if (chip === ALL && pinnedCount > 0) return null;
   if (chip === AGENTS) return <p className="text-sm text-muted">No agent notes yet.</p>;
   if (topicOf(chip) !== undefined) return <p className="text-sm text-muted">No notes under this topic yet.</p>;
   return (
