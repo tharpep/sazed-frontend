@@ -6,7 +6,7 @@ import * as cards from "@/mock/cardSamples";
 import * as samples from "@/mock/dispatchSamples";
 
 import { getWidget } from "./catalog";
-import { DispatchRunWidget, groupOf, lowerRows, nextLine } from "./DispatchRunWidget";
+import { DispatchRunWidget, groupOf, HEIGHT_CAP, lowerRows, nextLine } from "./DispatchRunWidget";
 import { NeedsYouWidget, needsAnswer, needsCounts, needsParts } from "./NeedsYouWidget";
 
 const schema = getWidget("DispatchRunWidget")!.props;
@@ -141,6 +141,15 @@ describe("Dispatch run height budget", () => {
     expect(lowerRows(big.tasks, groupsOf(big), false).shown).toHaveLength(2);
     expect(lowerRows(big.tasks.slice(0, 24), groupsOf(big), false).shown).toHaveLength(3);
     expect(lowerRows(big.tasks, groupsOf(big), true).shown).toHaveLength(0);
+  });
+
+  it("shed rows to the measured fit when the drawn card ran past the cap, still counting them", () => {
+    const view = samples.dispatchOversized;
+    const rows = lowerRows(view.tasks, groupsOf(view), false, 1);
+    expect(rows.shown).toHaveLength(1);
+    expect(rows.more).toBe("+1 more asking · 9 more working or failed");
+    expect(rows.folded).toBe(true);
+    expect(HEIGHT_CAP).toBe(420);
   });
 
   it("count every row it hides and fold the next line into one line while clamped", () => {

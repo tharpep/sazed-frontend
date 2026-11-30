@@ -1,11 +1,12 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { cn } from "@/lib/utils";
 
 /** The one bordered box every H card draws; the host draws no border of its own. */
-export function CardFrame({ children, className }: { children: ReactNode; className?: string }) {
+export function CardFrame({ children, className, ref }: { children: ReactNode; className?: string; ref?: Ref<HTMLDivElement> }) {
   return (
     <div
+      ref={ref}
       className={cn(
         "overflow-hidden rounded-xl border border-card-line bg-card-bg px-3.5 py-3 font-sans text-[14px] leading-[1.4] text-card-ink",
         className

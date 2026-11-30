@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import type { DispatchCardTask, DispatchRunView } from "@/api/dispatch";
 import { rowState } from "@/features/plans/dispatchRun";
@@ -12,6 +12,8 @@ const ROWS = 3;
 // host's height cap.
 const BIG_PLAN = 24;
 const BIG_PLAN_ROWS = 2;
+// E3's bound in redesign-checks.md: the Desktop host clips a card past its cap with no scroll.
+export const HEIGHT_CAP = 420;
 
 type Group = "landed" | "landing" | "working" | "asking" | "failed" | "next" | "other";
 
@@ -96,13 +98,14 @@ export function otherWords(tasks: readonly DispatchCardTask[], groups: Map<strin
 }
 
 /**
- * The rows under the squares: full when there is room; past BIG_PLAN tasks two; while the question
- * is clamped none, with the next line folded into the more line so the card stays under the cap.
+ * The rows under the squares: three; past BIG_PLAN tasks two; none while the question is clamped;
+ * at most `fit` once the drawn card measured over the cap. With rows cut that way the next line
+ * folds into the more line.
  */
-export function lowerRows(tasks: readonly DispatchCardTask[], groups: Map<string, Group>, clamped: boolean) {
+export function lowerRows(tasks: readonly DispatchCardTask[], groups: Map<string, Group>, clamped: boolean, fit: number | null = null) {
   const asking = tasks.filter((t) => groups.get(t.id) === "asking");
   const rows = tasks.filter((t) => ["working", "failed"].includes(groups.get(t.id)!));
-  const cap = clamped ? 0 : tasks.length > BIG_PLAN ? BIG_PLAN_ROWS : ROWS;
+  const cap = Math.min(clamped ? 0 : tasks.length > BIG_PLAN ? BIG_PLAN_ROWS : ROWS, fit ?? Infinity);
   const shown = rows.slice(0, cap);
   const hidden = rows.length - shown.length;
   const counts = [
@@ -111,7 +114,7 @@ export function lowerRows(tasks: readonly DispatchCardTask[], groups: Map<string
   ].filter((part): part is string => !!part);
   const next = nextLine(tasks, groups);
   const more = counts.length ? `+${counts.join(" · ")}` : null;
-  return { shown, more, next, folded: clamped && !!more && !!next };
+  return { shown, more, next, folded: (clamped || fit != null) && !!more && !!next };
 }
 
 function TaskRow({ task, group }: { task: DispatchCardTask; group: Group }) {
@@ -141,7 +144,15 @@ export function DispatchRunWidget(view: DispatchRunView) {
   // While a long question is clamped it takes most of the height budget, so the task rows give way
   // to keep the collapsed card under the host's cap; expanding restores them.
   const [clamped, setClamped] = useState(false);
-  const { shown, more, next, folded } = lowerRows(tasks, groups, clamped);
+  // A question of five or six lines is not clamped yet can still push a big plan past the cap at a
+  // narrow width, so the drawn card is measured and sheds one row at a time until it fits.
+  const [fit, setFit] = useState<number | null>(null);
+  const { shown, more, next, folded } = lowerRows(tasks, groups, clamped, fit);
+  const frame = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const height = frame.current?.getBoundingClientRect().height ?? 0;
+    if (height > HEIGHT_CAP && shown.length > 0) setFit(shown.length - 1);
+  });
   const heard = lastHeard(view);
   const unsent = total - tasks.length;
   const tail = [
@@ -155,7 +166,7 @@ export function DispatchRunWidget(view: DispatchRunView) {
     .join(" · ");
 
   return (
-    <CardFrame>
+    <CardFrame ref={frame}>
       <CardHeader
         right={
           heard != null && (
