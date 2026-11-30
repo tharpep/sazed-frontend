@@ -1,11 +1,12 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { cn } from "@/lib/utils";
 
 /** The one bordered box every H card draws; the host draws no border of its own. */
-export function CardFrame({ children, className }: { children: ReactNode; className?: string }) {
+export function CardFrame({ children, className, ref }: { children: ReactNode; className?: string; ref?: Ref<HTMLDivElement> }) {
   return (
     <div
+      ref={ref}
       className={cn(
         "overflow-hidden rounded-xl border border-card-line bg-card-bg px-3.5 py-3 font-sans text-[14px] leading-[1.4] text-card-ink",
         className
@@ -27,9 +28,9 @@ export function CardHeader({ children, right }: { children: ReactNode; right?: R
 }
 
 /** The card's question answered in sentence case, with a muted tail. */
-export function CardAnswer({ children, tail }: { children: ReactNode; tail?: ReactNode }) {
+export function CardAnswer({ children, tail, className }: { children: ReactNode; tail?: ReactNode; className?: string }) {
   return (
-    <div className="mb-2.5 text-[15px] font-medium [overflow-wrap:anywhere] text-card-ink">
+    <div className={cn("mb-2.5 text-[15px] font-medium [overflow-wrap:anywhere] text-card-ink", className)}>
       {children}
       {tail && <span className="font-normal text-card-ink-3"> · {tail}</span>}
     </div>
@@ -47,8 +48,8 @@ export function CardSection({ children, right }: { children: ReactNode; right?: 
 }
 
 /** The last line of a cut list. */
-export function MoreLine({ children }: { children: ReactNode }) {
-  return <div className="pt-1 text-[12px] text-card-ink-3">{children}</div>;
+export function MoreLine({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("pt-1 text-[12px] text-card-ink-3", className)}>{children}</div>;
 }
 
 /** A tight list row: content that grows, then fixed right columns. */

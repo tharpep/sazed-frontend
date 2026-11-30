@@ -48,6 +48,37 @@ export function Square({ tone, title }: { tone: Tone; title: string }) {
   return <span role="img" title={title} aria-label={title} className={cn("inline-block size-3.5 flex-none rounded-[3px]", TONE_FILL[tone])} />;
 }
 
+export type StepMark = "done" | "landing" | "flight" | "asking" | "blocked" | "planned" | "other";
+
+const STEP_MARK_CLASS: Record<StepMark, string> = {
+  done: "border border-transparent bg-card-ok-tint text-card-ok-on-tint",
+  landing: "border-[1.5px] border-dashed border-card-ok-fill text-card-ok",
+  flight: "border-[1.5px] border-card-info-fill text-card-info",
+  asking: "border-[1.5px] border-card-warn-fill bg-card-warn-tint text-card-warn-on-tint",
+  blocked:
+    "border border-transparent bg-[repeating-linear-gradient(135deg,var(--color-card-err-tint)_0_4px,transparent_4px_8px)] text-card-err",
+  planned: "border border-card-line text-card-ink-3",
+  other: "border border-card-line-2 text-card-ink-2",
+};
+
+/** A 26px numbered square for one step, or 14px and unnumbered when small; shape carries the state as well as colour. */
+export function StepSquare({ mark, label, title, small = false }: { mark: StepMark; label: string; title: string; small?: boolean }) {
+  return (
+    <span
+      role="img"
+      title={title}
+      aria-label={title}
+      className={cn(
+        "inline-grid flex-none place-items-center font-mono text-caption tabular-nums",
+        small ? "size-3.5 rounded-[3px]" : "size-[26px] rounded-md",
+        STEP_MARK_CLASS[mark]
+      )}
+    >
+      {small ? null : label}
+    </span>
+  );
+}
+
 /** A row of squares that wraps. */
 export function Squares({ children }: { children: ReactNode }) {
   return <span className="flex flex-wrap gap-[3px]">{children}</span>;
@@ -68,8 +99,22 @@ export function StackedMeter({ parts }: { parts: { share: number; tone: Tone }[]
   );
 }
 
-/** The one thing that needs him, clamped to six lines with a toggle; onClampedChange says when the clamp hides text. */
-export function Callout({ children, sub, onClampedChange }: { children: ReactNode; sub?: ReactNode; onClampedChange?: (clamped: boolean) => void }) {
+const CLAMP = { 3: "line-clamp-3", 6: "line-clamp-6" } as const;
+
+/** The one thing that needs him, clamped to six (or three) lines with a toggle; onClampedChange says when the clamp hides text. */
+export function Callout({
+  children,
+  sub,
+  onClampedChange,
+  onOpenChange,
+  lines = 6,
+}: {
+  children: ReactNode;
+  sub?: ReactNode;
+  onClampedChange?: (clamped: boolean) => void;
+  onOpenChange?: (open: boolean) => void;
+  lines?: keyof typeof CLAMP;
+}) {
   const text = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [clipped, setClipped] = useState(false);
@@ -82,9 +127,10 @@ export function Callout({ children, sub, onClampedChange }: { children: ReactNod
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [open, children]);
+  }, [open, children, lines]);
 
   useLayoutEffect(() => onClampedChange?.(clipped && !open), [clipped, open, onClampedChange]);
+  useLayoutEffect(() => onOpenChange?.(open), [open, onOpenChange]);
 
   // The toggle moves between the bottom (collapsed) and the top (expanded), so focus follows it.
   const toggled = useRef(false);
@@ -111,7 +157,7 @@ export function Callout({ children, sub, onClampedChange }: { children: ReactNod
   return (
     <div className="mb-2 rounded-lg bg-card-warn-tint px-2.5 py-2">
       {open && <div className="mb-1 flex">{toggle}</div>}
-      <div ref={text} className={cn("font-medium whitespace-pre-wrap [overflow-wrap:anywhere] text-card-warn", !open && "line-clamp-6")}>
+      <div ref={text} className={cn("font-medium whitespace-pre-wrap [overflow-wrap:anywhere] text-card-warn", !open && CLAMP[lines])}>
         {children}
       </div>
       <div className="flex items-baseline gap-x-3 text-[12px]">
