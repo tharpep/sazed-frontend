@@ -74,11 +74,13 @@ describe("labels", () => {
       statement_email: "Statement email",
       due_email: "Due reminder email",
       balance_email: "Weekly balance email",
+      plaid: "Plaid via Claude",
     });
     expect(SHORT_SOURCE).toEqual({
       ...SOURCE_LABEL,
       statement_email: "Statement",
       balance_email: "Weekly email",
+      plaid: "Plaid",
     });
   });
 
@@ -98,6 +100,7 @@ describe("isYours", () => {
     expect(isYours(figure("edit", 0))).toBe(true);
     expect(isYours(figure("screenshot", 0))).toBe(false);
     expect(isYours(figure("balance_email", 0))).toBe(false);
+    expect(isYours(figure("plaid", 0))).toBe(false);
     expect(isYours(null)).toBe(false);
   });
 });
@@ -137,12 +140,15 @@ describe("age lines", () => {
     expect(ageShort(figure("entry", 0))).toBe("Your entry · today");
     expect(ageShort(figure("statement_email", 3))).toBe("Statement · 3 d");
     expect(ageShort(figure("balance_email", 1))).toBe("Weekly email · 1 d");
+    expect(ageShort(figure("plaid", 2))).toBe("Plaid · 2 d");
   });
 
   it("spells out an age in the singular and the plural", () => {
     expect(ageLong(figure("entry", 0))).toBe("Your entry · today");
     expect(ageLong(figure("screenshot", 1, "2026-11-18"))).toBe("Screenshot · 18 Nov, 1 day ago");
     expect(ageLong(figure("balance_email", 11))).toBe("Weekly balance email · 19 Nov, 11 days ago");
+    expect(ageLong(figure("plaid", 0))).toBe("Plaid via Claude · today");
+    expect(ageLong(figure("plaid", 2))).toBe("Plaid via Claude · 19 Nov, 2 days ago");
   });
 });
 

@@ -14,12 +14,14 @@ export const SOURCE_LABEL: Record<SourceKind, string> = {
   statement_email: "Statement email",
   due_email: "Due reminder email",
   balance_email: "Weekly balance email",
+  plaid: "Plaid via Claude",
 };
 
 export const SHORT_SOURCE: Record<SourceKind, string> = {
   ...SOURCE_LABEL,
   statement_email: "Statement",
   balance_email: "Weekly email",
+  plaid: "Plaid",
 };
 
 export const GROUP_LABEL: Record<AccountGroup, string> = {
