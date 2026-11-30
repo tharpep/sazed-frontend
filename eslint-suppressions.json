@@ -102,16 +102,6 @@
       "count": 5
     }
   },
-  "src/components/ui/badge.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 4
-    }
-  },
-  "src/components/ui/button.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 3
-    }
-  },
   "src/components/ui/dialog.tsx": {
     "better-tailwindcss/no-restricted-classes": {
       "count": 4

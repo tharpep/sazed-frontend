@@ -29,7 +29,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, c
           type="button"
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className="group rounded-[5px] px-2.5 py-1 text-meta text-ink-2 transition-colors hover:text-ink aria-pressed:bg-raised aria-pressed:font-medium aria-pressed:text-ink"
+          className="group inline-flex min-h-11 items-center justify-center rounded-[5px] px-2.5 py-1 text-meta text-ink-2 sm:min-h-0 transition-colors hover:text-ink aria-pressed:bg-raised aria-pressed:font-medium aria-pressed:text-ink"
         >
           {o.label}
           {o.count ? (

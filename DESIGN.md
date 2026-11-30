@@ -94,8 +94,15 @@ Shared components live in `src/components/system/` (import from `@/components/sy
 | Sheet detents | A phone sheet opens at the medium detent (64% of the visible height, leaving at least 72px above). Dragging the handle up 40px takes it to full height (10px below the safe area); dragging down 70px drops it back to medium, then closes it. The keyboard shrinks both |
 | `Reader` | Long text (plans, journal entries). On phones a full-screen layer with a context line on top and a bottom toolbar holding a 44px Back button named for the view it returns to, plus the item's actions. From 640px it sits in the page with a back row, at a 68ch measure |
 | `StatusPill` | Dot + short label for live, paused, connected |
-| `Segmented` | A small inline switch inside a view, such as Usage's range; options can carry a count. Views and filters use `ViewPicker` |
-| `ListSection`, `ListRow` | A titled group of rows: leading icon, title, description (two lines at most), an unclamped detail line, right-aligned meta, a time column from `md`; rows can expand details under themselves |
+| `Segmented` | A small inline switch inside a view, such as Usage's range; options can carry a count. 44px tall on phones. Views and filters use `ViewPicker` |
+| `ListSection`, `ListRow` | A titled group of rows: leading icon, title, description (two lines at most), an unclamped detail line, right-aligned meta, a time column from `md`; rows can expand details under themselves. Opt-in: `value` (the row's main figure, above meta), `action` (a control that stays outside a clickable row's click target), `flush` (no leading column), `wrap` (the title wraps) |
+| `SectionHead` | The head above a section: its name and a count |
+| `ListMore` | The last row of a list that shows only its first few: "4 more" |
+| `Fold` | A secondary section that folds to its title and a count or total; `defaultOpen` starts it open |
+| `Facts` | Label and value pairs, one line each |
+| `Note` | A short bordered note: neutral, `warn` (dashed) or `err`, with its first words in the tone's color |
+| `Chip` | A short tappable fact above a list, such as "2 to check"; 32px tall with a 44px tap area on phones |
+| `Badge` (ui) | `tag` is the quiet static label on a row, such as "New" |
 | `EmptyState` | What a list says when empty: what would appear and how to get some |
 | `Button` (ui) | `outline` for most actions, `default` (primary) for the one main action, `ghost` for low-weight actions |
 

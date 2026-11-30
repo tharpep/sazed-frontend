@@ -2,7 +2,20 @@ import { useState, type ReactNode } from "react";
 import { Bell, ChevronDown, Plus } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, XAxis } from "recharts";
 
-import { EmptyState, ListRow, ListSection, Segmented, StatusPill, type Tone } from "@/components/system";
+import {
+  Chip,
+  EmptyState,
+  Facts,
+  Fold,
+  ListMore,
+  ListRow,
+  ListSection,
+  Note,
+  SectionHead,
+  Segmented,
+  StatusPill,
+  type Tone,
+} from "@/components/system";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -48,7 +61,7 @@ const componentFiles = Object.keys(
 
 const BUTTON_VARIANTS = ["default", "outline", "ghost", "secondary", "destructive", "link"] as const;
 const BUTTON_SIZES = ["xs", "sm", "default", "lg"] as const;
-const BADGE_VARIANTS = ["default", "secondary", "outline", "ghost", "destructive"] as const;
+const BADGE_VARIANTS = ["default", "secondary", "outline", "ghost", "destructive", "tag"] as const;
 const TONES: Tone[] = ["neutral", "accent", "ok", "warn", "err"];
 const MODELS = [
   { value: "sonnet", label: "Sonnet 5.5" },
@@ -88,30 +101,113 @@ function SegmentedDemo() {
   );
 }
 
+function ListDemo() {
+  const [shown, setShown] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div className="flex flex-col gap-5">
+      <ListSection title="Today">
+        <ListRow
+          leading={<Bell className="text-muted" />}
+          title="Morning brief"
+          description="Sent to your phone with 3 events and 2 tasks."
+          time="07:00"
+          meta={<span>12s</span>}
+        />
+        <ListRow
+          leading={<Bell className="text-err" />}
+          title="Backlog scout"
+          description="Failed at the second opinion step."
+          time="06:30"
+          meta={<span>2m 4s</span>}
+          onClick={() => {}}
+        />
+      </ListSection>
+      <section className="flex flex-col gap-3">
+        <SectionHead title="Model spend" count={expanded ? 5 : 3} />
+        <ListSection>
+          <ListRow flush title="Sonnet 5.5" description="Chat and automations" value="$2.14" meta={<span>61 calls</span>} />
+          <ListRow
+            flush
+            title="Opus 5.5"
+            description="A clickable row with a button that is not part of the row's click"
+            onClick={() => {}}
+            action={
+              <Button variant="ghost" size="xs" className="font-mono" onClick={() => setShown((s) => !s)}>
+                {shown ? "$1.31" : "•••••"}
+              </Button>
+            }
+          />
+          <ListRow
+            flush
+            wrap
+            title="A long title that wraps onto a second line on a phone instead of being cut off with an ellipsis"
+            value="$0.14"
+          />
+          {expanded ? (
+            <>
+              <ListRow flush title="Haiku 5.5" value="$0.01" />
+              <ListRow flush title="Gemini" value="$0.00" />
+            </>
+          ) : (
+            <ListMore flush count={2} onClick={() => setExpanded(true)} />
+          )}
+        </ListSection>
+      </section>
+    </div>
+  );
+}
+
 const demos: Record<string, () => ReactNode> = {
+  "system/Chip": () => (
+    <div className="flex flex-wrap gap-1.5">
+      <Chip tone="warn" onClick={() => {}}>
+        2 to check
+      </Chip>
+      <Chip onClick={() => {}}>Rent in 3 days</Chip>
+    </div>
+  ),
   "system/EmptyState": () => (
     <EmptyState title="No automations yet" action={{ label: "New automation", onClick: () => {} }}>
       Automations you create show up here with their schedule and last run.
     </EmptyState>
   ),
-  "system/List": () => (
-    <ListSection title="Today">
-      <ListRow
-        leading={<Bell className="text-muted" />}
-        title="Morning brief"
-        description="Sent to your phone with 3 events and 2 tasks."
-        time="07:00"
-        meta={<span>12s</span>}
+  "system/Facts": () => (
+    <div className="max-w-sm">
+      <Facts
+        rows={[
+          ["Model", "Sonnet 5.5"],
+          ["Schedule", "Every day at 7am"],
+          ["Last run", <span className="font-mono">12s, $0.04</span>],
+        ]}
       />
-      <ListRow
-        leading={<Bell className="text-err" />}
-        title="Backlog scout"
-        description="Failed at the second opinion step."
-        time="06:30"
-        meta={<span>2m 4s</span>}
-        onClick={() => {}}
-      />
-    </ListSection>
+    </div>
+  ),
+  "system/Fold": () => (
+    <div className="flex max-w-lg flex-col gap-2">
+      <Fold title="Recent runs" summary={RUNS.length}>
+        <div className="flex flex-col gap-1 text-meta text-ink-2">
+          {RUNS.map((run) => (
+            <span key={run.name}>{run.name}</span>
+          ))}
+        </div>
+      </Fold>
+      <Fold title="Open by default" summary="$0.36" defaultOpen>
+        <p className="text-meta text-ink-2">Pass defaultOpen when the section should start open.</p>
+      </Fold>
+    </div>
+  ),
+  "system/List": () => <ListDemo />,
+  "system/Note": () => (
+    <div className="flex max-w-lg flex-col gap-2">
+      <Note>Figures come from email alerts, so a balance can be a few days old.</Note>
+      <Note tone="warn" lead="Older than usual.">
+        The last balance email was 9 days ago.
+      </Note>
+      <Note tone="err" lead="Sync failed.">
+        The gateway did not answer. Showing the last saved figures.
+      </Note>
+    </div>
   ),
   "system/Page": () => (
     <p className="text-meta text-ink-2">

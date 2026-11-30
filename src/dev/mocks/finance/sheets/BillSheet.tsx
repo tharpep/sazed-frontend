@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Bar, BarChart, XAxis, YAxis } from "recharts";
 
+import { Facts } from "@/components/system";
 import { Badge } from "@/components/ui/badge";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { shortDate, type Due, type DueId, type FinanceState, type ReviewId } from "../data";
@@ -8,7 +9,6 @@ import { Amount, useMoneyText } from "../Masked";
 import { inDays } from "../parts";
 import { NotActive } from "../Spending";
 import { ReviewActions } from "../ToCheck";
-import { Facts } from "./billParts";
 import { FinanceSheet } from "./FinanceSheet";
 
 interface Charge {
@@ -90,7 +90,7 @@ export function BillSheet({ state, dueId, open, onOpenChange, onResolve }: BillS
             <Amount value={due.amount} approx={due.approx} className="text-heading text-ink" />
           )}
           {due.flag && (
-            <Badge variant="secondary" className="rounded-md bg-raised text-caption font-normal text-warn">
+            <Badge variant="tag" className="text-warn">
               {due.flag.kind === "price" ? `Was ${money(due.flag.was)}` : "New"}
             </Badge>
           )}
