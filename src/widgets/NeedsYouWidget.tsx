@@ -57,13 +57,14 @@ export function needsParts(needs: readonly NeedsYouItem[]) {
 type Parts = ReturnType<typeof needsParts>;
 type Totals = Pick<NeedsYouView, "needs_total" | "question_total" | "merge_total" | "merge_reviewed">;
 
-/** The headline counts: the gateway's totals when it sends them, else the listed rows. */
+/** The headline counts: the larger of the gateway's totals and the listed rows, reviewed never above the merges. */
 export function needsCounts(parts: Parts, totals: Totals) {
-  const questions = totals.question_total ?? parts.questions.length;
-  const merges = totals.merge_total ?? parts.merges.length;
-  const reviewed = totals.merge_reviewed ?? parts.merges.filter((n) => mergeKind(candidate(n)) === "reviewed").length;
+  const questions = Math.max(totals.question_total ?? 0, parts.questions.length);
+  const merges = Math.max(totals.merge_total ?? 0, parts.merges.length);
+  const listedReviewed = parts.merges.filter((n) => mergeKind(candidate(n)) === "reviewed").length;
+  const reviewed = Math.min(merges, Math.max(0, totals.merge_reviewed ?? listedReviewed, listedReviewed));
   const counted = totals.question_total != null && totals.merge_total != null && totals.needs_total != null;
-  const others = counted ? Math.max(0, totals.needs_total! - questions - merges) : parts.others.length;
+  const others = counted ? Math.max(totals.needs_total! - questions - merges, parts.others.length) : parts.others.length;
   return { questions, merges, reviewed, others };
 }
 
@@ -82,9 +83,9 @@ export function needsAnswer(parts: Parts, totals: Totals = {}): string {
 /** What is waiting on Pryce: the first question in full, merge calls with checks and size, what is running. */
 export function NeedsYouWidget(view: NeedsYouView) {
   const { needs, needs_total, working, working_total, done, session_count, open_url } = view;
-  const total = Math.max(needs_total ?? 0, needs.length);
   const parts = needsParts(needs);
   const counts = needsCounts(parts, view);
+  const total = Math.max(needs_total ?? 0, needs.length, counts.questions + counts.merges + counts.others);
   const [question, ...laterQuestions] = parts.questions;
   // While a long question is clamped it takes most of the height budget, so the lists shorten to
   // keep the collapsed card under the host's cap; expanding restores them.
