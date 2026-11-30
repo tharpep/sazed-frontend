@@ -337,11 +337,6 @@
       "count": 16
     }
   },
-  "src/features/finance/FinancePage.tsx": {
-    "no-restricted-syntax": {
-      "count": 18
-    }
-  },
   "src/features/gateway/GatewayPage.tsx": {
     "better-tailwindcss/no-restricted-classes": {
       "count": 15

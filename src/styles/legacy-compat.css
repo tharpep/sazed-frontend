@@ -1,6 +1,6 @@
 /*
  * Compatibility layer for the code that still uses CSS Modules against the
- * old token vocabulary: Settings, Finance and the widgets/ CSS Modules.
+ * old token vocabulary: Settings and the widgets/ CSS Modules.
  * They were never redesigned in DESIGN.md. This file aliases that
  * vocabulary onto the DESIGN.md tokens so they render correctly without
  * re-deriving the old design system wholesale. Everything else is

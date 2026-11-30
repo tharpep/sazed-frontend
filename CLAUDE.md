@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Architecture
 
-**Stack:** React 19 + TypeScript, Vite 7, Tauri v2, Zustand, Tailwind v4 + shadcn/ui (Base UI primitives, owned as source under `src/components/ui/`) + Motion for chat/journal/layout. Settings, Finance and the older widgets still use CSS Modules against a compatibility token layer (see Conventions). Package manager: pnpm.
+**Stack:** React 19 + TypeScript, Vite 7, Tauri v2, Zustand, Tailwind v4 + shadcn/ui (Base UI primitives, owned as source under `src/components/ui/`) + Motion for chat/journal/layout. Settings and the older widgets still use CSS Modules against a compatibility token layer (see Conventions). Package manager: pnpm.
 
 The app talks to the **Sazed** backend (agent API). Base URL and API key come from env: `VITE_SAZED_URL` (default `http://localhost:8000`) and `VITE_API_KEY` (optional). All requests go through `src/api/client.ts` (`apiFetch`), which sends `X-Sazed-Shape: 2` so dispatch and profile routes answer in the post-035 shape.
 
@@ -27,9 +27,6 @@ The app talks to the **Sazed** backend (agent API). Base URL and API key come fr
 - `src/nav/history.ts` mirrors navStore into browser history (`history.state`, never the URL), so Back and Forward and the phone's back gesture move through hubs, views and opened items. Opening pushes an entry; an in-app close that lands on the entry beneath goes back instead; a reload restores the place.
 - `src/nav/deepLinks.ts` parses `?page=` links, including the `?page=<hub>`, `?page=<hub>.<view>` and `?page=<hub>.<view>.<picker choice>` aliases, and `?open=<kind>:<id>` (backlog, job, automation, dispatch, service), the form Pushover buttons use; `pnpm test` guards it. `src/nav/openLink.ts` opens an `?open=` item only after its GET confirms the id, so the console lands on Home first, Back returns there, and an unknown id stays on Home.
 - `uiStore` holds transient UI state: private apps revealed and the Settings dialog's open state. Navigation state belongs in `navStore`. Apps is a seventh destination with no views. Settings shows as a dialog over the hub shell.
-
-`FinancePage` still exists but no hub or view renders it; Finance was excluded from navigation by product decision, not deleted.
-
 **Theming:** `components/theme/ThemeProvider.tsx` — light/dark/system, persisted to `localStorage` (`sazed-theme` key), toggles the `.dark` class on `<html>`. `ThemeToggle` lives in Settings, and the command palette offers the same three choices.
 
 **Source layout:**
@@ -38,7 +35,7 @@ The app talks to the **Sazed** backend (agent API). Base URL and API key come fr
 - `src/lib/utils.ts` — `cn()` (clsx + tailwind-merge), the shadcn convention. `@/*` path alias resolves to `./src/*` (see `tsconfig.json` / `vite.config.ts`).
 - `src/assets/fonts/` — unused now; fonts come from the `geist` npm package (`geist/font/sans`, `geist/font/mono`, imported in `main.tsx`) and `@fontsource-variable/fraunces` (imported in `globals.css`).
 - `src/mock/data.ts` — TypeScript interfaces only: `Message`, `Session`, `MessageBlock`/`ToolBlock`/`UIBlock`. No hardcoded message/session data; content comes from the API.
-- `src/api/` — `client.ts` (apiFetch), `chat.ts` (postMessage), `conversations.ts` (list, get, process), `memory.ts` (get, put, delete), `journal.ts` (listEntries with cursor pagination, CRUD, listSubcategories), `display.ts`, `audit.ts`, `finance.ts`.
+- `src/api/` — `client.ts` (apiFetch), `chat.ts` (postMessage), `conversations.ts` (list, get, process), `memory.ts` (get, put, delete), `journal.ts` (listEntries with cursor pagination, CRUD, listSubcategories), `display.ts`, `audit.ts`.
 - `src/store/` — Zustand: `chatStore`, `sessionStore`, `navStore` (hub, view, open items), `uiStore` (private apps revealed, Settings open), `settingsStore`, `configStore`, `kbStore`, `memoryStore`.
 - `src/components/ui/` — shadcn/ui primitives, owned source restyled to DESIGN.md, not consumed as a themed package. `/dev/gallery` shows every one.
   - Add one with `pnpm exec shadcn add <name>`. `components.json` also names three Base UI registries: `@diceui` (kanban, sortable), `@tablecn` (data table) and `@coss` (extra form parts; add its items one at a time with `--dry-run`, it can overwrite same-named files). `.mcp.json` runs shadcn's MCP server so agents can search them.
@@ -58,7 +55,7 @@ The app talks to the **Sazed** backend (agent API). Base URL and API key come fr
   - A list note is a title line plus `- [ ]` and `- [x]` lines, parsed in `lists.ts`. On the wall a list shows as a card with its title, up to four items (open ones first), a `+N more` line and an `N of M done` line.
   - In the sheet a list opens in `ListView`, where Pryce checks items off, adds items and clears the checked ones. Its saves go through `listSaver.ts` one at a time.
   - The sheet also has Pin and Unpin, `Make this a list` for a plain note and `Back to plain text` for a list. The grouping, column split and text helpers live in `format.ts`.
-- `src/features/settings/`, `src/features/finance/` — still CSS Modules, styled via `legacy-compat.css`. Never rebuilt in the Tailwind/shadcn redesign since neither `DESIGN.md` nor the design spec detailed their visual language. Settings opens as a dialog from the rail's gear, the phone header, the More sheet and the palette; Finance remains intentionally unlinked.
+- `src/features/settings/` — still CSS Modules, styled via `legacy-compat.css`. Never rebuilt in the Tailwind/shadcn redesign since neither `DESIGN.md` nor the design spec detailed its visual language. Settings opens as a dialog from the rail's gear, the phone header, the More sheet and the palette.
 - `src/features/display/` — `DisplayPage`, the always-on `/display` route: the Pixel 4 XL kiosk (landscape), and later other kiosks, a homepage or a desktop widget. On direction D, with the Display exceptions in DESIGN.md.
   - Laid out by its own box (`modeFor`, a ResizeObserver), not the device: landscape (clock and chips left, the card right), portrait, wide (all four cards at once), widget (clock and two Next up rows) and tiny.
   - Distance tiers on touch screens in landscape or portrait (`usePresence`): near is the full layout and lasts 2 minutes after a touch; far is a big clock and the top three Next up lines, entered when the voice phase leaves idle or near runs out; idle is a dim clock after 10 minutes with neither. Presence is touch plus speech the VAD hears (conversation mode); a camera source can call `seen` later. Other boxes always show near.
@@ -116,7 +113,7 @@ The app talks to the **Sazed** backend (agent API). Base URL and API key come fr
 - Before writing a component, look in this order: `src/components/system/`, `src/components/ui/`, the official shadcn registry, the three registries in `components.json`, and only then build it by hand.
 - Mock up a new page in `src/dev/mocks/` on the real components with made-up data. The approved mock becomes the page by swapping the made-up data for API calls. A standalone HTML mockup is for work where the visual language itself is in question.
 - Chat, journal, and the navigation shell are Tailwind utility classes + shadcn/ui primitives, following the OKLCH token system and Named Rules in `DESIGN.md` (read it before touching visual code in these areas) and the brand/product guidance in `PRODUCT.md`. No CSS Modules in these three areas.
-- Settings, Finance and the older widgets remain CSS Modules, styled through `legacy-compat.css`'s token aliases. If you're touching one of these and want it on the new system, that's a real (unscoped) redesign task — flag it rather than half-converting.
+- Settings and the older widgets remain CSS Modules, styled through `legacy-compat.css`'s token aliases. If you're touching one of these and want it on the new system, that's a real (unscoped) redesign task — flag it rather than half-converting.
 - Markdown rendering is enabled in chat message bodies (`react-markdown` + `remark-gfm` + `rehype-highlight`, same stack the journal editor's read view already used).
 - Phone first: lay a page out for a 390px phone, then widen it from 640px (`sm`). Tap targets on phones are at least 44px, often `min-h-11 sm:min-h-0`. `useIsMobile` is the same 640px breakpoint.
 - `DESIGN.md` and `PRODUCT.md` are the design reference for chat/journal/shell work, replacing the old `ui_reference.html` (removed).
