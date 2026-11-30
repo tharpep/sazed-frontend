@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { DispatchCardTask, DispatchRunView } from "@/api/dispatch";
 import { rowState } from "@/features/plans/dispatchRun";
@@ -117,6 +117,21 @@ export function lowerRows(tasks: readonly DispatchCardTask[], groups: Map<string
   return { shown, more, next, folded: (clamped || fit != null) && !!more && !!next };
 }
 
+/** How far the drawn card has given way: rows cut to `rows`, then the question clamped tighter. */
+export interface Fit {
+  rows: number | null;
+  tight: boolean;
+}
+
+export const LOOSE: Fit = { rows: null, tight: false };
+
+/** One step of giving way for a card measured at `height`: a row first, then the question; null once it fits or nothing is left. */
+export function shed(fit: Fit, height: number, shownRows: number): Fit | null {
+  if (height <= HEIGHT_CAP) return null;
+  if (shownRows > 0) return { ...fit, rows: shownRows - 1 };
+  return fit.tight ? null : { ...fit, tight: true };
+}
+
 function TaskRow({ task, group }: { task: DispatchCardTask; group: Group }) {
   const detail = task.step || task.latest?.line;
   return (
@@ -142,17 +157,38 @@ export function DispatchRunWidget(view: DispatchRunView) {
   const asking = tasks.filter((t) => groups.get(t.id) === "asking");
   const big = tasks.length > BIG_PLAN;
   // While a long question is clamped it takes most of the height budget, so the task rows give way
-  // to keep the collapsed card under the host's cap; expanding restores them.
+  // to keep the collapsed card under the host's cap.
   const [clamped, setClamped] = useState(false);
-  // A question of five or six lines is not clamped yet can still push a big plan past the cap at a
-  // narrow width, so the drawn card is measured and sheds one row at a time until it fits.
-  const [fit, setFit] = useState<number | null>(null);
-  const { shown, more, next, folded } = lowerRows(tasks, groups, clamped, fit);
+  const [open, setOpen] = useState(false);
+  // Even then a big plan at a narrow width can pass the cap, so the drawn card is measured and gives
+  // way a row at a time, then with a tighter question clamp. A new width or a toggle of the
+  // question starts over, so rows come back when there is room; an open question is not measured.
+  const [fit, setFit] = useState<Fit>(LOOSE);
+  const { shown, more, next, folded } = lowerRows(tasks, groups, clamped, fit.rows);
   const frame = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(open);
   useLayoutEffect(() => {
-    const height = frame.current?.getBoundingClientRect().height ?? 0;
-    if (height > HEIGHT_CAP && shown.length > 0) setFit(shown.length - 1);
+    if (wasOpen.current === open) return;
+    wasOpen.current = open;
+    setFit(LOOSE);
+  }, [open]);
+  useLayoutEffect(() => {
+    if (open || !frame.current) return;
+    const step = shed(fit, frame.current.getBoundingClientRect().height, shown.length);
+    if (step) setFit(step);
   });
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    let width = el.getBoundingClientRect().width;
+    const observer = new ResizeObserver(() => {
+      const now = el.getBoundingClientRect().width;
+      if (now !== width) setFit(LOOSE);
+      width = now;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const heard = lastHeard(view);
   const unsent = total - tasks.length;
   const tail = [
@@ -179,7 +215,7 @@ export function DispatchRunWidget(view: DispatchRunView) {
         Dispatch · {repo.split("/").pop()}
       </CardHeader>
       {tasks.length ? (
-        <CardAnswer tail={tail || undefined}>
+        <CardAnswer tail={tail || undefined} className="truncate">
           {count("landed")} of {total} landed
         </CardAnswer>
       ) : (
@@ -197,7 +233,7 @@ export function DispatchRunWidget(view: DispatchRunView) {
       )}
 
       {asking[0] && (
-        <Callout onClampedChange={setClamped}>
+        <Callout onClampedChange={setClamped} onOpenChange={setOpen} lines={fit.tight ? 3 : 6}>
           {asking[0].id} asks: {asking[0].question || asking[0].latest?.line || "it is waiting on you"}
         </Callout>
       )}

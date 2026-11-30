@@ -6,7 +6,7 @@ import * as cards from "@/mock/cardSamples";
 import * as samples from "@/mock/dispatchSamples";
 
 import { getWidget } from "./catalog";
-import { DispatchRunWidget, groupOf, HEIGHT_CAP, lowerRows, nextLine } from "./DispatchRunWidget";
+import { DispatchRunWidget, groupOf, HEIGHT_CAP, LOOSE, lowerRows, nextLine, shed } from "./DispatchRunWidget";
 import { NeedsYouWidget, needsAnswer, needsCounts, needsParts } from "./NeedsYouWidget";
 
 const schema = getWidget("DispatchRunWidget")!.props;
@@ -150,6 +150,19 @@ describe("Dispatch run height budget", () => {
     expect(rows.more).toBe("+1 more asking · 9 more working or failed");
     expect(rows.folded).toBe(true);
     expect(HEIGHT_CAP).toBe(420);
+  });
+
+  it("give way over the cap a row at a time, then with the tighter question clamp, then stop", () => {
+    expect(shed(LOOSE, HEIGHT_CAP, 3)).toBeNull();
+    expect(shed(LOOSE, HEIGHT_CAP + 1, 3)).toEqual({ rows: 2, tight: false });
+    expect(shed({ rows: 1, tight: false }, 500, 1)).toEqual({ rows: 0, tight: false });
+    expect(shed({ rows: 0, tight: false }, 500, 0)).toEqual({ rows: 0, tight: true });
+    expect(shed({ rows: 0, tight: true }, 500, 0)).toBeNull();
+  });
+
+  it("clamp the answer tail to one line, so long state words cannot grow the card", () => {
+    const html = renderToStaticMarkup(createElement(DispatchRunWidget, samples.dispatchLongWords));
+    expect(html).toMatch(/<div class="[^"]*truncate[^"]*">\d+ of 48 landed/);
   });
 
   it("count every row it hides and fold the next line into one line while clamped", () => {

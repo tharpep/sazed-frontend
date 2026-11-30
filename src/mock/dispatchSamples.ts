@@ -163,6 +163,26 @@ function worstTask(i: number): DispatchCardTask {
   return { id, goal, depends_on: [], latest: row("succeeded", kind, kind, 3000 - i) };
 }
 
+/** A big plan whose question sits just under the six-line clamp, the case no row can rescue. */
+function midQuestion(count: number, chars: number, unknown = false): DispatchRunView {
+  const tasks = Array.from({ length: count }, (_, i) => {
+    const task = worstTask(i);
+    if (task.question) return { ...task, id: `t${i + 1}`, question: i === 2 ? task.question.slice(0, chars) : "Which shape?" };
+    if (unknown && i % 6 === 4) return { ...task, latest: row("archived", i % 12 === 4 ? "shelved-phase-word-also-x" : "parked-by-a-newer-dispatch", "x", 60) };
+    return { ...task, id: `t${i + 1}` };
+  });
+  return { ...dispatchWorstBase(), tasks_total: count + 3, tasks };
+}
+
+function dispatchWorstBase(): Omit<DispatchRunView, "tasks"> {
+  return { plan: `p-${"very-long-plan-name-".repeat(10)}`, repo: `tharpep/${"a-very-long-repository-name".repeat(4)}`, tasks_total: 48, now: NOW, last_heard_at: at(180), open_url: OPEN("worst") };
+}
+
+export const dispatchMidQuestion = midQuestion(45, 330);
+export const dispatchMidQuestionBig = midQuestion(60, 450);
+export const dispatchLongWords = midQuestion(45, 330, true);
+export const dispatchHundred = midQuestion(100, 300);
+
 /** The worst case the card must hold under the cap: a 5,000-character question, 45 tasks, long goals and ids. */
 export const dispatchWorst: DispatchRunView = {
   plan: `p-${"very-long-plan-name-".repeat(10)}`,

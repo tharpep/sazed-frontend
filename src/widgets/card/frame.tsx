@@ -28,9 +28,9 @@ export function CardHeader({ children, right }: { children: ReactNode; right?: R
 }
 
 /** The card's question answered in sentence case, with a muted tail. */
-export function CardAnswer({ children, tail }: { children: ReactNode; tail?: ReactNode }) {
+export function CardAnswer({ children, tail, className }: { children: ReactNode; tail?: ReactNode; className?: string }) {
   return (
-    <div className="mb-2.5 text-[15px] font-medium [overflow-wrap:anywhere] text-card-ink">
+    <div className={cn("mb-2.5 text-[15px] font-medium [overflow-wrap:anywhere] text-card-ink", className)}>
       {children}
       {tail && <span className="font-normal text-card-ink-3"> · {tail}</span>}
     </div>

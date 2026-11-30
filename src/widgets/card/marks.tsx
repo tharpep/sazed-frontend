@@ -99,8 +99,22 @@ export function StackedMeter({ parts }: { parts: { share: number; tone: Tone }[]
   );
 }
 
-/** The one thing that needs him, clamped to six lines with a toggle; onClampedChange says when the clamp hides text. */
-export function Callout({ children, sub, onClampedChange }: { children: ReactNode; sub?: ReactNode; onClampedChange?: (clamped: boolean) => void }) {
+const CLAMP = { 3: "line-clamp-3", 6: "line-clamp-6" } as const;
+
+/** The one thing that needs him, clamped to six (or three) lines with a toggle; onClampedChange says when the clamp hides text. */
+export function Callout({
+  children,
+  sub,
+  onClampedChange,
+  onOpenChange,
+  lines = 6,
+}: {
+  children: ReactNode;
+  sub?: ReactNode;
+  onClampedChange?: (clamped: boolean) => void;
+  onOpenChange?: (open: boolean) => void;
+  lines?: keyof typeof CLAMP;
+}) {
   const text = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [clipped, setClipped] = useState(false);
@@ -113,9 +127,10 @@ export function Callout({ children, sub, onClampedChange }: { children: ReactNod
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [open, children]);
+  }, [open, children, lines]);
 
   useLayoutEffect(() => onClampedChange?.(clipped && !open), [clipped, open, onClampedChange]);
+  useLayoutEffect(() => onOpenChange?.(open), [open, onOpenChange]);
 
   // The toggle moves between the bottom (collapsed) and the top (expanded), so focus follows it.
   const toggled = useRef(false);
@@ -142,7 +157,7 @@ export function Callout({ children, sub, onClampedChange }: { children: ReactNod
   return (
     <div className="mb-2 rounded-lg bg-card-warn-tint px-2.5 py-2">
       {open && <div className="mb-1 flex">{toggle}</div>}
-      <div ref={text} className={cn("font-medium whitespace-pre-wrap [overflow-wrap:anywhere] text-card-warn", !open && "line-clamp-6")}>
+      <div ref={text} className={cn("font-medium whitespace-pre-wrap [overflow-wrap:anywhere] text-card-warn", !open && CLAMP[lines])}>
         {children}
       </div>
       <div className="flex items-baseline gap-x-3 text-[12px]">
