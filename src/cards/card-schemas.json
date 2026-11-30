@@ -2454,23 +2454,41 @@
       },
       "question_total": {
         "description": "Questions among all needs, listed or not",
-        "type": [
-          "number",
-          "null"
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
         ]
       },
       "merge_total": {
         "description": "PRs ready to merge among all needs, listed or not",
-        "type": [
-          "number",
-          "null"
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
         ]
       },
       "merge_reviewed": {
         "description": "Of merge_total, how many carry a review verdict",
-        "type": [
-          "number",
-          "null"
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
         ]
       },
       "working": {
@@ -2498,9 +2516,15 @@
       },
       "working_total": {
         "description": "How many rows are running when the list was cut",
-        "type": [
-          "number",
-          "null"
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
         ]
       },
       "done": {
@@ -2744,7 +2768,9 @@
         "type": "string"
       },
       "tasks_total": {
-        "type": "number"
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
       },
       "updated_at": {
         "type": [

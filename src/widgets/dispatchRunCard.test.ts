@@ -6,10 +6,11 @@ import * as cards from "@/mock/cardSamples";
 import * as samples from "@/mock/dispatchSamples";
 
 import { getWidget } from "./catalog";
-import { DispatchRunWidget, groupOf, nextLine } from "./DispatchRunWidget";
-import { NeedsYouWidget, needsAnswer, needsParts } from "./NeedsYouWidget";
+import { DispatchRunWidget, groupOf, lowerRows, nextLine } from "./DispatchRunWidget";
+import { NeedsYouWidget, needsAnswer, needsCounts, needsParts } from "./NeedsYouWidget";
 
 const schema = getWidget("DispatchRunWidget")!.props;
+const text = (html: string) => html.replace(/<[^>]+>/g, "");
 const all = [samples.dispatchRunning, samples.dispatchEmpty, samples.dispatchAsking, samples.dispatchFailed, samples.dispatchFinished, samples.dispatchOversized];
 
 describe("DispatchRunWidget props", () => {
@@ -46,11 +47,25 @@ describe("DispatchRunWidget props", () => {
     expect(schema.safeParse(raw).success).toBe(true);
   });
 
-  it("parse a phase or state word this console does not know, and draw it as a neutral square", () => {
-    const view = { ...samples.dispatchFinished, tasks: [{ ...samples.dispatchFinished.tasks[0], latest: { state: "archived", phase: "shelved", line: "x" } }] };
-    expect(schema.safeParse(view).success).toBe(true);
-    expect(groupOf(view.tasks[0])).toBe("other");
-    expect(renderToStaticMarkup(createElement(DispatchRunWidget, view))).toContain("shelved");
+  it("parse a phase or state word this console does not know, and name it in the answer, not only the tooltip", () => {
+    expect(schema.safeParse(samples.dispatchUnknown).success).toBe(true);
+    expect(groupOf(samples.dispatchUnknown.tasks[2])).toBe("other");
+    const html = renderToStaticMarkup(createElement(DispatchRunWidget, samples.dispatchUnknown));
+    expect(text(html)).toContain("2 of 5 landed · 2 shelved1");
+    expect(html).toMatch(/border-card-line-2 text-card-ink-2[^>]*>3</);
+  });
+
+  it("read a task with no current row, or cleaned without a cancel, as not started", () => {
+    expect(groupOf({ id: "t", goal: "g", depends_on: [], latest: null })).toBe("next");
+    expect(groupOf({ id: "t", goal: "g", depends_on: [], latest: { state: "failed", phase: "cleaned", line: "" } })).toBe("next");
+    expect(groupOf({ id: "t", goal: "g", depends_on: [], latest: { state: "cancelled", phase: "cleaned", line: "" } })).toBe("failed");
+    const html = renderToStaticMarkup(createElement(DispatchRunWidget, samples.dispatchUnknown));
+    expect(html).toContain("t5: Cleaned after a failure (not started)");
+  });
+
+  it("fail a tasks_total that is negative or fractional", () => {
+    expect(schema.safeParse({ ...samples.dispatchRunning, tasks_total: -4 }).success).toBe(false);
+    expect(schema.safeParse({ ...samples.dispatchRunning, tasks_total: 1.5 }).success).toBe(false);
   });
 
   it("fail a plan with no tasks list", () => {
@@ -86,9 +101,54 @@ describe("Dispatch run reading", () => {
     expect(html).toContain('href="https://sazed.tail77c590.ts.net/?open=dispatch:one-stack-seam-5"');
   });
 
-  it("draw an open_url outside the console shape as plain text", () => {
-    const html = renderToStaticMarkup(createElement(DispatchRunWidget, { ...samples.dispatchRunning, open_url: "https://evil.example/" }));
-    expect(html).not.toContain("<a");
+  it("link only the ?open=dispatch:<plan> shape, and draw any other open_url as plain text", () => {
+    for (const open_url of ["https://evil.example/", "https://sazed.tail77c590.ts.net/?open=job:abc", "https://sazed.tail77c590.ts.net/?page=home", "https://sazed.tail77c590.ts.net/?open=dispatch:../x", "not a url"]) {
+      const html = renderToStaticMarkup(createElement(DispatchRunWidget, { ...samples.dispatchRunning, open_url }));
+      expect(html, open_url).not.toContain("<a");
+      expect(html).toContain("Open in console (link not shown)");
+    }
+  });
+
+  it("count against the larger of tasks_total and the listed tasks", () => {
+    const html = renderToStaticMarkup(createElement(DispatchRunWidget, { ...samples.dispatchFinished, tasks_total: 1 }));
+    expect(html).toContain("3 of 3 landed");
+    expect(html).not.toContain("+");
+  });
+
+  it("hatch a failed task, so it reads apart from planned without colour", () => {
+    const html = renderToStaticMarkup(createElement(DispatchRunWidget, samples.dispatchFailed));
+    expect(html).toMatch(/class="[^"]*repeating-linear-gradient[^"]*"[^>]*>1</);
+    expect(text(html)).toContain("0 of 1 landed · 1 failed");
+  });
+
+  it("shrink the squares and cut the rows to two past 24 tasks", () => {
+    const small = (view: typeof samples.dispatchOversized) => (renderToStaticMarkup(createElement(DispatchRunWidget, view)).match(/size-3\.5 rounded-\[3px\]/g) ?? []).length;
+    expect(small(samples.dispatchOversized)).toBe(40);
+    expect(small({ ...samples.dispatchOversized, tasks: samples.dispatchOversized.tasks.slice(0, 24) })).toBe(0);
+    const html = renderToStaticMarkup(createElement(DispatchRunWidget, samples.dispatchOversized));
+    expect(html.match(/border-t border-card-line py-1\.5/g)).toHaveLength(2);
+    expect(html).toContain("+1 more asking · 8 more working or failed");
+  });
+});
+
+describe("Dispatch run height budget", () => {
+  const groupsOf = (view: typeof samples.dispatchWorst) => new Map(view.tasks.map((t) => [t.id, groupOf(t)]));
+
+  it("give each lower row a fixed budget: 3 rows, 2 past 24 tasks, none while the question is clamped", () => {
+    const small = samples.dispatchRunning;
+    expect(lowerRows(small.tasks, groupsOf(small), false).shown).toHaveLength(2);
+    const big = samples.dispatchWorst;
+    expect(lowerRows(big.tasks, groupsOf(big), false).shown).toHaveLength(2);
+    expect(lowerRows(big.tasks.slice(0, 24), groupsOf(big), false).shown).toHaveLength(3);
+    expect(lowerRows(big.tasks, groupsOf(big), true).shown).toHaveLength(0);
+  });
+
+  it("count every row it hides and fold the next line into one line while clamped", () => {
+    const view = samples.dispatchWorst;
+    const rows = lowerRows(view.tasks, groupsOf(view), true);
+    expect(rows.more).toBe("+7 more asking · 15 working or failed");
+    expect(rows.folded).toBe(true);
+    expect(rows.next).toMatch(/^Next: task-6-/);
   });
 });
 
@@ -107,5 +167,32 @@ describe("Needs you totals", () => {
     const html = renderToStaticMarkup(createElement(NeedsYouWidget, view));
     expect(html).toContain("+48 more · 9 reviewed, 43 no review · 5 not listed");
     expect(html).toContain("Running: 17");
+  });
+
+  it("never say fewer merges or questions than it lists", () => {
+    const view = { ...cards.needsYouOversized, question_total: 0, merge_total: 2 };
+    expect(needsAnswer(parts, view)).toBe("1 question, 43 PRs ready to merge, 20 other items");
+    expect(needsAnswer(parts, { merge_total: 2 })).toBe("1 question, 43 PRs ready to merge, 6 other items");
+  });
+
+  it("keep reviewed between 0 and the merge count", () => {
+    const html = renderToStaticMarkup(createElement(NeedsYouWidget, { ...cards.needsYouOversized, merge_total: 50, merge_reviewed: 80 }));
+    expect(html).toContain("50 reviewed, 0 no review");
+    expect(needsCounts(parts, { merge_total: 50, merge_reviewed: 80 }).reviewed).toBe(50);
+  });
+
+  it("fail totals that are negative, fractional or past a safe integer", () => {
+    const schema = getWidget("NeedsYouWidget")!.props;
+    for (const field of ["question_total", "merge_total", "merge_reviewed", "working_total"]) {
+      for (const bad of [-1, 45.5, 1e308]) expect(schema.safeParse({ ...cards.needsYouOversized, [field]: bad }).success, `${field} ${bad}`).toBe(false);
+      expect(schema.safeParse({ ...cards.needsYouOversized, [field]: 3 }).success).toBe(true);
+    }
+  });
+
+  it("draw byte-identical markup with the totals absent or null", () => {
+    for (const view of [cards.needsYouReal, cards.needsYouEmpty, cards.needsYouLong, cards.needsYouOversized]) {
+      const nulls = { ...view, question_total: null, merge_total: null, merge_reviewed: null, working_total: null };
+      expect(renderToStaticMarkup(createElement(NeedsYouWidget, nulls))).toBe(renderToStaticMarkup(createElement(NeedsYouWidget, view)));
+    }
   });
 });

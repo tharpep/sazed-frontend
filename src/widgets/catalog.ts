@@ -273,11 +273,11 @@ const needsYouItem = z.object({
 const needsYouView = z.object({
   needs: z.array(needsYouItem).describe("Needs-me cards and dispatch questions, trimmed to what the card draws"),
   needs_total: z.number().nullish().describe("How many needs there are when the list was cut"),
-  question_total: z.number().nullish().describe("Questions among all needs, listed or not"),
-  merge_total: z.number().nullish().describe("PRs ready to merge among all needs, listed or not"),
-  merge_reviewed: z.number().nullish().describe("Of merge_total, how many carry a review verdict"),
+  question_total: z.number().int().nonnegative().nullish().describe("Questions among all needs, listed or not"),
+  merge_total: z.number().int().nonnegative().nullish().describe("PRs ready to merge among all needs, listed or not"),
+  merge_reviewed: z.number().int().nonnegative().nullish().describe("Of merge_total, how many carry a review verdict"),
   working: z.array(z.object({ kind: z.string().describe("job or dispatch"), title: z.string(), elapsed_s: z.number() })),
-  working_total: z.number().nullish().describe("How many rows are running when the list was cut"),
+  working_total: z.number().int().nonnegative().nullish().describe("How many rows are running when the list was cut"),
   done: z.object({ succeeded: z.number(), failed: z.number(), window_hours: z.number().nullish() }),
   session_count: z.number().nullish().describe("Live Claude Code sessions"),
   open_url: z.string().nullish().describe("Console Home, https, in a ?page= or ?open= shape"),
@@ -305,7 +305,7 @@ const dispatchCardTask = z.object({
 const dispatchRunView = z.object({
   plan: z.string(),
   repo: z.string(),
-  tasks_total: z.number(),
+  tasks_total: z.number().int().nonnegative(),
   updated_at: z.string().nullish(),
   now: z.string().nullish().describe("Server time, for last heard"),
   last_heard_at: z.string().nullish().describe("The newest received_at across the plan's rows and steps"),
@@ -576,7 +576,7 @@ export const WIDGET_CATALOG = {
   DispatchRunWidget: widget({
     component: DispatchRunWidget,
     props: dispatchRunView,
-    describe: (p) => `Dispatch ${p.plan}: ${p.tasks.filter((t) => t.latest?.phase === "landed").length} of ${p.tasks_total} landed`,
+    describe: (p) => `Dispatch ${p.plan}: ${p.tasks.filter((t) => t.latest?.phase === "landed").length} of ${Math.max(p.tasks_total, p.tasks.length)} landed`,
     ownership: "agent",
     description: "One dispatch run: how many tasks landed, one square per task, the asking task's question, working tasks with their last step.",
     live: false,
