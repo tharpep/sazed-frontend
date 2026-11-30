@@ -1,8 +1,10 @@
+import { useState } from "react";
+
 import type { DispatchCardTask, DispatchRunView } from "@/api/dispatch";
 import { rowState } from "@/features/plans/dispatchRun";
 
 import { CardAnswer, CardFrame, CardHeader, MoreLine, Num } from "./card/frame";
-import { consoleLink } from "./card/links";
+import { openLink } from "./card/links";
 import { CardActions, Callout, Dot, StepSquare, type StepMark } from "./card/marks";
 
 const ROWS = 3;
@@ -24,11 +26,14 @@ const MARK: Record<Group, StepMark> = {
 };
 
 const FAILED = new Set(["failed", "conflict", "blocked", "timed_out", "cancelled"]);
+const NAMED_WORDS = 2;
+const WORD_CHARS = 24;
 
 /** Where a task stands, by the console's rule: its phase, read through Sazed's run state where that says more. */
 export function groupOf(task: DispatchCardTask): Group {
   const row = task.latest;
-  if (!row) return "next";
+  // Plan Live reads a task cleaned mid-run as cancelled and any other cleaned task as not started.
+  if (!row || (row.phase === "cleaned" && row.state !== "cancelled")) return "next";
   const word = rowState(row);
   if (word === "waiting" || row.state === "needs_input") return "asking";
   if (word === "running") return "working";
@@ -70,6 +75,45 @@ export function nextLine(tasks: readonly DispatchCardTask[], groups: Map<string,
   return `Next: ${next.id} after ${names} ${waiting.length === 1 ? "lands" : "land"}`;
 }
 
+/** A task's word for its tooltip and the tail: "not started" before it runs, else its row's word. */
+function wordOf(task: DispatchCardTask, group: Group): string {
+  if (group === "next" || !task.latest) return "not started";
+  return rowState(task.latest).replace(/_/g, " ");
+}
+
+/** "2 shelved · 1 archived": words this card has no drawing for, so a reader without hover sees them. */
+export function otherWords(tasks: readonly DispatchCardTask[], groups: Map<string, Group>): string[] {
+  const counts = new Map<string, number>();
+  for (const t of tasks) {
+    if (groups.get(t.id) !== "other") continue;
+    const word = wordOf(t, "other").slice(0, WORD_CHARS);
+    counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+  const entries = [...counts];
+  const named = entries.slice(0, NAMED_WORDS).map(([word, n]) => `${n} ${word}`);
+  const rest = entries.slice(NAMED_WORDS).reduce((sum, [, n]) => sum + n, 0);
+  return rest ? [...named, `${rest} other`] : named;
+}
+
+/**
+ * The rows under the squares: full when there is room; past BIG_PLAN tasks two; while the question
+ * is clamped none, with the next line folded into the more line so the card stays under the cap.
+ */
+export function lowerRows(tasks: readonly DispatchCardTask[], groups: Map<string, Group>, clamped: boolean) {
+  const asking = tasks.filter((t) => groups.get(t.id) === "asking");
+  const rows = tasks.filter((t) => ["working", "failed"].includes(groups.get(t.id)!));
+  const cap = clamped ? 0 : tasks.length > BIG_PLAN ? BIG_PLAN_ROWS : ROWS;
+  const shown = rows.slice(0, cap);
+  const hidden = rows.length - shown.length;
+  const counts = [
+    asking.length > 1 && `${asking.length - 1} more asking`,
+    hidden > 0 && (shown.length ? `${hidden} more working or failed` : `${hidden} working or failed`),
+  ].filter((part): part is string => !!part);
+  const next = nextLine(tasks, groups);
+  const more = counts.length ? `+${counts.join(" · ")}` : null;
+  return { shown, more, next, folded: clamped && !!more && !!next };
+}
+
 function TaskRow({ task, group }: { task: DispatchCardTask; group: Group }) {
   const detail = task.step || task.latest?.line;
   return (
@@ -88,27 +132,24 @@ function TaskRow({ task, group }: { task: DispatchCardTask; group: Group }) {
 
 /** One dispatch run: how far it got, one square per task, what is asking, and what is working. */
 export function DispatchRunWidget(view: DispatchRunView) {
-  const { plan, repo, tasks, tasks_total, open_url } = view;
+  const { plan, repo, tasks, open_url } = view;
+  const total = Math.max(view.tasks_total, tasks.length);
   const groups = new Map(tasks.map((t) => [t.id, groupOf(t)]));
   const count = (g: Group) => tasks.filter((t) => groups.get(t.id) === g).length;
   const asking = tasks.filter((t) => groups.get(t.id) === "asking");
-  const rows = tasks.filter((t) => ["working", "failed"].includes(groups.get(t.id)!));
   const big = tasks.length > BIG_PLAN;
-  const rowCap = big ? BIG_PLAN_ROWS : ROWS;
-  const more = [
-    asking.length > 1 && `${asking.length - 1} more asking`,
-    rows.length > rowCap && `${rows.length - rowCap} more working or failed`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  // While a long question is clamped it takes most of the height budget, so the task rows give way
+  // to keep the collapsed card under the host's cap; expanding restores them.
+  const [clamped, setClamped] = useState(false);
+  const { shown, more, next, folded } = lowerRows(tasks, groups, clamped);
   const heard = lastHeard(view);
-  const unsent = Math.max(0, tasks_total - tasks.length);
-  const next = nextLine(tasks, groups);
+  const unsent = total - tasks.length;
   const tail = [
     count("working") && `${count("working")} working`,
     asking.length && `${asking.length} asking`,
     count("failed") && `${count("failed")} failed`,
     count("landing") && `${count("landing")} landing`,
+    ...otherWords(tasks, groups),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -128,7 +169,7 @@ export function DispatchRunWidget(view: DispatchRunView) {
       </CardHeader>
       {tasks.length ? (
         <CardAnswer tail={tail || undefined}>
-          {count("landed")} of {tasks_total} landed
+          {count("landed")} of {total} landed
         </CardAnswer>
       ) : (
         <CardAnswer tail={plan}>No tasks yet</CardAnswer>
@@ -137,7 +178,7 @@ export function DispatchRunWidget(view: DispatchRunView) {
       {tasks.length > 0 && (
         <div className="mb-2 flex flex-wrap items-center gap-1">
           {tasks.map((t, i) => (
-            <StepSquare key={t.id} small={big} mark={MARK[groups.get(t.id)!]} label={squareLabel(t.id, i)} title={`${t.id}: ${t.goal} (${t.latest ? rowState(t.latest).replace(/_/g, " ") : "not started"})`} />
+            <StepSquare key={t.id} small={big} mark={MARK[groups.get(t.id)!]} label={squareLabel(t.id, i)} title={`${t.id}: ${t.goal} (${wordOf(t, groups.get(t.id)!)})`} />
           ))}
           {unsent > 0 && <span className="text-caption text-card-ink-3">+{unsent} more</span>}
           <span className="ml-1.5 min-w-0 truncate text-caption text-card-ink-3">{plan}</span>
@@ -145,22 +186,30 @@ export function DispatchRunWidget(view: DispatchRunView) {
       )}
 
       {asking[0] && (
-        <Callout>
+        <Callout onClampedChange={setClamped}>
           {asking[0].id} asks: {asking[0].question || asking[0].latest?.line || "it is waiting on you"}
         </Callout>
       )}
 
-      {rows.length > 0 && (
+      {shown.length > 0 && (
         <div>
-          {rows.slice(0, rowCap).map((t) => (
+          {shown.map((t) => (
             <TaskRow key={t.id} task={t} group={groups.get(t.id)!} />
           ))}
         </div>
       )}
-      {more && <MoreLine>+{more}</MoreLine>}
-      {next && <MoreLine>{next}</MoreLine>}
+      {folded ? (
+        <MoreLine className="truncate">
+          {more} · {next}
+        </MoreLine>
+      ) : (
+        <>
+          {more && <MoreLine>{more}</MoreLine>}
+          {next && <MoreLine className="truncate">{next}</MoreLine>}
+        </>
+      )}
 
-      <CardActions links={open_url ? [consoleLink("Open in console", open_url)] : []} />
+      <CardActions links={open_url ? [openLink("Open in console", open_url, "dispatch")] : []} />
     </CardFrame>
   );
 }

@@ -1,4 +1,4 @@
-import { isConsoleLink } from "@/nav/openRef";
+import { isConsoleLink, parseOpenLink, type OpenKind } from "@/nav/openRef";
 
 import type { CardLink } from "./marks";
 
@@ -15,3 +15,14 @@ export function isGitHubLink(href: string): boolean {
 export const githubLink = (label: string, href: string): CardLink => ({ label, href, safe: isGitHubLink(href) });
 
 export const consoleLink = (label: string, href: string): CardLink => ({ label, href, safe: isConsoleLink(href) });
+
+/** A console link that opens one kind of item, `?open=<kind>:<id>`, and no other shape. */
+export function openLink(label: string, href: string, kind: OpenKind): CardLink {
+  let search = "";
+  try {
+    search = new URL(href).search;
+  } catch {
+    return { label, href, safe: false };
+  }
+  return { label, href, safe: isConsoleLink(href) && parseOpenLink(search)?.kind === kind };
+}

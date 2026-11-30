@@ -47,8 +47,8 @@ export function CardSection({ children, right }: { children: ReactNode; right?: 
 }
 
 /** The last line of a cut list. */
-export function MoreLine({ children }: { children: ReactNode }) {
-  return <div className="pt-1 text-[12px] text-card-ink-3">{children}</div>;
+export function MoreLine({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("pt-1 text-[12px] text-card-ink-3", className)}>{children}</div>;
 }
 
 /** A tight list row: content that grows, then fixed right columns. */

@@ -137,3 +137,39 @@ export const dispatchOversized: DispatchRunView = {
   tasks: Array.from({ length: 40 }, (_, i) => bigTask(i)),
   open_url: OPEN("obscura-swarm"),
 };
+
+/** Words this console has no drawing for, a cleaned task, and a tasks_total below the list. */
+export const dispatchUnknown: DispatchRunView = {
+  ...dispatchFinished,
+  plan: "unknown-words",
+  tasks_total: 1,
+  tasks: [
+    ...dispatchFinished.tasks.slice(0, 2),
+    { id: "t3", goal: "Shelved by a newer dispatch", depends_on: [], latest: row("archived", "shelved", "shelved", 60) },
+    { id: "t4", goal: "Also shelved", depends_on: [], latest: row("archived", "shelved", "shelved", 60) },
+    { id: "t5", goal: "Cleaned after a failure", depends_on: [], latest: row("failed", "cleaned", "cleaned", 60) },
+  ],
+};
+
+function worstTask(i: number): DispatchCardTask {
+  const id = `task-${i + 1}-${"with-a-very-long-id-".repeat(9)}`.slice(0, 200);
+  const goal = `Goal ${i + 1}: ${"a goal the gateway failed to cut, so it runs on past any width ".repeat(5)}`;
+  const kinds = ["landed", "running", "waiting", "conflict", "done", "planned"] as const;
+  const kind = kinds[i % kinds.length];
+  if (kind === "planned") return { id, goal, depends_on: Array.from({ length: 8 }, (_, d) => `task-${d + 1}`), latest: null };
+  if (kind === "running") return { id, goal, depends_on: [], latest: row("running", "running", "working", 30), step: `Bash: pnpm test ${"src/features/very/long/path/".repeat(8)}`, elapsed_s: 86_400 * 3 };
+  if (kind === "waiting") return { id, goal, depends_on: [], latest: row("needs_input", "waiting", "Which shape?", 60), question: `Should the migration backfill every run or only the last thirty days, given the table is large? ${"More detail that runs on and on. ".repeat(160)}`.slice(0, 5000) };
+  if (kind === "conflict") return { id, goal, depends_on: [], latest: row("failed", "conflict", `merge conflict in ${"src/api/client.ts ".repeat(12)}`, 90) };
+  return { id, goal, depends_on: [], latest: row("succeeded", kind, kind, 3000 - i) };
+}
+
+/** The worst case the card must hold under the cap: a 5,000-character question, 45 tasks, long goals and ids. */
+export const dispatchWorst: DispatchRunView = {
+  plan: `p-${"very-long-plan-name-".repeat(10)}`,
+  repo: `tharpep/${"a-very-long-repository-name".repeat(4)}`,
+  tasks_total: 48,
+  now: NOW,
+  last_heard_at: at(180),
+  tasks: Array.from({ length: 45 }, (_, i) => worstTask(i)),
+  open_url: OPEN("worst"),
+};
