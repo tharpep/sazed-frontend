@@ -1,8 +1,8 @@
-import { ListRow, ListSection } from "@/components/system";
+import { ListRow, ListSection, SectionHead } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { ALL_ACCOUNTS, type Account, type Figure, type ReviewId } from "./data";
 import { Amount } from "./Masked";
-import { CheckRing, SectionHead, Spark, StaleRing } from "./parts";
+import { CheckRing, Spark, StaleRing } from "./parts";
 import { useOpenSheet } from "./sheets/openSheet";
 
 function longAge(f: Figure): string {
@@ -42,7 +42,7 @@ function AccountRow({ account, openReview }: { account: Account; openReview: Rev
             </Button>
           </span>
         }
-        meta={<span className="text-body text-muted">—</span>}
+        value={<span className="text-muted">—</span>}
       />
     );
   }
@@ -58,10 +58,10 @@ function AccountRow({ account, openReview }: { account: Account; openReview: Rev
           <span className="hidden md:inline">{longAge(figure)}</span>
         </span>
       }
-      meta={
+      value={
         <span className="flex items-center gap-2 pt-0.5 md:gap-3">
           <Spark points={account.history} />
-          <Amount plain value={figure.value} className="text-right text-body text-ink md:min-w-24" />
+          <Amount plain value={figure.value} className="text-right text-ink md:min-w-24" />
         </span>
       }
     />

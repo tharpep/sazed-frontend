@@ -1,6 +1,10 @@
 export { Page, PageBody } from "./Page";
 export { StatusPill } from "./StatusPill";
 export { Segmented, type SegmentedOption } from "./Segmented";
-export { ListSection, ListRow } from "./List";
+export { ListSection, ListRow, ListMore, SectionHead } from "./List";
+export { Fold } from "./Fold";
+export { Facts } from "./Facts";
+export { Note } from "./Note";
+export { Chip } from "./Chip";
 export { EmptyState } from "./EmptyState";
 export { toneText, toneDot, type Tone } from "./tone";

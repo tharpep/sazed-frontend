@@ -1,11 +1,11 @@
 import { useState } from "react";
 
-import { ListRow, ListSection } from "@/components/system";
+import { ListMore, ListRow, ListSection, SectionHead } from "@/components/system";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { shortDate, type Due, type ReviewItem } from "./data";
 import { Amount, useMoneyText } from "./Masked";
-import { CheckRing, inDays, inDaysShort, SectionHead } from "./parts";
+import { CheckRing, inDays, inDaysShort } from "./parts";
 import { useOpenSheet } from "./sheets/openSheet";
 import { ReviewActions } from "./ToCheck";
 
@@ -63,23 +63,23 @@ function DueRow({ due, needsCheck, attached, onResolve }: {
         description={due.card ? due.note : due.via}
         detail={
           due.flag && (
-            <Badge variant="secondary" className="mt-1 rounded-md bg-raised text-caption font-normal text-warn">
+            <Badge variant="tag" className="mt-1 text-warn">
               {due.flag.kind === "price" ? `Was ${money(due.flag.was)}` : "New"}
             </Badge>
           )
         }
+        value={
+          due.amount === null ? (
+            <span className="font-mono text-muted">in PDF</span>
+          ) : (
+            <Amount plain value={due.amount} approx={due.approx} className="text-ink" />
+          )
+        }
         meta={
-          <>
-            {due.amount === null ? (
-              <span className="font-mono text-body text-muted">in PDF</span>
-            ) : (
-              <Amount plain value={due.amount} approx={due.approx} className="text-body text-ink" />
-            )}
-            <span className={due.inDays <= 7 ? "text-ink-2" : undefined}>
-              <span className="md:hidden">{inDaysShort(due.inDays)}</span>
-              <span className="hidden md:inline">{inDays(due.inDays)}</span>
-            </span>
-          </>
+          <span className={due.inDays <= 7 ? "text-ink-2" : undefined}>
+            <span className="md:hidden">{inDaysShort(due.inDays)}</span>
+            <span className="hidden md:inline">{inDays(due.inDays)}</span>
+          </span>
         }
       />
       {attached && (
@@ -124,9 +124,7 @@ export function DueSection({ days, dues, initial, today, review, onResolve, clas
             onResolve={onResolve}
           />
         ))}
-        {hidden > 0 && (
-          <ListRow title={<span className="font-normal text-ink-2">{hidden} more</span>} onClick={() => setExpanded(true)} />
-        )}
+        {hidden > 0 && <ListMore count={hidden} onClick={() => setExpanded(true)} />}
       </ListSection>
     </section>
   );

@@ -1,5 +1,6 @@
 import { Line, LineChart, XAxis, YAxis } from "recharts";
 
+import { Fold, SectionHead } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { useOpenSheet } from "./sheets/openSheet";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
@@ -7,7 +8,6 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { cn } from "@/lib/utils";
 import type { CardSpend, FinanceState, InactiveCharge, Purchase, Spending as SpendingData } from "./data";
 import { Amount, useMoneyText } from "./Masked";
-import { Fold, SectionHead } from "./parts";
 
 const CONFIG = {
   now: { label: "This month", color: "var(--color-primary)" },

@@ -1,6 +1,6 @@
+import { Fold } from "@/components/system";
 import { cn } from "@/lib/utils";
 import type { AlertItem, AlertStatus, FinanceState } from "../data";
-import { Fold } from "../parts";
 import { FinanceSheet } from "./FinanceSheet";
 
 const LABEL: Record<AlertStatus, string> = { on: "on", part: "partly", off: "not yet" };

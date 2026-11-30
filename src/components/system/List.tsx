@@ -14,6 +14,16 @@ export function ListSection({ title, children }: { title?: string; children: Rea
   );
 }
 
+/** The head above a section: its name and how many items it holds. */
+export function SectionHead({ title, count, className }: { title: string; count?: number; className?: string }) {
+  return (
+    <div className={cn("flex items-baseline gap-2 px-0.5", className)}>
+      <h2 className="text-body font-medium text-ink">{title}</h2>
+      {count !== undefined && <span className="font-mono text-meta text-muted">{count}</span>}
+    </div>
+  );
+}
+
 interface ListRowProps {
   title: ReactNode;
   description?: ReactNode;
@@ -23,37 +33,91 @@ interface ListRowProps {
   leading?: ReactNode;
   /** Its own column from md up. Phones don't show it, so repeat it in `meta` if they need it. */
   time?: string;
+  /** The row's main figure, right-aligned at body size above `meta`. */
+  value?: ReactNode;
   /** Right-aligned facts: duration, cost, counts. */
   meta?: ReactNode;
+  /** A control on the right. It stays outside the row's own click target, so a button can sit in a clickable row. */
+  action?: ReactNode;
+  /** Drops the leading column, for a section whose rows carry no icon. */
+  flush?: boolean;
+  /** Lets a long title wrap instead of truncating. */
+  wrap?: boolean;
   onClick?: () => void;
   /** Set when the row opens details under itself; drives aria-expanded. */
   expanded?: boolean;
 }
 
-export function ListRow({ title, description, detail, leading, time, meta, onClick, expanded }: ListRowProps) {
+const ROW_COLUMNS = {
+  leading: "grid-cols-[1.25rem_minmax(0,1fr)_auto]",
+  leadingTime: "md:grid-cols-[4.5rem_1.25rem_minmax(0,1fr)_auto]",
+  flush: "grid-cols-[minmax(0,1fr)_auto]",
+  flushTime: "md:grid-cols-[4.5rem_minmax(0,1fr)_auto]",
+};
+
+export function ListRow({
+  title,
+  description,
+  detail,
+  leading,
+  time,
+  value,
+  meta,
+  action,
+  flush,
+  wrap,
+  onClick,
+  expanded,
+}: ListRowProps) {
   const className = cn(
-    "grid w-full grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-3 px-3 py-2.5 text-left md:px-4",
-    time && "md:grid-cols-[4.5rem_1.25rem_minmax(0,1fr)_auto]",
+    "grid w-full items-start gap-x-3 px-3 py-2.5 text-left md:px-4",
+    flush ? ROW_COLUMNS.flush : ROW_COLUMNS.leading,
+    time && (flush ? ROW_COLUMNS.flushTime : ROW_COLUMNS.leadingTime),
     onClick && "transition-colors hover:bg-raised/60 focus-visible:-outline-offset-2"
+  );
+  const titleClass = cn("text-body font-medium text-ink", !wrap && "truncate");
+  const stretched = Boolean(onClick && action);
+  const hasValue = value !== undefined && value !== null;
+  const figures = (hasValue || meta) && (
+    <span className="flex flex-col items-end gap-0.5 pt-px text-caption whitespace-nowrap text-muted tabular-nums">
+      {hasValue && <span className="text-body text-ink">{value}</span>}
+      {meta}
+    </span>
   );
   const body = (
     <>
       {time && <span className="hidden pt-px text-meta text-muted tabular-nums md:block">{time}</span>}
-      <span className="flex h-5 items-center [&_svg]:size-4">{leading}</span>
+      {!flush && <span className="flex h-5 items-center [&_svg]:size-4">{leading}</span>}
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate text-body font-medium text-ink">{title}</span>
+        {stretched ? (
+          <button
+            type="button"
+            onClick={onClick}
+            aria-expanded={expanded}
+            className={cn(
+              titleClass,
+              "text-left outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary"
+            )}
+          >
+            {title}
+          </button>
+        ) : (
+          <span className={titleClass}>{title}</span>
+        )}
         {description && <span className="line-clamp-2 text-meta text-ink-2">{description}</span>}
         {detail && <span className="text-meta text-ink-2">{detail}</span>}
       </span>
-      {meta ? (
-        <span className="flex flex-col items-end gap-0.5 pt-px text-caption whitespace-nowrap text-muted tabular-nums">
-          {meta}
+      {action ? (
+        <span className="flex items-start gap-2">
+          {figures}
+          <span className="relative z-10 flex min-h-5 items-center">{action}</span>
         </span>
       ) : (
-        <span />
+        figures || <span />
       )}
     </>
   );
+  if (stretched) return <div className={cn(className, "relative")}>{body}</div>;
   return onClick ? (
     <button type="button" onClick={onClick} aria-expanded={expanded} className={className}>
       {body}
@@ -61,4 +125,9 @@ export function ListRow({ title, description, detail, leading, time, meta, onCli
   ) : (
     <div className={className}>{body}</div>
   );
+}
+
+/** The last row of a list that shows only its first few: "4 more". */
+export function ListMore({ count, onClick, flush }: { count: number; onClick: () => void; flush?: boolean }) {
+  return <ListRow flush={flush} title={<span className="font-normal text-ink-2">{count} more</span>} onClick={onClick} />;
 }

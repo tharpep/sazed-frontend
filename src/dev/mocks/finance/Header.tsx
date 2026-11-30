@@ -1,6 +1,6 @@
 import { Eye, EyeOff, Plus } from "lucide-react";
 
-import { Segmented } from "@/components/system";
+import { Chip, Note, Segmented } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { STATE_NAMES, type Due, type FinanceState, type StateName } from "./data";
@@ -55,34 +55,25 @@ export function Toolbar({ state, onState }: { state: StateName; onState: (next: 
 
 export function StaleNote({ note }: { note: NonNullable<FinanceState["staleNote"]> }) {
   return (
-    <p className="rounded-lg border border-dashed border-warn px-3 py-2.5 text-meta text-ink-2">
-      <b className="font-medium text-warn">{note.lead}</b> {note.body}
-    </p>
+    <Note tone="warn" lead={note.lead}>
+      {note.body}
+    </Note>
   );
 }
 
 export function Chips({ toCheck, next, className }: { toCheck: number; next?: Due; className?: string }) {
-  const chip = "h-8 shrink-0 bg-raised px-2.5 text-meta font-normal";
   const openSheet = useOpenSheet();
   return (
     <div className={cn("gap-1.5", className)}>
       {toCheck > 0 && (
-        <Button
-          variant="ghost"
-          className={cn(chip, "text-warn hover:text-warn")}
-          onClick={() => openSheet({ kind: "review" })}
-        >
+        <Chip tone="warn" onClick={() => openSheet({ kind: "review" })}>
           {toCheck} to check
-        </Button>
+        </Chip>
       )}
       {next && (
-        <Button
-          variant="ghost"
-          className={cn(chip, "text-ink-2")}
-          onClick={() => openSheet({ kind: "bill", id: next.id })}
-        >
+        <Chip onClick={() => openSheet({ kind: "bill", id: next.id })}>
           {next.name.replace(" card", "")} {inDays(next.inDays)}
-        </Button>
+        </Chip>
       )}
     </div>
   );

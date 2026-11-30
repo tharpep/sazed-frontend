@@ -1,8 +1,7 @@
-import { ListSection } from "@/components/system";
+import { ListSection, SectionHead } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ReviewItem } from "./data";
-import { SectionHead } from "./parts";
 
 export function ReviewActions({ item, onResolve, className }: {
   item: ReviewItem;

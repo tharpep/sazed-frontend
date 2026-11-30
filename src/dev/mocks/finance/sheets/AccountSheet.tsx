@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Line, LineChart, XAxis, YAxis } from "recharts";
 
+import { SectionHead } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
 import { shortDate, type Account, type AccountId, type FinanceState, type SeriesPoint } from "../data";
 import { Amount } from "../Masked";
-import { inDays, inDaysShort, lastDot, SectionHead } from "../parts";
+import { inDays, inDaysShort, lastDot } from "../parts";
 import { accountLabel, isYours, RuleChoice, SHEET_BUTTON_CLASS, useMaskFigures } from "./accountParts";
 import { FinanceSheet } from "./FinanceSheet";
 
