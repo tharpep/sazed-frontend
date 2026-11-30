@@ -91,7 +91,10 @@ export function accountLabel(account: AccountView): string {
 }
 
 export function splitAccounts(accounts: AccountView[]): { held: AccountView[]; owed: AccountView[] } {
-  const inGroup = (group: AccountGroup) => accounts.filter((a) => a.group === group);
+  const inGroup = (group: AccountGroup) =>
+    accounts
+      .filter((a) => a.group === group)
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
   return {
     held: [...inGroup("investment"), ...inGroup("cash")],
     owed: [...inGroup("card"), ...inGroup("loan")],

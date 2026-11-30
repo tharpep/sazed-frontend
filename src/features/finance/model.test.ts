@@ -172,6 +172,20 @@ describe("accounts", () => {
     expect(owed.map((a) => a.id)).toEqual(["card1", "card2", "loan1", "loan2"]);
   });
 
+  it("sorts each group by name, ignoring case and reading digits as numbers", () => {
+    const named = (id: string, group: AccountGroup, name: string) => account(id, group, { name });
+    const { held, owed } = splitAccounts([
+      named("a", "investment", "Acme Roth"),
+      named("b", "investment", "Acme brokerage"),
+      named("c", "cash", "Plan 10"),
+      named("d", "cash", "Plan 9"),
+      named("e", "card", "Zed card"),
+      named("f", "card", "alpha card"),
+    ]);
+    expect(held.map((a) => a.id)).toEqual(["b", "a", "d", "c"]);
+    expect(owed.map((a) => a.id)).toEqual(["f", "e"]);
+  });
+
   it("returns empty groups for no accounts", () => {
     expect(splitAccounts([])).toEqual({ held: [], owed: [] });
   });

@@ -83,15 +83,22 @@ export function NetWorth({ overview }: { overview: Overview }) {
   const allFrom = series.findIndex((p) => p.accounts === total);
   const sinceAll = allFrom >= 0 && allFrom < series.length - 1 ? series[allFrom] : null;
   const change = sinceAll ? net - sinceAll.value : 0;
+  const hasFigures = overview.net_worth.accounts > 0;
+
+  const heading = (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-meta text-muted">Net worth</span>
+      <Amount value={net} sign className="self-start text-heading font-medium text-ink" />
+      <p className="text-meta text-ink-2">{netWorthLine(overview.accounts)}</p>
+    </div>
+  );
+
+  if (!hasFigures) return <section>{heading}</section>;
 
   return (
     <section className="flex flex-col gap-2.5">
       <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-end gap-3 md:block">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-meta text-muted">Net worth</span>
-          <Amount value={net} sign className="self-start text-heading font-medium text-ink" />
-          <p className="text-meta text-ink-2">{netWorthLine(overview.accounts)}</p>
-        </div>
+        {heading}
         <div className="flex flex-col items-end gap-1 md:hidden">
           {sinceAll ? (
             <ChartContainer config={CONFIG} initialDimension={{ width: 120, height: 48 }} className="aspect-auto h-12 w-30" aria-hidden="true">

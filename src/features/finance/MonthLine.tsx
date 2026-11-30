@@ -19,7 +19,7 @@ export function MonthLine({ month, onTypeMoneyIn }: MonthLineProps) {
       <p className="flex flex-wrap items-center gap-x-1 text-meta text-ink-2">
         {hasIn ? (
           <>
-            <span>{name}:</span>
+            <span className="md:hidden">{name}:</span>
             <Amount value={month.money_in} className="text-meta" />
             <span>in ·</span>
             <Amount value={month.money_out} className="text-meta" />
@@ -30,7 +30,8 @@ export function MonthLine({ month, onTypeMoneyIn }: MonthLineProps) {
           </>
         ) : (
           <>
-            <span>{name}: no money in typed yet ·</span>
+            <span className="md:hidden">{name}: no money in typed yet ·</span>
+            <span className="hidden md:inline">No money in typed yet ·</span>
             <Amount value={month.money_out} className="text-meta" />
             <span>out</span>
             <Button variant="outline" className="ml-2 h-11 text-meta md:h-8" onClick={onTypeMoneyIn}>
