@@ -18,7 +18,6 @@ const ALL = "all";
 const AGENTS = "agents";
 const TOPIC_PREFIX = "topic:";
 const NO_TOPICS: Topic[] = [];
-const NO_NOTES: Note[] = [];
 
 const chipClass = "min-h-11 shrink-0 rounded-full px-3.5 text-ink-2 aria-pressed:bg-raised aria-pressed:text-ink sm:min-h-0";
 
@@ -49,7 +48,7 @@ export function NotesPage() {
   const [open, setOpen] = useState<Note | null>(null);
   const [moving, setMoving] = useState<Note | null>(null);
   const [newList, setNewList] = useState(false);
-  const [pinned, setPinned] = useState<Note[]>(NO_NOTES);
+  const [pinned, setPinned] = useState<Note[] | null>(null);
   const [topics, setTopics] = useState<Topic[]>(NO_TOPICS);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -150,11 +149,13 @@ export function NotesPage() {
             }
           />
 
-          {chip === ALL && !q && <PinnedBlock notes={pinned} onOpen={setOpen} onNewList={() => setNewList(true)} />}
+          {chip === ALL && !q && pinned && (
+            <PinnedBlock notes={pinned} onOpen={setOpen} onNewList={() => setNewList(true)} />
+          )}
 
           {error && <p className="text-sm text-destructive">Couldn't load notes: {error}</p>}
           {!shown && !error && <p className="text-sm text-muted">Loading…</p>}
-          {shown && <NotesBody {...shown} pinnedCount={pinned.length} onOpen={setOpen} onMove={setMoving} />}
+          {shown && <NotesBody {...shown} pinnedCount={pinned?.length ?? 0} onOpen={setOpen} onMove={setMoving} />}
         </div>
       </div>
       <NoteSheet

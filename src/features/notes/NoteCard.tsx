@@ -16,7 +16,8 @@ interface Props {
 }
 
 function ListBody({ note, list }: { note: Note; list: NonNullable<Note["list"]> }) {
-  const { items, more } = cardItems(note.excerpt);
+  const { items } = cardItems(note.excerpt);
+  const more = Math.max(0, list.total - items.length);
   return (
     <span className="flex flex-col gap-1">
       <span className="text-body block break-words font-medium text-ink">{listTitle(note.excerpt)}</span>
