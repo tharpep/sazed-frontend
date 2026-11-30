@@ -6,6 +6,7 @@ import { AutomationsPage } from "@/features/automations/AutomationsPage";
 import { BacklogPage } from "@/features/backlog/BacklogPage";
 import { MessageList } from "@/features/chat/MessageList";
 import { ClaudeUsagePage } from "@/features/claude-usage/ClaudeUsagePage";
+import { FinancePage } from "@/features/finance/FinancePage";
 import { GatewayPage } from "@/features/gateway/GatewayPage";
 import { HomePage } from "@/features/home/HomePage";
 import { HomelabPage } from "@/features/homelab/HomelabPage";
@@ -36,6 +37,7 @@ const COMPONENTS: Record<ViewKey, ComponentType> = {
   "library:notes": NotesPage,
   "library:knowledge": KnowledgePage,
   "library:journal": JournalPage,
+  "apps:finance": FinancePage,
   "apps:apps": AppsPage,
 };
 
