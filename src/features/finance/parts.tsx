@@ -2,7 +2,10 @@ import { Line, LineChart, YAxis } from "recharts";
 
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
-import type { SeriesPoint } from "./data";
+export interface SeriesPoint {
+  date: string;
+  value: number;
+}
 
 /** Outlined amber ring: this row has something waiting in To check. */
 export function CheckRing() {

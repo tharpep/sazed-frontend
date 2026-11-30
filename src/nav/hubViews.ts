@@ -57,7 +57,14 @@ export const HUB_VIEWS = [
       { id: "journal", label: "Journal" },
     ],
   },
-  { id: "apps", label: "Apps", views: [{ id: "apps", label: "Apps" }] },
+  {
+    id: "apps",
+    label: "Apps",
+    views: [
+      { id: "finance", label: "Finance" },
+      { id: "apps", label: "All apps" },
+    ],
+  },
 ] as const satisfies readonly HubDef[];
 
 type Hub = (typeof HUB_VIEWS)[number];

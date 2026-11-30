@@ -1,11 +1,14 @@
 import { Area, AreaChart, ReferenceLine, XAxis, YAxis } from "recharts";
 
+import type { Overview } from "@/api/finance";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
-import { ALL_ACCOUNTS, netWorth, netWorthSeries, type FinanceState, type NetWorthPoint } from "./data";
 import { Amount, useMask } from "./Masked";
+import { chartSeries, netWorthLine } from "./model";
 import { lastDot, Spark } from "./parts";
 
 const CONFIG = { value: { label: "Net worth", color: "var(--color-ink-2)" } } satisfies ChartConfig;
+
+type Series = ReturnType<typeof chartSeries>;
 
 interface JoinLabelProps {
   viewBox?: { x?: number; y?: number };
@@ -13,7 +16,6 @@ interface JoinLabelProps {
   row: number;
 }
 
-/** Labels for neighbouring markers are stacked so they don't overlap. */
 function JoinLabel({ viewBox, text, row }: JoinLabelProps) {
   return (
     <text x={(viewBox?.x ?? 0) + 4} y={(viewBox?.y ?? 0) + 10 + row * 14} className="fill-muted font-mono text-caption">
@@ -22,7 +24,7 @@ function JoinLabel({ viewBox, text, row }: JoinLabelProps) {
   );
 }
 
-function SeriesArea({ data, wide }: { data: NetWorthPoint[]; wide: boolean }) {
+function SeriesArea({ data, wide }: { data: Series; wide: boolean }) {
   const { masked } = useMask();
   const values = data.map((p) => p.value);
   const hi = Math.max(...values);
@@ -74,30 +76,29 @@ function SeriesArea({ data, wide }: { data: NetWorthPoint[]; wide: boolean }) {
   );
 }
 
-export function NetWorth({ state }: { state: FinanceState }) {
-  const series = netWorthSeries(state);
-  const counted = state.accounts.filter((a) => a.figure);
-  const ages = counted.map((a) => a.figure?.ageDays ?? 0);
-  const minAge = Math.min(...ages);
-  const maxAge = Math.max(...ages);
-  const net = netWorth(state.accounts);
-  const allFrom = series.findIndex((p) => p.accounts === ALL_ACCOUNTS);
+export function NetWorth({ overview }: { overview: Overview }) {
+  const series = chartSeries(overview.net_worth.series);
+  const net = overview.net_worth.value;
+  const total = overview.accounts.length;
+  const allFrom = series.findIndex((p) => p.accounts === total);
   const sinceAll = allFrom >= 0 && allFrom < series.length - 1 ? series[allFrom] : null;
-  const missing = state.accounts.filter((a) => !a.figure);
   const change = sinceAll ? net - sinceAll.value : 0;
+  const hasFigures = overview.net_worth.accounts > 0;
+
+  const heading = (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-meta text-muted">Net worth</span>
+      <Amount value={net} sign className="self-start text-heading font-medium text-ink" />
+      <p className="text-meta text-ink-2">{netWorthLine(overview.accounts)}</p>
+    </div>
+  );
+
+  if (!hasFigures) return <section>{heading}</section>;
 
   return (
     <section className="flex flex-col gap-2.5">
       <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-end gap-3 md:block">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-meta text-muted">Net worth</span>
-          <Amount value={net} sign className="self-start text-heading font-medium text-ink" />
-          <p className="text-meta text-ink-2">
-            {missing.length
-              ? `${counted.length} of ${ALL_ACCOUNTS} accounts · ${missing.length} without a figure`
-              : `${ALL_ACCOUNTS} accounts · ${minAge === 0 ? "today" : `${minAge} d`} to ${maxAge} d old`}
-          </p>
-        </div>
+        {heading}
         <div className="flex flex-col items-end gap-1 md:hidden">
           {sinceAll ? (
             <ChartContainer config={CONFIG} initialDimension={{ width: 120, height: 48 }} className="aspect-auto h-12 w-30" aria-hidden="true">
@@ -124,7 +125,7 @@ export function NetWorth({ state }: { state: FinanceState }) {
         ) : (
           <div className="flex h-32 items-center gap-2.5 border-b border-line text-caption text-muted">
             <span className="size-2 shrink-0 rounded-full bg-ink" aria-hidden="true" />
-            <span>{series[0].date}: first figure</span>
+            <span>{series.length === 0 ? "No figures yet" : `${series[0].date}: first figure`}</span>
           </div>
         )}
         {sinceAll && (
