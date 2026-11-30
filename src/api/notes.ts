@@ -10,6 +10,11 @@ export interface Filed {
   filer: string | null;
 }
 
+export interface ListCount {
+  done: number;
+  total: number;
+}
+
 export interface Note {
   path: string;
   folder: NoteFolder;
@@ -20,6 +25,8 @@ export interface Note {
   match: string | null;
   topic: string | null;
   filed: Filed | null;
+  pinned: boolean;
+  list: ListCount | null;
 }
 
 export interface NotesResult {
@@ -33,6 +40,7 @@ export interface NotesQuery {
   limit?: number;
   offset?: number;
   topic?: string;
+  pinned?: boolean;
 }
 
 export interface CaptureResult {
@@ -47,6 +55,7 @@ export async function listNotes(query: NotesQuery = {}): Promise<NotesResult> {
   if (query.limit !== undefined) params.set("limit", String(query.limit));
   if (query.offset !== undefined) params.set("offset", String(query.offset));
   if (query.topic) params.set("topic", query.topic);
+  if (query.pinned) params.set("pinned", "true");
   const qs = params.toString();
   return gatewayFetch(`/vault/notes${qs ? `?${qs}` : ""}`) as Promise<NotesResult>;
 }
@@ -68,6 +77,8 @@ export interface FullNote {
   version: string;
   topic: string | null;
   filed: Filed | null;
+  pinned: boolean;
+  list: ListCount | null;
 }
 
 export interface SavedNote {
@@ -128,4 +139,21 @@ export async function fileNote(path: string): Promise<FiledNote> {
     method: "POST",
     body: JSON.stringify({ path }),
   }) as Promise<FiledNote>;
+}
+
+export interface MarkedNote {
+  path: string;
+  pinned: boolean;
+  list: ListCount | null;
+  version: string;
+}
+
+export async function markNote(
+  path: string,
+  marks: { pinned?: boolean; list?: boolean }
+): Promise<MarkedNote> {
+  return gatewayFetch("/vault/mark", {
+    method: "POST",
+    body: JSON.stringify({ path, ...marks }),
+  }) as Promise<MarkedNote>;
 }

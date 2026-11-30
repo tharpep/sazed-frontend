@@ -21,6 +21,8 @@ function note(time: Date, excerpt = "", title = "t"): Note {
     match: null,
     topic: null,
     filed: null,
+    pinned: false,
+    list: null,
   };
 }
 
