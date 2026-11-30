@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { DetailPanel } from "@/components/shell/DetailPanel";
 import {
   Dialog,
@@ -202,9 +203,9 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
           ) : (
             <label className="flex flex-col gap-1 text-sm text-ink">
               What Sazed should do each time
-              <textarea value={form.prompt} onChange={(e) => set("prompt", e.target.value)} rows={4}
+              <Textarea value={form.prompt} onChange={(e) => set("prompt", e.target.value)} rows={4}
                 placeholder="Check my calendar, tasks due today and unread email. Give me a two-sentence brief, most urgent thing first."
-                className={cn(field, "resize-none")} />
+                className="min-h-24 resize-none" />
             </label>
           )}
 

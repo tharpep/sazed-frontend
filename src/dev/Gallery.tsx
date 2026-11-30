@@ -16,7 +16,6 @@ import {
   StatusPill,
   type Tone,
 } from "@/components/system";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,13 +41,11 @@ import {
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -225,11 +222,6 @@ const demos: Record<string, () => ReactNode> = {
       ))}
     </div>
   ),
-  "ui/avatar": () => (
-    <Avatar>
-      <AvatarFallback>PT</AvatarFallback>
-    </Avatar>
-  ),
   "ui/badge": () => (
     <div className="flex flex-wrap gap-2">
       {BADGE_VARIANTS.map((variant) => (
@@ -356,15 +348,6 @@ const demos: Record<string, () => ReactNode> = {
     </div>
   ),
   "ui/label": () => <Label>Timezone</Label>,
-  "ui/scroll-area": () => (
-    <ScrollArea className="h-24 max-w-sm rounded-md border border-line">
-      <div className="flex flex-col gap-1 p-3 text-meta text-ink-2">
-        {Array.from({ length: 12 }, (_, i) => (
-          <span key={i}>Step {i + 1}</span>
-        ))}
-      </div>
-    </ScrollArea>
-  ),
   "ui/select": () => (
     <Select items={MODELS} defaultValue="sonnet">
       <SelectTrigger className="w-44">
@@ -425,20 +408,6 @@ const demos: Record<string, () => ReactNode> = {
         ))}
       </TableBody>
     </Table>
-  ),
-  "ui/tabs": () => (
-    <Tabs defaultValue="plans">
-      <TabsList>
-        <TabsTrigger value="plans">Plans</TabsTrigger>
-        <TabsTrigger value="runs">Dispatch runs</TabsTrigger>
-      </TabsList>
-      <TabsContent value="plans" className="text-meta text-ink-2">
-        Segmented is the control for switching views; Tabs is here only because it is installed.
-      </TabsContent>
-      <TabsContent value="runs" className="text-meta text-ink-2">
-        Dispatch runs
-      </TabsContent>
-    </Tabs>
   ),
   "ui/textarea": () => <Textarea className="max-w-sm" placeholder="What should Sazed do?" />,
   "ui/tooltip": () => (

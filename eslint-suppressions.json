@@ -97,19 +97,9 @@
       "count": 1
     }
   },
-  "src/components/ui/avatar.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 5
-    }
-  },
   "src/components/ui/dialog.tsx": {
     "better-tailwindcss/no-restricted-classes": {
       "count": 4
-    }
-  },
-  "src/components/ui/dropdown-menu.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 12
     }
   },
   "src/components/ui/input.tsx": {
@@ -118,11 +108,6 @@
     }
   },
   "src/components/ui/sheet.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 3
-    }
-  },
-  "src/components/ui/tabs.tsx": {
     "better-tailwindcss/no-restricted-classes": {
       "count": 3
     }
@@ -181,7 +166,7 @@
       "count": 11
     },
     "no-restricted-syntax": {
-      "count": 4
+      "count": 3
     }
   },
   "src/features/automations/AutomationsPage.tsx": {
@@ -205,12 +190,12 @@
       "count": 5
     },
     "no-restricted-syntax": {
-      "count": 6
+      "count": 5
     }
   },
   "src/features/backlog/BacklogSheet.tsx": {
     "no-restricted-syntax": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/backlog/BoardCards.tsx": {
@@ -471,10 +456,7 @@
   },
   "src/features/homelab/ServiceSheet.tsx": {
     "better-tailwindcss/no-restricted-classes": {
-      "count": 10
-    },
-    "no-restricted-syntax": {
-      "count": 1
+      "count": 9
     }
   },
   "src/features/homelab/StorageCard.tsx": {
@@ -492,7 +474,7 @@
       "count": 15
     },
     "no-restricted-syntax": {
-      "count": 3
+      "count": 2
     }
   },
   "src/features/jobs/JobStartForm.tsx": {
@@ -500,7 +482,7 @@
       "count": 5
     },
     "no-restricted-syntax": {
-      "count": 3
+      "count": 2
     }
   },
   "src/features/jobs/JobsPanel.tsx": {
@@ -529,7 +511,7 @@
       "count": 6
     },
     "no-restricted-syntax": {
-      "count": 6
+      "count": 5
     }
   },
   "src/features/kb/KnowledgePage.tsx": {
@@ -637,7 +619,7 @@
   },
   "src/features/profiles/McpServerForm.tsx": {
     "no-restricted-syntax": {
-      "count": 11
+      "count": 10
     }
   },
   "src/features/profiles/McpServerView.tsx": {
@@ -657,12 +639,12 @@
   },
   "src/features/projects/NewProjectForm.tsx": {
     "no-restricted-syntax": {
-      "count": 3
+      "count": 2
     }
   },
   "src/features/projects/ProjectEditor.tsx": {
     "no-restricted-syntax": {
-      "count": 10
+      "count": 8
     }
   },
   "src/features/projects/ProjectsPage.tsx": {

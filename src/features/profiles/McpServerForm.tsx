@@ -5,6 +5,7 @@ import { ApiError } from "@/api/client";
 import { HEADER_REF_PATTERN, SERVER_NAME_PATTERN, type McpServerValues } from "@/api/mcpServers";
 import { profileError } from "@/api/profiles";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { field } from "@/features/projects/fields";
 import { cn } from "@/lib/utils";
 import { TOUCH, TOUCH_ICON } from "./format";
@@ -154,11 +155,11 @@ export function McpServerForm({ initial, name: fixedName, submitLabel, onSubmit,
           </label>
           <label className="flex flex-col gap-1 text-caption text-muted">
             Arguments, one per line
-            <textarea
+            <Textarea
               value={args}
               onChange={(e) => setArgs(e.target.value)}
               rows={3}
-              className={cn(field, "font-mono")}
+              className="font-mono"
               placeholder={"-y\n@scope/server"}
             />
           </label>
