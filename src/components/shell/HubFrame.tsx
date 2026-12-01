@@ -6,6 +6,7 @@ import { SettingsDialog } from "@/features/settings/SettingsPage";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useRunningCount } from "@/hooks/useRunningCount";
 import { isTauri } from "@/lib/isTauri";
+import { cn } from "@/lib/utils";
 import { openPaletteFromTap, usePaletteStore } from "@/nav/paletteSources";
 import { shownItem, useNavStore } from "@/store/navStore";
 import { useUiStore } from "@/store/uiStore";
@@ -16,7 +17,9 @@ import { HubBottomBar } from "./HubBottomBar";
 import { HubMoreSheet } from "./HubMoreSheet";
 import { HubRail } from "./HubRail";
 import { HubTitleRow } from "./HubTitleRow";
+import { hasViewTabs } from "./hubMeta";
 import { PhoneHeader } from "./PhoneHeader";
+import { ViewStrip } from "./ViewStrip";
 import { WindowBar } from "./WindowBar";
 
 interface HubFrameProps {
@@ -115,11 +118,24 @@ function PhoneFrame({ children, docked, onSettings }: HubFrameProps & { onSettin
   const running = useRunningCount();
   const chatTitle = useOpenChatTitle();
   const system = useSystemSummary(moreOpen);
+  const [main, setMain] = useState<HTMLElement | null>(null);
+  const strip = useNavStore((s) => hasViewTabs(s.hub));
 
   return (
     <>
-      <PhoneHeader onSearch={phoneSearch} onSettings={onSettings} chatTitle={chatTitle} chatAction={NEW_CHAT} />
-      <main className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</main>
+      <PhoneHeader onSearch={phoneSearch} chatTitle={chatTitle} chatAction={NEW_CHAT} />
+      {/* The strip overlays the page instead of taking a row, so hiding it never resizes the
+          scroller; pages pad their ends by --view-strip-space to clear it. */}
+      <main
+        ref={setMain}
+        className={cn(
+          "relative flex min-h-0 flex-1 flex-col overflow-hidden",
+          strip && "[--view-strip-space:var(--view-strip-h)]"
+        )}
+      >
+        {children}
+        <ViewStrip root={main} />
+      </main>
       {docked}
       <HubBottomBar moreOpen={moreOpen} onMore={() => setMoreOpen(true)} running={running} />
       <HubMoreSheet

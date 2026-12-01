@@ -22,7 +22,7 @@ export const HUB_ICON: Record<HubId, Icon> = {
   apps: LayoutGrid,
 };
 
-// "MCP servers" is the only view label too long for a 360px header tab row.
+// "MCP servers" is the only view label too long for the phone's view strip at 360px.
 const SHORT_LABEL: Record<string, string> = { "agents:mcp": "MCP" };
 
 export const PHONE_BAR_HUBS = ["home", "chat", "work", "apps"] as const satisfies readonly HubId[];

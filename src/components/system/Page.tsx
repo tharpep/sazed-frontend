@@ -13,7 +13,7 @@ export function PageBody({ children, className }: { children: ReactNode; classNa
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div
         className={cn(
-          "flex w-full max-w-5xl flex-col gap-5 px-4 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:px-8 md:pt-7",
+          "flex w-full max-w-5xl flex-col gap-5 px-4 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom)+var(--view-strip-space,0px))] md:px-8 md:pt-7",
           className
         )}
       >

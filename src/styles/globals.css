@@ -261,7 +261,7 @@
   --rail-w: 64px;
   --title-h: 48px;
   --phone-head-h: 54px;
-  --bar-h: calc(56px + env(safe-area-inset-bottom));
+  --view-strip-h: 64px;
   --panel-w: 400px;
   --tap-min: 44px;
   --sheet-medium: min(64%, calc(100% - env(safe-area-inset-top) - 72px));
