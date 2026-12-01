@@ -6,11 +6,13 @@ import { ToolsRow } from "@/components/shell/ToolsRow";
 import { EmptyState } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { CaptureBox } from "./CaptureBox";
+import { useCaptureQueue } from "./captureQueue";
 import { MoveDialog } from "./MoveDialog";
 import { NewListDialog } from "./NewListDialog";
 import { NoteSheet } from "./NoteSheet";
 import { NoteHits, NotesSearch } from "./NotesSearch";
 import { NoteWall } from "./NoteWall";
+import { PendingCaptures } from "./PendingCaptures";
 import { PinnedBlock } from "./PinnedBlock";
 
 const LIMIT = 100;
@@ -44,7 +46,9 @@ interface Loaded extends NotesResult {
 export function NotesPage() {
   const [chosen, setChosen] = useState(ALL);
   const [q, setQ] = useState("");
-  const [reloads, setReloads] = useState(0);
+  const [manualReloads, setReloads] = useState(0);
+  const queue = useCaptureQueue();
+  const reloads = manualReloads + queue.version;
   const [open, setOpen] = useState<Note | null>(null);
   const [moving, setMoving] = useState<Note | null>(null);
   const [newList, setNewList] = useState(false);
@@ -60,14 +64,10 @@ export function NotesPage() {
     setReloads((n) => n + 1);
   }
 
-  function captured(path: string) {
-    reload();
-    fileNote(path).then(reload, () => undefined);
-  }
-
   function listCreated(path: string) {
     setNewList(false);
-    captured(path);
+    reload();
+    fileNote(path).then(reload, () => undefined);
   }
 
   useEffect(() => {
@@ -120,7 +120,9 @@ export function NotesPage() {
     <div className="flex h-full min-h-0 flex-col bg-bg">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-4 py-4 pb-8">
-          <CaptureBox onCaptured={captured} />
+          <CaptureBox />
+
+          <PendingCaptures items={queue.items} />
 
           <NotesSearch onQuery={setQ} />
 

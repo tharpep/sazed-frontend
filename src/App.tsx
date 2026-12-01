@@ -6,6 +6,7 @@ import { HubContent } from "./components/shell/HubContent";
 import { ChatHub } from "./features/chat/ChatHub";
 import { Composer } from "./features/chat/Composer";
 import { askFromHome } from "./features/home/homeNav";
+import { startCaptureQueue } from "./features/notes/captureQueue";
 import { useIsMobile } from "./hooks/useIsMobile";
 import { parseDeepLink, parseOpenLink } from "./nav/deepLinks";
 import { followOpenLink } from "./nav/openLink";
@@ -49,6 +50,8 @@ function App() {
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [hidePrivate]);
+
+  useEffect(() => startCaptureQueue(), []);
 
   const banner = sessionLoadError && (
     <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-destructive/10 px-3 py-2 text-sm text-destructive">

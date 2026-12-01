@@ -60,10 +60,10 @@ export async function listNotes(query: NotesQuery = {}): Promise<NotesResult> {
   return gatewayFetch(`/vault/notes${qs ? `?${qs}` : ""}`) as Promise<NotesResult>;
 }
 
-export async function captureNote(content: string): Promise<CaptureResult> {
+export async function captureNote(content: string, captureId?: string): Promise<CaptureResult> {
   return gatewayFetch("/vault/capture", {
     method: "POST",
-    body: JSON.stringify({ content, source: "console" }),
+    body: JSON.stringify({ content, source: "console", ...(captureId ? { capture_id: captureId } : {}) }),
   }) as Promise<CaptureResult>;
 }
 
