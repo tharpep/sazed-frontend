@@ -1,27 +1,35 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { LoaderCircle, Mic, Square } from "lucide-react";
 
-import { errorText } from "@/api/homelab";
-import { captureNote } from "@/api/notes";
 import { Button } from "@/components/ui/button";
 import { useDictation } from "@/hooks/useDictation";
+import { addCapture } from "./captureQueue";
 
 interface Props {
-  onCaptured: (path: string) => void;
+  /** The textarea, for a caller that hands focus to it inside a tap (iOS raises the keyboard only then). */
+  inputRef?: Ref<HTMLTextAreaElement>;
+  /** Fires once the capture is queued in the browser, before it reaches the server. */
+  onSaved?: () => void;
 }
 
-export function CaptureBox({ onCaptured }: Props) {
+export function CaptureBox({ inputRef, onSaved }: Props = {}) {
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const textarea = useRef<HTMLTextAreaElement>(null);
+  const textarea = useRef<HTMLTextAreaElement | null>(null);
+  const setTextarea = useCallback(
+    (el: HTMLTextAreaElement | null) => {
+      textarea.current = el;
+      if (typeof inputRef === "function") inputRef(el);
+      else if (inputRef) inputRef.current = el;
+    },
+    [inputRef]
+  );
   const dictation = useDictation({
     onText: (spoken) => setText((t) => (t.trim() ? `${t.trimEnd()} ${spoken}` : spoken)),
   });
   const recording = dictation.state === "recording";
   const transcribing = dictation.state === "transcribing";
-  const ready = text.trim() !== "" && !sending && !recording && !transcribing;
+  const ready = text.trim() !== "" && !recording && !transcribing;
 
   useLayoutEffect(() => {
     const el = textarea.current;
@@ -30,20 +38,12 @@ export function CaptureBox({ onCaptured }: Props) {
     el.style.height = `${el.scrollHeight}px`;
   }, [text]);
 
-  async function send() {
+  function send() {
     if (!ready) return;
-    setSending(true);
+    addCapture(text.trim());
+    setText("");
     setFocused(false);
-    setError(null);
-    try {
-      const { path } = await captureNote(text.trim());
-      setText("");
-      onCaptured(path);
-    } catch (err) {
-      setError(`Couldn't save the note: ${errorText(err)}`);
-    } finally {
-      setSending(false);
-    }
+    onSaved?.();
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
@@ -56,10 +56,9 @@ export function CaptureBox({ onCaptured }: Props) {
     <section aria-label="New note" className="flex flex-col gap-1.5">
       <div className="flex min-h-12 items-end gap-1.5 rounded-[12px] border border-line bg-surface py-0.5 pr-1.5 pl-3 focus-within:border-primary">
         <textarea
-          ref={textarea}
+          ref={setTextarea}
           rows={1}
           value={text}
-          disabled={sending}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
           onFocus={() => setFocused(true)}
@@ -71,7 +70,7 @@ export function CaptureBox({ onCaptured }: Props) {
         {(focused || text !== "") && (
           <div className="flex min-h-11 items-center">
             <Button className="min-h-11 sm:min-h-0" disabled={!ready} onClick={send}>
-              {sending ? "Sending…" : "Send"}
+              Send
             </Button>
           </div>
         )}
@@ -80,7 +79,7 @@ export function CaptureBox({ onCaptured }: Props) {
             <Button
               variant="ghost"
               className="min-h-11 min-w-11 aria-pressed:text-err sm:min-h-0 sm:min-w-8"
-              disabled={sending || transcribing}
+              disabled={transcribing}
               aria-pressed={recording}
               aria-label={recording ? "Stop dictating" : transcribing ? "Transcribing" : "Dictate"}
               onClick={dictation.toggle}
@@ -91,11 +90,6 @@ export function CaptureBox({ onCaptured }: Props) {
           </div>
         )}
       </div>
-      {error && (
-        <p role="alert" className="text-meta text-destructive">
-          {error}
-        </p>
-      )}
       {dictation.error && (
         <p role="alert" className="text-meta text-destructive">
           {dictation.error}
