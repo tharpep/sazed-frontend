@@ -82,6 +82,53 @@ const homelabService = z.object({
   name: z.string(),
   up: z.boolean().nullish(),
   in_maintenance: z.boolean().nullish(),
+  group: z.string().nullish().describe("sazed, apps or infra"),
+  container: z.int().nullish().describe("The Proxmox container it runs in"),
+  lifecycle: z.string().nullish().describe("active or planned"),
+  detail: z.string().nullish().describe("The last check's result, such as HTTP 502"),
+  since: z.string().nullish().describe("ISO time the service entered its current state"),
+  muted: z.boolean().nullish(),
+  open_url: z.string().nullish().describe("The service in the console, https, as ?open=service:<id>"),
+});
+
+const storagePool = z.object({
+  name: z.string(),
+  total_bytes: z.number(),
+  free_bytes: z.number(),
+  used_bytes: z.number().nullish(),
+  type: z.string().nullish(),
+});
+
+const sizedCount = z.object({ count: z.int(), bytes: z.number().nullish() });
+
+const storageContainer = z.object({
+  vmid: z.int(),
+  name: z.string(),
+  status: z.string(),
+  used_bytes: z.number().nullish(),
+  total_bytes: z.number().nullish(),
+});
+
+const lifecycleEvent = z.object({
+  type: z.string(),
+  status: z.string().nullish(),
+  start_time: z.number().nullish().describe("Unix seconds"),
+});
+
+const containerConfig = z.object({
+  cores: z.number().nullish(),
+  memory_mb: z.number().nullish(),
+  swap_mb: z.number().nullish(),
+  onboot: z.boolean().nullish(),
+  unprivileged: z.boolean().nullish(),
+});
+
+const jobRow = z.object({
+  job_id: z.string(),
+  status: z.string(),
+  title: z.string().nullish(),
+  kind: z.string().nullish().describe("research, second_opinion or code"),
+  created_at: z.string().nullish().describe("ISO time"),
 });
 
 const tone = z.enum(["normal", "attention", "problem"]);
@@ -431,6 +478,7 @@ export const WIDGET_CATALOG = {
     props: z.object({
       summary: z.object({ up: z.int(), down: z.int(), unknown: z.int() }),
       services: z.array(homelabService),
+      last_cycle_at: z.string().nullish().describe("ISO time of the last health check"),
     }),
     describe: (p) => `Homelab: ${p.summary.up} up, ${p.summary.down} down${p.services.filter((s) => s.up === false).map((s) => ` ${s.name}`).join(",")}`,
     ownership: "agent",
@@ -456,9 +504,7 @@ export const WIDGET_CATALOG = {
   JobsWidget: widget({
     component: JobsWidget,
     props: z.object({
-      jobs: z.array(
-        z.object({ job_id: z.string(), status: z.string(), title: z.string().nullish() })
-      ),
+      jobs: z.array(jobRow),
     }),
     describe: (p) => `Jobs: ${p.jobs.length}${p.jobs[0] ? `, latest ${p.jobs[0].title ?? p.jobs[0].job_id} ${p.jobs[0].status}` : ""}`,
     ownership: "agent",
@@ -468,13 +514,21 @@ export const WIDGET_CATALOG = {
   StorageWidget: widget({
     component: StorageWidget,
     props: z.object({
-      pools: z.array(
-        z.object({ name: z.string(), total_bytes: z.number(), free_bytes: z.number() })
-      ),
+      pools: z.array(storagePool),
       media: z.object({
         free_bytes: z.number().nullish(),
-        downloads: z.object({ not_imported: z.object({ count: z.int() }) }).nullish(),
+        pool: z.string().nullish().describe("The pool behind the media disk"),
+        series: sizedCount.nullish(),
+        movies: sizedCount.nullish(),
+        downloads: z
+          .object({
+            not_imported: sizedCount,
+            torrents: z.int().nullish(),
+            bytes: z.number().nullish(),
+          })
+          .nullish(),
       }),
+      containers: z.array(storageContainer).nullish().describe("Each container's disk use"),
     }),
     describe: (p) => `Storage: ${p.pools.length} pools, ${p.media.downloads?.not_imported.count ?? 0} stuck downloads`,
     ownership: "agent",
@@ -492,6 +546,10 @@ export const WIDGET_CATALOG = {
       mem_total_bytes: z.number().nullish(),
       disk_used_bytes: z.number().nullish(),
       disk_total_bytes: z.number().nullish(),
+      cpus: z.number().nullish(),
+      uptime_seconds: z.number().nullish(),
+      config: containerConfig.nullish(),
+      recent_lifecycle: z.array(lifecycleEvent).nullish().describe("Recent start, stop and reboot tasks"),
     }),
     describe: (p) => `Container ${p.name}: ${p.status}`,
     ownership: "agent",
