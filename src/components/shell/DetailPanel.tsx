@@ -39,7 +39,7 @@ function useWide(): boolean {
 }
 
 /**
- * Item detail: a bottom sheet with two detents on phones, a 400px right-hand panel from 640px,
+ * Item detail: a bottom sheet with two detents on phones, a 400px right-hand panel on desktop,
  * overlaid with a scrim until 1180px and inline beside the page from there.
  */
 export function DetailPanel({ open, title, description, onClose, footer, children }: DetailPanelProps) {

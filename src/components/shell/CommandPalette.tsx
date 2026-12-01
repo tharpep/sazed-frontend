@@ -164,7 +164,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog.Portal>
-      <Dialog.Backdrop className="fixed inset-0 z-[60] hidden bg-black/35 sm:block" />
+      <Dialog.Backdrop className="fixed inset-0 z-[60] hidden bg-black/35 desk:block" />
       <Dialog.Popup
         initialFocus={inputRef}
         aria-label="Search"
@@ -180,10 +180,10 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           // height and offset in step, so the bottom field rides above the on-screen keyboard even
           // when iOS scrolls the page under it.
           "top-[var(--app-offset-top,0px)] h-[var(--app-height,100dvh)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]",
-          "sm:inset-x-auto sm:top-[11vh] sm:left-1/2 sm:h-auto sm:max-h-[min(440px,calc(100%-11vh-16px))] sm:w-[min(560px,calc(100%-32px))] sm:-translate-x-1/2 sm:overflow-hidden sm:rounded-xl sm:border sm:border-line sm:p-0 sm:shadow-[0_16px_40px_oklch(0_0_0/0.3)]"
+          "desk:inset-x-auto desk:top-[11vh] desk:left-1/2 desk:h-auto desk:max-h-[min(440px,calc(100%-11vh-16px))] desk:w-[min(560px,calc(100%-32px))] desk:-translate-x-1/2 desk:overflow-hidden desk:rounded-xl desk:border desk:border-line desk:p-0 desk:shadow-[0_16px_40px_oklch(0_0_0/0.3)]"
         )}
       >
-        <div className="flex min-h-[52px] shrink-0 items-center border-b border-line py-1 pr-1.5 pl-4 sm:hidden">
+        <div className="flex min-h-[52px] shrink-0 items-center border-b border-line py-1 pr-1.5 pl-4 desk:hidden">
           <Dialog.Title className="flex-1 text-title font-semibold">Search</Dialog.Title>
           <Dialog.Close className="flex min-h-11 items-center rounded-md px-3 text-body text-ink-2 hover:bg-surface">
             Close
@@ -214,7 +214,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                   tabIndex={-1}
                   onClick={() => run(e)}
                   onMouseMove={() => i !== active && setSelKey(e.key)}
-                  className="flex min-h-12 w-full items-center gap-2.5 rounded-[7px] px-2.5 text-left text-body text-ink-2 aria-selected:bg-raised sm:min-h-0 sm:py-1.5 sm:text-meta"
+                  className="flex min-h-12 w-full items-center gap-2.5 rounded-[7px] px-2.5 text-left text-body text-ink-2 aria-selected:bg-raised desk:min-h-0 desk:py-1.5 desk:text-meta"
                 >
                   <Icon className="size-4 shrink-0 text-muted" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate text-ink">{e.label}</span>
@@ -237,7 +237,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         <p aria-live="polite" className="sr-only">
           {q ? (entries.length === 0 ? "Nothing matches" : `${entries.length} ${entries.length === 1 ? "result" : "results"}`) : ""}
         </p>
-        <div className="flex shrink-0 items-center gap-2.5 border-t border-line py-1.5 pr-2.5 pb-[calc(6px+var(--keyboard-safe-bottom,env(safe-area-inset-bottom)))] pl-3.5 text-muted sm:order-first sm:border-t-0 sm:border-b sm:py-1.5 sm:pr-2 sm:pb-1.5">
+        <div className="flex shrink-0 items-center gap-2.5 border-t border-line py-1.5 pr-2.5 pb-[calc(6px+var(--keyboard-safe-bottom,env(safe-area-inset-bottom)))] pl-3.5 text-muted desk:order-first desk:border-t-0 desk:border-b desk:py-1.5 desk:pr-2 desk:pb-1.5">
           <Search className="size-4 shrink-0" aria-hidden="true" />
           <input
             ref={inputRef}
@@ -258,7 +258,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
-            className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-muted sm:h-8 sm:text-[15px]"
+            className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-muted desk:h-8 desk:text-[15px]"
           />
         </div>
       </Dialog.Popup>

@@ -7,6 +7,23 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Phone vs desktop: the same query as PHONE_QUERY in src/hooks/useIsMobile.ts, so CSS and the JS
+   shell switch always agree. A landscape phone passes 640px but stays a phone. `desk` is the exact
+   complement; `sm:` stays for layout that should follow width alone. */
+@custom-variant phone {
+  @media (max-width: 639px), (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
+    @slot;
+  }
+}
+
+@custom-variant desk {
+  @media (min-width: 640px) {
+    @media not all and (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont, sans-serif;

@@ -43,7 +43,7 @@ function desktopSearch() {
 const NEW_CHAT = { label: "New chat", onClick: startNewChat };
 
 /** The six-hub shell: header, content, docked field and hub bar on phones; rail and page panel
- * with the title row from 640px. */
+ * with the title row on desktop (useIsMobile's PHONE_QUERY decides). */
 export function HubFrame({ children, docked }: HubFrameProps) {
   const isMobile = useIsMobile();
   const settingsOpen = useUiStore((s) => s.settingsOpen);
@@ -84,7 +84,7 @@ export function HubFrame({ children, docked }: HubFrameProps) {
   const openSettings = () => setSettingsOpen(true);
 
   return (
-    <div className="fixed inset-x-0 top-[var(--app-offset-top,0px)] flex h-[var(--app-height,100dvh)] flex-col overflow-hidden bg-bg pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-ink sm:bg-sidebar">
+    <div className="fixed inset-x-0 top-[var(--app-offset-top,0px)] flex h-[var(--app-height,100dvh)] flex-col overflow-hidden bg-bg pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-ink desk:bg-sidebar">
       {isTauri && <WindowBar />}
       <DetailSlotContext.Provider value={slot}>
         {isMobile ? (
