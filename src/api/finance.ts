@@ -1,7 +1,7 @@
 import { gatewayFetch } from "./client";
 
 export type AccountGroup = "cash" | "investment" | "card" | "loan";
-export type SourceKind = "entry" | "edit" | "screenshot" | "statement_email" | "due_email" | "balance_email";
+export type SourceKind = "entry" | "edit" | "screenshot" | "statement_email" | "due_email" | "balance_email" | "plaid";
 export type Cadence = "monthly" | "annual" | "weekly" | "biweekly";
 export type DueKind = "charge" | "statement" | "loan";
 
