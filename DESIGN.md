@@ -1,16 +1,16 @@
 ---
 name: Sazed
 description: The Sazed console, a calm work tool for a personal agent and homelab.
-direction: D, hybrid (picked 2026-11-05). Graphite's surfaces, type and rows, with Paper's plain sentences and Instrument's numbers. Replaces the rose "Quiet Study" seed.
+direction: D, hybrid (picked 2026-11-05). Graphite's type and rows, with Paper's plain sentences and Instrument's numbers. Replaces the rose "Quiet Study" seed. Surfaces are paper light and warm dark (picked 2026-11-30).
 colors:
-  bg: { light: "oklch(0.990 0.001 265)", dark: "oklch(0.170 0.005 265)" }
-  shell: { light: "oklch(0.945 0.004 265)", dark: "oklch(0.145 0.005 265)" }
-  surface: { light: "oklch(1.000 0.000 0)", dark: "oklch(0.205 0.006 265)" }
-  raised: { light: "oklch(0.955 0.004 265)", dark: "oklch(0.245 0.007 265)" }
-  line: { light: "oklch(0.905 0.005 265)", dark: "oklch(0.290 0.008 265)" }
-  ink: { light: "oklch(0.220 0.010 265)", dark: "oklch(0.950 0.003 265)" }
-  ink-2: { light: "oklch(0.450 0.012 265)", dark: "oklch(0.750 0.008 265)" }
-  muted: { light: "oklch(0.540 0.012 265)", dark: "oklch(0.600 0.010 265)" }
+  bg: { light: "oklch(0.972 0.007 85)", dark: "oklch(0.185 0.007 70)" }
+  shell: { light: "oklch(0.935 0.008 85)", dark: "oklch(0.150 0.006 70)" }
+  surface: { light: "oklch(0.988 0.004 85)", dark: "oklch(0.225 0.008 70)" }
+  raised: { light: "oklch(0.950 0.008 85)", dark: "oklch(0.265 0.009 70)" }
+  line: { light: "oklch(0.895 0.010 85)", dark: "oklch(0.310 0.010 70)" }
+  ink: { light: "oklch(0.235 0.012 70)", dark: "oklch(0.945 0.006 85)" }
+  ink-2: { light: "oklch(0.440 0.014 70)", dark: "oklch(0.760 0.010 80)" }
+  muted: { light: "oklch(0.520 0.014 70)", dark: "oklch(0.640 0.010 75)" }
   primary: { light: "oklch(0.520 0.150 258)", dark: "oklch(0.720 0.120 255)" }
   ok: { light: "oklch(0.560 0.140 155)", dark: "oklch(0.740 0.140 155)" }
   warn: { light: "oklch(0.620 0.140 70)", dark: "oklch(0.800 0.130 80)" }
@@ -30,7 +30,7 @@ A calm work tool in the family of Linear, Vercel and Tailscale's admin console. 
 How it was chosen: a review of the old console, a sweep of how Linear, Vercel, Tailscale, Apple, Stripe and Raycast solve the same problems, then four directions on Home and Activity. Pryce picked D, the hybrid. The critique, reference board and mockups are in the side-session notes (`console-design-critique.md`) and the "Sazed console directions" artifact. Build new pages from those mockups; when you improve on one, say how.
 
 **Key characteristics**
-- Mid-gray dark (not black) and a near-white light theme, each with steps: `shell` < `bg` < `surface` < `raised`.
+- Warm neutrals (hue 70-85): a paper light theme (off-white, not pure white) and a warm dark theme (dark brown-gray, not black), each with steps: `shell` < `bg` < `surface` < `raised`.
 - The shell (rail, gaps) is darker and dimmer than the page, and the page sits on an inset panel, so content leads (Linear's 2026 refresh).
 - One sans face (Geist) at five sizes; Geist Mono for figures, durations, costs and code.
 - One blue accent (`primary`) for actions, links, focus and selection.

@@ -79,7 +79,7 @@ function HistoryRail({
           <button
             type="button"
             onClick={onCompare}
-            className="min-h-11 rounded-md bg-primary px-3.5 text-caption font-medium text-white transition-opacity hover:opacity-90 sm:min-h-7 sm:px-2.5"
+            className="min-h-11 rounded-md bg-primary px-3.5 text-caption font-medium text-primary-foreground transition-opacity hover:opacity-90 sm:min-h-7 sm:px-2.5"
           >
             Compare
           </button>

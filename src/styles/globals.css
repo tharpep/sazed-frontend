@@ -12,25 +12,25 @@
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", monospace;
 
-  /* Graphite palette (DESIGN.md). Neutrals carry a slight cool bias (hue 265); three surface
-     steps (bg < surface < raised) so panels and rows separate without shadows. */
-  --color-bg-light: oklch(0.990 0.001 265);
-  --color-bg-dark: oklch(0.170 0.005 265);
+  /* Paper light and warm dark (DESIGN.md). Neutrals lean warm (hue 70-85) so long reading on a
+     phone is easier on the eyes; three surface steps so panels and rows separate without shadows. */
+  --color-bg-light: oklch(0.972 0.007 85);
+  --color-bg-dark: oklch(0.185 0.007 70);
   /* The shell around the page (sidebar, gaps): darker and dimmer than the page so content leads. */
-  --color-shell-light: oklch(0.945 0.004 265);
-  --color-shell-dark: oklch(0.145 0.005 265);
-  --color-surface-light: oklch(1.000 0.000 0);
-  --color-surface-dark: oklch(0.205 0.006 265);
-  --color-raised-light: oklch(0.955 0.004 265);
-  --color-raised-dark: oklch(0.245 0.007 265);
-  --color-line-light: oklch(0.905 0.005 265);
-  --color-line-dark: oklch(0.290 0.008 265);
-  --color-ink-light: oklch(0.220 0.010 265);
-  --color-ink-dark: oklch(0.950 0.003 265);
-  --color-ink-2-light: oklch(0.450 0.012 265);
-  --color-ink-2-dark: oklch(0.750 0.008 265);
-  --color-muted-light: oklch(0.540 0.012 265);
-  --color-muted-dark: oklch(0.600 0.010 265);
+  --color-shell-light: oklch(0.935 0.008 85);
+  --color-shell-dark: oklch(0.150 0.006 70);
+  --color-surface-light: oklch(0.988 0.004 85);
+  --color-surface-dark: oklch(0.225 0.008 70);
+  --color-raised-light: oklch(0.950 0.008 85);
+  --color-raised-dark: oklch(0.265 0.009 70);
+  --color-line-light: oklch(0.895 0.010 85);
+  --color-line-dark: oklch(0.310 0.010 70);
+  --color-ink-light: oklch(0.235 0.012 70);
+  --color-ink-dark: oklch(0.945 0.006 85);
+  --color-ink-2-light: oklch(0.440 0.014 70);
+  --color-ink-2-dark: oklch(0.760 0.010 80);
+  --color-muted-light: oklch(0.520 0.014 70);
+  --color-muted-dark: oklch(0.640 0.010 75);
   /* One accent for actions, links, focus and selection. */
   --color-primary-light: oklch(0.520 0.150 258);
   --color-primary-dark: oklch(0.720 0.120 255);

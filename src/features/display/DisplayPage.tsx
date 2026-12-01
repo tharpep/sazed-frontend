@@ -187,7 +187,7 @@ function Clock({ now, px, className }: { now: Date; px: number; className?: stri
 }
 
 const DIM_TONES = {
-  gray: { clock: "text-[oklch(0.42_0.006_265)]", line: "text-[oklch(0.34_0.006_265)]" },
+  gray: { clock: "text-[oklch(0.42_0.008_70)]", line: "text-[oklch(0.34_0.008_70)]" },
   red: { clock: "text-[oklch(0.43_0.15_27)]", line: "text-[oklch(0.33_0.12_27)]" },
 };
 
