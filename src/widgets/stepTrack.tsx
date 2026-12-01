@@ -28,18 +28,6 @@ const SEGMENT: Record<WorkstreamStatus, string> = {
   dropped: "hidden",
 };
 
-const LEGEND_WORD: Record<WorkstreamStatus, string> = {
-  done: "done",
-  in_flight: "in flight",
-  needs_me: "waiting on you",
-  next: "next",
-  planned: "planned",
-  blocked: "blocked",
-  dropped: "dropped",
-};
-
-const LEGEND_ORDER: readonly WorkstreamStatus[] = ["done", "in_flight", "needs_me", "next", "planned", "blocked"];
-
 function doneShare(step: Workstream): number {
   return step.progress.total ? step.progress.done / step.progress.total : 0;
 }
@@ -73,40 +61,6 @@ export function StepSquare({
       {step.status === "needs_me" && <i className="absolute top-[3px] right-[3px] size-1.5 rounded-full border-[1.5px] border-warn" />}
       {number !== undefined && <span className="relative">{number}</span>}
     </span>
-  );
-}
-
-/** One numbered square per live step: a picture, not a control. Squares shrink to fit a phone and
- * hold a fixed size from 640px, so a short track never stretches into pills. */
-export function StepTrack({ steps, currentId }: { steps: Workstream[]; currentId: string | null }) {
-  const live = liveSteps(steps);
-  const present = LEGEND_ORDER.filter((s) => live.some((w) => w.status === s));
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div
-        role="img"
-        aria-label={trackText(steps, currentId)}
-        className="mx-0.5 grid auto-cols-fr grid-flow-col gap-1 sm:flex sm:flex-wrap"
-      >
-        {live.map((w, i) => (
-          <StepSquare key={w.id} step={w} number={i + 1} current={w.id === currentId} className="h-[30px] sm:w-[30px]" />
-        ))}
-      </div>
-      <div aria-hidden="true" className="flex flex-wrap gap-x-3 gap-y-1 px-0.5 text-caption text-muted">
-        {present.map((s) => (
-          <span key={s} className="inline-flex items-center gap-1.5">
-            <i className={cn("inline-block h-2 w-3 rounded-[2px] border", SQUARE[s])} />
-            {LEGEND_WORD[s]}
-          </span>
-        ))}
-        {currentId && (
-          <span className="inline-flex items-center gap-1.5">
-            <i className={cn("inline-block h-2 w-3 rounded-[2px] border border-line", CURRENT)} />
-            current
-          </span>
-        )}
-      </div>
-    </div>
   );
 }
 

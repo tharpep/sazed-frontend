@@ -1,4 +1,4 @@
-import type { Project, ProjectCard, SessionLink, Workstream, WorkstreamStatus } from "@/api/projects";
+import type { ProjectCard, SessionLink, Workstream, WorkstreamStatus } from "@/api/projects";
 
 import { mergeLabelOf } from "./mergeCall";
 
@@ -165,18 +165,6 @@ export function stepNumbers(steps: readonly Workstream[]): Map<string, number> {
 export function stepOf(steps: readonly Workstream[], currentId: string | null): string | null {
   const n = currentId ? stepNumbers(steps).get(currentId) : undefined;
   return n ? `Step ${n} of ${liveSteps(steps).length}` : null;
-}
-
-/** The header line: "Step X of N · A of B cards done", then in-flight and waiting counts when set. */
-export function projectLine(project: Project): string {
-  const { progress, current, workstreams } = project;
-  const parts = [
-    stepOf(workstreams, current?.id ?? null) ?? `${project.steps_done} of ${liveSteps(workstreams).length} steps done`,
-    `${progress.done} of ${progress.total} cards done`,
-  ];
-  if (progress.in_flight) parts.push(`${progress.in_flight} in flight`);
-  if (progress.needs_me) parts.push(`${progress.needs_me} waiting on you`);
-  return parts.join(" · ");
 }
 
 const STATUS_ORDER: readonly WorkstreamStatus[] = ["done", "in_flight", "needs_me", "next", "blocked", "planned"];

@@ -26,7 +26,7 @@ import { JobWidget } from "./JobWidget";
 import { JobsWidget } from "./JobsWidget";
 import { NeedsYouWidget } from "./NeedsYouWidget";
 import { PullRequestWidget } from "./PullRequestWidget";
-import { ProjectsWidget } from "./ProjectsWidget";
+import { ProjectsCard } from "./ProjectsWidget";
 import { ProjectWidget } from "./ProjectWidget";
 import { projectFromBrief } from "./projectBrief";
 import { StorageWidget } from "./StorageWidget";
@@ -542,11 +542,11 @@ export const WIDGET_CATALOG = {
     live: false,
   }),
   ProjectsWidget: widget({
-    component: ProjectsWidget,
+    component: ProjectsCard,
     props: z.object({ projects: z.array(z.union([project, projectFromBrief])) }),
     describe: (p) => `Projects: ${p.projects.length}${p.projects[0] ? `, first ${p.projects[0].title}` : ""}`,
     ownership: "agent",
-    description: "Every project as a row: a plain sentence, a progress bar, and its workstreams when opened.",
+    description: "Every project as a row: its state, a step track and the current step; the top five, then a count of the rest.",
     live: false,
   }),
   ProjectWidget: widget({
@@ -554,7 +554,7 @@ export const WIDGET_CATALOG = {
     props: z.union([project, projectFromBrief]),
     describe: (p) => `Project ${p.title}: ${p.headline}`,
     ownership: "agent",
-    description: "One project as an ordered ladder of workstreams with their cards, then what is in flight, needs the user, and is next.",
+    description: "One project: its steps as numbered squares, the current step with its card counts, and the latest update.",
     live: false,
   }),
   NeedsYouWidget: widget({

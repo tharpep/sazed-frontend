@@ -1,8 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 
-import type { Project, ProjectCard, Workstream } from "@/api/projects";
+import type { Project, ProjectCard, Workstream, WorkstreamStatus } from "@/api/projects";
 import { cn } from "@/lib/utils";
+
+import { CardAnswer, CardFrame, CardHeader, Num } from "./card/frame";
+import { StackedMeter, StepSquare as MarkSquare, type StepMark, type Tone } from "./card/marks";
 import { STATUS_LABEL, STATUS_TEXT } from "./projectParts";
 import {
   cardFacts,
@@ -10,60 +13,179 @@ import {
   foldSteps,
   GROUP_NAME,
   groupStepCards,
-  projectLine,
+  liveSteps,
   stepNumbers,
-  visibleNext,
+  trackText,
   type GroupedCards,
 } from "./projectWork";
-import { CardSquares, StepSquare, StepTrack } from "./stepTrack";
+import { CardSquares, StepSquare } from "./stepTrack";
 
 const GROUP_SHOWN = 8;
+// Past this many steps the squares shrink and lose their numbers, so a long ladder stays under
+// the host's height cap.
+const BIG_LADDER = 24;
 
 interface ProjectWidgetProps extends Project {
   /** Absent in MCP Apps hosts, where there is no list to go back to. */
   onBack?: () => void;
-  /** Absent in MCP Apps hosts, which stay read-only. */
+  /** Console only: with it the step ladder and card lists draw under the card. */
   onOpenCard?: (card: ProjectCard) => void;
+}
+
+const MARK: Record<WorkstreamStatus, StepMark> = {
+  done: "done",
+  in_flight: "flight",
+  needs_me: "asking",
+  blocked: "blocked",
+  next: "other",
+  planned: "planned",
+  dropped: "planned",
+};
+
+const STATE: Partial<Record<WorkstreamStatus, { word: string; className: string }>> = {
+  in_flight: { word: "running", className: "text-card-info" },
+  needs_me: { word: "needs you", className: "text-card-warn" },
+  blocked: { word: "blocked", className: "text-card-err" },
+};
+
+// H fills a next step grey, and a shrunk blocked square shows its hatch on a solid err fill; the
+// wrapper's background shows through the square's own transparent fill or stripes.
+function squareBackdrop(status: WorkstreamStatus, small: boolean): string | false {
+  if (status === "next") return "bg-card-ink-3/30";
+  if (status === "blocked" && small) return "bg-card-err-fill";
+  return false;
+}
+
+const LEGEND: { statuses: WorkstreamStatus[]; word: string; dot: string }[] = [
+  { statuses: ["done"], word: "done", dot: "bg-card-ok-fill" },
+  { statuses: ["in_flight"], word: "in flight", dot: "bg-card-info-fill" },
+  { statuses: ["needs_me"], word: "waiting on you", dot: "bg-card-warn-fill" },
+  { statuses: ["blocked"], word: "blocked", dot: "bg-card-err-fill" },
+  { statuses: ["next"], word: "next", dot: "bg-card-ink-3/55" },
+  { statuses: ["planned"], word: "planned", dot: "border-[1.5px] border-card-ink-3" },
+];
+
+/** "5 done · 2 running · 1 waiting · 8 next" for a step's cards. */
+export function cardCounts(step: Workstream): string {
+  const { done, in_flight, needs_me, next, total } = step.progress;
+  if (!total) return "No cards";
+  return [`${done} done`, in_flight && `${in_flight} running`, needs_me && `${needs_me} waiting`, next && `${next} next`].filter(Boolean).join(" · ");
+}
+
+/** The H card: state, the step squares with a legend, the current step's cards, the latest update. */
+function ProjectCardView(project: Project) {
+  const live = liveSteps(project.workstreams);
+  const numbers = stepNumbers(project.workstreams);
+  const currentId = project.current?.id ?? null;
+  const current = live.find((w) => w.id === currentId);
+  const n = current ? numbers.get(current.id) : undefined;
+  const state = project.state !== "active" ? { word: project.state, className: "text-card-ink-3" } : current && STATE[current.status];
+  const tail = current
+    ? `step ${n} of ${live.length} ${STATUS_LABEL[current.status]}`
+    : live.length
+      ? `${project.steps_done} of ${live.length} steps done`
+      : "no steps yet";
+  const small = live.length > BIG_LADDER;
+  const parts: { share: number; tone: Tone }[] = current?.progress.total
+    ? [
+        { share: current.progress.done / current.progress.total, tone: "ok" },
+        { share: current.progress.in_flight / current.progress.total, tone: "info" },
+        { share: current.progress.needs_me / current.progress.total, tone: "warn" },
+      ].filter((p): p is { share: number; tone: Tone } => p.share > 0)
+    : [];
+  const update = project.latest_update ?? (live.length ? project.headline : null);
+
+  return (
+    <CardFrame>
+      <CardHeader
+        right={
+          state && (
+            <span data-state>
+              <Num className={state.className}>{state.word}</Num>
+            </span>
+          )
+        }
+      >
+        Project
+      </CardHeader>
+      <CardAnswer>
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
+          <span className="max-w-full min-w-0 truncate" title={project.title}>
+            {project.title}
+          </span>
+          <span data-tail className="font-normal text-card-ink-3">
+            · {tail}
+          </span>
+        </span>
+      </CardAnswer>
+      {live.length > 0 && (
+        <>
+          <div role="img" aria-label={trackText(project.workstreams, currentId)} className={cn("flex flex-wrap", small ? "gap-[3px]" : "gap-1")}>
+            {live.map((w) => (
+              <span
+                key={w.id}
+                data-step={w.status}
+                className={cn(
+                  "inline-flex",
+                  small ? "rounded-[3px]" : "rounded-md",
+                  squareBackdrop(w.status, small),
+                  w.id === currentId && "outline-[1.5px] outline-offset-1 outline-card-ink"
+                )}
+              >
+                <MarkSquare
+                  mark={MARK[w.status]}
+                  label={String(numbers.get(w.id))}
+                  title={`Step ${numbers.get(w.id)}: ${w.title} · ${STATUS_LABEL[w.status]}`}
+                  small={small}
+                />
+              </span>
+            ))}
+          </div>
+          <div aria-hidden="true" className="mt-1 mb-2 flex flex-wrap gap-x-2.5 gap-y-0.5 text-caption text-card-ink-3">
+            {LEGEND.filter((l) => l.statuses.some((s) => live.some((w) => w.status === s))).map((l) => (
+              <span key={l.word} className="inline-flex items-center gap-1">
+                <i className={cn("inline-block size-2 rounded-full", l.dot)} />
+                {l.word}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+      {current && (
+        <>
+          <div className="truncate text-body" title={current.title}>
+            {n} · {current.title}
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 py-1">
+            <StackedMeter parts={parts} />
+            <Num>{cardCounts(current)}</Num>
+          </div>
+        </>
+      )}
+      {update && <p className="mt-1.5 mb-0 line-clamp-2 text-caption [overflow-wrap:anywhere] text-card-ink-3">{update}</p>}
+    </CardFrame>
+  );
 }
 
 const ROW = "grid w-full grid-cols-[24px_minmax(0,1fr)_auto] items-start gap-x-2.5 px-3 py-2.5 text-left md:px-4";
 
-function CardRow({ card, onOpen }: { card: ProjectCard; onOpen?: (card: ProjectCard) => void }) {
+function CardRow({ card, onOpen }: { card: ProjectCard; onOpen: (card: ProjectCard) => void }) {
   const facts = cardFacts(card);
-  const title = <span className={cn("line-clamp-2 text-body", card.stage === "done" ? "text-ink-2" : "text-ink")}>{card.title}</span>;
-  const factLine = facts.text && (
-    <span className={cn("block truncate text-caption", facts.warn ? "text-warn" : "text-muted")}>{facts.text}</span>
-  );
-  const shape = "-mx-2 flex w-[calc(100%+1rem)] flex-col justify-center gap-0.5 rounded-md px-2 py-1.5 text-left";
-  if (onOpen) {
-    return (
-      <li>
-        <button type="button" onClick={() => onOpen(card)} className={cn(shape, "min-h-11 hover:bg-raised sm:min-h-0")}>
-          {title}
-          {factLine}
-        </button>
-      </li>
-    );
-  }
-  // Read-only hosts (MCP Apps) have no sheet, so the row itself carries the PR link and the next step.
-  const next = visibleNext(card);
   return (
-    <li className={shape}>
-      <span className="flex items-baseline justify-between gap-3">
-        {title}
-        {card.pr_url && (
-          <a href={card.pr_url} target="_blank" rel="noreferrer" className="shrink-0 text-caption text-primary hover:underline">
-            {card.pr_number ? `PR #${card.pr_number}` : "PR"}
-          </a>
-        )}
-      </span>
-      {factLine}
-      {next && !facts.text.includes(next) && <span className="text-meta text-ink-2">{next}</span>}
+    <li>
+      <button
+        type="button"
+        onClick={() => onOpen(card)}
+        className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] flex-col justify-center gap-0.5 rounded-md px-2 py-1.5 text-left hover:bg-raised sm:min-h-0"
+      >
+        <span className={cn("line-clamp-2 text-body", card.stage === "done" ? "text-ink-2" : "text-ink")}>{card.title}</span>
+        {facts.text && <span className={cn("block truncate text-caption", facts.warn ? "text-warn" : "text-muted")}>{facts.text}</span>}
+      </button>
     </li>
   );
 }
 
-function Group({ group, onOpen }: { group: GroupedCards; onOpen?: (card: ProjectCard) => void }) {
+function Group({ group, onOpen }: { group: GroupedCards; onOpen: (card: ProjectCard) => void }) {
   const [all, setAll] = useState(false);
   const shown = all ? group.cards : group.cards.slice(0, GROUP_SHOWN);
   return (
@@ -103,7 +225,7 @@ function StepRow({
   open: boolean;
   current: boolean;
   onToggle: () => void;
-  onOpen?: (card: ProjectCard) => void;
+  onOpen: (card: ProjectCard) => void;
 }) {
   const cards = step.cards ?? [];
   const groups = groupStepCards(cards);
@@ -149,7 +271,7 @@ function CardList({
 }: {
   title: string;
   items: { card: ProjectCard; step: string }[];
-  onOpen?: (card: ProjectCard) => void;
+  onOpen: (card: ProjectCard) => void;
 }) {
   return (
     <div className="flex flex-col gap-1.5 p-3 md:p-4">
@@ -160,33 +282,26 @@ function CardList({
         <p className="text-meta text-muted">Nothing.</p>
       ) : (
         <ul className="flex flex-col">
-          {items.map(({ card, step }) => {
-            const body = (
-              <>
+          {items.map(({ card, step }) => (
+            <li key={card.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(card)}
+                className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] flex-col justify-center rounded-md px-2 py-1 text-left hover:bg-raised sm:min-h-0"
+              >
                 <span className="text-meta text-ink">{card.title}</span>
                 <span className="text-caption text-muted">{step}</span>
-              </>
-            );
-            const shape = "-mx-2 flex w-[calc(100%+1rem)] flex-col justify-center rounded-md px-2 py-1 text-left";
-            return (
-              <li key={card.id}>
-                {onOpen ? (
-                  <button type="button" onClick={() => onOpen(card)} className={cn(shape, "min-h-11 hover:bg-raised sm:min-h-0")}>
-                    {body}
-                  </button>
-                ) : (
-                  <div className={shape}>{body}</div>
-                )}
-              </li>
-            );
-          })}
+              </button>
+            </li>
+          ))}
         </ul>
       )}
     </div>
   );
 }
 
-export function ProjectWidget({ onBack, onOpenCard, ...project }: ProjectWidgetProps) {
+/** The console's ladder under the card: every step with its cards, then In flight, Needs you and Next. */
+function ProjectLadder({ project, onOpenCard }: { project: Project; onOpenCard: (card: ProjectCard) => void }) {
   const { workstreams } = project;
   const currentId = project.current?.id ?? null;
   // Held here rather than per row, so a poll that reorders steps keeps what Pryce opened.
@@ -215,26 +330,7 @@ export function ProjectWidget({ onBack, onOpenCard, ...project }: ProjectWidgetP
   );
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            className="-ml-1 inline-flex min-h-11 items-center gap-1 self-start rounded-md px-1 py-0.5 text-meta sm:min-h-0 text-ink-2 transition-colors hover:bg-raised hover:text-ink"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
-            Projects
-          </button>
-        )}
-        <div className="flex flex-col gap-0.5">
-          <h2 className="text-title font-semibold text-ink">{project.title}</h2>
-          <p className="text-meta text-muted">{projectLine(project)}</p>
-        </div>
-        {workstreams.length > 0 && <StepTrack steps={workstreams} currentId={currentId} />}
-        <p className="text-meta text-ink-2">{project.latest_update ?? project.headline}</p>
-      </div>
-
+    <>
       <ol className="flex flex-col divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
         {foldSteps(workstreams).map((entry) =>
           entry.kind === "step" ? (
@@ -270,6 +366,28 @@ export function ProjectWidget({ onBack, onOpenCard, ...project }: ProjectWidgetP
         <CardList title="Needs you" items={byStage("needs_me")} onOpen={onOpenCard} />
         <CardList title="Next" items={byStage("next")} onOpen={onOpenCard} />
       </div>
+    </>
+  );
+}
+
+export function ProjectWidget({ onBack, onOpenCard, ...project }: ProjectWidgetProps) {
+  if (!onBack && !onOpenCard) return <ProjectCardView {...project} />;
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="-ml-1 inline-flex min-h-11 items-center gap-1 self-start rounded-md px-1 py-0.5 text-meta sm:min-h-0 text-ink-2 transition-colors hover:bg-raised hover:text-ink"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            Projects
+          </button>
+        )}
+        <ProjectCardView {...project} />
+      </div>
+      {onOpenCard && <ProjectLadder project={project} onOpenCard={onOpenCard} />}
     </div>
   );
 }
