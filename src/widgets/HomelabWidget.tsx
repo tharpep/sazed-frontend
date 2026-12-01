@@ -56,6 +56,14 @@ function squaresOf(list: HomelabService[]): HomelabService[] {
   return [...list].sort((a, b) => rank(a) - rank(b)).slice(0, SQUARES_PER_GROUP);
 }
 
+const hasProblem = (list: HomelabService[]) => list.some((s) => ["down", "maintenance"].includes(serviceState(s)));
+
+/** The groups that fit, those with a problem first, drawn in their usual order. */
+export function keptGroups(groups: [string, HomelabService[]][]): [string, HomelabService[]][] {
+  const kept = [...groups].sort((a, b) => Number(hasProblem(b[1])) - Number(hasProblem(a[1]))).slice(0, GROUP_ROWS);
+  return groups.filter((g) => kept.includes(g));
+}
+
 /** The answer line: what is down, else how many are up, with the counts that qualify it. */
 export function homelabAnswer({ summary, services }: HomelabWidgetProps): { text: string; tail: string | undefined; tone: Tone | null } {
   const states = services.map(serviceState);
@@ -83,8 +91,8 @@ export function HomelabWidget(props: HomelabWidgetProps) {
   const { services, last_cycle_at } = props;
   const answer = homelabAnswer(props);
   const groups = serviceGroups(services);
-  const shownGroups = groups.slice(0, GROUP_ROWS);
-  const hiddenGroups = groups.slice(GROUP_ROWS);
+  const shownGroups = keptGroups(groups);
+  const hiddenGroups = groups.filter((g) => !shownGroups.includes(g));
   const down = services.filter((s) => serviceState(s) === "down");
   const checked = secondsSince(last_cycle_at);
 
@@ -134,7 +142,7 @@ export function HomelabWidget(props: HomelabWidgetProps) {
 
 function DownRow({ service: s }: { service: HomelabService }) {
   const since = secondsSince(s.since);
-  const link = s.open_url ? openLink("Open", s.open_url, "service") : null;
+  const link = s.open_url ? openLink("Open", s.open_url, "service", s.id) : null;
   const facts = [s.detail, s.container != null && `CT ${s.container}`, since != null && `down ${span(since)}`].filter(Boolean).join(" · ");
   return (
     <div className="mt-2 flex min-w-0 items-center gap-2.5 rounded-lg bg-card-err-tint px-2.5 py-1.5">

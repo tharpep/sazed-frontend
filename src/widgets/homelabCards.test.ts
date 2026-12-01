@@ -8,8 +8,13 @@ import { describe, expect, it } from "vitest";
 import * as s from "@/mock/homelabSamples";
 
 import { getWidget } from "./catalog";
+import { meterTone } from "./card/marks";
+import { gb, size, span } from "./card/units";
 import { homelabAnswer } from "./HomelabWidget";
+import { containerRows, mediaParts, poolOrder } from "./StorageWidget";
 import { jobsAnswer } from "./JobsWidget";
+
+const GIB = 1024 ** 3;
 
 const SAMPLES: Record<string, object[]> = {
   StorageWidget: [s.liveStorage, s.storageReal, s.storageEmpty, s.storageLong, s.storageOversized],
@@ -52,12 +57,46 @@ describe("StorageWidget", () => {
     expect(draw("StorageWidget", s.storageEmpty)).toContain("No storage reported");
   });
 
-  it("cuts pools past three with a more line", () => {
+  it("cuts pools past three with a more line, the fullest kept", () => {
     expect(draw("StorageWidget", s.storageOversized)).toContain("+9 more pools");
+    expect(poolOrder(s.storageOversized.pools, "pool-11").slice(0, 3).map((p) => p.name)).toEqual(["pool-11", "pool-10", "pool-9"]);
+  });
+
+  it("shows a small container near its disk limit before the largest ones", () => {
+    const tiny = { vmid: 999, name: "tiny", status: "running", used_bytes: 0.98 * GIB, total_bytes: GIB };
+    const rows = containerRows([...s.liveStorage.containers.filter((c) => c.status === "running"), tiny]);
+    expect(rows.map((c) => c.name)).toEqual(["tiny", "media", "chat-service"]);
+  });
+
+  it("counts running containers that sent no disk use", () => {
+    const containers = [...s.liveStorage.containers, { vmid: 998, name: "blank", status: "running" }];
+    expect(draw("StorageWidget", { ...s.liveStorage, containers })).toContain("+9 more running · 1 without disk data · 2 stopped");
+  });
+
+  it("splits the media pool into the rest, library, imported and stuck downloads", () => {
+    const pool = s.liveStorage.pools[0];
+    const parts = mediaParts(pool, s.liveStorage.media)!;
+    const t = pool.total_bytes;
+    expect(parts.map((p) => p.tone)).toEqual(["mut", "info", "ok", "warn"]);
+    expect(parts[1].share).toBeCloseTo(5236452343 / t);
+    expect(parts[2].share).toBeCloseTo((8383573244 - 2474389136) / t);
+    expect(parts[3].share).toBeCloseTo(2474389136 / t);
+    expect(parts.reduce((a, p) => a + p.share, 0)).toBeCloseTo(pool.used_bytes / t);
+  });
+
+  it("draws a plain meter for a media pool with no size", () => {
+    expect(mediaParts({ ...s.liveStorage.pools[0], total_bytes: 0 }, s.liveStorage.media)).toBeNull();
+    expect(draw("StorageWidget", { ...s.liveStorage, pools: [{ ...s.liveStorage.pools[0], total_bytes: 0 }] })).not.toContain("NaN");
   });
 });
 
 describe("ContainerWidget", () => {
+  it("prints big sizes in grouped GB and TB", () => {
+    const html = draw("ContainerWidget", s.containerOversized);
+    expect(html).toContain("98% · 95.7 TB");
+    expect(html).toContain("128 cores · 1,000.0 GB · 64.0 GB swap");
+  });
+
   it("says healthy with uptime and draws no sparkline", () => {
     const html = draw("ContainerWidget", s.liveContainer);
     expect(html).toContain("sazed is healthy");
@@ -94,10 +133,27 @@ describe("HomelabWidget", () => {
     expect(draw("HomelabWidget", { ...s.homelabDown, services: [bad] })).not.toContain("<a");
   });
 
-  it("cuts groups past four and down rows past two", () => {
+  it("cuts groups past three and down rows past two", () => {
     const html = draw("HomelabWidget", s.homelabOversized);
     expect(html).toContain("+5 more groups");
-    expect(html).toContain("more down");
+    expect(html).toContain("+11 more down");
+    expect(html).toContain('title="Service 3: down"');
+  });
+
+  it("cuts a long group's squares with its problems first and a +N count", () => {
+    const services = Array.from({ length: 25 }, (_, i) => ({ id: `s${i}`, name: `S${i}`, group: "apps", up: i !== 24 }));
+    const html = draw("HomelabWidget", { summary: { up: 24, down: 1, unknown: 0 }, services });
+    expect(html).toContain('title="S24: down"');
+    expect(html).not.toContain('title="S19: up"');
+    expect(html).toContain(">+5<");
+  });
+
+  it("links a down row only to its own service", () => {
+    const seerr = { ...s.liveServices.services.find((x) => x.id === "jellyseerr")!, up: false };
+    const other = { ...seerr, open_url: "https://sazed.tail77c590.ts.net/?open=service:radarr" };
+    expect(draw("HomelabWidget", { ...s.homelabDown, services: [other] })).not.toContain("<a");
+    const plain = { ...seerr, open_url: "http://sazed.tail77c590.ts.net/?open=service:jellyseerr" };
+    expect(draw("HomelabWidget", { ...s.homelabDown, services: [plain] })).not.toContain("<a");
   });
 });
 
@@ -116,6 +172,18 @@ describe("JobsWidget", () => {
 
   it("reads No jobs yet when empty", () => {
     expect(draw("JobsWidget", s.jobsEmpty)).toContain("No jobs yet");
+  });
+});
+
+describe("card units and thresholds", () => {
+  it("colour a meter ok under 75%, warn under 90%, else err", () => {
+    expect([0, 0.74, 0.75, 0.89, 0.9, 1].map(meterTone)).toEqual(["ok", "ok", "warn", "warn", "err", "err"]);
+  });
+
+  it("print sizes and spans in their largest unit", () => {
+    expect([gb(0.4 * GIB), gb(46 * GIB), gb(3960 * GIB)]).toEqual(["0.4", "46", "3,960"]);
+    expect([size(339 * 1024 ** 2), size(7.2 * GIB), size(98000 * GIB)]).toEqual(["339 MB", "7.2 GB", "95.7 TB"]);
+    expect([span(59), span(14 * 60), span(8 * 3600), span(110.5 * 86400)]).toEqual(["<1 min", "14 min", "8 h", "110 d"]);
   });
 });
 

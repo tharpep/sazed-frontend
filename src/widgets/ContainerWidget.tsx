@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 import { CardAnswer, CardFrame, CardHeader, MeterRow, Num } from "./card/frame";
 import { Dot, Meter, meterTone, TONE_TEXT, type Tone } from "./card/marks";
-import { plural, span } from "./card/units";
+import { plural, size, span } from "./card/units";
 
 interface ContainerWidgetProps {
   vmid: number;
@@ -26,11 +26,6 @@ interface ContainerWidgetProps {
 
 const MIB = 1024 ** 2;
 
-/** "339 MB" under a GiB, "7.2 GB" above. */
-function size(bytes: number): string {
-  return bytes < 1024 * MIB ? `${Math.round(bytes / MIB)} MB` : `${(bytes / (1024 * MIB)).toFixed(1)} GB`;
-}
-
 const share = (used?: number | null, total?: number | null) => (used != null && total ? used / total : null);
 
 /** "Aug 15", from the newest start in the container's task history. */
@@ -45,8 +40,8 @@ function configLine(config: ContainerWidgetProps["config"], cpus?: number | null
   const cores = config?.cores ?? cpus;
   const parts = [
     cores != null && plural(cores, "core", "cores"),
-    config?.memory_mb != null && `${config.memory_mb} MB`,
-    config?.swap_mb ? `${config.swap_mb} MB swap` : null,
+    config?.memory_mb != null && size(config.memory_mb * MIB),
+    config?.swap_mb ? `${size(config.swap_mb * MIB)} swap` : null,
     config?.onboot && "starts on boot",
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : null;

@@ -1,9 +1,21 @@
 const GIB = 1024 ** 3;
 
-/** Whole GiB, as the H cards print sizes: "46", "0.4" under one. */
+const MIB = 1024 ** 2;
+const TIB = 1024 ** 4;
+
+const grouped = (n: number, digits = 0) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+/** Whole GiB with grouped digits, as the H cards print sizes: "46", "0.4" under one, "3,960". */
 export function gb(bytes: number): string {
   const g = bytes / GIB;
-  return g > 0 && g < 1 ? g.toFixed(1) : Math.round(g).toString();
+  return g > 0 && g < 1 ? g.toFixed(1) : grouped(Math.round(g));
+}
+
+/** A size in the unit that reads best: "339 MB", "7.2 GB", "95.7 TB". */
+export function size(bytes: number): string {
+  if (bytes < GIB) return `${grouped(Math.round(bytes / MIB))} MB`;
+  if (bytes < TIB) return `${grouped(bytes / GIB, 1)} GB`;
+  return `${grouped(bytes / TIB, 1)} TB`;
 }
 
 /** A span of seconds in its largest unit: "<1 min", "14 min", "8 h", "99 d". */
