@@ -81,6 +81,16 @@ The app has one hub shell, designed phone first. Six hubs (Home, Chat, Work, Age
 - Radii: 6px controls, 8px rows and tiles, 10px panels, 12px the page panel.
 - Shadow only for things that float (menus, sheets, dialogs): `shadow-floating`.
 
+### Phone and desktop
+
+A screen is designed for each frame, not only reflowed from one to the other.
+
+- **Phones are for thumb reach.** The thumb rests bottom-right, then bottom-left. Frequent controls sit in the lower half: view switches, the hub bar, capture. The top holds the title and rare actions.
+- **Phones show a summary first.** A page opens on what needs attention. The rest folds closed with a count, or opens in a sheet. A phone page should not need a long scroll to reach its main content.
+- **Desktop is for density.** It shows more at once: side panels, inline detail from 1180px, and the view tabs in the title row.
+- **Every page mockup is shown in both frames.** `/dev/mocks` has `?frame=phone` with `?size=se|std|max`, and the desktop frame. The approved reference for the phone shell is `/dev/mocks/comfort/h` (2026-11-30).
+- **A landscape phone is still a phone.** Its width passes 640px, but it is short and touch-driven. Today it gets the desktop shell; slice 3 of plan `p23-phone-comfort` keeps it on the phone shell.
+
 ## 5. Components
 
 Shared components live in `src/components/system/` (import from `@/components/system`) and, for the shell's parts that pages use, `src/components/shell/`. shadcn primitives in `src/components/ui/` stay the base for buttons, menus, sheets and dialogs.

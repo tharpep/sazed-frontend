@@ -3,8 +3,10 @@ import { Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams 
 
 import { EmptyState, ListRow, ListSection, Page, PageBody, Segmented } from "@/components/system";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { cn } from "@/lib/utils";
 import { Gallery } from "./Gallery";
 import { mocks } from "./mocks";
+import { PHONE_SIZES, phoneSize, type PhoneSize } from "./phoneSizes";
 
 const FRAMES = [
   { value: "desktop", label: "Desktop" },
@@ -95,11 +97,13 @@ function MockPage() {
   if (search.has("bare")) return <div className="h-dvh bg-bg">{body}</div>;
 
   const frame: Frame = search.get("frame") === "phone" ? "phone" : "desktop";
+  const size = phoneSize(search.get("size"));
   const mockParams = new URLSearchParams(search);
   mockParams.delete("frame");
-  const hrefFor = (nextVariant: string, nextFrame: Frame) => {
+  const hrefFor = (nextVariant: string, nextFrame: Frame, nextSize?: string) => {
     const params = new URLSearchParams(mockParams);
     if (nextFrame === "phone") params.set("frame", "phone");
+    if (nextSize) params.set("size", nextSize);
     return `/dev/mocks/${name}/${nextVariant}?${params}`;
   };
   return (
@@ -119,13 +123,25 @@ function MockPage() {
           onChange={(next) => navigate(hrefFor(active.variant, next))}
           options={[...FRAMES]}
         />
+        {frame === "phone" && (
+          <Segmented
+            label="Phone size"
+            value={size ?? ""}
+            onChange={(next) => navigate(hrefFor(active.variant, frame, next))}
+            options={(Object.keys(PHONE_SIZES) as PhoneSize[]).map((s) => ({ value: s, label: PHONE_SIZES[s].label }))}
+          />
+        )}
       </DevHeader>
       {frame === "phone" ? (
-        <div className="flex min-h-0 flex-1 justify-center bg-shell p-4">
+        <div className="flex min-h-0 flex-1 items-start justify-center overflow-auto bg-shell p-4">
           <iframe
             title={`${name} on a phone`}
             src={`/dev/mocks/${name}/${active.variant}?bare&${mockParams}`}
-            className="h-full max-h-[812px] w-[390px] rounded-xl border border-line bg-bg"
+            style={size ? { width: PHONE_SIZES[size].width, height: PHONE_SIZES[size].height } : undefined}
+            className={cn(
+              "flex-none rounded-xl border border-line bg-bg",
+              !size && "h-full max-h-[812px] w-[390px]"
+            )}
           />
         </div>
       ) : (
