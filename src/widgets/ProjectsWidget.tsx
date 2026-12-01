@@ -57,6 +57,10 @@ function stateWord(p: Project) {
   );
 }
 
+// Under 300px of card the tail drops "on you", so the answer stays on one line and the card
+// keeps its margin under the host's height cap.
+const ON_YOU = <span className="@max-[300px]:hidden"> on you</span>;
+
 function stepLine(p: Project): string {
   const n = p.current ? stepNumbers(p.workstreams).get(p.current.id) : undefined;
   if (p.current && n) return `Step ${n}: ${p.current.title}`;
@@ -70,7 +74,11 @@ export function projectsAnswer(projects: readonly Project[]) {
   const waiting = projects.filter((p) => has(p, "needs_me") || p.progress.needs_me > 0).length;
   return {
     head: `${projects.length} ${projects.length === 1 ? "project" : "projects"}`,
-    tail: `${flight} in flight · ${waiting ? `${waiting} waiting on you` : "none waiting on you"}`,
+    tail: (
+      <>
+        {flight} in flight · {waiting || "none"} waiting{ON_YOU}
+      </>
+    ),
   };
 }
 
@@ -87,7 +95,7 @@ export function moreLine(hidden: readonly Project[]): string {
 
 function ProjectRow({ project: p, onOpen }: { project: Project; onOpen?: (slug: string) => void }) {
   return (
-    <div className={cn("relative border-t border-card-line py-[5px]", onOpen && "hover:bg-card-track/50")}>
+    <div data-project-row className={cn("relative border-t border-card-line py-[5px]", onOpen && "hover:bg-card-track/50")}>
       <div className="mb-[3px] flex min-w-0 items-baseline gap-2 text-body">
         {onOpen ? (
           <button
@@ -100,7 +108,7 @@ function ProjectRow({ project: p, onOpen }: { project: Project; onOpen?: (slug: 
         ) : (
           <span className="min-w-0 flex-1 truncate">{p.title}</span>
         )}
-        {stateWord(p)}
+        <span data-state>{stateWord(p)}</span>
       </div>
       {p.workstreams.length > 0 && <SegmentTrack steps={p.workstreams} currentId={p.current?.id ?? null} />}
       <div className="mt-[3px] truncate text-caption text-card-ink-3">{stepLine(p)}</div>
@@ -123,12 +131,14 @@ export function ProjectsWidget({ projects, onOpen, limit }: ProjectsWidgetProps)
   const answer = projectsAnswer(projects);
   return (
     <CardFrame>
-      <CardHeader right="by rank">Projects</CardHeader>
-      <CardAnswer tail={answer.tail}>{answer.head}</CardAnswer>
-      {shown.map((p) => (
-        <ProjectRow key={p.id} project={p} onOpen={onOpen} />
-      ))}
-      {hidden.length > 0 && <MoreLine>{moreLine(hidden)}</MoreLine>}
+      <div className="@container">
+        <CardHeader right="by rank">Projects</CardHeader>
+        <CardAnswer tail={answer.tail}>{answer.head}</CardAnswer>
+        {shown.map((p) => (
+          <ProjectRow key={p.id} project={p} onOpen={onOpen} />
+        ))}
+        {hidden.length > 0 && <MoreLine>{moreLine(hidden)}</MoreLine>}
+      </div>
     </CardFrame>
   );
 }

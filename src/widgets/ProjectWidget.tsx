@@ -48,12 +48,21 @@ const STATE: Partial<Record<WorkstreamStatus, { word: string; className: string 
   blocked: { word: "blocked", className: "text-card-err" },
 };
 
+// H fills a next step grey, and a shrunk blocked square shows its hatch on a solid err fill; the
+// wrapper's background shows through the square's own transparent fill or stripes.
+function squareBackdrop(status: WorkstreamStatus, small: boolean): string | false {
+  if (status === "next") return "bg-card-ink-3/30";
+  if (status === "blocked" && small) return "bg-card-err-fill";
+  return false;
+}
+
 const LEGEND: { statuses: WorkstreamStatus[]; word: string; dot: string }[] = [
   { statuses: ["done"], word: "done", dot: "bg-card-ok-fill" },
   { statuses: ["in_flight"], word: "in flight", dot: "bg-card-info-fill" },
   { statuses: ["needs_me"], word: "waiting on you", dot: "bg-card-warn-fill" },
   { statuses: ["blocked"], word: "blocked", dot: "bg-card-err-fill" },
-  { statuses: ["next", "planned"], word: "next, planned", dot: "border-[1.5px] border-card-ink-3" },
+  { statuses: ["next"], word: "next", dot: "bg-card-ink-3/55" },
+  { statuses: ["planned"], word: "planned", dot: "border-[1.5px] border-card-ink-3" },
 ];
 
 /** "5 done · 2 running · 1 waiting · 8 next" for a step's cards. */
@@ -84,13 +93,30 @@ function ProjectCardView(project: Project) {
         { share: current.progress.needs_me / current.progress.total, tone: "warn" },
       ].filter((p): p is { share: number; tone: Tone } => p.share > 0)
     : [];
-  const update = project.latest_update ?? project.headline;
+  const update = project.latest_update ?? (live.length ? project.headline : null);
 
   return (
     <CardFrame>
-      <CardHeader right={state && <Num className={state.className}>{state.word}</Num>}>Project</CardHeader>
-      <CardAnswer tail={tail} className="line-clamp-2">
-        {project.title}
+      <CardHeader
+        right={
+          state && (
+            <span data-state>
+              <Num className={state.className}>{state.word}</Num>
+            </span>
+          )
+        }
+      >
+        Project
+      </CardHeader>
+      <CardAnswer>
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
+          <span className="max-w-full min-w-0 truncate" title={project.title}>
+            {project.title}
+          </span>
+          <span data-tail className="font-normal text-card-ink-3">
+            · {tail}
+          </span>
+        </span>
       </CardAnswer>
       {live.length > 0 && (
         <>
@@ -98,7 +124,13 @@ function ProjectCardView(project: Project) {
             {live.map((w) => (
               <span
                 key={w.id}
-                className={cn("inline-flex", small ? "rounded-[3px]" : "rounded-md", w.id === currentId && "outline-[1.5px] outline-offset-1 outline-card-ink")}
+                data-step={w.status}
+                className={cn(
+                  "inline-flex",
+                  small ? "rounded-[3px]" : "rounded-md",
+                  squareBackdrop(w.status, small),
+                  w.id === currentId && "outline-[1.5px] outline-offset-1 outline-card-ink"
+                )}
               >
                 <MarkSquare
                   mark={MARK[w.status]}

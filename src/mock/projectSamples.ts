@@ -52,6 +52,12 @@ function brief([slug, title, state, rank, current, step, spec]: Row) {
 
 export const projectsReal = { projects: ROWS.map(brief) };
 
+export const projectsWaiting = {
+  projects: ROWS.map((row) =>
+    row[0] === "sazed-chat" ? brief([...row.slice(0, 4), "Pick the card height cap", 3, "done done need:1/12 planned:0/9 planned:0/7"] as Row) : brief(row)
+  ),
+};
+
 export const projectsEmpty = { projects: [] };
 
 const LONG = "A project title that keeps going well past any width a card could give it, ".repeat(4).trim();
