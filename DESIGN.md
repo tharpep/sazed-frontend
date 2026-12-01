@@ -109,7 +109,7 @@ Shared components live in `src/components/system/` (import from `@/components/sy
 | `ListSection`, `ListRow` | A titled group of rows: leading icon, title, description (two lines at most), an unclamped detail line, right-aligned meta, a time column from `md`; rows can expand details under themselves. Opt-in: `value` (the row's main figure, above meta), `action` (a control that stays outside a clickable row's click target), `flush` (no leading column), `wrap` (the title wraps) |
 | `SectionHead` | The head above a section: its name and a count |
 | `ListMore` | The last row of a list that shows only its first few: "4 more" |
-| `Fold` | A secondary section that folds to its title and a count or total; `defaultOpen` starts it open |
+| `Fold` | A section that folds to its title and a count or total; `defaultOpen` starts it open, or `open` with `onOpenChange` controls it (Home remembers its folds per device and sets them all at once) |
 | `Facts` | Label and value pairs, one line each |
 | `Note` | A short bordered note: neutral, `warn` (dashed) or `err`, with its first words in the tone's color |
 | `Chip` | A short tappable fact above a list, such as "2 to check"; 32px tall with a 44px tap area on phones |

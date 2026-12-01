@@ -54,7 +54,7 @@ export function SessionRow({ session, detail, onOpen, onOpenAgent }: Props) {
   return (
     <li
       onClick={onOpen}
-      className="grid min-h-12 cursor-pointer grid-cols-[22px_minmax(0,1fr)_auto] gap-x-2.5 gap-y-0.5 px-1 py-2 sm:rounded-lg sm:px-3 sm:hover:bg-surface"
+      className="grid min-h-12 cursor-pointer grid-cols-[22px_minmax(0,1fr)_auto] gap-x-2.5 gap-y-0.5 px-1 py-2 sm:rounded-lg sm:px-3 sm:hover:bg-raised"
     >
       <span className="flex h-5 items-center justify-center">
         <RunGlyph state={session.status} warn={warn} />

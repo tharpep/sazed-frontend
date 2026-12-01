@@ -1,31 +1,62 @@
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 
+import { Fold } from "@/components/system";
 import { cn } from "@/lib/utils";
+
+import type { FoldState } from "./folds";
 
 interface GroupProps {
   name: string;
   count: number | null;
   empty: string;
-  extra?: ReactNode;
+  /** Quiet words after the count in the header; nothing tappable, since the header is the fold's button. */
+  note?: ReactNode;
+  /** A link out, under the rows. */
+  action?: ReactNode;
+  fold: FoldState;
   children?: ReactNode;
 }
 
-/** One of Home's groups: a quiet heading with its count, or one line when it is empty. */
-export function Group({ name, count, empty, extra, children }: GroupProps) {
+/** One of Home's sections: a fold with its count, or one still line while it is loading or empty. */
+export function Group({ name, count, empty, note, action, fold, children }: GroupProps) {
+  if (!count) {
+    return (
+      <section aria-label={name} className="min-w-0">
+        <StillLine title={name} text={count === 0 ? empty : "…"} />
+      </section>
+    );
+  }
   return (
     <section aria-label={name} className="min-w-0">
-      <h2 className="flex min-h-7 flex-wrap items-center gap-x-2 px-1 pb-1 text-meta font-medium text-ink-2 sm:px-3">
-        <span>{name}</span>
-        {count ? (
-          <span className="font-mono font-normal text-muted tabular-nums">{count}</span>
-        ) : (
-          count === 0 && <span className="font-normal text-muted">{empty}</span>
-        )}
-        {extra && <span className="ml-auto">{extra}</span>}
-      </h2>
-      {count ? children : null}
+      <Fold
+        title={name}
+        summary={
+          <>
+            <span className="tabular-nums">{count}</span>
+            {note && <span className="font-sans"> · {note}</span>}
+          </>
+        }
+        open={fold.open}
+        onOpenChange={fold.onOpenChange}
+      >
+        {children}
+        {action && <div className="flex justify-end pt-1">{action}</div>}
+      </Fold>
     </section>
+  );
+}
+
+/**
+ * A section with nothing to fold, drawn like a closed Fold without its chevron. It keeps the stored
+ * open state untouched, so the section returns as the user left it once it has rows again.
+ */
+export function StillLine({ title, text }: { title: string; text: ReactNode }) {
+  return (
+    <div className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-surface px-3 sm:min-h-10 md:px-4">
+      <span className="text-body font-medium text-ink">{title}</span>
+      <span className="min-w-0 truncate text-meta text-muted">{text}</span>
+    </div>
   );
 }
 

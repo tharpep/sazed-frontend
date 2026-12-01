@@ -9,16 +9,19 @@ import { fetchCalendarToday, fetchTasksDueToday } from "@/api/display";
 import { fetchServices, fetchStorage, type Service } from "@/api/homelab";
 import { listProjects, type Project, type ProjectCard } from "@/api/projects";
 import type { Session } from "@/api/sessions";
+import { Button } from "@/components/ui/button";
 import { CardSheet, openCardSheet } from "@/features/backlog/CardSheet";
 import { JobSheet } from "@/features/jobs/JobSheet";
 import { gib, statusOf } from "@/features/homelab/format";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/chatStore";
 import { useUiStore } from "@/store/uiStore";
 
 import { AgentStepsSheet } from "./AgentSteps";
 import { AskField } from "./AskField";
 import { Done } from "./Done";
+import { type FoldId, useHomeFolds } from "./folds";
 import { LinkRows, ProjectsBox, ShippedBox, TodayBox, TodayLine } from "./HomeSide";
 import { askFromHome, goTo, openSystem } from "./homeNav";
 import { NeedsYou, PLAN_ROWS } from "./NeedsYou";
@@ -26,6 +29,7 @@ import { Ready } from "./Ready";
 import { Running } from "./Running";
 import { QuietLine, StaleBanner } from "./SessionHealth";
 import { questionCount } from "./sessions";
+import { shippedDays } from "./shipped";
 import { useHeartbeats } from "./useHeartbeats";
 import { useRunningDetails } from "./sessionDetail";
 import {
@@ -105,6 +109,7 @@ export function HomePage() {
   const isStreaming = useChatStore((s) => s.isStreaming);
   const stopReply = useChatStore((s) => s.stop);
   const isMobile = useIsMobile();
+  const { folds, fold, setAll } = useHomeFolds();
   const [command, setCommand] = useState<CommandSummary | null>(null);
   const [commandError, setCommandError] = useState(false);
   const [side, setSide] = useState<Side>(NO_SIDE);
@@ -229,6 +234,10 @@ export function HomePage() {
     [command?.plans_to_approve, shipped]
   );
   const askInline = !isMobile;
+  const shippedTotal = useMemo(
+    () => (shipped ? shippedDays(shipped).reduce((n, d) => n + d.cards.length, 0) : 0),
+    [shipped]
+  );
 
   const links = [
     { key: "homelab", label: "Homelab", text: homelab, alert: down > 0, onClick: () => openSystem("homelab") },
@@ -256,6 +265,22 @@ export function HomePage() {
       : []),
   ];
 
+  // Collapse all and Expand all act on the sections drawn as folds; an empty one keeps its stored state.
+  const shown: FoldId[] = (
+    [
+      ["needs", !quiet && needYou > 0],
+      ["running", !quiet && runningCount > 0],
+      ["ready", (ready ?? 0) > 0],
+      ["done", !!done && done.succeeded + done.failed > 0],
+      ["projects", (side.projects?.length ?? 0) > 0],
+      ["shipped", shippedTotal > 0],
+      ["elsewhere", links.length > 0],
+    ] as const
+  )
+    .filter(([, on]) => on)
+    .map(([id]) => id);
+  const anyOpen = shown.some((id) => folds[id]);
+
   return (
     <div className="@container min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-[1240px] px-4 pt-5 pb-6 sm:px-7 sm:pt-7">
@@ -265,23 +290,42 @@ export function HomePage() {
             {NAME}
           </button>
         </h1>
-        <p className="mt-0.5 mb-2 text-body text-muted">
-          {command ? (
-            <>
-              <b className={needYou ? "font-medium text-warn" : "font-medium text-ink"}>
-                {needYou} {needYou === 1 ? "needs" : "need"} you
-              </b>
-              {" · "}
-              <b className="font-medium text-ink">{runningCount} running</b>
-              {ready != null && ` · ${ready} ready`}
-              {` · ${done!.succeeded + done!.failed} done`}
-            </>
-          ) : commandError ? (
-            "Couldn't reach Sazed's board."
-          ) : (
-            "Loading…"
+        <div className="mt-0.5 mb-2 flex items-center gap-2">
+          <p className="min-w-0 flex-1 text-body text-muted">
+            {command ? (
+              <>
+                {/* Each count stays whole when the line wraps beside Collapse all. */}
+                <b className={cn("font-medium whitespace-nowrap", needYou ? "text-warn" : "text-ink")}>
+                  {needYou} {needYou === 1 ? "needs" : "need"} you
+                </b>
+                {" · "}
+                <b className="font-medium whitespace-nowrap text-ink">{runningCount} running</b>
+                {ready != null && (
+                  <>
+                    {" · "}
+                    <span className="whitespace-nowrap">{ready} ready</span>
+                  </>
+                )}
+                {" · "}
+                <span className="whitespace-nowrap">{done!.succeeded + done!.failed} done</span>
+              </>
+            ) : commandError ? (
+              "Couldn't reach Sazed's board."
+            ) : (
+              "Loading…"
+            )}
+          </p>
+          {shown.length > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-mr-2 h-11 shrink-0 px-2 font-normal text-muted sm:h-7"
+              onClick={() => setAll(shown, !anyOpen)}
+            >
+              {anyOpen ? "Collapse all" : "Expand all"}
+            </Button>
           )}
-        </p>
+        </div>
         <TodayLine today={today} className="@min-[860px]:hidden" />
 
         <div className="mt-5 grid items-start gap-7 @min-[860px]:grid-cols-[minmax(0,1fr)_300px]">
@@ -297,6 +341,7 @@ export function HomePage() {
                   onRuns={asked}
                   plans={command?.plans_to_approve}
                   readyToStart={command?.ready_to_start}
+                  fold={fold("needs")}
                 />
                 <Running
                   jobs={working}
@@ -307,18 +352,19 @@ export function HomePage() {
                   onOpenAgent={(s, a) => setOpenAgent({ session: s.session_id, agent: a.agent_id })}
                   onOpenJob={setOpenJob}
                   onChanged={loadCommand}
+                  fold={fold("running")}
                 />
               </>
             )}
-            <Ready top={side.backlog ? topReady(side.backlog) : []} total={ready} />
-            <Done done={done} compact={isMobile} onOpenJob={setOpenJob} />
+            <Ready top={side.backlog ? topReady(side.backlog) : []} total={ready} fold={fold("ready")} />
+            <Done done={done} compact={isMobile} onOpenJob={setOpenJob} fold={fold("done")} />
             {askInline && <AskField onSend={askFromHome} isStreaming={isStreaming} onStop={stopReply} />}
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <TodayBox today={today} className="hidden @min-[860px]:block" />
-            <ProjectsBox projects={side.projects} />
-            <ShippedBox cards={shipped} projectOf={side.projectOf} />
-            <LinkRows label="Elsewhere" rows={links} />
+            <ProjectsBox projects={side.projects} fold={fold("projects")} />
+            <ShippedBox cards={shipped} projectOf={side.projectOf} fold={fold("shipped")} />
+            <LinkRows label="Elsewhere" rows={links} fold={fold("elsewhere")} />
           </div>
         </div>
       </div>
