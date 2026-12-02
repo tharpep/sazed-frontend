@@ -1,11 +1,13 @@
-import { Check } from "lucide-react";
+import { Check, Link2 } from "lucide-react";
 
 import type { Note } from "@/api/notes";
-import { cardText, timeLabel } from "./format";
+import { Badge } from "@/components/ui/badge";
+import { timeLabel } from "./format";
 import { cardItems, listTitle } from "./lists";
+import { domainOf, flatten, isLinkOnly, sourcesOf, titleAndRest, type Source } from "./preview";
 import { filedText, isFresh } from "./topics";
 
-const LEADING_HEADING_MARK = /^#{1,6}\s+/;
+const SHOWN_SOURCES = 2;
 const FOCUS = "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none";
 
 interface Props {
@@ -46,9 +48,48 @@ function ListBody({ note, list }: { note: Note; list: NonNullable<Note["list"]> 
   );
 }
 
+function SourceTags({ sources }: { sources: Source[] }) {
+  if (sources.length === 0) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      {sources.slice(0, SHOWN_SOURCES).map((s) => (
+        <Badge key={s.url} variant="tag">
+          {s.domain}
+        </Badge>
+      ))}
+      {sources.length > SHOWN_SOURCES && (
+        <span className="text-caption text-muted">+{sources.length - SHOWN_SOURCES}</span>
+      )}
+    </span>
+  );
+}
+
+function TextBody({ excerpt }: { excerpt: string }) {
+  if (isLinkOnly(excerpt)) {
+    const url = excerpt.trim();
+    return (
+      <>
+        <span className="text-body flex items-center gap-1.5 font-medium text-ink">
+          <Link2 className="size-4 shrink-0 text-muted" aria-hidden="true" />
+          <span className="min-w-0 truncate">{domainOf(url)}</span>
+        </span>
+        <span className="text-meta line-clamp-2 break-all text-ink-2">{url.replace(/^https?:\/\/[^/]+\/?/, "")}</span>
+      </>
+    );
+  }
+  const { title, rest } = titleAndRest(excerpt);
+  return (
+    <>
+      <span className="text-body line-clamp-2 break-words font-medium text-ink">{title}</span>
+      {rest && (
+        <span className="text-meta line-clamp-2 break-words whitespace-pre-line text-ink-2">{flatten(rest)}</span>
+      )}
+      <SourceTags sources={sourcesOf(excerpt)} />
+    </>
+  );
+}
+
 export function NoteCard({ note, now, onOpen, onMove }: Props) {
-  const text = cardText(note).replace(LEADING_HEADING_MARK, "");
-  const firstLine = text.split("\n")[0].trim();
   const filed = isFresh(note, now) ? filedText(note) : null;
 
   return (
@@ -56,30 +97,21 @@ export function NoteCard({ note, now, onOpen, onMove }: Props) {
       <button
         type="button"
         onClick={() => onOpen(note)}
-        className={`block w-full rounded-[inherit] p-2.5 text-left ${FOCUS}`}
+        className={`flex w-full flex-col gap-1.5 rounded-[inherit] p-2.5 text-left ${FOCUS}`}
       >
-        <span className="mb-1 flex items-baseline gap-2">
-          {note.topic && !filed && (
-            <span className="min-w-0 truncate text-caption font-normal text-muted">{note.topic}</span>
-          )}
-          {!firstLine.startsWith(note.title.trim()) && (
-            <span className="min-w-0 truncate text-caption font-normal text-muted">{note.title}</span>
-          )}
-          <time dateTime={note.time} className="ml-auto shrink-0 font-mono text-[11px] text-muted">
+        {note.list ? <ListBody note={note} list={note.list} /> : <TextBody excerpt={note.excerpt} />}
+        <span className="text-caption flex items-baseline gap-2 text-muted">
+          {note.topic && !filed && <span className="min-w-0 truncate">{note.topic}</span>}
+          <time dateTime={note.time} className="ml-auto shrink-0 font-mono">
             {timeLabel(note.time)}
           </time>
         </span>
-        {note.list ? (
-          <ListBody note={note} list={note.list} />
-        ) : (
-          <span className="text-body block break-words whitespace-pre-line text-ink">{text}</span>
-        )}
       </button>
       {filed && (
         <button
           type="button"
           onClick={() => onMove(note)}
-          className={`block min-h-11 w-full rounded-b-[inherit] border-t border-line px-2.5 py-2 text-left text-caption text-ink-2 sm:min-h-0 ${FOCUS}`}
+          className={`line-clamp-2 min-h-11 w-full rounded-b-[inherit] border-t border-line px-2.5 py-2 text-left text-caption text-ink-2 sm:min-h-0 ${FOCUS}`}
         >
           {filed.lead}
           <strong className="font-semibold text-ink">{filed.topic}</strong>

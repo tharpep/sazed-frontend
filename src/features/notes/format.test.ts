@@ -99,7 +99,7 @@ describe("noteWeight", () => {
     ["a", 3],
     ["a".repeat(32), 3],
     ["a".repeat(33), 4],
-    ["a".repeat(1000), 14],
+    ["a".repeat(1000), 7],
   ])("%j.length=%#", (excerpt, expected) => {
     expect(noteWeight(note(NOW, excerpt))).toBe(expected);
   });
