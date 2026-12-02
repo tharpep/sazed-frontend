@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { MERGE_LABEL, mergeKind, orderMergeCalls } from "@/widgets/mergeCall";
 
 import { CardActions, TOUCH_BUTTON } from "./CardActions";
+import type { FoldState } from "./folds";
 import { Group, MoreLink } from "./Group";
 import { goTo, openDispatch } from "./homeNav";
 import { ago } from "./summary";
@@ -53,7 +54,7 @@ function PlanRow({ card, onChanged }: { card: ProjectCard; onChanged: () => void
   return (
     <li
       onClick={() => openCardSheet(card)}
-      className="grid cursor-pointer grid-cols-[22px_minmax(0,1fr)] gap-x-2.5 px-1 pt-2.5 pb-3 sm:rounded-lg sm:px-3 sm:hover:bg-surface"
+      className="grid cursor-pointer grid-cols-[22px_minmax(0,1fr)] gap-x-2.5 px-1 pt-2.5 pb-3 sm:rounded-lg sm:px-3 sm:hover:bg-raised"
     >
       <span aria-hidden="true" className="flex h-5 items-center justify-center">
         <i className="block size-2.5 rounded-full border-[1.5px] border-warn" />
@@ -122,9 +123,10 @@ interface Props {
   /** Cards on an active plan waiting for approval; absent from a Sazed before slice 4. */
   plans?: ProjectCard[];
   readyToStart?: number;
+  fold: FoldState;
 }
 
-export function NeedsYou({ cards, onOpenJob, onChanged, onRuns = 0, plans = [], readyToStart }: Props) {
+export function NeedsYou({ cards, onOpenJob, onChanged, onRuns = 0, plans = [], readyToStart, fold }: Props) {
   const planRows = Math.min(plans.length, PLAN_ROWS);
   const ready = readyText(readyToStart);
   return (
@@ -133,13 +135,8 @@ export function NeedsYou({ cards, onOpenJob, onChanged, onRuns = 0, plans = [], 
         name="Needs you"
         count={cards ? cards.length + onRuns + planRows : null}
         empty="Nothing is waiting on you."
-        extra={
-          onRuns > 0 && (
-            <span className="text-meta font-normal text-muted">
-              {onRuns} {onRuns === 1 ? "sits on its run" : "sit on their runs"} below
-            </span>
-          )
-        }
+        note={onRuns > 0 && `${onRuns} ${onRuns === 1 ? "sits on its run" : "sit on their runs"} below`}
+        fold={fold}
       >
         <ul className="divide-y divide-line">
           {orderMergeCalls(cards ?? []).map((card) => {
@@ -163,7 +160,7 @@ export function NeedsYou({ cards, onOpenJob, onChanged, onRuns = 0, plans = [], 
                 onClick={open ?? undefined}
                 className={cn(
                   "grid grid-cols-[22px_minmax(0,1fr)] gap-x-2.5 px-1 pt-2.5 pb-3 sm:rounded-lg sm:px-3",
-                  open && "cursor-pointer sm:hover:bg-surface"
+                  open && "cursor-pointer sm:hover:bg-raised"
                 )}
               >
                 <span aria-hidden="true" className={cn("text-center font-mono text-[15px] leading-5", bad ? "text-err" : "text-warn")}>

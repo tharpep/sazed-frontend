@@ -1,6 +1,7 @@
 import type { CommandSummary } from "@/api/command";
 import { cn } from "@/lib/utils";
 
+import type { FoldState } from "./folds";
 import { Group, MoreLink } from "./Group";
 import { goTo } from "./homeNav";
 import { ago } from "./summary";
@@ -11,10 +12,11 @@ interface Props {
   done: CommandSummary["done"] | null;
   compact: boolean;
   onOpenJob: (jobId: string) => void;
+  fold: FoldState;
 }
 
 /** What finished in the backend's window (24 hours); the phone keeps it to one line. */
-export function Done({ done, compact, onOpenJob }: Props) {
+export function Done({ done, compact, onOpenJob, fold }: Props) {
   const total = done ? done.succeeded + done.failed : null;
   const runs = () => goTo({ hub: "agents", view: "runs" });
   const latest = done?.latest ?? [];
@@ -25,7 +27,8 @@ export function Done({ done, compact, onOpenJob }: Props) {
       name="Done"
       count={total}
       empty="Nothing finished in the last day."
-      extra={<span className="font-normal text-muted">last {done?.window_hours ?? 24} h</span>}
+      note={`last ${done?.window_hours ?? 24} h`}
+      fold={fold}
     >
       {compact ? (
         latest[0] && (
@@ -42,7 +45,7 @@ export function Done({ done, compact, onOpenJob }: Props) {
                 <button
                   type="button"
                   onClick={() => onOpenJob(j.job_id)}
-                  className="grid min-h-11 w-full grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-3 py-1.5 text-left hover:bg-surface"
+                  className="grid min-h-11 w-full grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-3 py-1.5 text-left hover:bg-raised"
                 >
                   <span
                     aria-hidden="true"

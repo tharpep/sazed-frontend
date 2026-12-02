@@ -3,6 +3,7 @@ import type { Session, SessionAgent, SessionDetail } from "@/api/sessions";
 import { cn } from "@/lib/utils";
 
 import { CardActions } from "./CardActions";
+import type { FoldState } from "./folds";
 import { Group, MoreLink } from "./Group";
 import { ageSince, DISPATCH_STALE_AFTER_S, heardLabel, isStale, JOB_STALE_AFTER_S } from "./heard";
 import { goTo, openDispatch } from "./homeNav";
@@ -39,17 +40,19 @@ interface Props {
   onOpenAgent?: (session: Session, agent: SessionAgent) => void;
   onOpenJob: (jobId: string) => void;
   onChanged: () => void;
+  fold: FoldState;
 }
 
 /** Running work, one row each. Home offers only Stop; Steer stays in the job sheet a tap away. */
-export function Running({ jobs, heard, sessions, details, onOpenSession, onOpenAgent, onOpenJob, onChanged }: Props) {
+export function Running({ jobs, heard, sessions, details, onOpenSession, onOpenAgent, onOpenJob, onChanged, fold }: Props) {
   const live = orderSessions(sessions ?? []);
   return (
     <Group
       name="Running"
       count={jobs ? jobs.length + live.length : null}
       empty="No agents are working."
-      extra={<MoreLink onClick={() => goTo({ hub: "agents", view: "runs" })}>All runs</MoreLink>}
+      action={<MoreLink onClick={() => goTo({ hub: "agents", view: "runs" })}>All runs</MoreLink>}
+      fold={fold}
     >
       <ul>
         {live.map((session) => (
@@ -70,7 +73,7 @@ export function Running({ jobs, heard, sessions, details, onOpenSession, onOpenA
               onClick={open ?? undefined}
               className={cn(
                 "grid min-h-12 grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 px-1 py-2 sm:rounded-lg sm:px-3",
-                open && "cursor-pointer sm:hover:bg-surface"
+                open && "cursor-pointer sm:hover:bg-raised"
               )}
             >
               <span aria-hidden="true" className="flex justify-center">

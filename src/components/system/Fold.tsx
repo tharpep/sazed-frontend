@@ -9,15 +9,20 @@ interface FoldProps {
   /** Shown beside the title while folded and open: a count or a total. */
   summary?: ReactNode;
   defaultOpen?: boolean;
+  /** Controlled state: pass both, for a page that remembers or sets its folds together. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
   className?: string;
 }
 
 /** A secondary section that folds down to its title and a count or total. */
-export function Fold({ title, summary, defaultOpen, children, className }: FoldProps) {
+export function Fold({ title, summary, defaultOpen, open, onOpenChange, children, className }: FoldProps) {
   return (
     <Collapsible
       defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
       className={cn("flex flex-col overflow-hidden rounded-lg border border-line bg-surface", className)}
     >
       <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-2 px-3 text-left transition-colors hover:bg-raised/60 focus-visible:-outline-offset-2 desk:min-h-10 md:px-4">

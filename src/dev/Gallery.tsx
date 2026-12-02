@@ -98,6 +98,30 @@ function SegmentedDemo() {
   );
 }
 
+function FoldDemo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex max-w-lg flex-col gap-2">
+      <Fold title="Recent runs" summary={RUNS.length}>
+        <div className="flex flex-col gap-1 text-meta text-ink-2">
+          {RUNS.map((run) => (
+            <span key={run.name}>{run.name}</span>
+          ))}
+        </div>
+      </Fold>
+      <Fold title="Open by default" summary="$0.36" defaultOpen>
+        <p className="text-meta text-ink-2">Pass defaultOpen when the section should start open.</p>
+      </Fold>
+      <Fold title="Controlled" summary={open ? "open" : "closed"} open={open} onOpenChange={setOpen}>
+        <p className="text-meta text-ink-2">Pass open and onOpenChange to remember a fold or set several at once.</p>
+      </Fold>
+      <Button variant="outline" size="sm" className="self-start" onClick={() => setOpen(!open)}>
+        {open ? "Close" : "Open"} the controlled fold
+      </Button>
+    </div>
+  );
+}
+
 function ListDemo() {
   const [shown, setShown] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -180,20 +204,7 @@ const demos: Record<string, () => ReactNode> = {
       />
     </div>
   ),
-  "system/Fold": () => (
-    <div className="flex max-w-lg flex-col gap-2">
-      <Fold title="Recent runs" summary={RUNS.length}>
-        <div className="flex flex-col gap-1 text-meta text-ink-2">
-          {RUNS.map((run) => (
-            <span key={run.name}>{run.name}</span>
-          ))}
-        </div>
-      </Fold>
-      <Fold title="Open by default" summary="$0.36" defaultOpen>
-        <p className="text-meta text-ink-2">Pass defaultOpen when the section should start open.</p>
-      </Fold>
-    </div>
-  ),
+  "system/Fold": () => <FoldDemo />,
   "system/List": () => <ListDemo />,
   "system/Note": () => (
     <div className="flex max-w-lg flex-col gap-2">
