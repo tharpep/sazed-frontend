@@ -52,7 +52,7 @@ export function KnowledgePage() {
         <ToolsRow action={{ label: "Add source", onClick: () => setAdding((value) => !value) }} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-4 pb-8">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-4 pb-[calc(2rem+var(--view-strip-space,0px))]">
           {adding && <AddContent categories={categories} onAdded={load} />}
 
           <SearchPanel onOpenSource={openSource} />

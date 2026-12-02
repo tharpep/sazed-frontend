@@ -12,7 +12,7 @@ function scrolls(el: Element) {
 
 /** The page's own scroller: the tallest scrollable element inside the content slot. Pages still
  * own their scrolling until their hub slice, so the slot itself never scrolls. */
-function mainScroller(root: HTMLElement): HTMLElement | null {
+export function mainScroller(root: HTMLElement): HTMLElement | null {
   let best: HTMLElement | null = scrolls(root) ? root : null;
   for (const el of root.querySelectorAll<HTMLElement>("*")) {
     if (el.clientHeight > (best?.clientHeight ?? 0) && scrolls(el)) best = el;

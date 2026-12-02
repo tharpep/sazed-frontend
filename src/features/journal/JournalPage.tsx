@@ -702,7 +702,7 @@ export function JournalPage() {
           />
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+        <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2 pb-[calc(0.5rem+var(--view-strip-space,0px))]">
           {loading && <p className="px-2 py-1 text-sm text-muted">Loading…</p>}
           {error && <p className="px-2 py-1 text-sm text-destructive">{error}</p>}
 
