@@ -8,6 +8,7 @@ export function showsCapture(hub: HubId, view: string, phone: boolean): boolean 
 }
 
 // Sheets, dialogs and the phone reader cover the page, and the keyboard needs the space; the + would
-// float over their scrim or ride above the keyboard. The DOM already knows when, so no page reports it.
+// float over their scrim or ride above the keyboard. A writing surface (the Journal editor) is like
+// Notes: a tap there means the text, not Capture. The DOM already knows when, so no page reports it.
 export const CAPTURE_COVERED_CLASS =
-  "in-data-[keyboard=up]:hidden [html:has([role=dialog])_&]:hidden [html:has([data-slot=reader])_&]:hidden";
+  "in-data-[keyboard=up]:hidden [html:has([role=dialog])_&]:hidden [html:has([data-slot=reader])_&]:hidden [html:has([data-slot=journal-editor])_&]:hidden";

@@ -305,7 +305,7 @@ function Editor({
   const isDefault = subcategory.trim() === defaultSubcategory && subcategory.trim() !== "";
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div data-slot="journal-editor" className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-2 border-b border-border px-2 py-0.5 sm:px-4 sm:py-3">
         <button
           onClick={onBack}
@@ -448,7 +448,7 @@ function Editor({
         )}
       </div>
 
-      <div className="flex items-center justify-end border-t border-border px-4 py-2 sm:py-3">
+      <div className="flex items-center justify-end border-t border-border px-4 pt-2 pb-[calc(0.5rem+var(--view-strip-space,0px))] in-data-[keyboard=up]:pb-2 desk:py-3">
         <button
           onClick={handleExplicitSave}
           disabled={!canSave || status === "saving"}
