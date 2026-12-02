@@ -44,8 +44,15 @@ export function Dot({ tone }: { tone: Tone }) {
 }
 
 /** A 14px state square, named on hover and to assistive tech. */
-export function Square({ tone, title }: { tone: Tone; title: string }) {
-  return <span role="img" title={title} aria-label={title} className={cn("inline-block size-3.5 flex-none rounded-[3px]", TONE_FILL[tone])} />;
+export function Square({ tone, title }: { tone: Tone | "none"; title: string }) {
+  return (
+    <span
+      role="img"
+      title={title}
+      aria-label={title}
+      className={cn("inline-block size-3.5 flex-none rounded-[3px]", tone === "none" ? "border-[1.5px] border-dashed border-card-line-2" : TONE_FILL[tone])}
+    />
+  );
 }
 
 export type StepMark = "done" | "landing" | "flight" | "asking" | "blocked" | "planned" | "other";
@@ -84,19 +91,34 @@ export function Squares({ children }: { children: ReactNode }) {
   return <span className="flex flex-wrap gap-[3px]">{children}</span>;
 }
 
+export type MeterTone = Tone | "mut";
+
+const METER_FILL: Record<MeterTone, string> = { ...TONE_FILL, mut: "bg-card-ink-3/60" };
+
+/** The H threshold: 90% or more is err, 75% or more is warn, else ok. */
+export function meterTone(share: number): Tone {
+  return share >= 0.9 ? "err" : share >= 0.75 ? "warn" : "ok";
+}
+
 /** One track with segments; each share is 0 to 1 of the track. */
-export function StackedMeter({ parts }: { parts: { share: number; tone: Tone }[] }) {
+export function StackedMeter({ parts, thick = false }: { parts: { share: number; tone: MeterTone }[]; thick?: boolean }) {
   return (
-    <div className="flex h-1.5 overflow-hidden rounded-[3px] bg-card-track">
+    <div className={cn("flex overflow-hidden bg-card-track", thick ? "h-2.5 rounded-sm" : "h-1.5 rounded-[3px]")}>
       {parts.map((part, i) => (
         <i
           key={i}
-          className={cn("block h-full", TONE_FILL[part.tone], i > 0 && "border-l-[1.5px] border-card-bg")}
+          className={cn("block h-full", METER_FILL[part.tone], i > 0 && "border-l-[1.5px] border-card-bg")}
           style={{ width: `${Math.max(0, Math.min(1, part.share)) * 100}%` }}
         />
       ))}
     </div>
   );
+}
+
+/** One fill on a track, coloured by the H threshold; a sliver shows even at 0. */
+export function Meter({ share, thick = false }: { share: number; thick?: boolean }) {
+  const p = Math.max(0, Math.min(1, share));
+  return <StackedMeter thick={thick} parts={[{ share: Math.max(0.01, p), tone: meterTone(p) }]} />;
 }
 
 const CLAMP = { 3: "line-clamp-3", 6: "line-clamp-6" } as const;

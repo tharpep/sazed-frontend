@@ -72,6 +72,32 @@ export function LabelRow({ label, children, value }: { label: string; children: 
   );
 }
 
+const METER_COLS = {
+  short: "grid-cols-[minmax(0,76px)_minmax(0,1fr)_minmax(56px,auto)]",
+  name: "grid-cols-[minmax(0,110px)_minmax(0,1fr)_minmax(56px,auto)]",
+} as const;
+
+/** A body-text label, a meter and a right-aligned figure; rows of one width keep their meters aligned. */
+export function MeterRow({
+  label,
+  children,
+  value,
+  width = "short",
+}: {
+  label: ReactNode;
+  children: ReactNode;
+  value?: ReactNode;
+  width?: keyof typeof METER_COLS;
+}) {
+  return (
+    <div className={cn("grid items-center gap-2.5 py-1", METER_COLS[width])}>
+      <span className="min-w-0 truncate">{label}</span>
+      <div className="min-w-0">{children}</div>
+      <span className="text-right">{value}</span>
+    </div>
+  );
+}
+
 /** Mono, tabular figures for any number a card shows. */
 export function Num({ children, className }: { children: ReactNode; className?: string }) {
   return <span className={cn("font-mono text-[12.5px] whitespace-nowrap tabular-nums", className)}>{children}</span>;
