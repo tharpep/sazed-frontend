@@ -1,9 +1,10 @@
-import { Search, Settings } from "lucide-react";
+import { Pin, Search, Settings } from "lucide-react";
 
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import type { HubId } from "@/nav/hubViews";
 import { useNavStore } from "@/store/navStore";
+import { useUiStore } from "@/store/uiStore";
 import { HUB_ICON, MORE_HUBS, hubDef, shortLabel } from "./hubMeta";
 import { SHEET_CLASS, SHEET_CLOSE_CLASS, SHEET_ROW_CLASS } from "./sheetClasses";
 
@@ -12,12 +13,14 @@ interface HubMoreSheetProps {
   onOpenChange: (open: boolean) => void;
   onSearch: () => void;
   onSettings: () => void;
+  onPin: () => void;
   summaries?: Partial<Record<HubId, string>>;
 }
 
-/** Agents, System and Library with their views as chips, then Settings and Search. */
-export function HubMoreSheet({ open, onOpenChange, onSearch, onSettings, summaries = {} }: HubMoreSheetProps) {
+/** Agents, System and Library with their views as chips, then Pin to bar, Settings and Search. */
+export function HubMoreSheet({ open, onOpenChange, onSearch, onSettings, onPin, summaries = {} }: HubMoreSheetProps) {
   const hub = useNavStore((s) => s.hub);
+  const pin = useUiStore((s) => s.pin);
   const views = useNavStore((s) => s.view);
   const go = useNavStore((s) => s.go);
 
@@ -79,20 +82,19 @@ export function HubMoreSheet({ open, onOpenChange, onSearch, onSettings, summari
             );
           })}
           <div className="my-1 h-px bg-line" />
-          <button type="button" onClick={() => then(onSettings)} className={SHEET_ROW_CLASS}>
-            <Settings className="size-5 justify-self-center text-ink-2" aria-hidden="true" />
-            <span>
-              <span className="block font-medium">Settings</span>
-              <span className="block text-caption text-muted">Theme, connection and old sessions</span>
-            </span>
-          </button>
-          <button type="button" onClick={() => then(onSearch)} className={SHEET_ROW_CLASS}>
-            <Search className="size-5 justify-self-center text-ink-2" aria-hidden="true" />
-            <span>
-              <span className="block font-medium">Search</span>
-              <span className="block text-caption text-muted">Every hub, view, app and item</span>
-            </span>
-          </button>
+          {[
+            { title: "Pin to bar", hint: pin ? `${pin.label} is pinned` : "Nothing pinned", Icon: Pin, action: onPin },
+            { title: "Settings", hint: "Theme, connection and old sessions", Icon: Settings, action: onSettings },
+            { title: "Search", hint: "Every hub, view, app and item", Icon: Search, action: onSearch },
+          ].map(({ title, hint, Icon, action }) => (
+            <button key={title} type="button" onClick={() => then(action)} className={SHEET_ROW_CLASS}>
+              <Icon className="size-5 justify-self-center text-ink-2" aria-hidden="true" />
+              <span>
+                <span className="block font-medium">{title}</span>
+                <span className="block text-caption text-muted">{hint}</span>
+              </span>
+            </button>
+          ))}
         </div>
       </SheetContent>
     </Sheet>
