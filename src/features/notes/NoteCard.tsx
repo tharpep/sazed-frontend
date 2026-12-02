@@ -1,10 +1,10 @@
 import { Check, Link2 } from "lucide-react";
 
-import type { Note } from "@/api/notes";
+import { attachmentUrl, type Note } from "@/api/notes";
 import { Badge } from "@/components/ui/badge";
 import { timeLabel } from "./format";
 import { cardItems, listTitle } from "./lists";
-import { domainOf, flatten, isLinkOnly, sourcesOf, titleAndRest, type Source } from "./preview";
+import { domainOf, flatten, isLinkOnly, sourcesOf, titleAndRest, withoutImages, type Source } from "./preview";
 import { filedText, isFresh } from "./topics";
 
 const SHOWN_SOURCES = 2;
@@ -89,6 +89,77 @@ function TextBody({ excerpt }: { excerpt: string }) {
   );
 }
 
+function More({ count }: { count: number }) {
+  if (count < 2) return null;
+  return (
+    <span className="text-caption absolute right-1 bottom-1 rounded-full bg-ink/70 px-1.5 font-mono text-surface">
+      +{count - 1}
+    </span>
+  );
+}
+
+function Meta({ note, showTopic }: { note: Note; showTopic: boolean }) {
+  return (
+    <span className="text-caption flex items-baseline gap-2 text-muted">
+      {note.topic && showTopic && <span className="min-w-0 truncate">{note.topic}</span>}
+      <time dateTime={note.time} className="ml-auto shrink-0 font-mono">
+        {timeLabel(note.time)}
+      </time>
+    </span>
+  );
+}
+
+function Body({ note, showTopic }: { note: Note; showTopic: boolean }) {
+  const images = note.list ? [] : (note.images ?? []);
+  const text = withoutImages(note.excerpt);
+  const meta = <Meta note={note} showTopic={showTopic} />;
+
+  if (note.list) {
+    return (
+      <span className="flex flex-col gap-1.5 p-2.5">
+        <ListBody note={note} list={note.list} />
+        {meta}
+      </span>
+    );
+  }
+  if (images.length === 0) {
+    return (
+      <span className="flex flex-col gap-1.5 p-2.5">
+        <TextBody excerpt={text} />
+        {meta}
+      </span>
+    );
+  }
+  if (!text) {
+    return (
+      <span className="flex flex-col">
+        <span className="relative block h-48 w-full overflow-hidden rounded-t-[10px] bg-raised">
+          <img
+            src={attachmentUrl(images[0])}
+            alt="Image"
+            loading="lazy"
+            className="size-full object-cover object-top"
+          />
+          <More count={images.length} />
+        </span>
+        <span className="p-2.5">{meta}</span>
+      </span>
+    );
+  }
+  return (
+    <span className="flex gap-2.5 p-2.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <TextBody excerpt={text} />
+        {meta}
+      </span>
+      <span className="relative size-14 shrink-0 overflow-hidden rounded-[8px] border border-line bg-raised">
+        <img src={attachmentUrl(images[0])} alt="" loading="lazy" className="size-full object-cover object-top" />
+        <More count={images.length} />
+      </span>
+    </span>
+  );
+}
+
 export function NoteCard({ note, now, onOpen, onMove }: Props) {
   const filed = isFresh(note, now) ? filedText(note) : null;
 
@@ -97,15 +168,9 @@ export function NoteCard({ note, now, onOpen, onMove }: Props) {
       <button
         type="button"
         onClick={() => onOpen(note)}
-        className={`flex w-full flex-col gap-1.5 rounded-[inherit] p-2.5 text-left ${FOCUS}`}
+        className={`block w-full rounded-[inherit] text-left ${FOCUS}`}
       >
-        {note.list ? <ListBody note={note} list={note.list} /> : <TextBody excerpt={note.excerpt} />}
-        <span className="text-caption flex items-baseline gap-2 text-muted">
-          {note.topic && !filed && <span className="min-w-0 truncate">{note.topic}</span>}
-          <time dateTime={note.time} className="ml-auto shrink-0 font-mono">
-            {timeLabel(note.time)}
-          </time>
-        </span>
+        <Body note={note} showTopic={!filed} />
       </button>
       {filed && (
         <button

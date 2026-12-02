@@ -11,6 +11,21 @@ const SEARCH_LINK = /^https?:\/\/(www\.)?google\.[a-z.]+\/search/;
 export const WORD_LINK = "↗";
 const LINK_ONLY = /^https?:\/\/\S+$/;
 const SENTENCE_END = /[.?!](\s|$)/;
+const IMAGE_LINE = /^\s*!\[[^\]]*\]\(\/?(attachments\/[^)\s]+)\)\s*$/;
+
+/** The note's text with its image lines left out, for anywhere that reads it as words. */
+export function withoutImages(text: string): string {
+  return text
+    .split("\n")
+    .filter((line) => !IMAGE_LINE.test(line))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export function isAttachment(src: string): boolean {
+  return /^\/?attachments\//.test(src);
+}
 
 export function domainOf(url: string): string {
   try {
@@ -34,7 +49,7 @@ export function sourcesOf(text: string): Source[] {
 }
 
 export function stripCitations(text: string): string {
-  return text
+  return withoutImages(text)
     .replace(CITATION, " ")
     .replace(BARE_PAREN_LINK, " ")
     .replace(ANY_LINK, " ")

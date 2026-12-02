@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { domainOf, flatten, forReading, isLinkOnly, linkCitations, sourcesOf, stripCitations, titleAndRest } from "./preview";
+import {
+  domainOf,
+  flatten,
+  forReading,
+  isAttachment,
+  isLinkOnly,
+  linkCitations,
+  sourcesOf,
+  stripCitations,
+  titleAndRest,
+  withoutImages,
+} from "./preview";
 
 const ANSWER =
   "Go with Armbian for speed. [1] (https://www.armbian.example.com/x), [2] (https://wiki.example.org/arm)\n\nIt boots fast. [2] (https://wiki.example.org/arm)";
@@ -96,5 +107,40 @@ describe("links", () => {
   it("names a site without its www", () => {
     expect(domainOf("https://www.theverge.com/a")).toBe("theverge.com");
     expect(domainOf("not a url")).toBe("not a url");
+  });
+});
+
+describe("image lines", () => {
+  const WITH_IMAGES = "Thor Pro dock order.\n\n![](/attachments/2026-12/abc12345-1.webp)\n![](/attachments/2026-12/abc12345-2.jpg)";
+
+  it("are left out when the note is read as words", () => {
+    expect(withoutImages(WITH_IMAGES)).toBe("Thor Pro dock order.");
+    expect(withoutImages("![](/attachments/2026-12/abc12345-1.webp)")).toBe("");
+  });
+
+  it("never become a card's title or rest", () => {
+    expect(titleAndRest(WITH_IMAGES)).toEqual({ title: "Thor Pro dock order.", rest: "" });
+    expect(titleAndRest("![](attachments/2026-12/abc12345-1.webp)\nReceipt")).toEqual({ title: "Receipt", rest: "" });
+  });
+
+  it("are dropped with the citations", () => {
+    expect(stripCitations(`${ANSWER}\n![](/attachments/2026-12/abc12345-1.webp)`)).toBe(
+      "Go with Armbian for speed.\n\nIt boots fast."
+    );
+  });
+
+  it("are kept for the opened note", () => {
+    expect(forReading(WITH_IMAGES)).toContain("![](/attachments/2026-12/abc12345-2.jpg)");
+  });
+
+  it("leave an image inside a sentence alone", () => {
+    expect(withoutImages("see ![](/attachments/2026-12/abc12345-1.webp) here")).toBe(
+      "see ![](/attachments/2026-12/abc12345-1.webp) here"
+    );
+  });
+
+  it("know which image sources are the vault's", () => {
+    expect(isAttachment("/attachments/2026-12/abc12345-1.webp")).toBe(true);
+    expect(isAttachment("https://example.com/a.png")).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { ListRow, ListSection } from "@/components/system";
+import { NoteImage } from "./NoteImage";
 import { WORD_LINK, forReading, isLinkOnly, sourcesOf } from "./preview";
 
 const MARKDOWN: Components = {
@@ -29,6 +30,7 @@ const MARKDOWN: Components = {
   ul: ({ children }) => <ul className="text-body list-disc space-y-1 pl-5 text-ink">{children}</ul>,
   ol: ({ children }) => <ol className="text-body list-decimal space-y-1 pl-5 text-ink">{children}</ol>,
   strong: ({ children }) => <strong className="font-medium">{children}</strong>,
+  img: ({ src, alt }) => <NoteImage src={typeof src === "string" ? src : undefined} alt={alt} />,
 };
 
 /** A note read as formatted text: citations become numbered links and are listed under Sources. */
