@@ -319,7 +319,7 @@ export function HomePage() {
             <Button
               variant="ghost"
               size="sm"
-              className="-mr-2 h-11 shrink-0 px-2 font-normal text-muted sm:h-7"
+              className="-mr-2 h-11 shrink-0 px-2 font-normal text-muted desk:h-7"
               onClick={() => setAll(shown, !anyOpen)}
             >
               {anyOpen ? "Collapse all" : "Expand all"}

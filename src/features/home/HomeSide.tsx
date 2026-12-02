@@ -196,7 +196,7 @@ export function ShippedBox({
             <button
               type="button"
               onClick={() => setAll(!all)}
-              className="flex min-h-11 w-full items-center border-t border-line px-3.5 text-meta text-muted hover:bg-raised hover:text-ink sm:min-h-9"
+              className="flex min-h-11 w-full items-center border-t border-line px-3.5 text-meta text-muted hover:bg-raised hover:text-ink desk:min-h-9"
             >
               {all ? "Show fewer" : `Show all ${total}`}
             </button>

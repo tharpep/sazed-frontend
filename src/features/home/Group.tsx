@@ -53,7 +53,7 @@ export function Group({ name, count, empty, note, action, fold, children }: Grou
  */
 export function StillLine({ title, text }: { title: string; text: ReactNode }) {
   return (
-    <div className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-surface px-3 sm:min-h-10 md:px-4">
+    <div className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-surface px-3 desk:min-h-10 md:px-4">
       <span className="text-body font-medium text-ink">{title}</span>
       <span className="min-w-0 truncate text-meta text-muted">{text}</span>
     </div>
