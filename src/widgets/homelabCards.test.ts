@@ -53,6 +53,13 @@ describe("StorageWidget", () => {
     expect(html).toContain("+9 more running · 2 stopped");
   });
 
+  it("prints no negative free space", () => {
+    const html = draw("StorageWidget", { ...s.liveStorage, media: { ...s.liveStorage.media, free_bytes: -2 * GIB } });
+    expect(html).toContain(">0 GB free for media");
+    expect(html).not.toContain("-0 GB");
+    expect(html).not.toContain("-2 GB");
+  });
+
   it("reads one line when nothing is reported", () => {
     expect(draw("StorageWidget", s.storageEmpty)).toContain("No storage reported");
   });
@@ -201,13 +208,34 @@ describe("captured gateway samples", () => {
     }
   }
 
+  // Copied from api-gateway registry/services.yaml on origin/main (2026-12-01). The homelab-only
+  // registry's services must never be named in this public repo, so they are not listed anywhere.
+  const PUBLIC_SERVICE_IDS = [
+    "proxmox", "postgres", "netguard", "claude-code", "sazed-console", "sazed", "api-gateway", "knowledge-base",
+    "sazed-worker", "vault", "jellyfin", "jellyseerr", "radarr", "sonarr", "prowlarr", "qbittorrent",
+    "flaresolverr", "kavita", "suwayomi", "carousel-studio",
+  ];
+
+  it("name only services from the gateway's public registry", () => {
+    const services = JSON.parse(readFileSync(path.join(dir, "homelab_services.json"), "utf8")).services as { id: string }[];
+    for (const { id } of services) {
+      expect(
+        PUBLIC_SERVICE_IDS.includes(id),
+        `${id}: a recapture pulled in a service that is not in the public registry; remove it or add it to the public registry first`
+      ).toBe(true);
+    }
+  });
+
   it("hold no private service, job preview, prompt or service note, so a recapture cannot publish them", () => {
     const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       for (const [key, value] of entries(JSON.parse(readFileSync(path.join(dir, file), "utf8")))) {
         expect(key === "private" && value === true, `${file}: private service`).toBe(false);
-        expect(["preview", "prompt", "result", "question"].includes(key), `${file}: ${key}`).toBe(false);
+        expect(
+          ["preview", "prompt", "result", "question"].includes(key),
+          `${file}: ${key}. After a recapture, drop previews and rewrite job titles by hand; no test can check titles`
+        ).toBe(false);
         expect(key === "notes" && value != null, `${file}: notes`).toBe(false);
       }
     }

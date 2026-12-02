@@ -99,11 +99,11 @@ export function StorageWidget({ pools, media, containers }: StorageWidgetProps) 
   let answer: ReactNode = "No storage reported";
   let tail: string | undefined;
   if (media.free_bytes != null) {
-    answer = `${gb(media.free_bytes)} GB free for media`;
+    answer = `${gb(Math.max(0, media.free_bytes))} GB free for media`;
     if (mediaPool) tail = `pool ${Math.round(shareOf(usedOf(mediaPool), mediaPool.total_bytes) * 100)}% full`;
   } else if (pools.length) {
     const roomiest = [...pools].sort((a, b) => b.free_bytes - a.free_bytes)[0];
-    answer = `${gb(roomiest.free_bytes)} GB free on ${roomiest.name}`;
+    answer = `${gb(Math.max(0, roomiest.free_bytes))} GB free on ${roomiest.name}`;
   }
 
   return (
