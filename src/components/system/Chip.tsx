@@ -22,7 +22,7 @@ export function Chip({ tone = "neutral", onClick, children, className }: ChipPro
       variant="ghost"
       onClick={onClick}
       className={cn(
-        "relative h-8 shrink-0 bg-raised px-2.5 text-meta font-normal before:absolute before:inset-x-0 before:-inset-y-1.5 sm:before:hidden",
+        "relative h-8 shrink-0 bg-raised px-2.5 text-meta font-normal before:absolute before:inset-x-0 before:-inset-y-1.5 desk:before:hidden",
         CHIP_TONE[tone],
         className
       )}

@@ -1,7 +1,7 @@
-// A phone bottom sheet at the medium detent; from sm up a centred card the width of the panel.
+// A phone bottom sheet at the medium detent; on desktop a centred card the width of the panel.
 // The position overrides repeat ui/sheet's data-[side=bottom] variant so they win on specificity.
 export const SHEET_CLASS =
-  "max-h-(--sheet-medium) gap-0 rounded-t-2xl pb-[env(safe-area-inset-bottom)] sm:data-[side=bottom]:right-auto sm:data-[side=bottom]:bottom-4 sm:data-[side=bottom]:left-1/2 sm:w-(--panel-w) sm:-translate-x-1/2 sm:rounded-2xl sm:border";
+  "max-h-(--sheet-medium) gap-0 rounded-t-2xl pb-[env(safe-area-inset-bottom)] desk:data-[side=bottom]:right-auto desk:data-[side=bottom]:bottom-4 desk:data-[side=bottom]:left-1/2 desk:w-(--panel-w) desk:-translate-x-1/2 desk:rounded-2xl desk:border";
 
 export const SHEET_CLOSE_CLASS =
   "min-h-11 rounded-md px-3 text-meta text-muted transition-colors hover:bg-raised hover:text-ink";

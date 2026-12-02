@@ -20,7 +20,7 @@ export function Fold({ title, summary, defaultOpen, children, className }: FoldP
       defaultOpen={defaultOpen}
       className={cn("flex flex-col overflow-hidden rounded-lg border border-line bg-surface", className)}
     >
-      <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-2 px-3 text-left transition-colors hover:bg-raised/60 focus-visible:-outline-offset-2 sm:min-h-10 md:px-4">
+      <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-2 px-3 text-left transition-colors hover:bg-raised/60 focus-visible:-outline-offset-2 desk:min-h-10 md:px-4">
         <span className="text-body font-medium text-ink">{title}</span>
         {summary !== undefined && <span className="font-mono text-meta text-muted">{summary}</span>}
         <ChevronDown

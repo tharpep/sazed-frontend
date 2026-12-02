@@ -43,7 +43,7 @@ All tokens live in `src/styles/globals.css` as Tailwind colors, light on `:root`
 
 | Token | Use |
 |---|---|
-| `shell` (`bg-sidebar`) | The rail and the gaps around the page panel, from 640px |
+| `shell` (`bg-sidebar`) | The rail and the gaps around the page panel, on desktop |
 | `bg` | The page panel |
 | `surface` | Panels, list groups, inputs, outline buttons, the view picker |
 | `raised` | Hover, selected segment, menu highlight, icon tiles, active nav (dark) |
@@ -72,11 +72,11 @@ Sentence case everywhere; no uppercase eyebrows. Figures in monospace or `tabula
 
 The app has one hub shell, designed phone first. Six hubs (Home, Chat, Work, Agents, System, Library) and Apps make up the navigation, held in `navStore`. Deep links and the command palette open hubs, views and items through `navStore`. The shell lives in `src/components/shell/`; its sizes are tokens in `globals.css` (`--rail-w`, `--title-h`, `--phone-head-h`, `--bar-h`, `--panel-w`).
 
-- Phones (below 640px): a 54px header, the page, the docked composer on Home and Chat, and a 56px hub bar. The hub bar holds Home, Chat, Work, Apps and More; More opens a sheet with Agents, System and Library and their views, then Settings and Search, and takes the name of the hub that is open.
+- Phones (below 640px, or a landscape phone; see Phone and desktop): a 54px header, the page, the docked composer on Home and Chat, and a 56px hub bar. The hub bar holds Home, Chat, Work, Apps and More; More opens a sheet with Agents, System and Library and their views, then Settings and Search, and takes the name of the hub that is open.
 - Phone header tabs: on a hub with views, the header is that hub's view tabs (44px tall, the selected one underlined in `ink`), with Search at the end. Home shows the date with Settings and Search; Chat shows Chats, or Back and the conversation's title.
-- From 640px: a 64px icon rail (every hub and Apps, icon above label, the gear at the bottom) and the page as an inset panel (8px gap, 12px radius, 1px `line`) on the shell. The panel opens with a 48px title row: hub name, view tabs, the view's primary action and Search. Home has no row, only the search field in the corner. The Home entry, in the rail and the hub bar, shows how many things are waiting on you.
+- Desktop (640px and wider, except a landscape phone): a 64px icon rail (every hub and Apps, icon above label, the gear at the bottom) and the page as an inset panel (8px gap, 12px radius, 1px `line`) on the shell. The panel opens with a 48px title row: hub name, view tabs, the view's primary action and Search. Home has no row, only the search field in the corner. The Home entry, in the rail and the hub bar, shows how many things are waiting on you.
 - The window bar only renders in the Tauri window (window controls and the drag region). The theme switch lives in Settings and the palette.
-- Tap targets on phones are at least 44px. Desktop sizes come back from 640px.
+- Tap targets on phones are at least 44px. The `desk:` variant brings back desktop sizes.
 - 4px spacing grid. Page gutter 16px on phones, 32px from `md`. `PageBody` is left-aligned with a 1024px max width.
 - Radii: 6px controls, 8px rows and tiles, 10px panels, 12px the page panel.
 - Shadow only for things that float (menus, sheets, dialogs): `shadow-floating`.
@@ -89,7 +89,7 @@ A screen is designed for each frame, not only reflowed from one to the other.
 - **Phones show a summary first.** A page opens on what needs attention. The rest folds closed with a count, or opens in a sheet. A phone page should not need a long scroll to reach its main content.
 - **Desktop is for density.** It shows more at once: side panels, inline detail from 1180px, and the view tabs in the title row.
 - **Every page mockup is shown in both frames.** `/dev/mocks` has `?frame=phone` with `?size=se|std|max`, and the desktop frame. The approved reference for the phone shell is `/dev/mocks/comfort/h` (2026-11-30).
-- **A landscape phone is still a phone.** Its width passes 640px, but it is short and touch-driven. Today it gets the desktop shell; slice 3 of plan `p23-phone-comfort` keeps it on the phone shell.
+- **A landscape phone is still a phone.** Its width passes 640px, but it is short and touch-driven, so it keeps the phone shell. The rule is one media query, `PHONE_QUERY` in `src/hooks/useIsMobile.ts`: `(max-width: 639px), (max-height: 500px) and (pointer: coarse) and (orientation: landscape)`. `useIsMobile` reads it, and `globals.css` repeats it as the Tailwind variants `phone:` and `desk:` (its exact complement). A fine pointer keeps short desktop windows and the Tauri window on the desktop shell. Phone-versus-desktop styling uses `phone:`/`desk:`; `sm:` and `md:` are for layout that follows width alone, such as grid columns and max widths.
 
 ## 5. Components
 
@@ -98,11 +98,11 @@ Shared components live in `src/components/system/` (import from `@/components/sy
 | Component | What it is |
 |---|---|
 | `Page`, `PageBody` | Page frame and its scrolling body; the shell's header or title row names the page |
-| `ToolsRow` | The top of a view's content: its `ViewPicker` and, on phones, its primary action. From 640px the action moves into the title row |
+| `ToolsRow` | The top of a view's content: its `ViewPicker` and, on phones, its primary action. On desktop the action moves into the title row |
 | `ViewPicker` | A view's third-level choice (a filter, or Homelab's Map, List, Storage, Links): one 44px button reading "Show <choice>", which opens a bottom sheet of choices. Choices can carry a count and a hint; `compact` is the 28px form |
-| `DetailPanel` | An item's detail: a bottom sheet on phones, a 400px right-hand panel from 640px, over a scrim until 1180px and inline beside the page from there. Its actions go in `footer` |
+| `DetailPanel` | An item's detail: a bottom sheet on phones, a 400px right-hand panel on desktop, over a scrim until 1180px and inline beside the page from there. Its actions go in `footer` |
 | Sheet detents | A phone sheet opens at the medium detent (64% of the visible height, leaving at least 72px above). Dragging the handle up 40px takes it to full height (10px below the safe area); dragging down 70px drops it back to medium, then closes it. The keyboard shrinks both |
-| `Reader` | Long text (plans, journal entries). On phones a full-screen layer with a context line on top and a bottom toolbar holding a 44px Back button named for the view it returns to, plus the item's actions. From 640px it sits in the page with a back row, at a 68ch measure |
+| `Reader` | Long text (plans, journal entries). On phones a full-screen layer with a context line on top and a bottom toolbar holding a 44px Back button named for the view it returns to, plus the item's actions. On desktop it sits in the page with a back row, at a 68ch measure |
 | `StatusPill` | Dot + short label for live, paused, connected |
 | `Segmented` | A small inline switch inside a view, such as Usage's range; options can carry a count. 44px tall on phones. Views and filters use `ViewPicker` |
 | `ListSection`, `ListRow` | A titled group of rows: leading icon, title, description (two lines at most), an unclamped detail line, right-aligned meta, a time column from `md`; rows can expand details under themselves. Opt-in: `value` (the row's main figure, above meta), `action` (a control that stays outside a clickable row's click target), `flush` (no leading column), `wrap` (the title wraps) |
