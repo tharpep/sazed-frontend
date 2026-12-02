@@ -430,7 +430,7 @@ export function BacklogPage() {
             <ToolsRow picker={typePicker} action={addAction} />
             {notices}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-[calc(1.5rem+env(safe-area-inset-bottom)+var(--view-strip-space,0px))] sm:px-6">
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-[calc(1.5rem+env(safe-area-inset-bottom)+var(--view-strip-space,0px)+var(--capture-space,0px))] sm:px-6">
             {groups && shownStage && (
               <StageList
                 stage={STAGES.find((s) => s.id === shownStage)!}

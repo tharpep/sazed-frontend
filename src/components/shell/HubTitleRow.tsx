@@ -1,11 +1,13 @@
-import { Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useNavStore } from "@/store/navStore";
 import { hasViewTabs, hubDef, type ShellAction } from "./hubMeta";
 
 interface HubTitleRowProps {
   onSearch: () => void;
+  onCapture?: () => void;
   action?: ShellAction;
   onActionSlot: (el: HTMLElement | null) => void;
 }
@@ -42,14 +44,30 @@ function SearchField({ onSearch, className }: { onSearch: () => void; className?
   );
 }
 
-/** The desktop page's 48px title row: hub name, view tabs, primary action and search. Home has no
- * row, only the search field in the corner. */
-export function HubTitleRow({ onSearch, action, onActionSlot }: HubTitleRowProps) {
+function CaptureButton({ onCapture }: { onCapture: () => void }) {
+  return (
+    <Button variant="outline" size="sm" className="h-[30px] gap-1.5 rounded-lg" onClick={onCapture}>
+      <Plus aria-hidden="true" />
+      Capture
+    </Button>
+  );
+}
+
+/** The desktop page's 48px title row: hub name, view tabs, primary action, Capture and search. Home
+ * has no row, only Capture and the search field in the corner. */
+export function HubTitleRow({ onSearch, onCapture, action, onActionSlot }: HubTitleRowProps) {
   const hub = useNavStore((s) => s.hub);
   const view = useNavStore((s) => s.view[s.hub]);
   const go = useNavStore((s) => s.go);
 
-  if (hub === "home") return <SearchField onSearch={onSearch} className="absolute top-2.5 right-3 z-10" />;
+  if (hub === "home") {
+    return (
+      <div className="absolute top-2.5 right-3 z-10 flex items-center gap-2">
+        {onCapture && <CaptureButton onCapture={onCapture} />}
+        <SearchField onSearch={onSearch} />
+      </div>
+    );
+  }
 
   const def = hubDef(hub);
   return (
@@ -84,6 +102,7 @@ export function HubTitleRow({ onSearch, action, onActionSlot }: HubTitleRowProps
       <span className="flex-1" />
       {action && <TitleAction action={action} />}
       <div ref={onActionSlot} className="contents" />
+      {onCapture && <CaptureButton onCapture={onCapture} />}
       <SearchField onSearch={onSearch} />
     </header>
   );

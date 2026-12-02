@@ -151,7 +151,7 @@ export function HomelabPage() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className={cn("mx-auto flex w-full flex-col gap-5 px-4 py-4 pb-[calc(2rem+var(--view-strip-space,0px))]", view === "map" || view === "links" ? "max-w-3xl" : "max-w-2xl")}>
+        <div className={cn("mx-auto flex w-full flex-col gap-5 px-4 py-4 pb-[calc(2rem+var(--view-strip-space,0px)+var(--capture-space,0px))]", view === "map" || view === "links" ? "max-w-3xl" : "max-w-2xl")}>
           <div className="-mb-2 flex min-w-0 items-center gap-2">
             <ViewPicker
               title="Homelab"

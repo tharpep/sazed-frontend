@@ -16,6 +16,7 @@ import { STATUS_LABEL as JOB_STATUS } from "@/features/jobs/format";
 import { outcomeOf } from "@/features/plans/dispatchRun";
 import { journalItems } from "@/features/journal/journalItems";
 import { sourceItems } from "@/features/kb/sourceItems";
+import { raiseKeyboardFromTap } from "@/lib/keyboardFromTap";
 import type { ItemKind, ItemRef } from "@/store/navStore";
 import { useUiStore } from "@/store/uiStore";
 import { HUBS } from "./hubs";
@@ -57,19 +58,10 @@ export const usePaletteStore = create<{ open: boolean; setOpen: (open: boolean) 
   setOpen: (open) => set({ open }),
 }));
 
-/** Opens the palette from a tap. iOS raises the keyboard only for a focus() made inside the
- * gesture, and the palette's input mounts a frame later, so a throwaway input inside `host` takes
- * focus now; iOS keeps the keyboard up when the palette moves focus to its own input. */
+/** Opens the palette from a tap with the keyboard up: the palette's input mounts a frame later. */
 export function openPaletteFromTap(host: HTMLElement) {
-  const proxy = document.createElement("input");
-  proxy.setAttribute("aria-hidden", "true");
-  proxy.tabIndex = -1;
-  // 16px stops iOS zooming on focus; the input is invisible and takes no space.
-  proxy.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0";
-  host.appendChild(proxy);
-  proxy.focus();
+  raiseKeyboardFromTap(host);
   usePaletteStore.getState().setOpen(true);
-  setTimeout(() => proxy.remove(), 1000);
 }
 
 export type ShortcutKeys = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;

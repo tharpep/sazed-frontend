@@ -78,7 +78,7 @@ export function GatewayPage() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-4 pb-[calc(2rem+var(--view-strip-space,0px))]">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-4 pb-[calc(2rem+var(--view-strip-space,0px)+var(--capture-space,0px))]">
           {errors.length > 0 && (
             <p className="text-sm text-destructive">Couldn't load {errors.join("; ")}</p>
           )}
