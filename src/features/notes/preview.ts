@@ -1,0 +1,86 @@
+export interface Source {
+  n: string;
+  url: string;
+  domain: string;
+}
+
+const CITATION = /[ \t]*\[(\d+)\][ \t]*\((https?:\/\/[^)\s]+)\)[ \t]*,?/g;
+const BARE_PAREN_LINK = /(?<!\][ \t]*)[ \t]*\((https?:\/\/[^)\s]+)\)/g;
+const ANY_LINK = /[ \t]*\(?https?:\/\/[^\s)]*\)?/g;
+const SEARCH_LINK = /^https?:\/\/(www\.)?google\.[a-z.]+\/search/;
+export const WORD_LINK = "↗";
+const LINK_ONLY = /^https?:\/\/\S+$/;
+const SENTENCE_END = /[.?!](\s|$)/;
+
+export function domainOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+export function sourcesOf(text: string): Source[] {
+  const seen = new Map<string, Source>();
+  for (const m of text.matchAll(CITATION)) {
+    if (!seen.has(m[2])) seen.set(m[2], { n: m[1], url: m[2], domain: domainOf(m[2]) });
+  }
+  for (const m of text.replace(CITATION, " ").matchAll(BARE_PAREN_LINK)) {
+    if (!seen.has(m[1]) && !SEARCH_LINK.test(m[1])) {
+      seen.set(m[1], { n: String(seen.size + 1), url: m[1], domain: domainOf(m[1]) });
+    }
+  }
+  return [...seen.values()];
+}
+
+export function stripCitations(text: string): string {
+  return text
+    .replace(CITATION, " ")
+    .replace(BARE_PAREN_LINK, " ")
+    .replace(ANY_LINK, " ")
+    .replace(/ +([.,;:!?])/g, "$1").replace(/ +\n/g, "\n").replace(/ {2,}/g, " ").trimEnd();
+}
+
+/** Citations become markdown links named by their number, and a link in brackets after a word becomes ↗. */
+export function linkCitations(text: string): string {
+  return text
+    .replace(CITATION, (_, n: string, url: string) => ` [${n}](${url})`)
+    .replace(BARE_PAREN_LINK, (_, url: string) => ` [${WORD_LINK}](${url})`);
+}
+
+export function isLinkOnly(text: string): boolean {
+  return LINK_ONLY.test(text.trim());
+}
+
+export function titleAndRest(text: string): { title: string; rest: string } {
+  const clean = stripCitations(text).trim();
+  const [first, ...more] = clean.split("\n");
+  const heading = first.match(/^#{1,6}\s+(.*)/);
+  if (heading) return { title: heading[1].trim(), rest: more.join("\n").trim() };
+  const end = first.search(SENTENCE_END);
+  if (end > 0) {
+    return { title: first.slice(0, end + 1), rest: [first.slice(end + 1).trim(), ...more].join("\n").trim() };
+  }
+  return { title: first, rest: more.join("\n").trim() };
+}
+
+/** The note as the sheet renders it: citations as links, and a single line break read as a new paragraph. */
+export function forReading(text: string): string {
+  return linkCitations(text).replace(/([^\n])\n(?=[^\n\s\-*•#|>])/g, "$1\n\n");
+}
+
+/** Markdown read as plain lines: no heading marks or emphasis, bullets as "•", one blank line at most. */
+export function flatten(md: string): string {
+  return md
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/^#{1,6}\s+/, "")
+        .replace(/^\s*[-*•]\s+\[( |x)\]\s+/i, "☐ ")
+        .replace(/^\s*[-*]\s+/, "• ")
+        .replace(/\*\*|__|`/g, "")
+        .trim()
+    )
+    .join("\n")
+    .replace(/\n{2,}/g, "\n");
+}

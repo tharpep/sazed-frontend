@@ -29,7 +29,7 @@ const MONTHS = [
 ];
 const CHARS_PER_LINE = 32;
 const CHROME_LINES = 2;
-const MAX_LINES = 14;
+const MAX_LINES = 7;
 const CARD_CHARS = 280;
 
 const pad = (n: number) => String(n).padStart(2, "0");

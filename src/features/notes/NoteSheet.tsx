@@ -29,6 +29,7 @@ import { makeSaver } from "./listSaver";
 import { asList, countItems, listTitle } from "./lists";
 import { MoveDialog } from "./MoveDialog";
 import { canFix, canSave, isDirty, noteFacts, saveError } from "./noteEdit";
+import { NoteText } from "./NoteText";
 import { filedText, quickTopics } from "./topics";
 
 interface Props {
@@ -367,9 +368,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
             <ListView text={full.text} disabled={!canFix(note.folder) || busy} onText={onListText} />
           )}
           {full !== null && !listed && (
-            <div className="rounded-md border border-border bg-surface p-3 text-sm whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">
-              {full.text}
-            </div>
+            <NoteText text={full.text} />
           )}
         </>
       )}

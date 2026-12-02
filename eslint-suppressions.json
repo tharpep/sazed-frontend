@@ -552,16 +552,13 @@
     }
   },
   "src/features/notes/NoteCard.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 1
-    },
     "no-restricted-syntax": {
       "count": 2
     }
   },
   "src/features/notes/NoteSheet.tsx": {
     "better-tailwindcss/no-restricted-classes": {
-      "count": 8
+      "count": 7
     }
   },
   "src/features/notes/NotesPage.tsx": {

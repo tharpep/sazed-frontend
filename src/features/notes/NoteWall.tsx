@@ -10,7 +10,7 @@ interface Props {
 }
 
 export function NoteWall({ notes, onOpen, onMove }: Props) {
-  const columns = useIsMobile() ? 2 : 3;
+  const columns = useIsMobile() ? 1 : 3;
   const now = new Date();
 
   return (
