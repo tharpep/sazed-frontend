@@ -3,10 +3,11 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Check, Keyboard, Loader2, Mic, Plus, Repeat, SlidersHorizontal, Square, Trash2, Volume2, VolumeX, X } from "lucide-react";
 
+import { Segmented } from "@/components/system/Segmented";
 import { cn } from "@/lib/utils";
 import { WidgetRenderer } from "@/widgets/WidgetRenderer";
 import type { Chip, Item, Tone } from "./items";
-import type { Exchange, Phase, useVoice } from "./useVoice";
+import { SILENCE_WAIT_CHOICES, type Exchange, type Phase, type useVoice } from "./useVoice";
 
 export const RowTapContext = createContext<((key: string) => void) | null>(null);
 
@@ -455,6 +456,19 @@ export function VoiceModal({
               )}
             />
           </button>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col">
+            <span className="text-meta font-medium text-ink-2">Pause before answering</span>
+            <span className="text-caption text-muted">Silence that ends your turn; raise it if Sazed cuts you off</span>
+          </div>
+          <Segmented
+            label="Pause before answering"
+            options={SILENCE_WAIT_CHOICES.map((ms) => ({ value: String(ms), label: `${ms} ms` }))}
+            value={String(voice.silenceWaitMs)}
+            onChange={(v) => voice.chooseSilenceWait(Number(v))}
+          />
         </div>
 
         <div className="flex flex-col gap-2.5">

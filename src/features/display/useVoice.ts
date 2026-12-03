@@ -59,6 +59,12 @@ const MUTE_KEY = "sazed-mute";
 const CONVERSATION_KEY = "sazed-conversation";
 const CUSTOM_VOICES_KEY = "sazed-custom-voices";
 const INTERRUPTS_KEY = "sazed-voice-interrupts";
+const SILENCE_WAIT_KEY = "sazed-voice-silence-ms";
+// vad-web 0.0.31 defaults to "legacy"; v6 is the newest Silero it ships. Frame size follows the model.
+export const VAD_MODEL = "v6";
+// How long a pause must last before the turn ends. The library default (1400 ms) added that much to every turn.
+export const DEFAULT_SILENCE_WAIT_MS = 800;
+export const SILENCE_WAIT_CHOICES = [500, 650, 800, 1000, 1200] as const;
 const DEFAULT_MIN_SPEECH_MS = 400;
 // Speaker bleed is short; a real interruption lasts longer than this.
 const BARGE_IN_MIN_SPEECH_MS = 500;
@@ -69,6 +75,11 @@ const MIC_CONSTRAINTS: MediaStreamConstraints = {
 };
 const DEFAULT_VOICE_URI = "kokoro:am_adam";
 const SPEECH_FRAME_THRESHOLD = 0.3;
+
+function loadSilenceWait(): number {
+  const stored = Number(localStorage.getItem(SILENCE_WAIT_KEY));
+  return Number.isFinite(stored) && stored > 0 ? stored : DEFAULT_SILENCE_WAIT_MS;
+}
 
 function loadCustomProfiles(): CustomVoiceProfile[] {
   try {
@@ -144,6 +155,7 @@ export function useVoice({
   const [micBlocked, setMicBlocked] = useState(false);
   const [interrupts, setInterrupts] = useState(() => localStorage.getItem(INTERRUPTS_KEY) !== "false");
   const [muted, setMuted] = useState(() => localStorage.getItem(MUTE_KEY) === "true");
+  const [silenceWaitMs, setSilenceWaitMs] = useState(loadSilenceWait);
   const [customVoices, setCustomVoices] = useState<CustomVoiceProfile[]>(loadCustomProfiles);
   const [builtinVoices, setBuiltinVoices] = useState<VoiceOption[]>([]);
   const [voiceUri, setVoiceUri] = useState(() => localStorage.getItem(VOICE_KEY) ?? DEFAULT_VOICE_URI);
@@ -167,6 +179,7 @@ export function useVoice({
   const recognitionRef = useRef<ISpeechRecognition | null>(null);
   const vadRef = useRef<MicVAD | null>(null);
   const vadInitRef = useRef<Promise<MicVAD> | null>(null);
+  const silenceWaitRef = useRef(silenceWaitMs);
   const vadCtxRef = useRef<AudioContext | null>(null);
   const vadGenRef = useRef(0);
   const inFlightRef = useRef(false);
@@ -696,6 +709,8 @@ export function useVoice({
     vadInitRef.current ??= MicVAD.new({
       baseAssetPath: "/vad/",
       onnxWASMBasePath: "/vad/",
+      model: VAD_MODEL,
+      redemptionMs: silenceWaitRef.current,
       startOnLoad: false,
       audioContext: vadAudioContext(),
       getStream: () => navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS),
@@ -893,6 +908,13 @@ export function useVoice({
     }
   }
 
+  function chooseSilenceWait(ms: number) {
+    silenceWaitRef.current = ms;
+    localStorage.setItem(SILENCE_WAIT_KEY, String(ms));
+    setSilenceWaitMs(ms);
+    vadRef.current?.setOptions({ redemptionMs: ms });
+  }
+
   function toggleMute() {
     mutedRef.current = !mutedRef.current;
     localStorage.setItem(MUTE_KEY, String(mutedRef.current));
@@ -954,6 +976,8 @@ export function useVoice({
     dismiss,
     toggleConversation,
     toggleInterrupts,
+    silenceWaitMs,
+    chooseSilenceWait,
     toggleMute,
     chooseVoice,
     addCustomVoice,
