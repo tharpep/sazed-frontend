@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, Chips, Row } from "@/features/display/parts";
 import { cn } from "@/lib/utils";
 import { CHIPS, LINES, NEXT_UP, NOW } from "./living/data";
-import { Clock, DisplayMock, NightFace, T, Turn, Wave, type DState, type Orient } from "./living/display";
+import { Clock, DisplayMock, NightFace, SIDE, T, Turn, Wave, type DState, type Orient } from "./living/display";
 import { PresenceLight } from "./living/glow";
 
 function FromSazed({ state }: { state: DState }) {
@@ -42,7 +42,7 @@ function TalkSheet({ state, orient }: { state: DState; orient: Orient }) {
     <div
       className={cn(
         "absolute inset-x-0 bottom-0 z-20 flex flex-col gap-4 rounded-t-[22px] border-t border-line bg-surface px-6 pb-6 pt-3",
-        portrait ? "h-[52%]" : "left-[44%] h-[88%]"
+        portrait ? "h-[52%]" : "left-[44%] h-[92%] pr-12"
       )}
     >
       <i className="mx-auto h-1 w-10 flex-none rounded-full bg-line" aria-hidden="true" />
@@ -64,8 +64,16 @@ function TalkSheet({ state, orient }: { state: DState; orient: Orient }) {
             {LINES.thinking}
           </div>
         )}
-        {state === "speaking" && <Turn who="Sazed" live>{LINES.choiceAnswerPartial}</Turn>}
-        {state === "first" && <Turn who="Sazed" live>{LINES.pushed}</Turn>}
+        {state === "speaking" && <Turn who="Sazed" live big={!portrait}>{LINES.choiceAnswerPartial}</Turn>}
+        {state === "first" && (
+          <>
+            <Turn who="Sazed" live big={!portrait}>{LINES.pushed}</Turn>
+            <div className="flex gap-2">
+              <Button size="lg" className="h-12 rounded-full px-5 text-title">Queue it</Button>
+              <Button size="lg" variant="outline" className="h-12 rounded-full px-5 text-title">Later</Button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -114,7 +122,7 @@ function Face({ state, orient }: { state: DState; orient: Orient }) {
             {cards}
           </div>
         ) : (
-          <div className="grid h-full grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-6 px-7 py-5">
+          <div className={cn("grid h-full grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-8 py-5", SIDE)}>
             <Today orient={orient} />
             {cards}
           </div>

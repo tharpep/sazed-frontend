@@ -1,4 +1,4 @@
-import { ChevronUp } from "lucide-react";
+import { ChevronLeft, ChevronUp } from "lucide-react";
 
 import { Card, Row } from "@/features/display/parts";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,9 @@ import {
   NightFace,
   NightUnread,
   OutDivider,
+  SIDE,
   T,
+  TalkBar,
   ThreadColumn,
   Turn,
   Wave,
@@ -27,23 +29,13 @@ const STATUS: Partial<Record<DState, string>> = {
   today: "Mic on",
 };
 
-function Header({ state }: { state: DState }) {
-  return (
-    <div className="flex flex-none flex-col gap-1">
-      <div className="flex items-baseline gap-3">
-        <Clock text={NOW.clock} px={48} />
-        <span className="text-ink-2" style={T.label}>
-          {NOW.date}
-        </span>
-      </div>
-      <span className={cn(state === "first" ? "text-warn" : state === "resting" || state === "today" ? "text-muted" : "text-primary")} style={T.label}>
-        {STATUS[state]}
-      </span>
-    </div>
-  );
+function statusTone(state: DState) {
+  if (state === "first") return "text-warn";
+  return state === "resting" || state === "today" ? "text-muted" : "text-primary";
 }
 
-function Thread({ state }: { state: DState }) {
+function Thread({ state, big }: { state: DState; big: boolean }) {
+  const pushedLeads = state === "resting" || state === "first";
   return (
     <ThreadColumn>
       <Turn who="You, 8:03 AM" small dim>{LINES.noteAsk}</Turn>
@@ -59,8 +51,9 @@ function Thread({ state }: { state: DState }) {
             "Sazed, 11:40 AM"
           )
         }
-        small={state !== "resting" && state !== "first"}
-        dim={state !== "resting" && state !== "first"}
+        small={!pushedLeads}
+        dim={!pushedLeads}
+        big={big}
       >
         {LINES.pushed}
       </Turn>
@@ -75,7 +68,7 @@ function Thread({ state }: { state: DState }) {
               I can. The test that's failing is the one that guards…
             </p>
           </div>
-          <Turn who="You" live>Fine, look first</Turn>
+          <Turn who="You" live big={big}>Fine, look first</Turn>
         </>
       )}
       {(state === "thinking" || state === "speaking") && <Turn who="You" small>{LINES.choiceAsk}</Turn>}
@@ -85,16 +78,81 @@ function Thread({ state }: { state: DState }) {
           {LINES.thinking}
         </div>
       )}
-      {state === "speaking" && <Turn who="Sazed" live>{LINES.choiceAnswerPartial}</Turn>}
+      {state === "speaking" && <Turn who="Sazed" live big={big}>{LINES.choiceAnswerPartial}</Turn>}
     </ThreadColumn>
   );
 }
 
-function TodayPeek() {
+function TodayCard() {
   return (
-    <div className="flex flex-none flex-col items-center gap-1 text-muted" style={T.label}>
-      <ChevronUp className="size-5" aria-hidden="true" />
-      Swipe up for today: dentist at 2:00, bill due Friday
+    <Card title="Today and next" className="min-h-0 flex-1">
+      {NEXT_UP.map((item) => (
+        <Row key={item.key} item={item} />
+      ))}
+    </Card>
+  );
+}
+
+function Portrait({ state }: { state: DState }) {
+  const header = (
+    <div className="flex flex-none flex-col gap-1">
+      <div className="flex items-baseline gap-3">
+        <Clock text={NOW.clock} px={48} />
+        <span className="text-ink-2" style={T.label}>
+          {NOW.date}
+        </span>
+      </div>
+      <span className={statusTone(state)} style={T.label}>
+        {STATUS[state]}
+      </span>
+    </div>
+  );
+  if (state === "today") {
+    return (
+      <div className="flex h-full flex-col gap-4 px-6 pb-6 pt-5">
+        {header}
+        <p className="text-ink-2" style={T.row}>
+          <span className="text-warn">Sazed, 11:40 AM:</span> a balance test broke. Want me to queue the fix?
+        </p>
+        <TodayCard />
+      </div>
+    );
+  }
+  return (
+    <div className="flex h-full flex-col gap-4 px-6 pb-4 pt-5">
+      {header}
+      <Thread state={state} big={false} />
+      <div className="flex flex-none flex-col items-center gap-1 text-muted" style={T.label}>
+        <ChevronUp className="size-5" aria-hidden="true" />
+        Swipe up for today: dentist at 2:00, bill due Friday
+      </div>
+    </div>
+  );
+}
+
+function Landscape({ state }: { state: DState }) {
+  return (
+    <div className={cn("grid h-full grid-cols-[19rem_minmax(0,1fr)] gap-10 py-6", SIDE)}>
+      <div className="flex min-h-0 flex-col">
+        <Clock text={NOW.clock} px={104} />
+        <div className="mt-2 text-ink-2" style={T.row}>
+          {NOW.date}
+        </div>
+        <div className={cn("mt-3 flex items-center gap-2", statusTone(state))} style={T.row}>
+          {(state === "first" || state === "speaking") && <Wave tone={state === "first" ? "warn" : "primary"} />}
+          {STATUS[state]}
+        </div>
+        <div className="mt-auto flex flex-col gap-3">
+          <TalkBar state={state} />
+          {state !== "today" && (
+            <div className="flex items-center gap-1 text-muted" style={T.label}>
+              <ChevronLeft className="size-4" aria-hidden="true" />
+              Swipe left for today: dentist at 2:00
+            </div>
+          )}
+        </div>
+      </div>
+      {state === "today" ? <TodayCard /> : <Thread state={state} big />}
     </div>
   );
 }
@@ -107,30 +165,10 @@ function Face({ state, orient }: { state: DState; orient: Orient }) {
       </NightFace>
     );
   }
-  const portrait = orient === "portrait";
-  if (state === "today") {
-    return (
-      <div className={cn("flex h-full flex-col gap-4", portrait ? "px-6 pb-6 pt-5" : "px-7 py-4")}>
-        <Header state={state} />
-        <p className="text-ink-2" style={T.row}>
-          <span className="text-warn">Sazed, 11:40 AM:</span> a balance test broke. Want me to queue the fix?
-        </p>
-        <Card title="Today and next" className="min-h-0 flex-1">
-          {NEXT_UP.map((item) => (
-            <Row key={item.key} item={item} />
-          ))}
-        </Card>
-      </div>
-    );
-  }
   return (
     <>
-      <EdgeGlow state={state} />
-      <div className={cn("flex h-full flex-col gap-4", portrait ? "px-6 pb-4 pt-5" : "px-7 pb-3 pt-4")}>
-        <Header state={state} />
-        <Thread state={state} />
-        <TodayPeek />
-      </div>
+      {state !== "today" && <EdgeGlow state={state} />}
+      {orient === "portrait" ? <Portrait state={state} /> : <Landscape state={state} />}
     </>
   );
 }
@@ -139,7 +177,7 @@ export default function Mock() {
   return (
     <DisplayMock
       title="Display 4: Hybrid"
-      about="The thread is the resting screen. A glow around the screen edge shows listening, thinking and speaking, and pulses warm when Sazed has something to say. A cut-off answer stays as text. Today's calendar is one swipe up."
+      about="Sideways: clock, status and the talk button on the left, the conversation on the right. A glow around the screen edge shows listening, thinking and speaking, and pulses warm when Sazed has something to say. A cut-off answer stays as text. Today's calendar is one swipe away."
       extraStates={["today"]}
       face={(state, orient) => <Face state={state} orient={orient} />}
     />

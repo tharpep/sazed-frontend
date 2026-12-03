@@ -1,7 +1,9 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Keyboard, Loader2, Mic, Square } from "lucide-react";
 
 import { Note, Segmented } from "@/components/system";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { NIGHT } from "./data";
 
@@ -58,14 +60,17 @@ export function Wave({ tone = "primary" }: { tone?: "primary" | "warn" }) {
   );
 }
 
-/** One side of the conversation: who, then the words, at the Display's answer size. */
-export function Turn({ who, children, dim, live, small }: { who: ReactNode; children: ReactNode; dim?: boolean; live?: boolean; small?: boolean }) {
+// Sideways the camera cutout and rounded corners sit on the short edges, so content keeps 48px clear.
+export const SIDE = "px-12";
+
+/** One side of the conversation: who, then the words, at the Display's answer size (`big`: the far size). */
+export function Turn({ who, children, dim, live, small, big }: { who: ReactNode; children: ReactNode; dim?: boolean; live?: boolean; small?: boolean; big?: boolean }) {
   return (
     <div className={cn("min-w-0", dim && "opacity-60")}>
       <div className="text-muted" style={T.label}>
         {who}
       </div>
-      <p className={cn("mt-0.5 text-ink", live && "text-ink-2")} style={small ? T.row : T.answer}>
+      <p className={cn("mt-0.5 text-ink", live && "text-ink-2")} style={small ? T.row : big ? T.far : T.answer}>
         {children}
         {live && <span className="ml-1 inline-block h-[1em] w-[2px] animate-pulse bg-primary align-[-0.15em]" />}
       </p>
@@ -154,7 +159,7 @@ export function DisplayMock({ title, about, extraStates = [], face }: DisplayMoc
 
   if (search.has("bare")) return <Screen>{face(state, viewport)}</Screen>;
 
-  const orient: Orient = search.get("orient") === "landscape" ? "landscape" : "portrait";
+  const orient: Orient = search.get("orient") === "portrait" ? "portrait" : "landscape";
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2 md:px-8">
@@ -165,8 +170,8 @@ export function DisplayMock({ title, about, extraStates = [], face }: DisplayMoc
           value={orient}
           onChange={(v) => set("orient", v)}
           options={[
-            { value: "portrait", label: "Portrait 412 by 869" },
             { value: "landscape", label: "Landscape 869 by 412" },
+            { value: "portrait", label: "Portrait 412 by 869" },
           ]}
         />
         <Note className="basis-full">{about}</Note>
@@ -176,6 +181,50 @@ export function DisplayMock({ title, about, extraStates = [], face }: DisplayMoc
           <Screen>{face(state, orient)}</Screen>
         </div>
       </div>
+    </div>
+  );
+}
+
+const BAR: Partial<Record<DState, string>> = {
+  resting: "Tap to talk",
+  today: "Tap to talk",
+  listening: "Listening, tap to stop",
+  thinking: "Thinking, tap to stop",
+  speaking: "Say stop, or talk",
+  first: "Answer out loud",
+};
+
+/** The talk control: one wide mic button, with Later beside it when Sazed spoke first. */
+export function TalkBar({ state }: { state: DState }) {
+  const live = state === "listening" || state === "thinking" || state === "speaking";
+  return (
+    <div className="flex items-center gap-2.5">
+      <Button
+        variant="outline"
+        className={cn(
+          "h-14 min-w-0 flex-1 gap-2.5 rounded-full bg-black px-5 text-title font-normal text-ink-2",
+          live && "border-primary text-ink",
+          state === "first" && "border-warn text-ink"
+        )}
+      >
+        {state === "speaking" ? (
+          <Square className="size-5 fill-current text-primary" />
+        ) : state === "thinking" ? (
+          <Loader2 className="size-6 animate-spin text-primary" />
+        ) : (
+          <Mic className={cn("size-6", state === "first" ? "text-warn" : "text-primary", state === "listening" && "animate-pulse")} />
+        )}
+        <span className="truncate">{BAR[state]}</span>
+      </Button>
+      {state === "first" ? (
+        <Button variant="outline" className="h-14 rounded-full bg-black px-5 text-title font-normal">
+          Later
+        </Button>
+      ) : (
+        <Button variant="outline" aria-label="Type instead" className="size-14 rounded-full bg-black">
+          <Keyboard className="size-5" />
+        </Button>
+      )}
     </div>
   );
 }
