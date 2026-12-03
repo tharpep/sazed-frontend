@@ -20,12 +20,23 @@ const micros = (n: number) => Math.round(n * 1e6);
 const TASK_KEYS = new Set(["id", "goal", "done", "owns", "depends_on", "check", "profile"]);
 const DEFAULT_PROFILE = "implement";
 
-function effectiveCheck(checks: Record<"task" | "plan" | "config", unknown>) {
-  for (const from of ["task", "plan", "config"] as const) {
-    const command = str(checks[from]);
-    if (command) return { command, from };
-  }
-  return null;
+export type Check = { command: string } | { invalid: true } | null;
+
+function checkOf(v: unknown): Check {
+  if (v === undefined || v === null || v === "") return null;
+  return typeof v === "string" ? { command: v } : { invalid: true };
+}
+
+function workstreamCheck(plan: Record<string, unknown>, config: Record<string, unknown>) {
+  const fromPlan = checkOf(plan.check);
+  if (fromPlan) return { ...fromPlan, from: "plan" as const };
+  const fromConfig = checkOf(config.check);
+  return fromConfig && { ...fromConfig, from: "config" as const };
+}
+
+function ownCheck(task: Record<string, unknown>, workstream: Check): Check {
+  const own = checkOf(task.check);
+  return own && "command" in own && workstream && "command" in workstream && own.command === workstream.command ? null : own;
 }
 
 export function readDispatchJob(job: Job) {
@@ -38,13 +49,14 @@ export function readDispatchJob(job: Job) {
   const capValues = Object.values(caps).map(num).filter((n): n is number => n !== null);
   const capsTotal = capValues.length ? micros(capValues.reduce((a, b) => a + b, 0)) / 1e6 : null;
   const budget = num(params.budget_usd);
+  const check = workstreamCheck(plan, config);
   const tasks = (Array.isArray(plan.tasks) ? plan.tasks : []).filter(isRecord).map((t, i) => {
     const id = str(t.id) ?? `task ${i + 1}`;
     return {
       id,
       goal: str(t.goal),
       done: str(t.done),
-      check: effectiveCheck({ task: t.check, plan: plan.check, config: config.check }),
+      check: ownCheck(t, check),
       profile: str(t.profile) ?? DEFAULT_PROFILE,
       owns: strList(t.owns),
       depends_on: strList(t.depends_on),
@@ -61,6 +73,7 @@ export function readDispatchJob(job: Job) {
     base: str(params.base),
     title: str(params.title),
     tasks,
+    check,
     budget,
     capsTotal,
     overBudget: budget !== null && capsTotal !== null && micros(capsTotal) > micros(budget),
@@ -80,10 +93,19 @@ export function fullPlan(job: Job): string | null {
   return plan === undefined ? null : JSON.stringify({ plan, config, body, board_card }, null, 2);
 }
 
-export function hoursMinutes(secs: number): string {
-  if (secs < 60) return `${secs}s`;
-  const mins = Math.round(secs / 60);
-  return [mins >= 60 && `${Math.floor(mins / 60)}h`, mins % 60 && `${mins % 60}m`].filter(Boolean).join(" ");
+export function wallClock(secs: number): string {
+  const parts: Array<[number, string]> = [
+    [Math.floor(secs / 3600), "h"],
+    [Math.floor((secs % 3600) / 60), "m"],
+    [Math.round((secs % 60) * 1000) / 1000, "s"],
+  ];
+  const shown = parts.map(([n]) => n > 0);
+  const first = shown.indexOf(true);
+  if (first === -1) return "0s";
+  return parts
+    .slice(first, shown.lastIndexOf(true) + 1)
+    .map(([n, unit]) => `${n}${unit}`)
+    .join(" ");
 }
 
 const WRAP = "min-w-0 [overflow-wrap:anywhere]";
@@ -94,6 +116,9 @@ function factRows(rows: ReadonlyArray<readonly [string, ReactNode]>): [string, R
 }
 
 const mono = (text: string) => <span className="font-mono whitespace-pre-wrap">{text}</span>;
+
+const INVALID_CHECK = <span className="text-destructive">invalid: not a command string</span>;
+const checkText = (c: NonNullable<Check>) => ("command" in c ? mono(c.command) : INVALID_CHECK);
 
 export function DispatchPreview({ job }: { job: Job }) {
   const d = readDispatchJob(job);
@@ -110,7 +135,18 @@ export function DispatchPreview({ job }: { job: Job }) {
         {d.spent !== null && ` · ${dollars(d.spent)} spent`}
       </>,
     ]);
-  if (d.timeout_s !== null) facts.push(["Wall clock", hoursMinutes(d.timeout_s)]);
+  if (d.timeout_s !== null) facts.push(["Wall clock", wallClock(d.timeout_s)]);
+  facts.push([
+    "Check",
+    d.check ? (
+      <>
+        {checkText(d.check)}
+        <span className="text-muted"> (from the {d.check.from}) · runs for every task, after its own check</span>
+      </>
+    ) : (
+      "none for the plan"
+    ),
+  ]);
   if (d.parallel !== null) facts.push(["Parallel", d.parallel === 1 ? "one task at a time" : `${d.parallel} tasks at a time`]);
   if (d.hash) facts.push(["Plan hash", mono(d.hash)]);
   if (d.regen) facts.push(["Regen", mono(d.regen)]);
@@ -150,17 +186,7 @@ export function DispatchPreview({ job }: { job: Job }) {
               <Facts
                 rows={factRows([
                   ["Done when", t.done ? <span className="whitespace-pre-wrap">{t.done}</span> : "not stated"],
-                  [
-                    "Check",
-                    t.check ? (
-                      <>
-                        {mono(t.check.command)}
-                        {t.check.from !== "task" && <span className="text-muted"> (from the {t.check.from})</span>}
-                      </>
-                    ) : (
-                      "none"
-                    ),
-                  ],
+                  ["Own check", t.check ? checkText(t.check) : "none"],
                   ["Owns", mono(t.owns.join(", ") || "nothing")],
                   ["After", t.depends_on.join(", ") || "nothing"],
                   ...t.extra.map(([key, value]) => [key, mono(value)] as const),
