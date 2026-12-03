@@ -16,6 +16,7 @@ export const CARD_WIDGETS = [
   "NeedsYouWidget",
   "PullRequestWidget",
   "DispatchRunWidget",
+  "TaskWidget",
 ] as const;
 
 /** Each card's props as JSON Schema: the bridge api-gateway's contract test validates tool output against. */

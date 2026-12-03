@@ -436,11 +436,14 @@ export const WIDGET_CATALOG = {
   }),
   CalendarWidget: widget({
     component: CalendarWidget,
-    props: z.object({ events: z.array(calendarEvent) }),
-    describe: (p) => `Calendar: ${p.events.length} events today${p.events[0] ? `, first ${p.events[0].title}` : ""}`,
+    props: z.object({
+      events: z.array(calendarEvent),
+      days: z.int().min(1).nullish().describe("Days the query covered; 1 draws today's strip, more groups by day. Absent: read from the events"),
+    }),
+    describe: (p) => `Calendar: ${p.events.length} events${p.events[0] ? `, first ${p.events[0].title}` : ""}`,
     ownership: "ambient",
-    description: "Today's calendar events.",
-    live: true,
+    description: "Calendar events: today as a day strip with what is left, or several days grouped by day.",
+    live: false,
   }),
   UpcomingWidget: widget({
     component: UpcomingWidget,
@@ -455,8 +458,8 @@ export const WIDGET_CATALOG = {
     props: z.object({ tasks: z.array(task), count: z.int() }),
     describe: (p) => `Tasks: ${p.count} due${p.tasks[0] ? `, first ${p.tasks[0].title}` : ""}`,
     ownership: "ambient",
-    description: "Tasks due today.",
-    live: true,
+    description: "Open tasks: how many are late or due today, a bar by due date, the most urgent rows, then a count.",
+    live: false,
   }),
   EmailBadge: widget({
     component: EmailBadge,
