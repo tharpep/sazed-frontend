@@ -44,7 +44,9 @@ function isRawContentBlockArray(
   return Array.isArray(content);
 }
 
-function rawMessagesToMessages(raw: RawMessage[]): Message[] {
+/** A stored turn is one assistant row per model call, split by tool results; consecutive rows
+ * become one message, as a live stream builds it, so one answer carries one "Sazed" label. */
+export function rawMessagesToMessages(raw: RawMessage[]): Message[] {
   const result: Message[] = [];
   for (const row of raw) {
     if (row.role === "tool") continue;
@@ -70,7 +72,9 @@ function rawMessagesToMessages(raw: RawMessage[]): Message[] {
           blocks.push({ type: "ui", component: block.component, props: block.props ?? {} });
         }
       }
-      result.push({ role: "assistant", content: "", blocks });
+      const last = result[result.length - 1];
+      if (last?.role === "assistant" && !last.content) last.blocks = [...(last.blocks ?? []), ...blocks];
+      else result.push({ role: "assistant", content: "", blocks });
     }
   }
   return result;

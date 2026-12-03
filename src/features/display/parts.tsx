@@ -7,6 +7,7 @@ import { Segmented } from "@/components/system/Segmented";
 import { cn } from "@/lib/utils";
 import { WidgetRenderer } from "@/widgets/WidgetRenderer";
 import type { Chip, Item, Tone } from "./items";
+import { createHold, swallowNextClick } from "./rowHold";
 import { SILENCE_WAIT_CHOICES, type Exchange, type Phase, type useVoice } from "./useVoice";
 
 export const RowTapContext = createContext<((key: string) => void) | null>(null);
@@ -80,13 +81,34 @@ export function Card({ title, children, className }: { title: string; children: 
 
 export function Row({ item, size = "md" }: { item: Item; size?: "sm" | "md" }) {
   const onTap = useContext(RowTapContext);
+  const onTapRef = useRef(onTap);
+  onTapRef.current = onTap;
+  const [hold] = useState(() =>
+    createHold(() => {
+      swallowNextClick();
+      onTapRef.current?.(item.key);
+    })
+  );
+  useEffect(() => hold.cancel, [hold]);
   const timeLike = /\d/.test(item.when);
   const tappable = size === "md" && onTap !== null;
   const Tag = tappable ? "button" : "div";
   return (
     <Tag
       data-fit
-      {...(tappable ? { type: "button" as const, onClick: () => onTap(item.key) } : {})}
+      {...(tappable
+        ? {
+            type: "button" as const,
+            onPointerDown: (e: React.PointerEvent) => hold.down(e.clientX, e.clientY),
+            onPointerMove: (e: React.PointerEvent) => hold.move(e.clientX, e.clientY),
+            onPointerUp: hold.cancel,
+            onPointerCancel: hold.cancel,
+            onPointerLeave: hold.cancel,
+            onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+            // A pointer click is a tap and asks nothing; a keyboard press (detail 0) is deliberate.
+            onClick: (e: React.MouseEvent) => e.detail === 0 && onTap(item.key),
+          }
+        : {})}
       className={cn(
         "grid w-full items-baseline gap-3 border-t border-line text-left first:border-t-0",
         size === "md" ? "grid-cols-[6.25rem_minmax(0,1fr)_auto] py-2.5" : "grid-cols-[3.5rem_minmax(0,1fr)] gap-2 py-1.5"
@@ -161,8 +183,8 @@ export function Carousel({ cards, onVisible }: { cards: { key: string; node: Rea
       }}
       style={{ touchAction: "pan-y" }}
     >
-      <div className="min-h-0 flex-1 [&>*]:h-full [&>section]:pb-9">{cards[current].node}</div>
-      <div className="absolute inset-x-0 bottom-2.5 flex justify-center gap-0.5" role="tablist" aria-label="Cards">
+      <div className="min-h-0 flex-1 [&>*]:h-full [&>section]:pb-12">{cards[current].node}</div>
+      <div className="absolute inset-x-0 bottom-0.5 flex justify-center" role="tablist" aria-label="Cards">
         {cards.map((c, i) => (
           <button
             key={c.key}
@@ -171,7 +193,7 @@ export function Carousel({ cards, onVisible }: { cards: { key: string; node: Rea
             aria-selected={i === current}
             aria-label={c.key}
             onClick={() => go(i)}
-            className="grid size-6 place-items-center"
+            className="grid size-11 place-items-center"
           >
             <i className={cn("size-[7px] rounded-full", i === current ? "bg-ink-2" : "bg-line")} />
           </button>
@@ -332,7 +354,7 @@ function RoundButton({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "grid size-12 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink-2 transition-colors",
+        "grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink-2 transition-colors",
         active && "border-primary text-primary"
       )}
     >
@@ -578,20 +600,6 @@ export function AskBar({ voice }: { voice: ReturnType<typeof useVoice> }) {
           aria-label="Ask Sazed"
           className="h-12 min-w-0 flex-1 rounded-full border border-line bg-surface px-5 text-[17px] text-ink outline-none placeholder:text-muted focus:border-primary"
         />
-        {voice.voices.length > 1 && !voice.muted && (
-          <select
-            value={voice.voiceUri}
-            onChange={(e) => voice.chooseVoice(e.target.value)}
-            aria-label="Voice"
-            className="h-12 max-w-36 rounded-full border border-line bg-surface px-3 text-[14px] text-ink-2"
-          >
-            {voice.voices.map((v) => (
-              <option key={v.voiceURI} value={v.voiceURI}>
-                {v.name}
-              </option>
-            ))}
-          </select>
-        )}
         <RoundButton label="Voice settings" onClick={() => setVoiceModalOpen(true)}>
           <SlidersHorizontal className="size-5" />
         </RoundButton>
@@ -604,7 +612,7 @@ export function AskBar({ voice }: { voice: ReturnType<typeof useVoice> }) {
   }
 
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex items-center gap-2">
       <RoundButton label="Conversation mode" onClick={voice.toggleConversation} active={voice.conversation}>
         <Repeat className="size-5" />
       </RoundButton>
@@ -617,7 +625,7 @@ export function AskBar({ voice }: { voice: ReturnType<typeof useVoice> }) {
         type="button"
         onClick={voice.canListen || voice.phase !== "idle" ? voice.tapMic : () => setTyping(true)}
         className={cn(
-          "flex h-14 min-w-0 flex-1 items-center justify-center gap-2.5 rounded-full border border-line bg-surface px-5 text-[17px] text-ink-2 transition-colors",
+          "flex h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-full border border-line bg-surface px-3 text-[17px] text-ink-2 transition-colors",
           live && "border-primary bg-[color-mix(in_oklab,var(--color-primary)_22%,var(--color-surface))] text-ink",
           voice.phase === "speaking" && "border-primary bg-[color-mix(in_oklab,var(--color-primary)_18%,var(--color-surface))] text-ink cursor-pointer"
         )}
@@ -629,7 +637,7 @@ export function AskBar({ voice }: { voice: ReturnType<typeof useVoice> }) {
         ) : (
           <Mic className={cn("size-6 text-primary", voice.phase === "listening" && "animate-pulse")} />
         )}
-        <span className="truncate">{voice.canListen || voice.phase !== "idle" ? PHASE_LABEL[voice.phase] : "Type to ask Sazed"}</span>
+        <span className="truncate">{voice.canListen || voice.phase !== "idle" ? PHASE_LABEL[voice.phase] : "Type to ask"}</span>
       </button>
       <RoundButton label="Voice settings" onClick={() => setVoiceModalOpen(true)}>
         <SlidersHorizontal className="size-5" />
