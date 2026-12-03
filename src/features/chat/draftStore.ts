@@ -19,3 +19,10 @@ export const useDraftStore = create<DraftState>((set) => ({
       return { drafts };
     }),
 }));
+
+/** Adds text under whatever is already typed in a draft, unsent. */
+export function appendToDraft(key: string, text: string) {
+  const { drafts, setDraft } = useDraftStore.getState();
+  const before = (drafts[key] ?? "").trimEnd();
+  setDraft(key, before ? `${before}\n\n${text}` : text);
+}

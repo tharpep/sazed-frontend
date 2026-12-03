@@ -7,9 +7,10 @@ interface Props {
   notes: Note[];
   onOpen: (note: Note) => void;
   onMove: (note: Note) => void;
+  selected?: ReadonlySet<string>;
 }
 
-export function NoteWall({ notes, onOpen, onMove }: Props) {
+export function NoteWall({ notes, onOpen, onMove, selected }: Props) {
   const columns = useIsMobile() ? 1 : 3;
   const now = new Date();
 
@@ -25,7 +26,14 @@ export function NoteWall({ notes, onOpen, onMove }: Props) {
             {splitColumns(day.notes, columns, noteWeight).map((column, i) => (
               <div key={i} className="flex min-w-0 flex-1 flex-col gap-2">
                 {column.map((note) => (
-                  <NoteCard key={note.path} note={note} now={now} onOpen={onOpen} onMove={onMove} />
+                  <NoteCard
+                    key={note.path}
+                    note={note}
+                    now={now}
+                    onOpen={onOpen}
+                    onMove={onMove}
+                    selected={selected ? selected.has(note.path) : undefined}
+                  />
                 ))}
               </div>
             ))}

@@ -24,6 +24,7 @@ interface Props {
   now: Date;
   onOpen: (note: Note) => void;
   onMove: (note: Note) => void;
+  selected?: boolean;
 }
 
 function ListBody({ note, list }: { note: Note; list: NonNullable<Note["list"]> }) {
@@ -95,6 +96,19 @@ function TextBody({ excerpt }: { excerpt: string }) {
       )}
       <SourceTags sources={sourcesOf(excerpt)} />
     </>
+  );
+}
+
+function SelectBox({ selected }: { selected: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`mt-3 ml-2.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border ${
+        selected ? "border-primary bg-primary text-primary-foreground" : "border-line"
+      }`}
+    >
+      {selected && <Check className="size-3" />}
+    </span>
   );
 }
 
@@ -173,17 +187,22 @@ function Body({ note, showTopic }: { note: Note; showTopic: boolean }) {
   );
 }
 
-export function NoteCard({ note, now, onOpen, onMove }: Props) {
-  const filed = isFresh(note, now) ? filedText(note) : null;
+export function NoteCard({ note, now, onOpen, onMove, selected }: Props) {
+  const selecting = selected !== undefined;
+  const filed = !selecting && isFresh(note, now) ? filedText(note) : null;
 
   return (
-    <article className="rounded-[10px] border border-line bg-surface">
+    <article className={`rounded-[10px] border bg-surface ${selected ? "border-primary" : "border-line"}`}>
       <button
         type="button"
         onClick={() => onOpen(note)}
-        className={`block w-full rounded-[inherit] text-left ${FOCUS}`}
+        aria-pressed={selecting ? selected : undefined}
+        className={`flex w-full items-start rounded-[inherit] text-left ${FOCUS}`}
       >
-        <Body note={note} showTopic={!filed} />
+        {selecting && <SelectBox selected={selected} />}
+        <span className="block min-w-0 flex-1">
+          <Body note={note} showTopic={!filed} />
+        </span>
       </button>
       {filed && (
         <button

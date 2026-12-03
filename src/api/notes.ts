@@ -29,6 +29,8 @@ export interface Note {
   list: ListCount | null;
   images?: string[];
   image_text?: string | null;
+  version?: string;
+  body?: string;
 }
 
 export interface NotesResult {
@@ -43,6 +45,7 @@ export interface NotesQuery {
   offset?: number;
   topic?: string;
   pinned?: boolean;
+  full?: boolean;
 }
 
 export interface CaptureResult {
@@ -58,6 +61,7 @@ export async function listNotes(query: NotesQuery = {}): Promise<NotesResult> {
   if (query.offset !== undefined) params.set("offset", String(query.offset));
   if (query.topic) params.set("topic", query.topic);
   if (query.pinned) params.set("pinned", "true");
+  if (query.full) params.set("full", "true");
   const qs = params.toString();
   return gatewayFetch(`/vault/notes${qs ? `?${qs}` : ""}`) as Promise<NotesResult>;
 }
@@ -178,4 +182,34 @@ export async function markNote(
     method: "POST",
     body: JSON.stringify({ path, ...marks }),
   }) as Promise<MarkedNote>;
+}
+
+export interface MergedFrom {
+  path: string;
+  archive: string | null;
+}
+
+export interface MergedNote {
+  path: string;
+  version: string;
+  merged_from: MergedFrom[];
+}
+
+export async function mergeNotes(
+  paths: string[],
+  versions: string[],
+  title: string,
+  keepOriginals: boolean
+): Promise<MergedNote> {
+  return gatewayFetch("/vault/merge", {
+    method: "POST",
+    body: JSON.stringify({ paths, versions, title, keep_originals: keepOriginals }),
+  }) as Promise<MergedNote>;
+}
+
+export async function unmergeNote(path: string, version: string): Promise<{ path: string; restored: string[] }> {
+  return gatewayFetch("/vault/unmerge", {
+    method: "POST",
+    body: JSON.stringify({ path, version }),
+  }) as Promise<{ path: string; restored: string[] }>;
 }
