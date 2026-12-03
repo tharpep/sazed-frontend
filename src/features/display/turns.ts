@@ -20,6 +20,14 @@ export interface Exchange {
 // turns stay in the session on the server.
 export const KEPT_EXCHANGES = 4;
 
+// Sazed stores a Display turn as clock line + _screen_block(screen) + question (app/agent/loop.py).
+const SCREEN_BLOCK = /^\[On screen\]\n(?:[-*] [^\n]*\n)*/;
+
+/** Pryce's own words from a stored user row: no clock line, no [On screen] block. */
+export function spokenQuestion(stored: string): string {
+  return withoutClockLine(stored).replace(SCREEN_BLOCK, "");
+}
+
 export function newExchange(question: string, at: number | null): Exchange {
   return { question, answer: "", tools: [], uiBlocks: [], error: null, at, cut: null };
 }
@@ -37,7 +45,7 @@ export function exchangesFromConversation(raw: RawMessage[], max = KEPT_EXCHANGE
   for (const m of rawMessagesToMessages(raw)) {
     if (m.role === "user") {
       const at = askedAt[asked++];
-      out.push(newExchange(withoutClockLine(m.content), Number.isNaN(at) ? null : at));
+      out.push(newExchange(spokenQuestion(m.content), Number.isNaN(at) ? null : at));
       continue;
     }
     const last = out[out.length - 1];

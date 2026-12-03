@@ -4,7 +4,6 @@ import { Keyboard, Loader2, Mic, SlidersHorizontal, Square, X } from "lucide-rea
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { T } from "./scale";
 import { talkLabel } from "./status";
 import type { useVoice } from "./useVoice";
 import { VoiceSheet } from "./VoiceSheet";
@@ -39,8 +38,7 @@ export function TalkBar({ voice, sheetSide }: { voice: ReturnType<typeof useVoic
             placeholder="Ask Sazed"
             aria-label="Ask Sazed"
             enterKeyHint="send"
-            className="h-14 min-w-0 flex-1 rounded-full border-line bg-surface px-5 text-ink"
-            style={T.row}
+            className="h-14 min-w-0 flex-1 rounded-full border-line bg-surface px-5 text-d-row text-ink md:text-d-row"
           />
           <Button type="button" variant="outline" aria-label="Stop typing" className={ROUND} onClick={() => setTyping(false)}>
             <X className="size-5" />
@@ -51,8 +49,7 @@ export function TalkBar({ voice, sheetSide }: { voice: ReturnType<typeof useVoic
           <Button
             variant="outline"
             onClick={voice.canListen || live ? voice.tapMic : () => setTyping(true)}
-            className={cn("h-14 min-w-0 flex-1 gap-2.5 rounded-full bg-surface px-5 font-normal text-ink-2", live && "border-primary text-ink")}
-            style={T.row}
+            className={cn("h-14 min-w-0 flex-1 gap-2.5 rounded-full bg-surface px-5 text-d-row font-normal text-ink-2", live && "border-primary text-ink")}
           >
             {phase === "speaking" ? (
               <Square className="size-5 fill-current text-primary" />

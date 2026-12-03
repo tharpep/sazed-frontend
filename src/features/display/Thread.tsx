@@ -5,7 +5,6 @@ import { Check, Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { WidgetRenderer } from "@/widgets/WidgetRenderer";
-import { T } from "./scale";
 import type { Exchange } from "./turns";
 import type { Phase } from "./useVoice";
 
@@ -34,7 +33,7 @@ function Answer({ exchange, latest, live, big, onSend }: { exchange: Exchange; l
   const label = exchange.cut ? CUT_LABEL[exchange.cut] : "Sazed";
   return (
     <div className={cn("min-w-0", (!latest || exchange.cut) && "opacity-60")} data-turn="sazed">
-      <div className="text-muted" style={T.label}>
+      <div className="text-muted text-body">
         {label}
       </div>
       {latest && exchange.tools.length > 0 && (
@@ -42,8 +41,7 @@ function Answer({ exchange, latest, live, big, onSend }: { exchange: Exchange; l
           {exchange.tools.map((t, i) => (
             <span
               key={`${t.name}-${i}`}
-              className={cn("inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-muted", t.status === "error" && "text-err")}
-              style={T.label}
+              className={cn("inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-body text-muted", t.status === "error" && "text-err")}
             >
               {t.done ? <Check className="size-3.5" /> : <Loader2 className="size-3.5 motion-safe:animate-spin" />}
               {t.label}
@@ -57,7 +55,9 @@ function Answer({ exchange, latest, live, big, onSend }: { exchange: Exchange; l
         </div>
       ))}
       {exchange.answer && (
-        <div className={cn("mt-0.5", latest ? "text-ink" : "text-ink-2", live && "[&>p:last-of-type]:inline")} style={latest && big ? T.far : latest ? T.answer : T.row}>
+        <div
+          className={cn("mt-0.5", latest && big ? "text-d-far" : latest ? "text-d-answer" : "text-d-row", latest ? "text-ink" : "text-ink-2", live && "[&>p:last-of-type]:inline")}
+        >
           <ReactMarkdown remarkPlugins={[remarkGfm]} components={md}>
             {exchange.answer}
           </ReactMarkdown>
@@ -65,12 +65,12 @@ function Answer({ exchange, latest, live, big, onSend }: { exchange: Exchange; l
         </div>
       )}
       {waiting && (
-        <p className="mt-0.5 text-muted motion-safe:animate-pulse" style={T.row}>
+        <p className="mt-0.5 text-muted motion-safe:animate-pulse text-d-row">
           Thinking…
         </p>
       )}
       {exchange.error && (
-        <p className="mt-0.5 text-err" style={T.row}>
+        <p className="mt-0.5 text-err text-d-row">
           Couldn't reach Sazed: {exchange.error}
         </p>
       )}
@@ -94,10 +94,14 @@ export function Thread({
   className?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
   const last = exchanges[exchanges.length - 1];
   useEffect(() => {
+    following.current = true;
+  }, [exchanges.length]);
+  useEffect(() => {
     const el = box.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el && following.current) el.scrollTop = el.scrollHeight;
   }, [exchanges.length, last?.answer, last?.tools.length, last?.uiBlocks.length, phase]);
 
   const live = phase === "thinking" || phase === "speaking";
@@ -106,7 +110,10 @@ export function Thread({
       ref={box}
       data-thread
       aria-label="Conversation"
-      aria-live="polite"
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        following.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 24;
+      }}
       className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]", className)}
       style={{ maskImage: "linear-gradient(to bottom, transparent, black 56px)" }}
     >
@@ -114,12 +121,12 @@ export function Thread({
         {exchanges.map((e, i) => {
           const latest = i === exchanges.length - 1;
           return (
-            <div key={`${e.at}-${i}`} className="flex flex-col gap-5">
+            <div key={`${e.at}-${e.question}`} className="flex flex-col gap-5">
               <div className={cn("min-w-0", !latest && "opacity-60")} data-turn="you">
-                <div className="text-muted" style={T.label}>
+                <div className="text-muted text-body">
                   You{latest ? "" : timeOf(e.at)}
                 </div>
-                <p className={cn("mt-0.5 line-clamp-4", latest ? "text-ink" : "text-ink-2")} style={T.row}>
+                <p className={cn("mt-0.5 line-clamp-4 text-d-row", latest ? "text-ink" : "text-ink-2")}>
                   {e.question}
                 </p>
               </div>

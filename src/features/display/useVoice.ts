@@ -161,6 +161,10 @@ export function useVoice({
 }: { kiosk?: boolean; screen?: () => string[] } = {}) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
+  // A real turn: a tap on the mic, or a message sent. Speech the VAD hears without the wake word
+  // moves the phase but never sets this.
+  const [engaged, setEngaged] = useState(false);
+  const [turnEndedAt, setTurnEndedAt] = useState(0);
   const [conversation, setConversation] = useState(() => {
     const stored = localStorage.getItem(CONVERSATION_KEY);
     return stored === null ? kiosk : stored === "true";
@@ -309,7 +313,14 @@ export function useVoice({
     let active = true;
     getConversation(stored.id).then(
       (res) => {
-        if (active) setExchanges((prev) => (prev.length ? prev : exchangesFromConversation(res.messages)));
+        if (!active || sessionIdRef.current !== stored.id) return;
+        // A turn asked before the restore landed continues the same session, so the restored
+        // turns go ahead of it; rows the server already has for that turn are left out.
+        setExchanges((prev) => {
+          const since = prev[0]?.at ?? Infinity;
+          const restored = exchangesFromConversation(res.messages).filter((e) => e.at === null || e.at < since);
+          return keepRecent([...restored, ...prev]);
+        });
       },
       (err) => {
         if (!active || !(err instanceof ApiError) || err.status !== 404) return;
@@ -324,11 +335,12 @@ export function useVoice({
 
   function markExchangeAt() {
     lastExchangeAtRef.current = Date.now();
+    setTurnEndedAt(lastExchangeAtRef.current);
     saveSession(sessionIdRef.current, lastExchangeAtRef.current);
   }
 
   function markCut(cut: Cut) {
-    if (streamDoneRef.current) return;
+    if (!inFlightRef.current || streamDoneRef.current) return;
     setExchanges((prev) => {
       const last = prev[prev.length - 1];
       return last && !last.cut ? [...prev.slice(0, -1), { ...last, cut }] : prev;
@@ -362,6 +374,7 @@ export function useVoice({
 
   function endTurn() {
     inFlightRef.current = false;
+    setEngaged(false);
     clearNoSpeechTimer();
     speechActiveRef.current = false;
     const vad = vadRef.current;
@@ -588,8 +601,9 @@ export function useVoice({
 
   async function send(text: string, seed: TurnSeed = TYPED_TURN) {
     // A fresh session drops the old turns too, so the screen shows what Sazed still remembers.
-    const fresh = !sessionIdRef.current || (lastExchangeAtRef.current > 0 && Date.now() - lastExchangeAtRef.current > SESSION_IDLE_MS);
+    const fresh = lastExchangeAtRef.current > 0 && Date.now() - lastExchangeAtRef.current > SESSION_IDLE_MS;
     if (fresh) sessionIdRef.current = null;
+    setEngaged(true);
     postTurnRecord("interrupted");
     turnRef.current = newTurn(seed);
     exchangeRef.current?.abort();
@@ -667,6 +681,7 @@ export function useVoice({
           if (signal.aborted) return;
           update((e) => ({ ...e, error: err.message }));
           postTurnRecord("error");
+          markExchangeAt();
           endTurn();
         },
       },
@@ -856,6 +871,7 @@ export function useVoice({
     recognition.onend = () => {
       recognitionRef.current = null;
       if (cancelledRef.current || !transcript.trim()) {
+        setEngaged(false);
         setPhaseTracked("idle");
         return;
       }
@@ -863,6 +879,7 @@ export function useVoice({
     };
     recognition.onerror = () => {
       recognitionRef.current = null;
+      setEngaged(false);
       setPhaseTracked("idle");
     };
     cancelledRef.current = false;
@@ -898,11 +915,13 @@ export function useVoice({
         void vadRef.current.pause();
       }
       recognitionRef.current?.stop();
+      setEngaged(false);
       setPhaseTracked("idle");
       return;
     }
     if (phase !== "idle") return;
 
+    if (vadRef.current || canListen) setEngaged(true);
     if (vadRef.current) {
       cancelledRef.current = false;
       setPhaseTracked("listening");
@@ -1007,6 +1026,8 @@ export function useVoice({
     phase,
     exchanges,
     exchange: exchanges.length ? exchanges[exchanges.length - 1] : null,
+    engaged,
+    turnEndedAt,
     conversation,
     micBlocked,
     retryMic: startMic,

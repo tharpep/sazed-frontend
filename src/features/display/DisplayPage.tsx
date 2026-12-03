@@ -7,8 +7,7 @@ import { describeWidget } from "@/widgets/catalog";
 import { EdgeGlow } from "./EdgeGlow";
 import { Card, Carousel, Chips, Empty, FarRow, Row, RowTapContext } from "./parts";
 import { chips, firstThing, homelabRows, mailFrom, mailRows, nextUp, screenLines, week, type Item, type ScreenLine } from "./items";
-import { T } from "./scale";
-import { screenClass, statusLine } from "./status";
+import { screenClass, showsNightFace, statusLine, TURN_LINGER_MS } from "./status";
 import { TalkBar } from "./TalkBar";
 import { Thread } from "./Thread";
 import { useDisplayFeed, type DisplayFeed } from "./useDisplayFeed";
@@ -118,9 +117,6 @@ function useDrift(): { x: number; y: number } {
 
 const NIGHT_FROM = 22;
 const NIGHT_UNTIL = 7;
-const WAKE_MS = 30_000;
-// After a turn the conversation face holds this long, whatever the distance tier says.
-const TURN_LINGER_MS = 90_000;
 const PANE_RETURN_MS = 60_000;
 const SWIPE_PX = 60;
 
@@ -158,7 +154,7 @@ function WeekCard({ feed, now }: { feed: DisplayFeed; now: Date }) {
       {groups.length ? (
         groups.map((g) => (
           <div key={g.label} className="mb-1">
-            <div data-fit="label" className="pt-1.5 text-muted" style={T.label}>
+            <div data-fit="label" className="pt-1.5 text-muted text-body">
               {g.label}
             </div>
             {g.items.map((i) => (
@@ -211,7 +207,7 @@ function QuietFace({ now, px, line, night }: { now: Date; px: number; line: stri
     <div className="flex h-full flex-col items-start justify-center px-[12%]" data-face={night ? "night" : "idle"}>
       <Clock now={now} px={px} className={night ? "opacity-70" : "text-muted opacity-60"} />
       {line && (
-        <div className="mt-4" style={T.row}>
+        <div className="mt-4 text-d-row">
           {line}
         </div>
       )}
@@ -229,7 +225,7 @@ function FarFace({ now, feed, portrait, clockOnRight, w, h }: { now: Date; feed:
       {items.length ? (
         items.map((i) => <FarRow key={i.key} item={i} />)
       ) : (
-        <div className="text-ink-2" style={T.far}>
+        <div className="text-ink-2 text-d-far">
           Nothing coming up.
         </div>
       )}
@@ -238,7 +234,7 @@ function FarFace({ now, feed, portrait, clockOnRight, w, h }: { now: Date; feed:
   const clock = (
     <div className={cn(!portrait && clockOnRight && "order-2")}>
       <Clock now={now} px={Math.round(portrait ? Math.min(w * 0.32, h * 0.16) : Math.min(h * 0.33, w * 0.16))} />
-      <div className="mt-3 text-ink-2" style={T.row}>
+      <div className="mt-3 text-ink-2 text-d-row">
         {day}
       </div>
     </div>
@@ -271,14 +267,14 @@ function Wave() {
 function StatusLine({ voice }: { voice: ReturnType<typeof useVoice> }) {
   if (voice.micBlocked && voice.phase === "idle") {
     return (
-      <Button variant="ghost" onClick={voice.retryMic} className="-ml-2 h-11 justify-start px-2 font-normal text-warn" style={T.row}>
+      <Button variant="ghost" onClick={voice.retryMic} className="-ml-2 h-11 justify-start px-2 font-normal text-warn text-d-row">
         Mic is off, tap to turn it on
       </Button>
     );
   }
   const s = statusLine({ phase: voice.phase, conversation: voice.conversation, canListen: voice.canListen, interrupts: voice.interrupts, tools: voice.exchange?.tools ?? [] });
   return (
-    <div className={cn("flex min-h-11 items-center gap-2", s.live ? "text-primary" : "text-muted")} style={T.row} data-status>
+    <div className={cn("flex min-h-11 items-center gap-2 text-d-row", s.live ? "text-primary" : "text-muted")} data-status>
       {voice.phase === "speaking" && <Wave />}
       <span className="line-clamp-2">{s.text}</span>
     </div>
@@ -293,8 +289,7 @@ function PaneSwitch({ pane, hasThread, hint, portrait, onPane }: { pane: Pane; h
     <Button
       variant="ghost"
       onClick={() => onPane(toToday ? "today" : "thread")}
-      className={cn("h-11 min-w-0 gap-1.5 px-2 font-normal text-muted", portrait ? "self-center" : "-ml-2 justify-start")}
-      style={T.label}
+      className={cn("h-11 min-w-0 gap-1.5 px-2 text-body font-normal text-muted", portrait ? "self-center" : "-ml-2 justify-start")}
     >
       <Icon className="size-4" aria-hidden="true" />
       <span className="truncate">{toToday ? hint : "Back to the conversation"}</span>
@@ -327,7 +322,6 @@ export function DisplayPage() {
   const drift = useDrift();
   const [wokeAt, setWokeAt] = useState(0);
   const [pane, setPane] = useState<Pane>("thread");
-  const [lastTurnAt, setLastTurnAt] = useState(0);
   const touchStart = useRef<{ x: number; y: number; scrolled: boolean } | null>(null);
   const paneTouch = useRef<{ x: number; y: number; atBottom: boolean } | null>(null);
 
@@ -341,7 +335,6 @@ export function DisplayPage() {
   const prevPhase = useRef(phase);
   useEffect(() => {
     if (phase === "idle" && prevPhase.current !== "idle") markedRef.current = null;
-    if (phase !== prevPhase.current) setLastTurnAt(Date.now());
     if (phase !== "idle") setPane("thread");
     prevPhase.current = phase;
   }, [phase]);
@@ -370,9 +363,12 @@ export function DisplayPage() {
   }, [seen]);
 
   const px = clockPx(mode, w, h);
-  const talking = phase !== "idle" || now.getTime() - lastTurnAt < TURN_LINGER_MS;
-  const night = kiosk && isNight(now) && !talking && now.getTime() - wokeAt > WAKE_MS;
+  const sinceTurnMs = now.getTime() - voice.turnEndedAt;
+  const nightHours = kiosk && isNight(now);
+  const night = showsNightFace({ nightHours, engaged: voice.engaged, sinceTurnMs, sinceTapMs: now.getTime() - wokeAt });
+  const talking = phase !== "idle" || voice.engaged || sinceTurnMs < TURN_LINGER_MS;
   const tier = kiosk && !talking ? presence.tier : "near";
+  const glowing = !night && (!nightHours || voice.engaged);
 
   // Odd hours put the clock on the right, so its big digits don't sit on the same OLED pixels all day.
   const clockOnRight = now.getHours() % 2 === 1;
@@ -465,10 +461,10 @@ export function DisplayPage() {
     face = (
       <div className="flex h-full flex-col p-4">
         <Clock now={now} px={px} />
-        <div className="mt-2 text-ink-2" style={T.label}>
+        <div className="mt-2 text-ink-2 text-body">
           {[dateText(now, true), weatherText(feed, true)].filter(Boolean).join(" · ")}
         </div>
-        <div className="mt-auto" style={T.label}>
+        <div className="mt-auto text-body">
           {waiting && <div className="text-warn">{waiting.label}</div>}
           {next && (
             <div className="truncate text-muted">
@@ -483,7 +479,7 @@ export function DisplayPage() {
       <div className="grid h-full grid-cols-[auto_minmax(0,1fr)] gap-5 p-4">
         <div className="flex flex-col">
           <Clock now={now} px={px} />
-          <div className="mt-2 text-ink-2" style={T.label}>
+          <div className="mt-2 text-ink-2 text-body">
             {[dateText(now, true), weatherText(feed, true)].filter(Boolean).join(" · ")}
           </div>
           <div className="mt-auto">
@@ -504,7 +500,7 @@ export function DisplayPage() {
         <div className="flex flex-none flex-col">
           <div className="flex flex-wrap items-baseline gap-x-3">
             <Clock now={now} px={px} />
-            <span className="text-ink-2" style={T.label}>
+            <span className="text-ink-2 text-body">
               {[dateText(now), weatherText(feed, true)].filter(Boolean).join(" · ")}
             </span>
           </div>
@@ -530,7 +526,7 @@ export function DisplayPage() {
       >
         <div className={cn("flex min-h-0 min-w-0 flex-col", clockOnRight && "order-2")}>
           <Clock now={now} px={px} />
-          <div className="mt-2 text-ink-2" style={T.row}>
+          <div className="mt-2 text-ink-2 text-d-row">
             {[dateText(now), weatherText(feed, true)].filter(Boolean).join(" · ")}
           </div>
           <div className="mt-1">
@@ -550,8 +546,8 @@ export function DisplayPage() {
     <RowTapContext.Provider value={tapRow}>
       <div
         ref={rootRef}
-        className={cn("fixed inset-0 select-none overflow-hidden font-sans", screenClass(night))}
-        data-night={night || undefined}
+        className={cn("fixed inset-0 select-none overflow-hidden font-sans", screenClass(nightHours))}
+        data-night={nightHours || undefined}
         onClick={() => night && setWokeAt(Date.now())}
         onPointerDown={() => seen("near")}
         onTouchStart={(e) => {
@@ -567,7 +563,7 @@ export function DisplayPage() {
           if (dy > 90 && Math.abs(dx) < 40) window.location.reload();
         }}
       >
-        {!night && <EdgeGlow phase={phase} />}
+        {glowing && <EdgeGlow phase={phase} />}
         <div className="absolute inset-0 transition-transform duration-[2000ms]" style={{ transform: `translate(${drift.x}px, ${drift.y}px)` }}>
           {face}
         </div>

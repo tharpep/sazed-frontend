@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RawMessage } from "@/api/conversations";
-import { exchangesFromConversation, keepRecent, KEPT_EXCHANGES, newExchange } from "./turns";
+import { exchangesFromConversation, keepRecent, KEPT_EXCHANGES, newExchange, spokenQuestion } from "./turns";
 
 const asked = (n: number) => newExchange(`q${n}`, n);
 
@@ -35,6 +35,13 @@ describe("exchangesFromConversation", () => {
     expect(out[0]).toMatchObject({ question: "What's next?", answer: "The dentist at two.", at: Date.parse("2026-12-03T09:00:00Z"), cut: null });
     expect(out[0].tools.map((t) => t.name)).toEqual(["get_calendar"]);
     expect(out[0].uiBlocks.map((b) => b.component)).toEqual(["CalendarWidget"]);
+  });
+
+  it("drops the [On screen] block Sazed stores ahead of a Display question", () => {
+    const stored = "[On screen]\n- Next up: Dentist, 2:00 pm\n- Work, virtual, 8:30 am\nWhat's next?";
+    expect(exchangesFromConversation([row("user", stored)])[0].question).toBe("What's next?");
+    expect(spokenQuestion(`[Thursday, December 03, 2026 09:00 AM UTC]\n[On screen]\n* Next up: Dentist\n- Mail: 2 unread\nAbout this one`)).toBe("About this one");
+    expect(spokenQuestion("[On screen] is what I said")).toBe("[On screen] is what I said");
   });
 
   it("keeps only the last few exchanges of a long session", () => {

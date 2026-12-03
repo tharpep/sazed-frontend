@@ -73,6 +73,13 @@
   --text-title--line-height: 1.375rem;
   --text-heading: 1.375rem;
   --text-heading--line-height: 1.75rem;
+  /* The Display's distance scale (DESIGN.md section 7), read from a metre away; /display only. */
+  --text-d-row: 1.125rem;
+  --text-d-row--line-height: 1.625rem;
+  --text-d-answer: 1.25rem;
+  --text-d-answer--line-height: 1.8125rem;
+  --text-d-far: 1.375rem;
+  --text-d-far--line-height: 1.875rem;
 
   --shadow-floating: 0 8px 24px oklch(0 0 0 / 0.16);
 }

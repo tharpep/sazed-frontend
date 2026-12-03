@@ -4,7 +4,7 @@ vi.mock("@ricky0123/vad-web", () => ({ MicVAD: { new: vi.fn() } }));
 
 import { toolCallPending } from "@/lib/toolMap";
 import { glowFor } from "./EdgeGlow";
-import { screenClass, statusLine, type StatusInput } from "./status";
+import { screenClass, showsNightFace, statusLine, type StatusInput } from "./status";
 
 const base: StatusInput = { phase: "idle", conversation: true, canListen: true, interrupts: true, tools: [] };
 
@@ -34,6 +34,26 @@ describe("screenClass", () => {
 
   it("never paints pure black", () => {
     expect(`${screenClass(true)} ${screenClass(false)}`).not.toMatch(/bg-black/);
+  });
+});
+
+describe("showsNightFace", () => {
+  const quiet = { nightHours: true, engaged: false, sinceTurnMs: Infinity, sinceTapMs: Infinity };
+
+  it("holds the night face through speech in the room that never became a turn", () => {
+    expect(showsNightFace(quiet)).toBe(true);
+  });
+
+  it("lifts it for a real turn and 90 s after, and 30 s after a tap", () => {
+    expect(showsNightFace({ ...quiet, engaged: true })).toBe(false);
+    expect(showsNightFace({ ...quiet, sinceTurnMs: 89_000 })).toBe(false);
+    expect(showsNightFace({ ...quiet, sinceTurnMs: 91_000 })).toBe(true);
+    expect(showsNightFace({ ...quiet, sinceTapMs: 29_000 })).toBe(false);
+    expect(showsNightFace({ ...quiet, sinceTapMs: 31_000 })).toBe(true);
+  });
+
+  it("never shows by day", () => {
+    expect(showsNightFace({ ...quiet, nightHours: false })).toBe(false);
   });
 });
 

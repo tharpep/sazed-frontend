@@ -24,6 +24,22 @@ export function talkLabel(phase: Phase, canListen: boolean): string {
   return canListen ? "Tap to talk" : "Type to ask";
 }
 
+export const TURN_LINGER_MS = 90_000;
+export const WAKE_MS = 30_000;
+
+export interface NightInput {
+  nightHours: boolean;
+  engaged: boolean;
+  sinceTurnMs: number;
+  sinceTapMs: number;
+}
+
+/** At night only a real turn (and 90 s after it) or a tap (for 30 s) lifts the night face; speech
+ * in the room without the wake word does not. */
+export function showsNightFace({ nightHours, engaged, sinceTurnMs, sinceTapMs }: NightInput): boolean {
+  return nightHours && !engaged && sinceTurnMs >= TURN_LINGER_MS && sinceTapMs >= WAKE_MS;
+}
+
 /** The whole screen's palette. Day follows the console's theme; night forces the dark palette and
  * dims it to the shell step, so a light console theme never lights the room. */
 export function screenClass(night: boolean): string {
