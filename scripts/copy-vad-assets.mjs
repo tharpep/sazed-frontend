@@ -18,6 +18,10 @@ const filesToCopy = [
     to: path.join(destDir, "silero_vad_v5.onnx"),
   },
   {
+    from: path.join(root, "node_modules/@ricky0123/vad-web/dist/silero_vad_v6.onnx"),
+    to: path.join(destDir, "silero_vad_v6.onnx"),
+  },
+  {
     from: path.join(root, "node_modules/@ricky0123/vad-web/dist/vad.worklet.bundle.min.js"),
     to: path.join(destDir, "vad.worklet.bundle.min.js"),
   },
