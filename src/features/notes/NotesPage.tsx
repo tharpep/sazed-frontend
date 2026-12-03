@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SquareCheck } from "lucide-react";
 
 import { errorText } from "@/api/homelab";
 import { fileNote, listNotes, listTopics, type Note, type NoteFolder, type NotesResult, type Topic } from "@/api/notes";
@@ -14,6 +15,8 @@ import { NoteHits, NotesSearch } from "./NotesSearch";
 import { NoteWall } from "./NoteWall";
 import { PendingCaptures } from "./PendingCaptures";
 import { PinnedBlock } from "./PinnedBlock";
+import { NotesMerge, useNotesMerge } from "./NotesMerge";
+import { TopicBar } from "./TopicBar";
 
 const LIMIT = 100;
 const ALL = "all";
@@ -115,6 +118,14 @@ export function NotesPage() {
   }, [chip, q, reloads]);
 
   const shown = loaded?.chip === chip && Boolean(loaded.q) === Boolean(q) ? loaded : null;
+  const merge = useNotesMerge({
+    query: queryFor(chip),
+    topic: topic !== undefined && chip !== ALL ? topic : null,
+    searching: Boolean(q),
+    total: shown?.total ?? 0,
+    reloads,
+    onReload: reload,
+  });
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg">
@@ -128,28 +139,42 @@ export function NotesPage() {
 
           <ToolsRow
             picker={
-              <div className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                <Button variant="outline" aria-pressed={chip === ALL} onClick={() => setChosen(ALL)} className={chipClass}>
-                  All
-                </Button>
-                {topics.map((t) => (
-                  <Button
-                    key={t.name}
-                    variant="outline"
-                    aria-pressed={chip === topicChip(t.name)}
-                    onClick={() => setChosen(topicChip(t.name))}
-                    className={chipClass}
-                  >
-                    {t.name}
-                    <span className="font-mono text-[11px] text-muted">{t.count}</span>
+              <>
+                <div className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <Button variant="outline" aria-pressed={chip === ALL} onClick={() => setChosen(ALL)} className={chipClass}>
+                    All
                   </Button>
-                ))}
-                <Button variant="outline" aria-pressed={chip === AGENTS} onClick={() => setChosen(AGENTS)} className={chipClass}>
-                  Agents
-                </Button>
-              </div>
+                  {topics.map((t) => (
+                    <Button
+                      key={t.name}
+                      variant="outline"
+                      aria-pressed={chip === topicChip(t.name)}
+                      onClick={() => setChosen(topicChip(t.name))}
+                      className={chipClass}
+                    >
+                      {t.name}
+                      <span className="font-mono text-[11px] text-muted">{t.count}</span>
+                    </Button>
+                  ))}
+                  <Button variant="outline" aria-pressed={chip === AGENTS} onClick={() => setChosen(AGENTS)} className={chipClass}>
+                    Agents
+                  </Button>
+                </div>
+                {merge.canSelect && (
+                  <Button
+                    variant="ghost"
+                    aria-pressed={merge.selecting}
+                    onClick={merge.toggleSelect}
+                    className="ml-auto min-h-11 shrink-0 desk:min-h-0"
+                  >
+                    <SquareCheck /> {merge.selecting ? "Done" : "Select"}
+                  </Button>
+                )}
+              </>
             }
           />
+
+          {merge.topicBar && <TopicBar {...merge.topicBar} />}
 
           {chip === ALL && !q && pinned && (
             <PinnedBlock notes={pinned} onOpen={setOpen} onNewList={() => setNewList(true)} />
@@ -157,9 +182,19 @@ export function NotesPage() {
 
           {error && <p className="text-sm text-destructive">Couldn't load notes: {error}</p>}
           {!shown && !error && <p className="text-sm text-muted">Loading…</p>}
-          {shown && <NotesBody {...shown} pinnedCount={pinned?.length ?? 0} onOpen={setOpen} onMove={setMoving} />}
+          {shown && (
+            <NotesBody
+              {...shown}
+              pinnedCount={pinned?.length ?? 0}
+              onOpen={merge.selecting ? merge.toggle : setOpen}
+              onMove={setMoving}
+              selected={merge.selected}
+            />
+          )}
+          {merge.selecting && <div aria-hidden="true" className="h-20 shrink-0" />}
         </div>
       </div>
+      <NotesMerge merge={merge} />
       <NoteSheet
         note={open}
         onClose={() => setOpen(null)}
@@ -189,12 +224,13 @@ interface BodyProps extends Loaded {
   pinnedCount: number;
   onOpen: (note: Note) => void;
   onMove: (note: Note) => void;
+  selected?: ReadonlySet<string>;
 }
 
-function NotesBody({ chip, q, notes, total, pinnedCount, onOpen, onMove }: BodyProps) {
+function NotesBody({ chip, q, notes, total, pinnedCount, onOpen, onMove, selected }: BodyProps) {
   if (q) return <NoteHits q={q} notes={notes} total={total} onOpen={onOpen} />;
   const wall = chip === ALL ? notes.filter((note) => !note.pinned) : notes;
-  if (wall.length > 0) return <NoteWall notes={wall} onOpen={onOpen} onMove={onMove} />;
+  if (wall.length > 0) return <NoteWall notes={wall} onOpen={onOpen} onMove={onMove} selected={selected} />;
   if (chip === ALL && pinnedCount > 0) return null;
   if (chip === AGENTS) return <p className="text-sm text-muted">No agent notes yet.</p>;
   if (topicOf(chip) !== undefined) return <p className="text-sm text-muted">No notes under this topic yet.</p>;

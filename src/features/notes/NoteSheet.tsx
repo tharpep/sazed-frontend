@@ -30,6 +30,7 @@ import { asList, countItems, listTitle } from "./lists";
 import { MoveDialog } from "./MoveDialog";
 import { ImageTextFold } from "./ImageTextFold";
 import { canFix, canSave, imageTextToAdd, isDirty, noteFacts, saveError, withImageText } from "./noteEdit";
+import { NoteShareRow } from "./NoteShareRow";
 import { NoteText } from "./NoteText";
 import { filedText, quickTopics } from "./topics";
 
@@ -409,6 +410,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
           {full.list ? "Back to plain text" : "Make this a list"}
         </Button>
       )}
+      {full !== null && !fixing && <NoteShareRow key={full.path} full={full} onAsked={onClose} />}
       {full !== null && !fixing && note && canFix(note.folder) && (
         <FiledUnder
           full={full}
