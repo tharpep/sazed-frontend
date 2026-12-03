@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -162,18 +162,17 @@ export function Callout({
   }, [open]);
 
   const toggle = (clipped || open) && (
-    <button
+    <ShowToggle
       ref={button}
-      type="button"
-      aria-expanded={open}
+      open={open}
       onClick={() => {
         toggled.current = true;
         setOpen(!open);
       }}
-      className="relative ml-auto flex-none cursor-pointer rounded border-0 bg-transparent p-0 text-[12px] font-medium text-card-warn underline underline-offset-2 after:absolute after:-inset-x-1 after:-inset-y-3.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-card-info-fill"
+      className="ml-auto text-[12px] text-card-warn"
     >
       {open ? "Show less" : "Show full question"}
-    </button>
+    </ShowToggle>
   );
 
   return (
@@ -186,6 +185,68 @@ export function Callout({
         {sub && <span className="line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere] text-card-ink-2">{sub}</span>}
         {!open && toggle}
       </div>
+    </div>
+  );
+}
+
+/** The underlined text button that opens or closes a clamp, with a tap area taller than its line. */
+function ShowToggle({
+  open,
+  onClick,
+  className,
+  children,
+  ref,
+}: {
+  open: boolean;
+  onClick: () => void;
+  className?: string;
+  children: ReactNode;
+  ref?: Ref<HTMLButtonElement>;
+}) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-expanded={open}
+      onClick={onClick}
+      className={cn(
+        "relative flex-none cursor-pointer rounded border-0 bg-transparent p-0 font-medium underline underline-offset-2 after:absolute after:-inset-x-1 after:-inset-y-3.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-card-info-fill",
+        className
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Text clamped to a few lines, with "Show full" under it only when the clamp hides some. */
+export function ClampedText({ children, lines, className }: { children: ReactNode; lines: keyof typeof CLAMP; className?: string }) {
+  const text = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [clipped, setClipped] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = text.current;
+    if (!el || open) return;
+    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [open, children, lines]);
+
+  return (
+    <div className={className}>
+      <div ref={text} className={cn("whitespace-pre-wrap [overflow-wrap:anywhere]", !open && CLAMP[lines])}>
+        {children}
+      </div>
+      {(clipped || open) && (
+        <div className="mt-1 flex">
+          <ShowToggle open={open} onClick={() => setOpen(!open)} className="text-caption text-card-info">
+            {open ? "Show less" : "Show full"}
+          </ShowToggle>
+        </div>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 import { CardAnswer, CardFrame, CardHeader } from "./card/frame";
+import { ClampedText } from "./card/marks";
 
 interface ConfirmCardProps {
   tool: string;
@@ -29,13 +30,19 @@ export function ConfirmCard({ title, details, expires_at, onSend }: ConfirmCardP
     <div role="group" aria-label="Approval needed">
       <CardFrame>
         <CardHeader>Approval needed</CardHeader>
-        <CardAnswer className="mb-0">{title}</CardAnswer>
+        <CardAnswer className="mb-0">
+          <ClampedText lines={3}>{title}</ClampedText>
+        </CardAnswer>
         {details.length > 0 && (
           <dl className="m-0 mt-2 grid grid-cols-[fit-content(40%)_minmax(0,1fr)] gap-x-4 gap-y-1">
             {details.map((d, i) => (
               <div key={`${d.label}-${i}`} className="contents">
-                <dt className="[overflow-wrap:anywhere] text-card-ink-3">{d.label}</dt>
-                <dd className="m-0 [overflow-wrap:anywhere] text-card-ink-2">{d.value}</dd>
+                <dt title={d.label} className="line-clamp-3 [overflow-wrap:anywhere] text-card-ink-3">
+                  {d.label}
+                </dt>
+                <dd className="m-0 min-w-0 text-card-ink-2">
+                  <ClampedText lines={6}>{d.value}</ClampedText>
+                </dd>
               </div>
             ))}
           </dl>

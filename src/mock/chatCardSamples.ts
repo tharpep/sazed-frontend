@@ -73,6 +73,6 @@ export const chatCardsLong: ChatBlock[] = [
   { component: "HomelabWidget", props: { ...homelab, services: homelab.services.map((s) => ({ ...s, name: `${s.name} ${LONG}` })) } },
   {
     component: "ConfirmCard",
-    props: { tool: "send_email", title: LONG, details: [{ label: "Body", value: LONG.repeat(3) }, { label: LONG, value: "short" }], expires_at: ago(60) },
+    props: { tool: "send_email", title: LONG, details: [{ label: "Body", value: LONG.repeat(17).slice(0, 5000) }, { label: LONG, value: "short" }], expires_at: ago(60) },
   },
 ];
