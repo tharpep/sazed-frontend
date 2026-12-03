@@ -331,10 +331,10 @@
   },
   "src/features/display/parts.tsx": {
     "better-tailwindcss/no-restricted-classes": {
-      "count": 37
+      "count": 36
     },
     "no-restricted-syntax": {
-      "count": 16
+      "count": 15
     }
   },
   "src/features/gateway/GatewayPage.tsx": {

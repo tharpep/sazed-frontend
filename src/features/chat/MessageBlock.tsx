@@ -9,6 +9,7 @@ import { Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Message as MessageType, ToolBlock } from "@/mock/data";
 import { ToolCallCard } from "@/features/chat/ToolCallCard";
+import { withoutClockLine } from "@/features/chat/clockLine";
 import { StreamingIndicator } from "@/features/chat/StreamingIndicator";
 import { WidgetRenderer } from "@/widgets/WidgetRenderer";
 import { useChatStore } from "@/store/chatStore";
@@ -131,13 +132,14 @@ export const MessageBlock = memo(function MessageBlock({ message, index, isLastS
   const editMessage = useChatStore((s) => s.editMessage);
   const send = useChatStore((s) => s.send);
   const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState(message.content);
+  const shownText = isUser ? withoutClockLine(message.content) : message.content;
+  const [draft, setDraft] = useState(shownText);
   const isMobile = useIsMobile();
 
   const canEdit = isUser && index !== undefined && !message.isError && !isStreaming;
 
   function startEdit() {
-    setDraft(message.content);
+    setDraft(shownText);
     setIsEditing(true);
   }
 
@@ -147,7 +149,7 @@ export const MessageBlock = memo(function MessageBlock({ message, index, isLastS
 
   function saveEdit() {
     const trimmed = draft.trim();
-    if (trimmed && trimmed !== message.content && index !== undefined) {
+    if (trimmed && trimmed !== shownText && index !== undefined) {
       editMessage(index, trimmed);
     }
     setIsEditing(false);
@@ -177,7 +179,7 @@ export const MessageBlock = memo(function MessageBlock({ message, index, isLastS
       initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-      className={cn("max-w-2xl", isUser ? "ml-auto" : "mr-auto")}
+      className={cn("max-w-full", isUser ? "ml-auto" : "mr-auto")}
     >
       <div className={cn("mb-1 text-xs font-medium text-muted", isUser && "text-right")}>
         {isUser ? "You" : "Sazed"}
@@ -235,7 +237,7 @@ export const MessageBlock = memo(function MessageBlock({ message, index, isLastS
                 </button>
               )}
               <p className={cn("whitespace-pre-wrap text-[0.9375rem] leading-[1.55]", "text-right text-ink")}>
-                {message.content}
+                {shownText}
               </p>
             </div>
           )

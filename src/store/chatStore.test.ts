@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/api/conversations", () => ({ getConversation: api.getConversation, listConversations: api.listConversations }));
 vi.mock("@/api/chat", () => ({ postMessageStream: api.postMessageStream, postEditMessageStream: api.postEditMessageStream }));
 
-import { useChatStore } from "./chatStore";
+import { rawMessagesToMessages, useChatStore } from "./chatStore";
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
@@ -116,5 +116,27 @@ describe("loadSession", () => {
     stream.callbacks.onText("reply meant for a");
     expect(useChatStore.getState().messages).toEqual([{ role: "user", content: "from b" }]);
     expect(useChatStore.getState().controller).toBeNull();
+  });
+});
+
+describe("rawMessagesToMessages", () => {
+  it("makes one answer of the assistant rows a tool call splits", () => {
+    const messages = rawMessagesToMessages([
+      { role: "user", content: "what's on my board?", timestamp: "" },
+      {
+        role: "assistant",
+        content: [
+          { type: "tool_use", id: "t1", name: "board_command", input: {} },
+          { type: "ui_block", component: "NeedsYouWidget", props: {} },
+        ],
+        timestamp: "",
+      },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "{}" }], timestamp: "" },
+      { role: "assistant", content: [{ type: "text", text: "One item waits on you." }], timestamp: "" },
+      { role: "user", content: "thanks", timestamp: "" },
+      { role: "assistant", content: [{ type: "text", text: "Any time." }], timestamp: "" },
+    ]);
+    expect(messages.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant"]);
+    expect(messages[1].blocks?.map((b) => b.type)).toEqual(["tool", "ui", "text"]);
   });
 });
