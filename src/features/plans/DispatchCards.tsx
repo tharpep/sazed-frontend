@@ -74,7 +74,8 @@ export function TaskCard({ task, byId, selected, fresh, onSelect }: CardProps) {
         </span>
       </span>
       <span className="mt-0.5 block truncate text-caption text-muted">
-        <ProfileLink name={task.profile} /> · {task.model}
+        <ProfileLink name={task.profile} />
+        {task.model && ` · ${task.model}`}
         {attempts > 1 ? ` · try ${attempts}` : ""}
       </span>
       {state === "running" && toolSteps(task).length > 0 && (

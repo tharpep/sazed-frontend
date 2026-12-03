@@ -20,6 +20,7 @@ import { errorText } from "@/api/homelab";
 import { jobCardId } from "@/api/command";
 import { CardActions, TOUCH_BUTTON } from "@/features/home/CardActions";
 import { ageSince, heardLabel, isStale } from "@/features/home/heard";
+import { DispatchPreview, fullPlan } from "./DispatchPreview";
 import { Timeline } from "./Timeline";
 import { KIND_LABEL, PAUSE_REASON, STATUS_LABEL, duration, requesterLabel, statusTone, stepsFromEvents } from "./format";
 
@@ -116,15 +117,19 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
   const active = !!job && ACTIVE_STATUSES.includes(job.status);
   const heardAge = ageSince(job?.heartbeat_at);
   const paused = job?.status === "paused";
+  const dispatch = job?.kind === "dispatch";
+  const resumable = paused && !dispatch;
+  const prompt = job && (dispatch ? fullPlan(job) : job.prompt);
+  const promptName = dispatch ? "the full plan" : "the prompt";
   const footer =
-    job && (active || paused) ? (
+    job && (active || resumable) ? (
       <>
         {job.status === "needs_approval" && (
           <Button className={FOOTER_BUTTON} disabled={busy} onClick={() => act(() => approveJob(job.id))}>
             Approve
           </Button>
         )}
-        {paused && (
+        {resumable && (
           <Button className={FOOTER_BUTTON} disabled={busy} onClick={resume}>
             Resume
           </Button>
@@ -165,14 +170,18 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
                   ? "Waiting for your approval."
                   : job.status === "needs_input"
                     ? "Waiting for your answer."
-                    : `Working: ${steps.length} steps so far…`}
+                    : dispatch
+                      ? "Working…"
+                      : `Working: ${steps.length} steps so far…`}
               {job.status === "running" && (
                 <span className={cn(isStale(heardAge) && "text-warn")}> · {heardLabel(heardAge)}</span>
               )}
             </p>
           )}
 
-          {job?.status === "running" && (
+          {job && dispatch && <DispatchPreview job={job} />}
+
+          {job?.status === "running" && !dispatch && (
             <CardActions
               cardId={jobCardId(job.id)}
               actions={[{ id: "steer", label: "Steer", takes_text: true }]}
@@ -186,8 +195,8 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
 
           {job && paused && (
             <p className="text-sm text-muted">
-              Paused: {PAUSE_REASON[job.meta.pause_reason ?? ""] ?? "it was stopped"}.{" "}
-              {job.meta.pr_url ? "Its work so far is on the draft PR." : "It hadn't changed any files yet."}
+              Paused: {PAUSE_REASON[job.meta.pause_reason ?? ""] ?? "it was stopped"}.
+              {!dispatch && (job.meta.pr_url ? " Its work so far is on the draft PR." : " It hadn't changed any files yet.")}
             </p>
           )}
 
@@ -212,10 +221,11 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
               rel="noreferrer"
               className="inline-flex min-h-11 items-center self-start rounded-md border border-border px-3 py-1.5 text-sm text-primary hover:bg-surface sm:min-h-0"
             >
-              Open {job.meta.pr_draft ? "draft " : ""}pull request #{job.meta.pr_number} on GitHub
+              Open {job.meta.pr_draft ? "draft " : ""}pull request
+              {job.meta.pr_number != null && ` #${job.meta.pr_number}`} {dispatch ? "(opened as a draft)" : "on GitHub"}
             </a>
           )}
-          {job?.meta?.pr_url && !job.meta.pr_draft && (
+          {job?.meta?.pr_url && !job.meta.pr_draft && !dispatch && (
             <p className={cn("text-xs", job.meta.ci_state === "failure" ? "text-destructive" : "text-muted")}>
               {job.meta.ci_state === "success"
                 ? "CI passed."
@@ -244,7 +254,7 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
             <p className="text-xs text-muted">Changed: {job.meta.changed_files.join(", ")}</p>
           )}
 
-          {job && CONTINUABLE_STATUSES.includes(job.status) && (
+          {job && !dispatch && CONTINUABLE_STATUSES.includes(job.status) && (
             <section aria-label="Follow up" className="flex flex-col gap-2">
               <Textarea
                 value={followUp}
@@ -284,18 +294,23 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
             </section>
           )}
 
-          {job && (
+          {prompt && (
             <section className="flex flex-col gap-1">
               <button
                 type="button"
                 onClick={() => setShowPrompt((v) => !v)}
                 className="self-start text-xs text-primary hover:underline max-sm:min-h-11"
               >
-                {showPrompt ? "Hide the prompt" : "Show the prompt sent to the agent"}
+                {showPrompt ? `Hide ${promptName}` : `Show ${promptName}${dispatch ? "" : " sent to the agent"}`}
               </button>
               {showPrompt && (
-                <pre className="overflow-auto rounded-md border border-border bg-surface p-3 font-sans text-xs whitespace-pre-wrap text-ink">
-                  {job.prompt}
+                <pre
+                  className={cn(
+                    "overflow-auto rounded-md border border-border bg-surface p-3 font-sans text-xs whitespace-pre-wrap text-ink [overflow-wrap:anywhere]",
+                    dispatch && "font-mono"
+                  )}
+                >
+                  {prompt}
                 </pre>
               )}
             </section>

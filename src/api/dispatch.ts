@@ -1,5 +1,5 @@
 import { apiFetch } from "./client";
-import type { RunState } from "./jobs";
+import type { JobStatus, RunState } from "./jobs";
 
 /** The integration word dispatch wrote; Sazed maps it to a run state in one place. */
 export type DispatchPhase =
@@ -39,6 +39,13 @@ export interface DispatchPlanSummary {
   phases: Record<string, number>;
   project?: string | null;
   board_plan?: string | null;
+  job_id?: string | null;
+  job_status?: JobStatus | null;
+  job_created_at?: string | null;
+  pr_url?: string | null;
+  pr_number?: number | null;
+  pr_head_sha?: string | null;
+  exported_at?: string | null;
 }
 
 export interface DispatchStep {

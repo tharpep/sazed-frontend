@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 
 import { listDispatchPlans, type DispatchPlanSummary } from "@/api/dispatch";
 import { errorText } from "@/api/homelab";
-import type { RunState } from "@/api/jobs";
+import { ACTIVE_STATUSES, type RunState } from "@/api/jobs";
 import { EmptyState, ListRow, ListSection } from "@/components/system";
-import { STATUS_LABEL } from "@/features/jobs/format";
-import { outcomeOf } from "./dispatchRun";
+import { STATUS_LABEL, statusTone } from "@/features/jobs/format";
+import { jobStatusOf, outcomeOf } from "./dispatchRun";
 import { ago } from "./planParts";
 
 const ORDER: RunState[] = [
@@ -31,24 +31,41 @@ export function counts(states: Record<string, number>) {
   return words.join(" · ");
 }
 
+/** The list counts each task's latest row from any run, which is this run's only once all landed. */
+export function countsAreThisRun(plan: DispatchPlanSummary): boolean {
+  const job = jobStatusOf(plan);
+  return !job || job === "succeeded";
+}
+
+const POLL_MS = 5000;
+
 export function DispatchRuns({ onOpen }: { onOpen: (plan: string) => void }) {
   const [plans, setPlans] = useState<DispatchPlanSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const jobActive = (plans ?? []).some((p) => ACTIVE_STATUSES.some((s) => s === jobStatusOf(p)));
+
   useEffect(() => {
     let live = true;
-    listDispatchPlans()
-      .then((p) => live && (setPlans(p), setError(null)))
-      .catch((err) => live && setError(errorText(err)));
+    const load = () =>
+      listDispatchPlans()
+        .then((p) => live && (setPlans(p), setError(null)))
+        .catch((err) => live && setError(errorText(err)));
+    load();
+    if (!jobActive) return () => void (live = false);
+    const id = setInterval(() => {
+      if (!document.hidden) load();
+    }, POLL_MS);
     return () => {
       live = false;
+      clearInterval(id);
     };
-  }, []);
+  }, [jobActive]);
 
   if (error) return <p className="text-meta text-err">Couldn't load dispatch runs: {error}</p>;
   if (!plans) return <p className="text-meta text-muted">Loading…</p>;
   if (plans.length === 0)
-    return <EmptyState title="No dispatch runs">Runs show up here once dispatch posts its first task row.</EmptyState>;
+    return <EmptyState title="No dispatch runs">Runs show up here once a plan is submitted or dispatch posts its first task row.</EmptyState>;
   const groups = (["Running", "Failed", "Done"] as const).map((outcome) => [
     outcome,
     plans.filter((plan) => outcomeOf(plan) === outcome),
@@ -63,26 +80,37 @@ export function DispatchRuns({ onOpen }: { onOpen: (plan: string) => void }) {
             <ListSection>
               {items.map((p) => {
                 const landed = p.phases.landed ?? 0;
+                const job = jobStatusOf(p);
                 return (
                   <ListRow
                     key={p.plan}
                     onClick={() => onOpen(p.plan)}
                     title={<span className="font-mono">{p.plan}</span>}
-                    description={`${p.repo} · ${p.host}`}
+                    description={[p.repo, p.host].filter(Boolean).join(" · ")}
                     detail={
                       <>
-                        <span className="mt-0.5 flex items-center gap-2">
-                          <span aria-hidden="true" className="h-1 w-24 overflow-hidden rounded-full bg-raised">
-                            <span
-                              className="block h-full bg-ok"
-                              style={{ width: `${p.tasks_total ? (100 * landed) / p.tasks_total : 0}%` }}
-                            />
+                        {job && (
+                          <span className="mt-0.5 block text-caption text-muted">
+                            <span className={statusTone(job)}>{STATUS_LABEL[job] ?? job}</span> · {p.tasks_total}{" "}
+                            {p.tasks_total === 1 ? "task" : "tasks"}
                           </span>
-                          <span className="font-mono text-caption">
-                            {landed}/{p.tasks_total} landed
-                          </span>
-                        </span>
-                        <span className="mt-0.5 block text-caption text-muted">{counts(p.states)}</span>
+                        )}
+                        {countsAreThisRun(p) && (
+                          <>
+                            <span className="mt-0.5 flex items-center gap-2">
+                              <span aria-hidden="true" className="h-1 w-24 overflow-hidden rounded-full bg-raised">
+                                <span
+                                  className="block h-full bg-ok"
+                                  style={{ width: `${p.tasks_total ? (100 * landed) / p.tasks_total : 0}%` }}
+                                />
+                              </span>
+                              <span className="font-mono text-caption">
+                                {landed}/{p.tasks_total} landed
+                              </span>
+                            </span>
+                            <span className="mt-0.5 block text-caption text-muted">{counts(p.states)}</span>
+                          </>
+                        )}
                       </>
                     }
                     meta={<span>{ago(p.updated_at)}</span>}
