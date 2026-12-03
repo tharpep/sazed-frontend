@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Bot, ChevronDown, Copy, Share } from "lucide-react";
 
-import { errorText } from "@/api/homelab";
 import type { FullNote } from "@/api/notes";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -29,12 +28,12 @@ export function NoteShareMenu({ full, className, onAsked }: { full: FullNote; cl
   function copy() {
     copyText(text).then(
       () => setStatus("Copied"),
-      (err) => setStatus(`Couldn't copy: ${errorText(err)}`)
+      () => setStatus("Couldn't copy")
     );
   }
 
   function share() {
-    shareText(full.title, text).catch((err) => setStatus(`Couldn't share: ${errorText(err)}`));
+    shareText(full.title, text).catch(() => setStatus("Couldn't share"));
   }
 
   return (

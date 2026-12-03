@@ -89,7 +89,7 @@ export function forReading(text: string): string {
   return linkCitations(text).replace(/([^\n])\n(?=[^\n\s\-*•#|>])/g, "$1\n\n");
 }
 
-/** Markdown read as plain lines: no heading marks, emphasis or rules, bullets as "•", one blank line at most. */
+/** Markdown read as plain lines: no heading marks, emphasis, rules or blank lines, bullets as "•". */
 export function flatten(md: string): string {
   return md
     .split("\n")
