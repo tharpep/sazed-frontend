@@ -129,9 +129,18 @@ const jobRow = z.object({
   title: z.string().nullish(),
   kind: z.string().nullish().describe("research, second_opinion or code"),
   created_at: z.string().nullish().describe("ISO time"),
+  open_url: z.string().nullish().describe("The job's sheet in the console, ?open=job:<job_id>"),
 });
 
-const tone = z.enum(["normal", "attention", "problem"]);
+const tone = z.enum(["normal", "ok", "attention", "problem"]);
+
+const infoStat = z.object({
+  label: z.string(),
+  value: z.string(),
+  tone: tone.nullish(),
+  value_num: z.number().nullish().describe("The value as a number; with max, the card draws a bar"),
+  max: z.number().positive().nullish().describe("The bar's full scale; with value_num, the card draws a bar"),
+});
 
 const gitHubIssue = z.object({
   number: z.int(),
@@ -490,11 +499,17 @@ export const WIDGET_CATALOG = {
     props: z.object({
       status: z.string(),
       kind: z.string(),
+      job_id: z.string().nullish(),
       title: z.string().nullish(),
       pr_url: z.string().nullish(),
       ci_state: z.string().nullish(),
       question: z.string().nullish(),
       error: z.string().nullish(),
+      recent_steps: z.array(z.string()).nullish().describe("The last few tool calls, 'tool: first argument', oldest first"),
+      open_url: z.string().nullish().describe("The job's sheet in the console, ?open=job:<job_id>"),
+      elapsed_s: z.number().min(0).nullish().describe("Seconds run so far; for needs_input, the length of the run that stopped to ask"),
+      tools: z.int().min(0).nullish().describe("Tool calls the run made"),
+      pause_reason: z.string().nullish().describe("Why a paused job stopped: timed_out, tool_cap or shutdown (resume_job continues it), or rate_limit (it resumes on its own)"),
     }),
     describe: (p) => `Job: ${p.title ?? p.kind}, ${p.status}`,
     ownership: "agent",
@@ -562,7 +577,7 @@ export const WIDGET_CATALOG = {
       title: z.string(),
       subtitle: z.string().nullish(),
       stats: z
-        .array(z.object({ label: z.string(), value: z.string(), tone: tone.nullish() }))
+        .array(infoStat)
         .max(4)
         .nullish()
         .describe("Up to 4 headline numbers"),
