@@ -139,12 +139,13 @@ Activity (`src/features/activity/`) is the reference page: `DayChart` (totals pl
 
 ## 7. The Display
 
-`/display` (`src/features/display/`) is read from a metre away and stays on all day on an OLED, so it bends three rules on purpose.
-- Pure black behind everything, not `bg`: black pixels are off on an OLED. Cards and chips keep `surface` and `line`.
-- A distance scale instead of the five steps: 14 (labels), 18 (rows, date), 22 (wide date and far-tier lines), 20 for answers, plus the clock sized to its box. The screen shows less the farther you are: a dim gray clock when nobody is near, a big clock and three lines from across the room, and the full layout once touched.
-- A night face: from 22:00 to 07:00 on touch screens, only the clock and the first thing tomorrow, in red on black. Everything drifts a few pixels each minute, and in landscape the clock and card swap sides every hour.
+`/display` (`src/features/display/`) is read from a metre away and stays on all day on an OLED, so it bends two rules on purpose.
+- A distance scale instead of the five steps: 14 (labels), 18 (rows, date, older turns), 20 for answers, 22 for the newest answer sideways and far-tier lines, plus the clock sized to its box (`scale.ts`). The screen shows less the farther you are: a dim clock when nobody is near, a big clock and three lines from across the room, and the full layout once touched.
+- A night face: from 22:00 to 07:00 on touch screens, only the clock and the first thing tomorrow, on the dark palette dimmed to `shell` (`bg-sidebar`) whatever the console's theme, so a light theme never lights the room. Everything drifts a few pixels each minute, and in landscape the clock and conversation swap sides every hour.
 
-Everything else holds: D's colours, Geist, sentence case, `warn`/`err` only for state, rows like `ListRow`.
+The near face is the hybrid (picked 2026-12-03): sideways, the clock, date, a status line and the talk control on the left and the conversation on the right; upright, the same stacked. The conversation keeps the last few turns, older ones dimmed and fading at the top. A glow around the screen edge in `primary` shows listening, thinking and speaking, and is off at rest. Today's cards are one swipe or tap away. Sideways, nothing sits within 40px of the short edges.
+
+Everything else holds: D's colours on `bg` (never pure black), Geist, sentence case, `warn`/`err` only for state, rows like `ListRow`.
 
 ## 8. Migration
 

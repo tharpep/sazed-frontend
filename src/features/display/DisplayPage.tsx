@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { describeWidget } from "@/widgets/catalog";
-import { AnswerCard, AskBar, Card, Carousel, Chips, Empty, ExchangeSide, FarRow, MicChip, Row, RowTapContext, VoiceRing } from "./parts";
+import { EdgeGlow } from "./EdgeGlow";
+import { Card, Carousel, Chips, Empty, FarRow, Row, RowTapContext } from "./parts";
 import { chips, firstThing, homelabRows, mailFrom, mailRows, nextUp, screenLines, week, type Item, type ScreenLine } from "./items";
+import { T } from "./scale";
+import { screenClass, statusLine } from "./status";
+import { TalkBar } from "./TalkBar";
+import { Thread } from "./Thread";
 import { useDisplayFeed, type DisplayFeed } from "./useDisplayFeed";
 import { usePresence } from "./usePresence";
 import { useVoice } from "./useVoice";
 
 type Mode = "landscape" | "portrait" | "wide" | "widget" | "tiny";
+type Pane = "thread" | "today";
 
 /** Laid out by the size of its own box, not the device, so the same page is the phone kiosk,
  * a desktop homepage and a desktop widget. */
@@ -22,13 +30,18 @@ function modeFor(w: number, h: number): Mode {
 
 function clockPx(mode: Mode, w: number, h: number): number {
   const px = {
-    landscape: Math.min(h * 0.32, w * 0.16),
-    portrait: Math.min(w * 0.3, h * 0.15),
+    landscape: Math.min(h * 0.25, w * 0.12),
+    portrait: Math.min(w * 0.14, h * 0.07),
     wide: Math.min(h * 0.21, w * 0.12),
     widget: Math.min(h * 0.32, w * 0.17),
     tiny: Math.min(h * 0.29, w * 0.29),
   }[mode];
   return Math.round(px);
+}
+
+/** The clock alone, for the night and idle faces. */
+function bigClockPx(portrait: boolean, w: number, h: number): number {
+  return Math.round(portrait ? Math.min(w * 0.3, h * 0.15) : Math.min(h * 0.36, w * 0.18));
 }
 
 function useBox(ref: React.RefObject<HTMLElement | null>) {
@@ -106,7 +119,10 @@ function useDrift(): { x: number; y: number } {
 const NIGHT_FROM = 22;
 const NIGHT_UNTIL = 7;
 const WAKE_MS = 30_000;
-const ANSWER_LINGER_MS = 90_000;
+// After a turn the conversation face holds this long, whatever the distance tier says.
+const TURN_LINGER_MS = 90_000;
+const PANE_RETURN_MS = 60_000;
+const SWIPE_PX = 60;
 
 function isNight(now: Date): boolean {
   const h = now.getHours();
@@ -142,7 +158,9 @@ function WeekCard({ feed, now }: { feed: DisplayFeed; now: Date }) {
       {groups.length ? (
         groups.map((g) => (
           <div key={g.label} className="mb-1">
-            <div data-fit="label" className="pt-1.5 text-[14px] text-muted">{g.label}</div>
+            <div data-fit="label" className="pt-1.5 text-muted" style={T.label}>
+              {g.label}
+            </div>
             {g.items.map((i) => (
               <Row key={i.key} item={i} />
             ))}
@@ -186,16 +204,17 @@ function Clock({ now, px, className }: { now: Date; px: number; className?: stri
   );
 }
 
-const DIM_TONES = {
-  gray: { clock: "text-[oklch(0.42_0.008_70)]", line: "text-[oklch(0.34_0.008_70)]" },
-  red: { clock: "text-[oklch(0.43_0.15_27)]", line: "text-[oklch(0.47_0.15_27)]" },
-};
-
-function DimFace({ now, px, line, tone }: { now: Date; px: number; line: string | null; tone: keyof typeof DIM_TONES }) {
+/** The clock alone: dim when nobody has been near for a while, and the night face with the first
+ * thing tomorrow under it. */
+function QuietFace({ now, px, line, night }: { now: Date; px: number; line: string | null; night: boolean }) {
   return (
-    <div className="flex h-full flex-col items-start justify-center px-[12%]" data-face={tone === "red" ? "night" : "idle"}>
-      <Clock now={now} px={px} className={DIM_TONES[tone].clock} />
-      {line && <div className={cn("mt-4 text-[18px]", DIM_TONES[tone].line)}>{line}</div>}
+    <div className="flex h-full flex-col items-start justify-center px-[12%]" data-face={night ? "night" : "idle"}>
+      <Clock now={now} px={px} className={night ? "opacity-70" : "text-muted opacity-60"} />
+      {line && (
+        <div className="mt-4" style={T.row}>
+          {line}
+        </div>
+      )}
     </div>
   );
 }
@@ -207,13 +226,21 @@ function FarFace({ now, feed, portrait, clockOnRight, w, h }: { now: Date; feed:
     .join(" · ");
   const lines = (
     <div className="flex min-w-0 flex-col gap-[18px]">
-      {items.length ? items.map((i) => <FarRow key={i.key} item={i} />) : <div className="text-[22px] leading-7 text-ink-2">Nothing coming up.</div>}
+      {items.length ? (
+        items.map((i) => <FarRow key={i.key} item={i} />)
+      ) : (
+        <div className="text-ink-2" style={T.far}>
+          Nothing coming up.
+        </div>
+      )}
     </div>
   );
   const clock = (
     <div className={cn(!portrait && clockOnRight && "order-2")}>
       <Clock now={now} px={Math.round(portrait ? Math.min(w * 0.32, h * 0.16) : Math.min(h * 0.33, w * 0.16))} />
-      <div className="mt-3 text-[18px] text-ink-2">{day}</div>
+      <div className="mt-3 text-ink-2" style={T.row}>
+        {day}
+      </div>
     </div>
   );
   return portrait ? (
@@ -222,54 +249,56 @@ function FarFace({ now, feed, portrait, clockOnRight, w, h }: { now: Date; feed:
       {lines}
     </div>
   ) : (
-    <div className="grid h-full grid-cols-[auto_minmax(0,1fr)] items-center gap-12 px-11" data-face="far">
+    <div className="grid h-full grid-cols-[auto_minmax(0,1fr)] items-center gap-12 px-12" data-face="far">
       {clock}
       {lines}
     </div>
   );
 }
 
-function TalkingFace({ voice, status, layout, onDone }: { voice: ReturnType<typeof useVoice>; status: string; layout: "portrait" | "landscape" | "wide"; onDone: () => void }) {
-  const { exchange, phase } = voice;
-  const strip = <div className="truncate font-mono text-[14px] tabular-nums text-muted">{status}</div>;
-  if (phase === "listening" || !exchange) {
-    return (
-      <div className="flex h-full flex-col p-6" data-face="listening">
-        {strip}
-        <div className="min-h-0 flex-1">
-          <VoiceRing phase={phase} onCancel={voice.tapMic} />
-        </div>
-      </div>
-    );
-  }
-  const card = <AnswerCard exchange={exchange} phase={phase} onDone={onDone} onSend={phase === "idle" ? voice.ask : undefined} />;
-  if (layout === "portrait") {
-    return (
-      <div className="flex h-full flex-col px-5 pb-4 pt-6" data-face="talking">
-        {strip}
-        <div className="mt-6">
-          <ExchangeSide exchange={exchange} voice={voice} />
-        </div>
-        <div className="mt-5 min-h-0 flex-1">{card}</div>
-        <div className="mt-4">
-          <AskBar voice={voice} />
-        </div>
-      </div>
-    );
-  }
+const WAVE = [10, 18, 12, 16, 8];
+
+function Wave() {
   return (
-    <div className={cn("grid h-full grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-8", layout === "wide" ? "p-12" : "p-6")} data-face="talking">
-      <div className="flex min-w-0 flex-col">
-        {strip}
-        <div className="mt-8">
-          <ExchangeSide exchange={exchange} voice={voice} />
-        </div>
-        <div className="mt-auto pt-3">
-          <AskBar voice={voice} />
-        </div>
-      </div>
-      <div className="min-h-0 pt-7">{card}</div>
+    <span className="inline-flex h-[18px] items-center gap-[3px]" aria-hidden="true">
+      {WAVE.map((px, i) => (
+        <i key={i} className="block w-[3px] rounded-sm bg-primary motion-safe:animate-pulse" style={{ height: px, animationDelay: `${i * 150}ms` }} />
+      ))}
+    </span>
+  );
+}
+
+function StatusLine({ voice }: { voice: ReturnType<typeof useVoice> }) {
+  if (voice.micBlocked && voice.phase === "idle") {
+    return (
+      <Button variant="ghost" onClick={voice.retryMic} className="-ml-2 h-11 justify-start px-2 font-normal text-warn" style={T.row}>
+        Mic is off, tap to turn it on
+      </Button>
+    );
+  }
+  const s = statusLine({ phase: voice.phase, conversation: voice.conversation, canListen: voice.canListen, interrupts: voice.interrupts, tools: voice.exchange?.tools ?? [] });
+  return (
+    <div className={cn("flex min-h-11 items-center gap-2", s.live ? "text-primary" : "text-muted")} style={T.row} data-status>
+      {voice.phase === "speaking" && <Wave />}
+      <span className="line-clamp-2">{s.text}</span>
     </div>
+  );
+}
+
+function PaneSwitch({ pane, hasThread, hint, portrait, onPane }: { pane: Pane; hasThread: boolean; hint: string; portrait: boolean; onPane: (p: Pane) => void }) {
+  if (pane === "today" && !hasThread) return null;
+  const toToday = pane === "thread";
+  const Icon = toToday ? (portrait ? ChevronUp : ChevronLeft) : portrait ? ChevronDown : ChevronRight;
+  return (
+    <Button
+      variant="ghost"
+      onClick={() => onPane(toToday ? "today" : "thread")}
+      className={cn("h-11 min-w-0 gap-1.5 px-2 font-normal text-muted", portrait ? "self-center" : "-ml-2 justify-start")}
+      style={T.label}
+    >
+      <Icon className="size-4" aria-hidden="true" />
+      <span className="truncate">{toToday ? hint : "Back to the conversation"}</span>
+    </Button>
   );
 }
 
@@ -297,17 +326,30 @@ export function DisplayPage() {
   const presence = usePresence(now);
   const drift = useDrift();
   const [wokeAt, setWokeAt] = useState(0);
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const [pane, setPane] = useState<Pane>("thread");
+  const [lastTurnAt, setLastTurnAt] = useState(0);
+  const touchStart = useRef<{ x: number; y: number; scrolled: boolean } | null>(null);
+  const paneTouch = useRef<{ x: number; y: number; atBottom: boolean } | null>(null);
 
   useWakeLock();
   useDisplayManifest();
 
-  const { exchange, phase, conversation, dismiss } = voice;
+  const { exchanges, exchange, phase } = voice;
+  const hasThread = exchanges.length > 0;
+  const shownPane: Pane = hasThread ? pane : "today";
+
   const prevPhase = useRef(phase);
   useEffect(() => {
     if (phase === "idle" && prevPhase.current !== "idle") markedRef.current = null;
+    if (phase !== prevPhase.current) setLastTurnAt(Date.now());
+    if (phase !== "idle") setPane("thread");
     prevPhase.current = phase;
   }, [phase]);
+  useEffect(() => {
+    if (pane !== "today" || !hasThread) return;
+    const id = setTimeout(() => setPane("thread"), PANE_RETURN_MS);
+    return () => clearTimeout(id);
+  }, [pane, hasThread, visibleCard]);
   const tapRow = useCallback(
     (key: string) => {
       if (phase !== "idle" || !voice.canListen) return;
@@ -316,11 +358,6 @@ export function DisplayPage() {
     },
     [phase, voice]
   );
-  useEffect(() => {
-    if (!exchange || phase !== "idle" || conversation) return;
-    const id = setTimeout(dismiss, ANSWER_LINGER_MS);
-    return () => clearTimeout(id);
-  }, [exchange, phase, conversation, dismiss]);
 
   const { seen } = presence;
   useEffect(() => {
@@ -333,13 +370,13 @@ export function DisplayPage() {
   }, [seen]);
 
   const px = clockPx(mode, w, h);
-  const talking = Boolean(exchange) || phase !== "idle";
+  const talking = phase !== "idle" || now.getTime() - lastTurnAt < TURN_LINGER_MS;
   const night = kiosk && isNight(now) && !talking && now.getTime() - wokeAt > WAKE_MS;
-  const tier = kiosk ? presence.tier : "near";
+  const tier = kiosk && !talking ? presence.tier : "near";
 
   // Odd hours put the clock on the right, so its big digits don't sit on the same OLED pixels all day.
   const clockOnRight = now.getHours() % 2 === 1;
-  const compact = mode === "landscape" || mode === "widget" || mode === "tiny";
+  const compact = mode === "widget" || mode === "tiny";
   const chipList = chips(feed, compact);
   const items = nextUp(feed, now, mode === "widget" ? 2 : 8);
 
@@ -349,40 +386,89 @@ export function DisplayPage() {
     { key: "Mail", node: <MailCard feed={feed} /> },
     { key: "Homelab", node: <HomelabCard feed={feed} /> },
   ];
-  const cardArea = <Carousel cards={cards} onVisible={setVisibleCard} />;
   const cardRows: Record<string, Item[]> = {
     "Next up": items,
     "This week": week(feed, now).flatMap((g) => g.items.map((i) => ({ ...i, when: `${g.label} ${i.when}` }))),
     Mail: mailRows(feed),
     Homelab: homelabRows(feed),
   };
-  const shownCards = night || tier === "idle" ? [] : tier === "far" || mode === "widget" || mode === "tiny" ? ["Next up"] : mode === "wide" ? Object.keys(cardRows) : [visibleCard];
+  const nearLayout = mode === "landscape" || mode === "portrait" || mode === "wide";
+  const shownCards =
+    night || tier === "idle" ? [] : tier === "far" || compact ? ["Next up"] : shownPane === "thread" ? [] : mode === "wide" ? Object.keys(cardRows) : [visibleCard];
+  const threadShown = !night && tier === "near" && nearLayout && shownPane === "thread";
+  // Screen context is read when a turn is sent, after Whisper; what was on screen when the turn
+  // began is what the question is about, so it holds still until the turn ends.
   useEffect(() => {
+    if (phase !== "idle") return;
     screenRef.current = {
-      lines: exchange ? [] : talking ? screenRef.current.lines : shownCards.flatMap((c) => screenLines(c, cardRows[c])),
-      blocks: exchange ? exchange.uiBlocks.map((b) => describeWidget(b.component, b.props)) : [],
+      lines: shownCards.flatMap((c) => screenLines(c, cardRows[c])),
+      blocks: threadShown && exchange ? exchange.uiBlocks.map((b) => describeWidget(b.component, b.props)) : [],
     };
   });
-  const dateLine = [dateText(now), weatherText(feed)].filter(Boolean);
-  const status = [clockText(now), ...chips(feed, true).map((c) => c.label)].join(" · ");
+
+  const next = items.find((i) => i.tone === "normal") ?? items[0];
+  const hint = next ? `Next up: ${next.title}` : "Today and cards";
+  const portrait = mode === "portrait";
+
+  const todayPane =
+    mode === "wide" ? (
+      <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-4">
+        {cards.map((c) => (
+          <div key={c.key} className="min-h-0 [&>*]:h-full">
+            {c.node}
+          </div>
+        ))}
+      </div>
+    ) : (
+      <div className="min-h-0 flex-1">
+        <Carousel cards={cards} onVisible={setVisibleCard} />
+      </div>
+    );
+  const right =
+    shownPane === "thread" ? (
+      <Thread exchanges={exchanges} phase={phase} big={!portrait} onSend={voice.ask} />
+    ) : (
+      todayPane
+    );
+  const paneBox = (children: ReactNode, className?: string) => (
+    <div
+      className={cn("flex min-h-0 min-w-0 flex-col", className)}
+      data-pane={shownPane}
+      onTouchStart={(e) => {
+        const thread = rootRef.current?.querySelector<HTMLElement>("[data-thread]");
+        const atBottom = !thread || thread.scrollTop + thread.clientHeight >= thread.scrollHeight - 2;
+        paneTouch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, atBottom };
+      }}
+      onTouchEnd={(e) => {
+        const start = paneTouch.current;
+        paneTouch.current = null;
+        if (!start || shownPane !== "thread") return;
+        const dx = e.changedTouches[0].clientX - start.x;
+        const dy = e.changedTouches[0].clientY - start.y;
+        const toToday = portrait ? start.atBottom && dy < -SWIPE_PX && Math.abs(dx) < 40 : dx < -SWIPE_PX && Math.abs(dy) < 40;
+        if (toToday) setPane("today");
+      }}
+    >
+      {children}
+    </div>
+  );
 
   let face: ReactNode;
   if (night) {
-    face = <DimFace now={now} px={px} line={firstThing(feed, now)} tone="red" />;
-  } else if (talking && (mode === "landscape" || mode === "portrait" || mode === "wide")) {
-    face = <TalkingFace voice={voice} status={status} layout={mode} onDone={dismiss} />;
+    face = <QuietFace now={now} px={bigClockPx(portrait, w, h)} line={firstThing(feed, now)} night />;
   } else if (tier === "idle") {
-    face = <DimFace now={now} px={px} line={null} tone="gray" />;
+    face = <QuietFace now={now} px={bigClockPx(portrait, w, h)} line={null} night={false} />;
   } else if (tier === "far") {
-    face = <FarFace now={now} feed={feed} portrait={mode === "portrait"} clockOnRight={clockOnRight} w={w} h={h} />;
+    face = <FarFace now={now} feed={feed} portrait={portrait} clockOnRight={clockOnRight} w={w} h={h} />;
   } else if (mode === "tiny") {
     const waiting = chipList.find((c) => c.key === "waiting");
-    const next = items.find((i) => i.tone === "normal");
     face = (
       <div className="flex h-full flex-col p-4">
         <Clock now={now} px={px} />
-        <div className="mt-2 text-[14px] text-ink-2">{[dateText(now, true), weatherText(feed, true)].filter(Boolean).join(" · ")}</div>
-        <div className="mt-auto text-[14px]">
+        <div className="mt-2 text-ink-2" style={T.label}>
+          {[dateText(now, true), weatherText(feed, true)].filter(Boolean).join(" · ")}
+        </div>
+        <div className="mt-auto" style={T.label}>
           {waiting && <div className="text-warn">{waiting.label}</div>}
           {next && (
             <div className="truncate text-muted">
@@ -397,114 +483,95 @@ export function DisplayPage() {
       <div className="grid h-full grid-cols-[auto_minmax(0,1fr)] gap-5 p-4">
         <div className="flex flex-col">
           <Clock now={now} px={px} />
-          <div className="mt-2 text-[14px] text-ink-2">{[dateText(now, true), weatherText(feed, true)].filter(Boolean).join(" · ")}</div>
+          <div className="mt-2 text-ink-2" style={T.label}>
+            {[dateText(now, true), weatherText(feed, true)].filter(Boolean).join(" · ")}
+          </div>
           <div className="mt-auto">
             <Chips chips={chipList.filter((c) => c.key !== "lab")} small />
           </div>
         </div>
         <div className="min-w-0 pt-0.5">
-          <div className="text-[13px] text-muted">Next up</div>
+          <div className="text-meta text-muted">Next up</div>
           {items.map((i) => (
             <Row key={i.key} item={i} size="sm" />
           ))}
         </div>
       </div>
     );
-  } else if (mode === "portrait") {
+  } else if (portrait) {
     face = (
-      <div className="flex h-full flex-col px-5 pb-4 pt-[6vh]" data-face="near">
-        <Clock now={now} px={px} />
-        <div className="mt-3 text-[18px] text-ink-2">{dateLine.join(" · ")}</div>
-        <div className="mt-4">
-          <Chips chips={chipList} />
-        </div>
-        <div className="mt-5 min-h-0 flex-1">{cardArea}</div>
-        <div className="mt-4">
-          <AskBar voice={voice} />
-        </div>
-      </div>
-    );
-  } else if (mode === "wide") {
-    face = (
-      <div className="grid h-full grid-cols-[minmax(0,0.75fr)_minmax(0,1.6fr)] gap-10 p-12">
-        <div>
-          <Clock now={now} px={px} />
-          <div className="mt-5 text-[22px] leading-[30px] text-ink-2">
-            {dateLine.map((l) => (
-              <div key={l}>{l}</div>
-            ))}
+      <div className="flex h-full flex-col gap-4 px-6 pb-5 pt-8" data-face="near">
+        <div className="flex flex-none flex-col">
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <Clock now={now} px={px} />
+            <span className="text-ink-2" style={T.label}>
+              {[dateText(now), weatherText(feed, true)].filter(Boolean).join(" · ")}
+            </span>
           </div>
-          <div className="mt-5">
-            <Chips chips={chipList} />
-          </div>
+          <StatusLine voice={voice} />
         </div>
-        <div className="flex min-h-0 flex-col gap-4">
-          <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-4">
-            {cards.map((c) => (
-              <div key={c.key} className="min-h-0 [&>*]:h-full">
-                {c.node}
-              </div>
-            ))}
-          </div>
-          <AskBar voice={voice} />
+        {paneBox(right, "flex-1")}
+        <div className="flex flex-none flex-col gap-1">
+          <TalkBar voice={voice} sheetSide="bottom" />
+          <PaneSwitch pane={shownPane} hasThread={hasThread} hint={hint} portrait onPane={setPane} />
         </div>
       </div>
     );
   } else {
+    const wide = mode === "wide";
     face = (
       <div
         data-face="near"
         className={cn(
-          "grid h-full gap-6 p-6",
-          clockOnRight ? "grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]" : "grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]"
+          "grid h-full gap-10 px-12",
+          wide ? "py-12" : "py-6",
+          clockOnRight ? (wide ? "grid-cols-[minmax(0,1fr)_24rem]" : "grid-cols-[minmax(0,1fr)_19rem]") : wide ? "grid-cols-[24rem_minmax(0,1fr)]" : "grid-cols-[19rem_minmax(0,1fr)]"
         )}
       >
-        <div className={cn("flex min-w-0 flex-col pt-3", clockOnRight && "order-2")}>
+        <div className={cn("flex min-h-0 min-w-0 flex-col", clockOnRight && "order-2")}>
           <Clock now={now} px={px} />
-          <div className="mt-4 text-[18px] leading-[26px] text-ink-2">
-            {dateLine.map((l) => (
-              <div key={l}>{l}</div>
-            ))}
+          <div className="mt-2 text-ink-2" style={T.row}>
+            {[dateText(now), weatherText(feed, true)].filter(Boolean).join(" · ")}
           </div>
-          <div className="mt-4">
-            <Chips chips={chipList} />
+          <div className="mt-1">
+            <StatusLine voice={voice} />
           </div>
-          <div className="mt-auto pt-3">
-            <AskBar voice={voice} />
+          <div className="mt-auto flex flex-col gap-1">
+            <TalkBar voice={voice} sheetSide="right" />
+            <PaneSwitch pane={shownPane} hasThread={hasThread} hint={hint} portrait={false} onPane={setPane} />
           </div>
         </div>
-        <div className="min-h-0">{cardArea}</div>
+        {paneBox(right)}
       </div>
     );
   }
 
   return (
     <RowTapContext.Provider value={tapRow}>
-    <div
-      ref={rootRef}
-      className="dark fixed inset-0 select-none overflow-hidden bg-black font-sans text-ink"
-      onClick={() => night && setWokeAt(Date.now())}
-      onPointerDown={() => seen("near")}
-      onTouchStart={(e) => {
-        touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      }}
-      onTouchEnd={(e) => {
-        const start = touchStart.current;
-        touchStart.current = null;
-        if (!start || start.y > h * 0.4) return;
-        const dx = e.changedTouches[0].clientX - start.x;
-        const dy = e.changedTouches[0].clientY - start.y;
-        if (dy > 90 && Math.abs(dx) < 40) window.location.reload();
-      }}
-    >
       <div
-        className="absolute inset-0 transition-transform duration-[2000ms]"
-        style={{ transform: `translate(${drift.x}px, ${drift.y}px)` }}
+        ref={rootRef}
+        className={cn("fixed inset-0 select-none overflow-hidden font-sans", screenClass(night))}
+        data-night={night || undefined}
+        onClick={() => night && setWokeAt(Date.now())}
+        onPointerDown={() => seen("near")}
+        onTouchStart={(e) => {
+          const thread = (e.target as Element).closest<HTMLElement>("[data-thread]");
+          touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, scrolled: Boolean(thread && thread.scrollTop > 0) };
+        }}
+        onTouchEnd={(e) => {
+          const start = touchStart.current;
+          touchStart.current = null;
+          if (!start || start.scrolled || start.y > h * 0.4) return;
+          const dx = e.changedTouches[0].clientX - start.x;
+          const dy = e.changedTouches[0].clientY - start.y;
+          if (dy > 90 && Math.abs(dx) < 40) window.location.reload();
+        }}
       >
-        {face}
-        {voice.micBlocked && !night && <MicChip onTap={voice.retryMic} />}
+        {!night && <EdgeGlow phase={phase} />}
+        <div className="absolute inset-0 transition-transform duration-[2000ms]" style={{ transform: `translate(${drift.x}px, ${drift.y}px)` }}>
+          {face}
+        </div>
       </div>
-    </div>
     </RowTapContext.Provider>
   );
 }
