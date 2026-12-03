@@ -150,6 +150,23 @@ interface TtsVoice {
   voiceId: string;
 }
 
+const GATEWAY_STATUSES = new Set([502, 503, 504]);
+
+function writtenBySazed(body: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    return typeof parsed === "object" && parsed !== null && "detail" in parsed;
+  } catch {
+    return false;
+  }
+}
+
+/** A network failure, or a 502/503/504 without Sazed's JSON `detail`, which a proxy wrote for a dead Sazed. */
+export function sazedUnreachable(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return true;
+  return GATEWAY_STATUSES.has(err.status) && !writtenBySazed(err.message);
+}
+
 function parseTtsVoice(voiceUri: string): TtsVoice {
   if (voiceUri.startsWith("fish:")) return { engine: "fish", voiceId: voiceUri.slice(5) };
   if (voiceUri.startsWith("browser:")) return { engine: "browser", voiceId: voiceUri.slice(8) };
@@ -567,9 +584,9 @@ export function useVoice({
       schedulePendingSentences();
     } catch (err) {
       if (signal.aborted) return;
-      // Sazed answered, so it already tried Fish and Kokoro: the browser voice would only swap
-      // voices mid-reply. It speaks only when Sazed itself cannot be reached.
-      if (err instanceof ApiError) {
+      // An error Sazed wrote means it already tried Fish and Kokoro: the browser voice would only
+      // swap voices mid-reply. It speaks only when Sazed itself cannot be reached.
+      if (!sazedUnreachable(err)) {
         skipSentence();
         return;
       }

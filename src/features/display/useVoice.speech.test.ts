@@ -122,8 +122,12 @@ describe("useVoice's speech out", () => {
     act(() => root.unmount());
   });
 
-  it("never reaches the browser voice when Sazed answers with an error", async () => {
-    fetchSpeechAudio.mockRejectedValue(new ApiError("Fish Audio failed and Kokoro TTS failed", 502));
+  it.each([
+    ["a 502", 502],
+    ["a 500", 500],
+  ])("never reaches the browser voice when Sazed itself answers %s", async (_label, status) => {
+    const body = JSON.stringify({ detail: "Fish Audio failed (status 500) and Kokoro TTS failed: refused" });
+    fetchSpeechAudio.mockRejectedValue(new ApiError(body, status));
     answerTwoSentences();
     const root = await mount();
     await act(async () => voice.ask("hello"));
@@ -134,8 +138,12 @@ describe("useVoice's speech out", () => {
     act(() => root.unmount());
   });
 
-  it("keeps the browser voice for when Sazed cannot be reached", async () => {
-    fetchSpeechAudio.mockRejectedValue(new TypeError("Failed to fetch"));
+  it.each([
+    ["a network failure", new TypeError("Failed to fetch")],
+    ["a proxy's 502 for a dead Sazed", new ApiError("HTTP 502", 502)],
+    ["a proxy's 504 page", new ApiError("<html>504 Gateway Time-out</html>", 504)],
+  ])("keeps the browser voice for when Sazed cannot be reached: %s", async (_label, err) => {
+    fetchSpeechAudio.mockRejectedValue(err);
     answerTwoSentences();
     const root = await mount();
     await act(async () => voice.ask("hello"));
