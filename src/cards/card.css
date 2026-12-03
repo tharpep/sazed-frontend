@@ -1,10 +1,8 @@
 /*
  * Theme for widgets inside an MCP Apps host. The host sets the --color-background-*,
  * --color-text-* and --font-* variables; the fallbacks are for hosts that don't.
- * legacy-compat.css maps the widgets' CSS Module tokens onto the theme below.
  */
 @import "tailwindcss" source("../widgets");
-@import "../styles/legacy-compat.css";
 
 @theme {
   --color-bg: var(--color-background-primary, light-dark(#fff, #30302e));

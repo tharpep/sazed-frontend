@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
 import type { UpcomingPayment } from "../api/display";
-import { fetchUpcomingPayments } from "../api/display";
-import styles from "./FinanceWidget.module.css";
+import { cn } from "@/lib/utils";
 
-interface FinanceWidgetProps {
-  upcoming?: UpcomingPayment[];
-}
+import { CardFrame, CardHeader, MoreLine, Num } from "./card/frame";
+
+const ROWS = 2;
+const DAY = 86_400_000;
 
 function formatAmount(amount: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -16,64 +15,38 @@ function formatAmount(amount: number): string {
   }).format(amount);
 }
 
-function formatDate(dateStr: string): string {
+/** "Today", "Tomorrow" or "Dec 9" for a YYYY-MM-DD due date, read in local time. */
+export function dueDay(dateStr: string, now: Date): string {
   const d = new Date(dateStr + "T00:00:00");
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const diff = d.getTime() - today.getTime();
-  if (diff <= 0) return "today";
-  if (diff <= 86_400_000) return "tomorrow";
+  if (diff <= 0) return "Today";
+  if (diff <= DAY) return "Tomorrow";
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export function FinanceWidget({ upcoming: propUpcoming }: FinanceWidgetProps) {
-  const [data, setData] = useState<UpcomingPayment[] | null>(null);
-  const [loading, setLoading] = useState(propUpcoming === undefined);
-
-  useEffect(() => {
-    if (propUpcoming !== undefined) return;
-    let cancelled = false;
-    const load = () => {
-      setLoading(true);
-      fetchUpcomingPayments(7)
-        .then((d) => { if (!cancelled) { setData(d); setLoading(false); } })
-        .catch(() => { if (!cancelled) setLoading(false); });
-    };
-    load();
-    const id = setInterval(load, 30 * 60 * 1000);
-    return () => { cancelled = true; clearInterval(id); };
-  }, [propUpcoming]);
-
-  const upcoming = propUpcoming ?? data ?? [];
-  const preview = upcoming.slice(0, 2);
-
+/** Upcoming payments: the next two with amount and due day, then "+N more". */
+export function FinanceWidget({ upcoming, now: fixed }: { upcoming: UpcomingPayment[]; now?: number }) {
+  const now = new Date(fixed ?? Date.now());
+  const shown = upcoming.slice(0, ROWS);
+  const more = upcoming.length - shown.length;
   return (
-    <div className={styles.widget}>
-      <div className={styles.header}>
-        <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10" />
-          <line x1="12" y1="8" x2="12" y2="16" />
-          <path d="M15 10a3 3 0 10-6 0c0 1.66 3 2.5 3 4a1.5 1.5 0 11-3 0" />
-        </svg>
-        <span className={styles.label}>Upcoming</span>
-      </div>
-      {loading ? (
-        <span className={styles.dim}>loading…</span>
-      ) : preview.length === 0 ? (
-        <span className={styles.dim}>nothing due this week</span>
+    <CardFrame>
+      <CardHeader right={upcoming.length > 0 ? <><Num>{upcoming.length}</Num> due</> : undefined}>Upcoming payments</CardHeader>
+      {shown.length === 0 ? (
+        <div className="text-card-ink-3">Nothing due this week</div>
       ) : (
-        <div className={styles.list}>
-          {preview.map((p, i) => (
-            <div key={i} className={styles.payment}>
-              <span className={styles.name}>{p.name}</span>
-              <div className={styles.meta}>
-                <span className={styles.amount}>{formatAmount(p.amount)}</span>
-                <span className={styles.date}>{formatDate(p.due_date)}</span>
-              </div>
-            </div>
-          ))}
-        </div>
+        shown.map((p, i) => (
+          <div key={`${p.name}-${i}`} title={p.name} className={cn("flex min-w-0 flex-col py-[5px]", i > 0 && "border-t border-card-line")}>
+            <span className="truncate">{p.name}</span>
+            <span className="flex items-baseline gap-2 text-caption text-card-ink-3">
+              <Num className="text-card-ink-2">{formatAmount(p.amount)}</Num>
+              {dueDay(p.due_date, now)}
+            </span>
+          </div>
+        ))
       )}
-    </div>
+      {more > 0 && <MoreLine>+{more} more</MoreLine>}
+    </CardFrame>
   );
 }

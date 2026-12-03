@@ -125,3 +125,19 @@ export function ErrorFixture({ name, isErrorText, badProps }: { name: string; is
     </CardFixture>
   );
 }
+
+/** Chat's widget blocks in the console theme, not the host's, in one column (?w= sets its width, 400 by default). */
+export function ChatColumn({ blocks }: { blocks: { component: string; props: Record<string, unknown> }[] }) {
+  const [search] = useSearchParams();
+  const w = Number(search.get("w"));
+  const width = w >= 280 && w <= 760 ? w : 400;
+  return (
+    <div className="bg-bg p-4">
+      <div data-chat-col className="flex flex-col gap-3" style={{ width }}>
+        {blocks.map((b, i) => (
+          <WidgetRenderer key={i} name={b.component} props={b.props} onSend={() => {}} />
+        ))}
+      </div>
+    </div>
+  );
+}

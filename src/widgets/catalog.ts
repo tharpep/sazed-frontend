@@ -2,24 +2,16 @@ import type React from "react";
 // Always the namespace import: `import { z } from "zod"` bundles every locale, about 4x the size.
 import * as z from "zod";
 
-import type {
-  CalendarEvent,
-  EmailMessage,
-  Task,
-  UpcomingPayment,
-  WeatherData,
-} from "../api/display";
+import type { CalendarEvent, EmailMessage, Task, UpcomingPayment } from "../api/display";
 import type { CardPr, NeedsYouItem, NeedsYouView, PullRequestView } from "../api/command";
 import type { DispatchCardTask, DispatchRunView } from "../api/dispatch";
 import type { Project } from "../api/projects";
 import { CalendarWidget } from "./CalendarWidget";
-import { ClockWidget } from "./ClockWidget";
 import { ConfirmCard } from "./ConfirmCard";
 import { ContainerWidget } from "./ContainerWidget";
 import { DispatchRunWidget } from "./DispatchRunWidget";
 import { EmailBadge } from "./EmailBadge";
 import { FinanceWidget } from "./FinanceWidget";
-import { GitHubWidget, type GitHubIssue } from "./GitHubWidget";
 import { HomelabWidget } from "./HomelabWidget";
 import { InfoCard } from "./InfoCard";
 import { JobWidget } from "./JobWidget";
@@ -31,8 +23,6 @@ import { ProjectWidget } from "./ProjectWidget";
 import { projectFromBrief } from "./projectBrief";
 import { StorageWidget } from "./StorageWidget";
 import { TaskWidget } from "./TaskWidget";
-import { UpcomingWidget } from "./UpcomingWidget";
-import { WeatherWidget } from "./WeatherWidget";
 import { toStrictJsonSchema } from "./strictSchema";
 
 const calendarEvent = z.object({
@@ -67,14 +57,6 @@ const upcomingPayment = z.object({
   frequency: z.string(),
   due_date: z.string().describe("YYYY-MM-DD"),
   category: z.string(),
-});
-
-const weatherData = z.object({
-  temp: z.number(),
-  condition: z.string(),
-  high: z.number(),
-  low: z.number(),
-  precip_chance: z.number().describe("Percent, 0 to 100"),
 });
 
 const homelabService = z.object({
@@ -140,12 +122,6 @@ const infoStat = z.object({
   tone: tone.nullish(),
   value_num: z.number().nullish().describe("The value as a number; with max, the card draws a bar"),
   max: z.number().positive().nullish().describe("The bar's full scale; with value_num, the card draws a bar"),
-});
-
-const gitHubIssue = z.object({
-  number: z.int(),
-  title: z.string(),
-  reason: z.string().optional(),
 });
 
 const boardBar = z.object({
@@ -393,8 +369,6 @@ true satisfies Same<z.infer<typeof calendarEvent>, CalendarEvent>;
 true satisfies Same<z.infer<typeof task>, Task>;
 true satisfies Same<z.infer<typeof emailMessage>, EmailMessage>;
 true satisfies Same<z.infer<typeof upcomingPayment>, UpcomingPayment>;
-true satisfies Same<z.infer<typeof weatherData>, WeatherData>;
-true satisfies Same<z.infer<typeof gitHubIssue>, GitHubIssue>;
 true satisfies Same<z.infer<typeof project>, Project>;
 true satisfies Same<z.infer<typeof needsYouItem>, NeedsYouItem>;
 true satisfies Same<z.infer<typeof needsYouView>, NeedsYouView>;
@@ -410,8 +384,6 @@ export interface WidgetDef {
   ownership: "locked" | "ambient" | "agent" | "system";
   description: string;
   describe: (props: never) => string;
-  /** Given no props, the component fetches its own data from the gateway and keeps it fresh. */
-  live: boolean;
 }
 
 /** Ties a component to its schema: it won't compile unless the component accepts the schema's output. */
@@ -426,14 +398,6 @@ function widget<S extends z.ZodType>(
 }
 
 export const WIDGET_CATALOG = {
-  ClockWidget: widget({
-    component: ClockWidget,
-    props: z.object({}),
-    describe: () => "Clock",
-    ownership: "locked",
-    description: "Live clock, always visible, never delegated to the agent.",
-    live: false,
-  }),
   CalendarWidget: widget({
     component: CalendarWidget,
     props: z.object({
@@ -443,15 +407,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Calendar: ${p.events.length} events${p.events[0] ? `, first ${p.events[0].title}` : ""}`,
     ownership: "ambient",
     description: "Calendar events: today as a day strip with what is left, or several days grouped by day.",
-    live: false,
-  }),
-  UpcomingWidget: widget({
-    component: UpcomingWidget,
-    props: z.object({ events: z.array(calendarEvent) }),
-    describe: (p) => `Upcoming: ${p.events.length} events${p.events[0] ? `, first ${p.events[0].title}` : ""}`,
-    ownership: "ambient",
-    description: "Calendar events over the coming weeks.",
-    live: true,
   }),
   TaskWidget: widget({
     component: TaskWidget,
@@ -459,7 +414,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Tasks: ${p.count} due${p.tasks[0] ? `, first ${p.tasks[0].title}` : ""}`,
     ownership: "ambient",
     description: "Open tasks: how many are late or due today, a bar by due date, the most urgent rows, then a count.",
-    live: false,
   }),
   EmailBadge: widget({
     component: EmailBadge,
@@ -467,7 +421,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Mail: ${p.count} unread`,
     ownership: "ambient",
     description: "Unread email count and previews.",
-    live: true,
   }),
   FinanceWidget: widget({
     component: FinanceWidget,
@@ -475,15 +428,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Payments: ${p.upcoming.length} upcoming${p.upcoming[0] ? `, first ${p.upcoming[0].name}` : ""}`,
     ownership: "ambient",
     description: "Upcoming payments.",
-    live: true,
-  }),
-  WeatherWidget: widget({
-    component: WeatherWidget,
-    props: z.object({ data: weatherData.nullable() }),
-    describe: (p) => (p.data ? `Weather: ${p.data.temp}° ${p.data.condition}, high ${p.data.high}, low ${p.data.low}` : "Weather: unavailable"),
-    ownership: "ambient",
-    description: "Current weather and today's high, low and rain chance.",
-    live: false,
   }),
   HomelabWidget: widget({
     component: HomelabWidget,
@@ -495,7 +439,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Homelab: ${p.summary.up} up, ${p.summary.down} down${p.services.filter((s) => s.up === false).map((s) => ` ${s.name}`).join(",")}`,
     ownership: "agent",
     description: "How many homelab services are up, and which are down.",
-    live: false,
   }),
   JobWidget: widget({
     component: JobWidget,
@@ -517,7 +460,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Job: ${p.title ?? p.kind}, ${p.status}`,
     ownership: "agent",
     description: "One worker job: its status, and any question, error or pull request.",
-    live: false,
   }),
   JobsWidget: widget({
     component: JobsWidget,
@@ -527,7 +469,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Jobs: ${p.jobs.length}${p.jobs[0] ? `, latest ${p.jobs[0].title ?? p.jobs[0].job_id} ${p.jobs[0].status}` : ""}`,
     ownership: "agent",
     description: "Recent worker jobs and their status.",
-    live: false,
   }),
   StorageWidget: widget({
     component: StorageWidget,
@@ -551,7 +492,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Storage: ${p.pools.length} pools, ${p.media.downloads?.not_imported.count ?? 0} stuck downloads`,
     ownership: "agent",
     description: "Free space for media and per storage pool, and stuck downloads.",
-    live: false,
   }),
   ContainerWidget: widget({
     component: ContainerWidget,
@@ -572,7 +512,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Container ${p.name}: ${p.status}`,
     ownership: "agent",
     description: "One homelab container: status, CPU, memory and disk.",
-    live: false,
   }),
   InfoCard: widget({
     component: InfoCard,
@@ -594,15 +533,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => [p.title, ...(p.stats ?? []).map((x) => `${x.label} ${x.value}`)].join(", "),
     ownership: "agent",
     description: "A short general summary: a title, a few numbers and a few rows.",
-    live: false,
-  }),
-  GitHubWidget: widget({
-    component: GitHubWidget,
-    props: z.object({ issues: z.array(gitHubIssue) }),
-    describe: (p) => `GitHub: ${p.issues.length} issues${p.issues[0] ? `, top #${p.issues[0].number} ${p.issues[0].title}` : ""}`,
-    ownership: "agent",
-    description: "Top GitHub issues to work on.",
-    live: false,
   }),
   ConfirmCard: widget({
     component: ConfirmCard,
@@ -615,7 +545,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Waiting for yes or no: ${p.title}`,
     ownership: "system",
     description: "Asks the user to approve a sensitive tool call; the backend emits it, never the model.",
-    live: false,
   }),
   ProjectsWidget: widget({
     component: ProjectsCard,
@@ -623,7 +552,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Projects: ${p.projects.length}${p.projects[0] ? `, first ${p.projects[0].title}` : ""}`,
     ownership: "agent",
     description: "Every project as a row: its state, a step track and the current step; the top five, then a count of the rest.",
-    live: false,
   }),
   ProjectWidget: widget({
     component: ProjectWidget,
@@ -631,7 +559,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Project ${p.title}: ${p.headline}`,
     ownership: "agent",
     description: "One project: its steps as numbered squares, the current step with its card counts, and the latest update.",
-    live: false,
   }),
   NeedsYouWidget: widget({
     component: NeedsYouWidget,
@@ -639,7 +566,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Needs you: ${p.needs_total ?? p.needs.length}${p.needs[0] ? `, first ${p.needs[0].title}` : ""}`,
     ownership: "agent",
     description: "What waits on the user: the first question in full, merge calls with checks and size, and what is running.",
-    live: false,
   }),
   PullRequestWidget: widget({
     component: PullRequestWidget,
@@ -647,7 +573,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => (p.pr ? `PR ${p.pr.repo}#${p.pr.number}: ${p.pr.state}` : `Card ${p.title}: no PR`),
     ownership: "agent",
     description: "One board card's pull request: the merge verdict, its checks, size and review; the card itself when it has no PR.",
-    live: false,
   }),
   DispatchRunWidget: widget({
     component: DispatchRunWidget,
@@ -655,7 +580,6 @@ export const WIDGET_CATALOG = {
     describe: (p) => `Dispatch ${p.plan}: ${p.tasks.filter((t) => t.latest?.phase === "landed").length} of ${Math.max(p.tasks_total, p.tasks.length)} landed`,
     ownership: "agent",
     description: "One dispatch run: how many tasks landed, one square per task, the asking task's question, working tasks with their last step.",
-    live: false,
   }),
 } satisfies Record<string, WidgetDef>;
 

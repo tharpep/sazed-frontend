@@ -1,67 +1,32 @@
-import { useEffect, useState } from "react";
-import type { EmailMessage, EmailData } from "../api/display";
-import { fetchUnreadEmail } from "../api/display";
-import styles from "./EmailBadge.module.css";
+import type { EmailMessage } from "../api/display";
+import { cn } from "@/lib/utils";
 
-interface EmailBadgeProps {
-  count?: number;
-  messages?: EmailMessage[];
+import { CardFrame, CardHeader, MoreLine, Num } from "./card/frame";
+
+const ROWS = 2;
+
+function senderName(sender: string): string {
+  return sender.replace(/<[^>]+>/, "").trim() || sender;
 }
 
-export function EmailBadge({ count: propCount, messages: propMessages }: EmailBadgeProps) {
-  const [data, setData] = useState<EmailData | null>(null);
-  const [loading, setLoading] = useState(propCount === undefined);
-
-  useEffect(() => {
-    if (propCount !== undefined) return;
-    let cancelled = false;
-    const load = () => {
-      setLoading(true);
-      fetchUnreadEmail()
-        .then((d) => { if (!cancelled) { setData(d); setLoading(false); } })
-        .catch(() => { if (!cancelled) setLoading(false); });
-    };
-    load();
-    const id = setInterval(load, 5 * 60 * 1000);
-    return () => { cancelled = true; clearInterval(id); };
-  }, [propCount]);
-
-  const count = propCount ?? data?.count ?? 0;
-  const messages = propMessages ?? data?.messages ?? [];
-  const preview = messages.slice(0, 2);
-
-  function senderName(sender: string): string {
-    return sender.replace(/<[^>]+>/, "").trim() || sender;
-  }
-
+/** Unread mail: the count, the newest two senders and subjects, then "+N more". */
+export function EmailBadge({ count, messages = [] }: { count: number; messages?: EmailMessage[] }) {
+  const shown = messages.slice(0, ROWS);
+  const more = Math.max(count, messages.length) - shown.length;
   return (
-    <div className={styles.widget}>
-      <div className={styles.header}>
-        <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-          <polyline points="22,6 12,13 2,6" />
-        </svg>
-        <span className={styles.label}>
-          Mail
-          {!loading && count > 0 && (
-            <span className={styles.countBadge}> · {count} new</span>
-          )}
-        </span>
-      </div>
-      {loading ? (
-        <span className={styles.dim}>loading…</span>
-      ) : preview.length > 0 ? (
-        <div className={styles.snippets}>
-          {preview.map((m) => (
-            <div key={m.id} className={styles.snippet}>
-              <span className={styles.sender}>{senderName(m.sender)}</span>
-              <span className={styles.subject}>{m.subject}</span>
-            </div>
-          ))}
-        </div>
+    <CardFrame>
+      <CardHeader right={count > 0 ? <><Num>{count}</Num> unread</> : undefined}>Mail</CardHeader>
+      {shown.length === 0 ? (
+        <div className="text-card-ink-3">{count > 0 ? `${count} unread` : "Inbox clear"}</div>
       ) : (
-        <span className={styles.dim}>inbox clear</span>
+        shown.map((m, i) => (
+          <div key={m.id} title={m.subject} className={cn("flex min-w-0 flex-col py-[5px]", i > 0 && "border-t border-card-line")}>
+            <span className="truncate font-medium text-card-ink">{senderName(m.sender)}</span>
+            <span className="truncate text-caption text-card-ink-3">{m.subject}</span>
+          </div>
+        ))
       )}
-    </div>
+      {shown.length > 0 && more > 0 && <MoreLine>+{more} more</MoreLine>}
+    </CardFrame>
   );
 }

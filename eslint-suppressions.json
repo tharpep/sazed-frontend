@@ -650,9 +650,6 @@
     }
   },
   "src/widgets/ConfirmCard.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 4
-    },
     "no-restricted-syntax": {
       "count": 1
     }

@@ -46,7 +46,6 @@ export function shortReason(error: z.ZodError): string {
 function resolveProps(name: string, props: Record<string, unknown>) {
   const entry = getWidget(name);
   if (!entry) return { error: "not in the widget catalog", detail: "Not in the widget catalog." };
-  if (entry.live && Object.keys(props).length === 0) return { entry, data: {} };
   const parsed = entry.props.safeParse(props);
   if (!parsed.success) return { error: shortReason(parsed.error), detail: problemLines(parsed.error).join("\n") };
   return { entry, data: parsed.data as Record<string, unknown> };

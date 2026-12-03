@@ -103,10 +103,6 @@ export async function fetchUnreadEmail(): Promise<EmailData> {
   return gatewayFetch("/email/unread") as Promise<EmailData>;
 }
 
-export async function fetchUpcomingPayments(days = 7): Promise<UpcomingPayment[]> {
-  return gatewayFetch(`/finance/upcoming?days=${days}`) as Promise<UpcomingPayment[]>;
-}
-
 export async function fetchUpcomingCalendar(): Promise<CalendarData> {
   return gatewayFetch("/calendar/events?days=7") as Promise<CalendarData>;
 }
