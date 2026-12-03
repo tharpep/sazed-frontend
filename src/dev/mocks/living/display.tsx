@@ -133,20 +133,28 @@ function useViewportOrient(): Orient {
   return orient;
 }
 
-function Screen({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("dark relative h-full w-full select-none overflow-hidden bg-black font-sans text-ink", className)}>{children}</div>;
+export type Palette = "kiosk" | "console";
+
+/** `kiosk`: today's Display, dark on pure black. `console`: the console's own theme tokens, light or dark. */
+function Screen({ palette, children }: { palette: Palette; children: ReactNode }) {
+  return (
+    <div className={cn("relative h-full w-full select-none overflow-hidden font-sans text-ink", palette === "kiosk" ? "dark bg-black" : "bg-bg")}>
+      {children}
+    </div>
+  );
 }
 
 interface DisplayMockProps {
   title: string;
   about: string;
   extraStates?: DState[];
+  palette?: Palette;
   face: (state: DState, orient: Orient) => ReactNode;
 }
 
 /** A Display mockup: the face alone under `?bare` (sized by the window), otherwise a state and
  * orientation switcher over the face at the Pixel 4 XL's size. */
-export function DisplayMock({ title, about, extraStates = [], face }: DisplayMockProps) {
+export function DisplayMock({ title, about, extraStates = [], palette = "kiosk", face }: DisplayMockProps) {
   const [search, setSearch] = useSearchParams();
   const viewport = useViewportOrient();
   const states: DState[] = [...STATES, ...extraStates];
@@ -157,7 +165,7 @@ export function DisplayMock({ title, about, extraStates = [], face }: DisplayMoc
     setSearch(next, { replace: true });
   };
 
-  if (search.has("bare")) return <Screen>{face(state, viewport)}</Screen>;
+  if (search.has("bare")) return <Screen palette={palette}>{face(state, viewport)}</Screen>;
 
   const orient: Orient = search.get("orient") === "portrait" ? "portrait" : "landscape";
   return (
@@ -178,7 +186,7 @@ export function DisplayMock({ title, about, extraStates = [], face }: DisplayMoc
       </div>
       <div className="flex min-h-0 flex-1 items-start justify-center overflow-auto bg-sidebar p-4">
         <div className="flex-none overflow-hidden rounded-xl border border-line" style={KIOSK[orient]}>
-          <Screen>{face(state, orient)}</Screen>
+          <Screen palette={palette}>{face(state, orient)}</Screen>
         </div>
       </div>
     </div>
@@ -195,14 +203,16 @@ const BAR: Partial<Record<DState, string>> = {
 };
 
 /** The talk control: one wide mic button, with Later beside it when Sazed spoke first. */
-export function TalkBar({ state }: { state: DState }) {
+export function TalkBar({ state, palette = "kiosk" }: { state: DState; palette?: Palette }) {
+  const fill = palette === "kiosk" ? "bg-black" : "bg-surface";
   const live = state === "listening" || state === "thinking" || state === "speaking";
   return (
     <div className="flex items-center gap-2.5">
       <Button
         variant="outline"
         className={cn(
-          "h-14 min-w-0 flex-1 gap-2.5 rounded-full bg-black px-5 text-title font-normal text-ink-2",
+          "h-14 min-w-0 flex-1 gap-2.5 rounded-full px-5 text-title font-normal text-ink-2",
+          fill,
           live && "border-primary text-ink",
           state === "first" && "border-warn text-ink"
         )}
@@ -217,11 +227,11 @@ export function TalkBar({ state }: { state: DState }) {
         <span className="truncate">{BAR[state]}</span>
       </Button>
       {state === "first" ? (
-        <Button variant="outline" className="h-14 rounded-full bg-black px-5 text-title font-normal">
+        <Button variant="outline" className={cn("h-14 rounded-full px-5 text-title font-normal", fill)}>
           Later
         </Button>
       ) : (
-        <Button variant="outline" aria-label="Type instead" className="size-14 rounded-full bg-black">
+        <Button variant="outline" aria-label="Type instead" className={cn("size-14 rounded-full", fill)}>
           <Keyboard className="size-5" />
         </Button>
       )}

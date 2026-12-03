@@ -2,12 +2,10 @@ import { ChevronLeft, ChevronUp } from "lucide-react";
 
 import { Card, Row } from "@/features/display/parts";
 import { cn } from "@/lib/utils";
-import { LINES, NEXT_UP, NOW } from "./living/data";
+import { LINES, NEXT_UP, NIGHT, NOW } from "./living/data";
 import {
   Clock,
   DisplayMock,
-  NightFace,
-  NightUnread,
   OutDivider,
   SIDE,
   T,
@@ -143,7 +141,7 @@ function Landscape({ state }: { state: DState }) {
           {STATUS[state]}
         </div>
         <div className="mt-auto flex flex-col gap-3">
-          <TalkBar state={state} />
+          <TalkBar state={state} palette="console" />
           {state !== "today" && (
             <div className="flex items-center gap-1 text-muted" style={T.label}>
               <ChevronLeft className="size-4" aria-hidden="true" />
@@ -157,14 +155,23 @@ function Landscape({ state }: { state: DState }) {
   );
 }
 
+/** Night: the console's dark palette dimmed, whatever the theme, so a light console never lights the room. */
+function Night({ orient }: { orient: Orient }) {
+  return (
+    <div className="dark flex h-full flex-col items-start justify-center bg-sidebar px-[12%] text-muted">
+      <Clock text={NIGHT.clock} px={orient === "portrait" ? 120 : 150} className="opacity-70" />
+      <div className="mt-4" style={T.row}>
+        {NIGHT.line}
+      </div>
+      <div className="mt-3 flex items-center gap-2" style={T.label}>
+        <i className="size-2 rounded-full bg-warn/60" aria-hidden="true" />1 new from Sazed
+      </div>
+    </div>
+  );
+}
+
 function Face({ state, orient }: { state: DState; orient: Orient }) {
-  if (state === "night") {
-    return (
-      <NightFace orient={orient}>
-        <NightUnread />
-      </NightFace>
-    );
-  }
+  if (state === "night") return <Night orient={orient} />;
   return (
     <>
       {state !== "today" && <EdgeGlow state={state} />}
@@ -179,6 +186,7 @@ export default function Mock() {
       title="Display 4: Hybrid"
       about="Sideways: clock, status and the talk button on the left, the conversation on the right. A glow around the screen edge shows listening, thinking and speaking, and pulses warm when Sazed has something to say. A cut-off answer stays as text. Today's calendar is one swipe away."
       extraStates={["today"]}
+      palette="console"
       face={(state, orient) => <Face state={state} orient={orient} />}
     />
   );
