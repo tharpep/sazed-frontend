@@ -17,14 +17,14 @@ import { Group, MoreLink } from "./Group";
 import { goTo, openDispatch } from "./homeNav";
 import { ago } from "./summary";
 
-function failed(card: NeedsCard): boolean {
+export function failed(card: NeedsCard): boolean {
   if (card.kind === "dispatch") return !card.question;
   return card.job_status === "failed" || card.job_status === "timed_out" || card.ci_state === "failure";
 }
 
 const DISPATCH_ID = /^dispatch:([^:]+):/;
 
-function dispatchPlan(card: NeedsCard): string | null {
+export function dispatchPlan(card: NeedsCard): string | null {
   return card.kind === "dispatch" ? (DISPATCH_ID.exec(card.id)?.[1] ?? null) : null;
 }
 

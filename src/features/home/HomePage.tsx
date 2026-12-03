@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { listActivity, type ActivityEvent } from "@/api/activity";
 import { getAutomation, listAutomations } from "@/api/automations";
 import { listBacklog, type BacklogItem } from "@/api/backlog";
 import { getBoard } from "@/api/board";
-import { getCommand, type CommandSummary } from "@/api/command";
+import { COMMAND_POLL_MS, getCommand, type CommandSummary } from "@/api/command";
 import { fetchCalendarToday, fetchTasksDueToday } from "@/api/display";
 import { fetchServices, fetchStorage, type Service } from "@/api/homelab";
 import { listProjects, type Project, type ProjectCard } from "@/api/projects";
@@ -14,6 +14,7 @@ import { CardSheet, openCardSheet } from "@/features/backlog/CardSheet";
 import { JobSheet } from "@/features/jobs/JobSheet";
 import { gib, statusOf } from "@/features/homelab/format";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/chatStore";
 import { useUiStore } from "@/store/uiStore";
@@ -46,7 +47,6 @@ import {
 } from "./summary";
 
 const NAME = "Pryce";
-const COMMAND_POLL_MS = 4000;
 const SIDE_POLL_MS = 30_000;
 const TODAY_POLL_MS = 5 * 60_000;
 const SHIPPED_EVERY_MS = 5 * 60_000;
@@ -61,19 +61,6 @@ function getPeriod(): string {
 
 function clockTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
-}
-
-function useVisiblePoll(load: () => void, ms: number) {
-  useEffect(() => {
-    load();
-    const id = setInterval(() => !document.hidden && load(), ms);
-    const onVisible = () => !document.hidden && load();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [load, ms]);
 }
 
 interface Side {

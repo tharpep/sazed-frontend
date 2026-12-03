@@ -125,6 +125,9 @@ export const planFields = z.object({
   ready_to_start: z.number().int().nonnegative().optional().catch(undefined),
 });
 
+/** How often a page showing the command view polls it while visible. */
+export const COMMAND_POLL_MS = 4000;
+
 export async function getCommand(): Promise<CommandSummary> {
   const raw = (await apiFetch("/board/command")) as CommandSummary;
   const command = { ...raw, ...readSessionFields(raw), ...planFields.parse(raw) };
