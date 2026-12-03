@@ -614,6 +614,13 @@
             "type": "null"
           }
         ]
+      },
+      "pause_reason": {
+        "description": "Why a paused job stopped: timed_out, tool_cap or shutdown",
+        "type": [
+          "string",
+          "null"
+        ]
       }
     },
     "required": [

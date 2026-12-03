@@ -101,9 +101,18 @@ describe("JobWidget", () => {
       paused: ["Approve:done:ok", "Queued:done:ok", "Running:done:ok", "Paused:current:warn", "Done:planned"],
       succeeded: ["Approve:done:ok", "Queued:done:ok", "Running:done:ok", "Done:current:ok"],
       failed: ["Approve:done:ok", "Queued:done:ok", "Running:done:ok", "Failed:current:err"],
-      cancelled: ["Approve:done:ok", "Queued:done:ok", "Running:done:ok", "Cancelled:current:mut"],
+      cancelled: ["Approve:planned", "Queued:planned", "Running:planned", "Cancelled:current:mut"],
       timed_out: ["Approve:done:ok", "Queued:done:ok", "Running:done:ok", "Timed out:current:err"],
     });
+  });
+
+  it("marks no earlier cell on a job cancelled before it ran, and marks them done on one cancelled while running", () => {
+    const rejected = { status: "cancelled", kind: "code_task", title: "t", tools: 0 };
+    expect(cells(draw("JobWidget", rejected))).toEqual(["Approve:planned", "Queued:planned", "Running:planned", "Cancelled:current:mut"]);
+    const stopped = { ...rejected, recent_steps: ["Read: src/a.ts"], tools: 3 };
+    expect(cells(draw("JobWidget", stopped))).toEqual(["Approve:done:ok", "Queued:done:ok", "Running:done:ok", "Cancelled:current:mut"]);
+    expect(cells(draw("JobWidget", { ...rejected, pr_url: "https://github.com/example/example-app/pull/1" }))[2]).toBe("Running:done:ok");
+    expect(cells(draw("JobWidget", { ...rejected, status: "failed" }))[2]).toBe("Running:done:ok");
   });
 
   it("leaves Approve off a job that never waits for approval, and names an unknown status", () => {
@@ -143,7 +152,39 @@ describe("JobWidget", () => {
     ]);
   });
 
+  it("shows the error line only on failed and timed_out", () => {
+    for (const st of JOB_STATUSES) {
+      const el = draw("JobWidget", { ...s.jobFailed, status: st });
+      expect(el.querySelector("[data-error]") != null, st).toBe(st === "failed" || st === "timed_out");
+    }
+    expect(draw("JobWidget", s.jobFailed).querySelector("[data-error]")!.textContent).toBe(s.jobFailed.error);
+  });
+
+  it("names why a paused job stopped, and only on a paused job", () => {
+    const paused = { ...s.jobRunning, status: "paused", pause_reason: "tool_cap" };
+    expect(draw("JobWidget", paused).querySelector("[data-pause]")!.textContent).toBe("Paused at its tool-call cap. resume_job continues it.");
+    expect(draw("JobWidget", { ...paused, pause_reason: "a_new_reason" }).querySelector("[data-pause]")!.textContent).toBe(
+      "Paused: a new reason. resume_job continues it."
+    );
+    expect(draw("JobWidget", { ...paused, status: "running" }).querySelector("[data-pause]")).toBeNull();
+    expect(draw("JobWidget", { ...paused, pause_reason: null }).querySelector("[data-pause]")).toBeNull();
+  });
+
+  it("draws no empty pill for an empty status and falls back to the kind for an empty title", () => {
+    const el = draw("JobWidget", { status: "", kind: "research", title: "", tools: 0 });
+    expect(el.querySelector(".rounded-full")).toBeNull();
+    expect(el.querySelector("[data-tools]")!.textContent).toBe("0 tools");
+    expect(el.querySelector(".line-clamp-3")!.textContent).toBe("Research");
+  });
+
+  it("keeps huge header numbers in truncating boxes so the kind label stays", () => {
+    const el = draw("JobWidget", { ...s.jobRunning, elapsed_s: 1e15, tools: Number.MAX_SAFE_INTEGER });
+    for (const sel of ["[data-elapsed]", "[data-tools]"]) expect(el.querySelector(sel)!.className).toMatch(/max-w-\d+ truncate/);
+    expect(el.textContent).toContain("Code task");
+  });
+
   it("shows tools as a count", () => {
+    expect(draw("JobWidget", s.jobFailed).querySelector("[data-tools]")!.textContent).toBe("0 tools");
     expect(draw("JobWidget", s.jobWaiting).querySelector("[data-tools]")!.textContent).toBe("14 tools");
     expect(draw("JobWidget", { ...s.jobWaiting, tools: 1 }).querySelector("[data-tools]")!.textContent).toBe("1 tool");
     expect(draw("JobWidget", s.jobOversized).querySelector("[data-tools]")!.textContent).toBe("12,000 tools");

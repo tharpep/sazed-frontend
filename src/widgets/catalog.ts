@@ -509,6 +509,7 @@ export const WIDGET_CATALOG = {
       open_url: z.string().nullish().describe("The job's sheet in the console, ?open=job:<job_id>"),
       elapsed_s: z.number().min(0).nullish().describe("Seconds run so far; for needs_input, the length of the run that stopped to ask"),
       tools: z.int().min(0).nullish().describe("Tool calls the run made"),
+      pause_reason: z.string().nullish().describe("Why a paused job stopped: timed_out, tool_cap or shutdown"),
     }),
     describe: (p) => `Job: ${p.title ?? p.kind}, ${p.status}`,
     ownership: "agent",

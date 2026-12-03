@@ -19,6 +19,7 @@ interface JobWidgetProps {
   open_url?: string | null;
   elapsed_s?: number | null;
   tools?: number | null;
+  pause_reason?: string | null;
 }
 
 type CellTone = Tone | "mut";
@@ -39,6 +40,12 @@ const END: Record<string, [label: string, tone: CellTone]> = {
 };
 
 const STOP: Record<string, string> = { needs_input: "Question", paused: "Paused" };
+
+const PAUSE: Record<string, string> = {
+  timed_out: "Paused at its time limit",
+  tool_cap: "Paused at its tool-call cap",
+  shutdown: "Paused when the worker restarted",
+};
 
 const CURRENT: Record<string, [label: string, tone: CellTone]> = {
   needs_approval: ["Approve", "warn"],
@@ -67,17 +74,19 @@ const CELL_FILL: Record<CellTone, string> = {
 
 const kindLabel = (kind: string) => KIND[kind] ?? (kind.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) || "Job");
 
-/** The job's lifecycle as track cells: Approve only for code tasks, a stop cell only while it waits, and the end it reached. */
-export function lifecycle(status: string, kind: string): LifeCell[] {
+/** The job's lifecycle as track cells: Approve only for code tasks, a stop cell only while it waits, and the end it reached.
+ * A cancelled job that never ran (ran false) leaves its earlier cells unmarked, since Sazed rejects a code task by cancelling it. */
+export function lifecycle(status: string, kind: string, ran = true): LifeCell[] {
   const approves = kind === "code_task" || kind === "code" || status === "needs_approval";
   const [endLabel, endTone] = END[status] ?? ["Done", "ok"];
   const labels = [...(approves ? ["Approve"] : []), "Queued", "Running", ...(STOP[status] ? [STOP[status]] : []), endLabel];
   const [curLabel, curTone] = CURRENT[status] ?? (END[status] ? [endLabel, endTone] : [null, "mut" as CellTone]);
   const at = curLabel == null ? -1 : labels.indexOf(curLabel);
+  const skipped = status === "cancelled" && !ran;
   return labels.map((label, i) => ({
     label,
-    state: at < 0 || i > at ? "planned" : i === at ? "current" : "done",
-    tone: i === at ? curTone : i < at ? "ok" : "mut",
+    state: at < 0 || i > at || (skipped && i < at) ? "planned" : i === at ? "current" : "done",
+    tone: i === at ? curTone : i < at && !skipped ? "ok" : "mut",
   }));
 }
 
@@ -99,9 +108,28 @@ export function elapsedText(status: string, seconds: number | null | undefined):
   return status === "needs_input" ? `ran ${span(seconds)}` : span(seconds);
 }
 
+/** Whether the job got as far as running: the gateway sends no started_at, so steps, tool calls or a PR are the evidence. */
+export function jobRan(job: Pick<JobWidgetProps, "recent_steps" | "tools" | "pr_url">): boolean {
+  return (job.recent_steps?.length ?? 0) > 0 || (job.tools ?? 0) > 0 || !!job.pr_url;
+}
+
 /** One worker job: where it is in its lifecycle, the question it waits on, its last step, PR and CI. */
-export function JobWidget({ status, kind, job_id, title, pr_url, ci_state, question, error, recent_steps, open_url, elapsed_s, tools }: JobWidgetProps) {
-  const cells = lifecycle(status, kind);
+export function JobWidget({
+  status,
+  kind,
+  job_id,
+  title,
+  pr_url,
+  ci_state,
+  question,
+  error,
+  recent_steps,
+  open_url,
+  elapsed_s,
+  tools,
+  pause_reason,
+}: JobWidgetProps) {
+  const cells = lifecycle(status, kind, jobRan({ recent_steps, tools, pr_url }));
   const known = cells.some((c) => c.state === "current");
   const elapsed = elapsedText(status, elapsed_s);
   const last = recent_steps?.length ? splitStep(recent_steps[recent_steps.length - 1]) : null;
@@ -109,25 +137,39 @@ export function JobWidget({ status, kind, job_id, title, pr_url, ci_state, quest
   const [ciText, ciTone] = ci_state ? (CI[ci_state] ?? [`CI ${ci_state.replace(/_/g, " ")}`]) : [null];
   const link = open_url && job_id ? openLink("Open in console", open_url, "job", job_id) : null;
   const failed = status === "failed" || status === "timed_out";
+  const toolsText = tools == null ? "" : `${tools.toLocaleString("en-US")} ${tools === 1 ? "tool" : "tools"}`;
+  const heading = title || kindLabel(kind);
 
   return (
     <CardFrame>
       <CardHeader
         right={
-          (elapsed || tools != null || !known) && (
+          (elapsed || tools != null || (!known && status)) && (
             <>
-              {!known && <Pill>{jobStatusLabel(status)}</Pill>}
-              {elapsed && <span data-elapsed><Num>{elapsed}</Num></span>}
+              {!known && status && (
+                <span className="max-w-24 truncate">
+                  <Pill>{jobStatusLabel(status)}</Pill>
+                </span>
+              )}
+              {elapsed && (
+                <span data-elapsed title={elapsed} className="max-w-22 truncate">
+                  <Num>{elapsed}</Num>
+                </span>
+              )}
               {elapsed && tools != null && <span>·</span>}
-              {tools != null && <span data-tools><Num>{`${tools.toLocaleString("en-US")} ${tools === 1 ? "tool" : "tools"}`}</Num></span>}
+              {tools != null && (
+                <span data-tools title={toolsText} className="max-w-26 truncate">
+                  <Num>{toolsText}</Num>
+                </span>
+              )}
             </>
           )
         }
       >
         {kindLabel(kind)}
       </CardHeader>
-      <div title={title ?? undefined} className="mb-2 line-clamp-3 text-title font-medium [overflow-wrap:anywhere] text-card-ink">
-        {title ?? "Untitled job"}
+      <div title={heading} className="mb-2 line-clamp-3 text-title font-medium [overflow-wrap:anywhere] text-card-ink">
+        {heading}
       </div>
 
       <div data-track role="img" aria-label={`${jobStatusLabel(status)}: ${cells.map((c) => c.label).join(", ")}`} className="mb-2.5">
@@ -156,7 +198,16 @@ export function JobWidget({ status, kind, job_id, title, pr_url, ci_state, quest
           <Callout sub="Answer in chat; Claude passes it on with continue_job.">{question}</Callout>
         </div>
       )}
-      {failed && error && <div className="mb-2 line-clamp-3 text-caption [overflow-wrap:anywhere] text-card-err">{error}</div>}
+      {failed && error && (
+        <div data-error className="mb-2 line-clamp-3 text-caption [overflow-wrap:anywhere] text-card-err">
+          {error}
+        </div>
+      )}
+      {status === "paused" && pause_reason && (
+        <div data-pause className="mb-2 text-caption text-card-warn">
+          {PAUSE[pause_reason] ?? `Paused: ${pause_reason.replace(/_/g, " ")}`}. resume_job continues it.
+        </div>
+      )}
 
       {last && (
         <div data-last-step className="flex min-w-0 items-center gap-2 py-[3px]">
