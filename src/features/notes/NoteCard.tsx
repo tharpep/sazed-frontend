@@ -4,7 +4,16 @@ import { attachmentUrl, type Note } from "@/api/notes";
 import { Badge } from "@/components/ui/badge";
 import { timeLabel } from "./format";
 import { cardItems, listTitle } from "./lists";
-import { domainOf, flatten, isLinkOnly, sourcesOf, titleAndRest, withoutImages, type Source } from "./preview";
+import {
+  domainOf,
+  flatten,
+  imageTitle,
+  isLinkOnly,
+  sourcesOf,
+  titleAndRest,
+  withoutImages,
+  type Source,
+} from "./preview";
 import { filedText, isFresh } from "./topics";
 
 const SHOWN_SOURCES = 2;
@@ -131,6 +140,7 @@ function Body({ note, showTopic }: { note: Note; showTopic: boolean }) {
     );
   }
   if (!text) {
+    const title = imageTitle(note.image_text);
     return (
       <span className="flex flex-col">
         <span className="relative block h-48 w-full overflow-hidden rounded-t-[10px] bg-raised">
@@ -142,7 +152,10 @@ function Body({ note, showTopic }: { note: Note; showTopic: boolean }) {
           />
           <More count={images.length} />
         </span>
-        <span className="p-2.5">{meta}</span>
+        <span className="flex flex-col gap-1.5 p-2.5">
+          {title && <span className="text-body line-clamp-2 break-words font-medium text-ink">{title}</span>}
+          {meta}
+        </span>
       </span>
     );
   }
