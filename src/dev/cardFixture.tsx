@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { getWidget } from "@/widgets/catalog";
 import { FallbackCard } from "@/widgets/FallbackCard";
 import { WidgetRenderer } from "@/widgets/WidgetRenderer";
 
@@ -105,6 +106,14 @@ export function WidgetFixture({ name, props }: { name: string; props: object }) 
       <WidgetRenderer name={name} props={props as Record<string, unknown>} />
     </CardFixture>
   );
+}
+
+/** One widget validated as a tool result would be, drawn at a fixed time so a clock-bound card shoots the same each run. */
+export function TimedFixture({ name, props, now }: { name: string; props: object; now: number }) {
+  const def = getWidget(name)!;
+  const parsed = def.props.safeParse(props);
+  const Component = def.component;
+  return <CardFixture>{parsed.success ? <Component {...(parsed.data as object)} now={now} /> : <FallbackCard name={name} reason="props failed" />}</CardFixture>;
 }
 
 /** The two ways a card fails: an isError result, and props that fail Zod. */
