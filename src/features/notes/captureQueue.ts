@@ -1,13 +1,17 @@
 import { useSyncExternalStore } from "react";
 
 import { errorText } from "@/api/homelab";
-import { captureNote, fileNote } from "@/api/notes";
+import { ApiError } from "@/api/client";
+import { captureNote, fileNote, uploadAttachment } from "@/api/notes";
+import { blobToBase64 } from "./images";
+import { indexedDbStore, type ImageStore } from "./imageStore";
 
 export interface PendingCapture {
   id: string;
   text: string;
   at: string;
   problem: string | null;
+  images: number;
 }
 
 interface Snapshot {
@@ -16,6 +20,9 @@ interface Snapshot {
 }
 
 export const QUEUE_KEY = "sazed-capture-queue";
+export const MISSING_IMAGE = "an image went missing from this browser";
+export const REFUSED_IMAGE = "the server refused one of its images";
+const REFUSED_STATUS = new Set([400, 413, 422]);
 
 function isPending(value: unknown): value is PendingCapture {
   const v = value as PendingCapture;
@@ -25,7 +32,7 @@ function isPending(value: unknown): value is PendingCapture {
 function load(): PendingCapture[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(QUEUE_KEY) ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter(isPending).map((p) => ({ ...p, problem: p.problem ?? null })) : [];
+    return Array.isArray(parsed) ? parsed.filter(isPending).map((p) => ({ ...p, problem: p.problem ?? null, images: p.images ?? 0 })) : [];
   } catch {
     return [];
   }
@@ -35,6 +42,12 @@ let snapshot: Snapshot = { items: load(), version: 0 };
 const listeners = new Set<() => void>();
 let running: Promise<void> | null = null;
 let again = false;
+let store: ImageStore = indexedDbStore();
+const storing = new Set<string>();
+
+export function setImageStore(next: ImageStore) {
+  store = next;
+}
 
 function publish(items: PendingCapture[]) {
   try {
@@ -54,27 +67,79 @@ function newId(): string {
   return crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-export function addCapture(text: string): PendingCapture {
-  const pending: PendingCapture = { id: newId(), text, at: new Date().toISOString(), problem: null };
-  publish([...snapshot.items, pending]);
+function markProblem(id: string, problem: string) {
+  publish(snapshot.items.map((p) => (p.id === id ? { ...p, problem } : p)));
+}
+
+function kick() {
   if (running) again = true;
   else void flushCaptures();
+}
+
+export function addCapture(text: string, images: Blob[] = []): PendingCapture {
+  const pending: PendingCapture = {
+    id: newId(),
+    text,
+    at: new Date().toISOString(),
+    problem: null,
+    images: images.length,
+  };
+  if (images.length > 0) {
+    storing.add(pending.id);
+    store.put(pending.id, images).then(
+      () => {
+        storing.delete(pending.id);
+        kick();
+      },
+      () => {
+        storing.delete(pending.id);
+        markProblem(pending.id, "the browser wouldn't keep its images");
+      }
+    );
+  }
+  publish([...snapshot.items, pending]);
+  kick();
   return pending;
 }
 
 export function discardCapture(id: string) {
+  const pending = snapshot.items.find((p) => p.id === id);
   publish(snapshot.items.filter((p) => p.id !== id));
+  if (pending?.images) store.remove(id, pending.images).catch(() => undefined);
+}
+
+class MissingImage extends Error {}
+class RefusedImage extends Error {}
+
+/** The service hands back the stored file for a capture_id and n it already has, so a resend never duplicates. */
+async function uploadImages(pending: PendingCapture): Promise<string[]> {
+  const lines: string[] = [];
+  for (let n = 1; n <= pending.images; n++) {
+    const blob = await store.get(pending.id, n);
+    if (!blob) throw new MissingImage();
+    const data = await blobToBase64(blob);
+    const { path } = await uploadAttachment(pending.id, n, data).catch((err: unknown) => {
+      throw err instanceof ApiError && REFUSED_STATUS.has(err.status) ? new RefusedImage() : err;
+    });
+    lines.push(`![](/${path})`);
+  }
+  return lines;
 }
 
 async function sendAll() {
   for (const pending of snapshot.items) {
+    if (storing.has(pending.id)) continue;
     try {
-      const { path } = await captureNote(pending.text, pending.id);
+      const lines = pending.images ? await uploadImages(pending) : [];
+      const content = [pending.text, lines.join("\n")].filter(Boolean).join("\n\n");
+      const { path } = await captureNote(content, pending.id);
       publish(snapshot.items.filter((p) => p.id !== pending.id));
+      if (pending.images) store.remove(pending.id, pending.images).catch(() => undefined);
       fileNote(path).then(bump, () => undefined);
     } catch (err) {
-      const problem = err instanceof TypeError ? "no connection" : errorText(err);
-      publish(snapshot.items.map((p) => (p.id === pending.id ? { ...p, problem } : p)));
+      if (err instanceof MissingImage) markProblem(pending.id, MISSING_IMAGE);
+      else if (err instanceof RefusedImage) markProblem(pending.id, REFUSED_IMAGE);
+      else markProblem(pending.id, err instanceof TypeError ? "no connection" : errorText(err));
     }
   }
 }

@@ -5,26 +5,46 @@ import { ApiError } from "@/api/client";
 
 const captureNote = vi.fn();
 const fileNote = vi.fn();
+const uploadAttachment = vi.fn();
 vi.mock("@/api/notes", () => ({
   captureNote: (text: string, id?: string) => captureNote(text, id),
   fileNote: (path: string) => fileNote(path),
+  uploadAttachment: (id: string, n: number, data: string) => uploadAttachment(id, n, data),
 }));
+
+function memoryStore() {
+  const blobs = new Map<string, Blob>();
+  return {
+    blobs,
+    put: async (id: string, images: Blob[]) => images.forEach((b, i) => blobs.set(`${id}:${i + 1}`, b)),
+    get: async (id: string, n: number) => blobs.get(`${id}:${n}`),
+    remove: async (id: string, count: number) => {
+      for (let n = 1; n <= count; n++) blobs.delete(`${id}:${n}`);
+    },
+  };
+}
+
+let images = memoryStore();
 
 async function freshQueue() {
   vi.resetModules();
-  return import("./captureQueue");
+  const q = await import("./captureQueue");
+  q.setImageStore(images);
+  return q;
 }
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   localStorage.clear();
+  images = memoryStore();
   fileNote.mockResolvedValue({});
 });
 
 afterEach(() => {
   captureNote.mockReset();
   fileNote.mockReset();
+  uploadAttachment.mockReset();
 });
 
 describe("captureQueue", () => {
@@ -118,5 +138,86 @@ describe("captureQueue", () => {
     const q = await freshQueue();
     expect(q.addCapture("fresh").text).toBe("fresh");
     expect(JSON.parse(localStorage.getItem(q.QUEUE_KEY)!)).toHaveLength(1);
+  });
+
+  it("uploads each image, then sends the capture with one image line per image, then forgets the images", async () => {
+    uploadAttachment.mockImplementation(async (id: string, n: number) => ({ path: `attachments/2026-12/${id}-${n}.webp` }));
+    captureNote.mockResolvedValue({ path: "inbox/g.md" });
+    const q = await freshQueue();
+
+    const pending = q.addCapture("dock order", [new Blob(["a"]), new Blob(["b"])]);
+    expect(pending.images).toBe(2);
+    await settle();
+    await q.flushCaptures();
+
+    expect(uploadAttachment.mock.calls.map((c) => [c[0], c[1], c[2]])).toEqual([
+      [pending.id, 1, "YQ=="],
+      [pending.id, 2, "Yg=="],
+    ]);
+    expect(captureNote).toHaveBeenCalledWith(
+      `dock order\n\n![](/attachments/2026-12/${pending.id}-1.webp)\n![](/attachments/2026-12/${pending.id}-2.webp)`,
+      pending.id
+    );
+    expect(images.blobs.size).toBe(0);
+    expect(JSON.parse(localStorage.getItem(q.QUEUE_KEY)!)).toEqual([]);
+  });
+
+  it("sends an image with no text as image lines alone", async () => {
+    uploadAttachment.mockResolvedValue({ path: "attachments/2026-12/x-1.webp" });
+    captureNote.mockResolvedValue({ path: "inbox/h.md" });
+    const q = await freshQueue();
+    const pending = q.addCapture("", [new Blob(["a"])]);
+    await settle();
+    await q.flushCaptures();
+    expect(captureNote).toHaveBeenCalledWith("![](/attachments/2026-12/x-1.webp)", pending.id);
+  });
+
+  it("keeps the images when a send fails, and resends them under the same id and number", async () => {
+    uploadAttachment.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    uploadAttachment.mockResolvedValue({ path: "attachments/2026-12/y-1.webp" });
+    captureNote.mockResolvedValue({ path: "inbox/i.md" });
+    const q = await freshQueue();
+    const pending = q.addCapture("receipt", [new Blob(["a"])]);
+    await settle();
+    expect(JSON.parse(localStorage.getItem(q.QUEUE_KEY)!)[0].problem).toBe("no connection");
+    expect(images.blobs.size).toBe(1);
+
+    await q.flushCaptures();
+    expect(uploadAttachment).toHaveBeenLastCalledWith(pending.id, 1, "YQ==");
+    expect(JSON.parse(localStorage.getItem(q.QUEUE_KEY)!)).toEqual([]);
+  });
+
+  it("flags a capture whose image went missing instead of sending a dead link", async () => {
+    localStorage.setItem(
+      "sazed-capture-queue",
+      JSON.stringify([{ id: "a1b2c3d4-gone", text: "photo", at: "2026-12-01T09:00:00Z", problem: null, images: 1 }])
+    );
+    const q = await freshQueue();
+    await q.flushCaptures();
+    expect(captureNote).not.toHaveBeenCalled();
+    expect(uploadAttachment).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem(q.QUEUE_KEY)!)[0].problem).toBe("an image went missing from this browser");
+  });
+
+  it("flags a capture whose image the server refused instead of retrying it", async () => {
+    const q = await freshQueue();
+    const { ApiError: FreshApiError } = await import("@/api/client");
+    uploadAttachment.mockRejectedValue(new FreshApiError('{"detail":"image is over 5 MB"}', 400));
+    q.addCapture("huge", [new Blob(["a"])]);
+    await settle();
+    await q.flushCaptures();
+    expect(captureNote).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem(q.QUEUE_KEY)!)[0].problem).toBe(q.REFUSED_IMAGE);
+  });
+
+  it("drops a discarded capture's images", async () => {
+    uploadAttachment.mockRejectedValue(new TypeError("Failed to fetch"));
+    const q = await freshQueue();
+    const pending = q.addCapture("never mind", [new Blob(["a"]), new Blob(["b"])]);
+    await settle();
+    await q.flushCaptures();
+    q.discardCapture(pending.id);
+    await settle();
+    expect(images.blobs.size).toBe(0);
   });
 });

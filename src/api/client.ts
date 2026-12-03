@@ -13,9 +13,13 @@ const GATEWAY_BASE =
   (import.meta.env.VITE_GATEWAY_URL as string | undefined)?.replace(/\/$/, "") ||
   "http://localhost:8001";
 
+export function gatewayUrl(path: string): string {
+  return `${GATEWAY_BASE}/${path.replace(/^\//, "")}`;
+}
+
 export async function gatewayFetch(path: string, options?: RequestInit): Promise<unknown> {
   const key = getKey();
-  const url = `${GATEWAY_BASE}/${path.replace(/^\//, "")}`;
+  const url = gatewayUrl(path);
   const headers: Record<string, string> = {
     ...(typeof options?.headers === "object" && !(options.headers instanceof Headers)
       ? Object.fromEntries(

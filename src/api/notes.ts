@@ -1,4 +1,4 @@
-import { apiFetch, gatewayFetch } from "./client";
+import { apiFetch, gatewayFetch, gatewayUrl } from "./client";
 
 export type NoteFolder = "inbox" | "notes" | "claude";
 
@@ -27,6 +27,7 @@ export interface Note {
   filed: Filed | null;
   pinned: boolean;
   list: ListCount | null;
+  images?: string[];
 }
 
 export interface NotesResult {
@@ -67,6 +68,24 @@ export async function captureNote(content: string, captureId?: string): Promise<
   }) as Promise<CaptureResult>;
 }
 
+export interface Attachment {
+  path: string;
+  type: string;
+  bytes: number;
+}
+
+export async function uploadAttachment(captureId: string, n: number, base64: string): Promise<Attachment> {
+  return gatewayFetch("/vault/attachments", {
+    method: "POST",
+    body: JSON.stringify({ capture_id: captureId, n, data: base64 }),
+  }) as Promise<Attachment>;
+}
+
+/** An `<img>` can't send the API key, so images show only where the proxy adds it (the tailnet console). */
+export function attachmentUrl(path: string): string {
+  return gatewayUrl(`/vault/attachment?path=${encodeURIComponent(path.replace(/^\//, ""))}`);
+}
+
 export interface FullNote {
   path: string;
   folder: NoteFolder;
@@ -79,6 +98,7 @@ export interface FullNote {
   filed: Filed | null;
   pinned: boolean;
   list: ListCount | null;
+  images?: string[];
 }
 
 export interface SavedNote {
