@@ -62,4 +62,43 @@ describe("useVoice's MicVAD options", () => {
     expect(voice.silenceWaitMs).toBe(650);
     act(() => root.unmount());
   });
+
+  it("ignores a stored wait that is not one of the choices", async () => {
+    localStorage.setItem("sazed-voice-silence-ms", "700");
+    const root = await mount();
+    expect(micVadNew).toHaveBeenCalledWith(expect.objectContaining({ redemptionMs: 800 }));
+    expect(voice.silenceWaitMs).toBe(800);
+    act(() => root.unmount());
+  });
+
+  it("applies a new wait to the running detector", async () => {
+    const vad = fakeVad();
+    micVadNew.mockResolvedValue(vad);
+    const root = await mount();
+    vad.setOptions.mockClear();
+    act(() => voice.chooseSilenceWait(650));
+    expect(vad.setOptions).toHaveBeenCalledWith({ redemptionMs: 650 });
+    act(() => root.unmount());
+  });
+
+  it("applies a wait chosen while the model loads once it is ready", async () => {
+    const vad = fakeVad();
+    let ready!: (v: typeof vad) => void;
+    micVadNew.mockReturnValue(new Promise((resolve) => (ready = resolve)));
+    const root = await mount();
+    act(() => voice.chooseSilenceWait(1200));
+    await act(async () => ready(vad));
+    expect(vad.setOptions).toHaveBeenLastCalledWith({ redemptionMs: 1200 });
+    act(() => root.unmount());
+  });
 });
+
+function fakeVad() {
+  return {
+    listening: false,
+    setOptions: vi.fn(),
+    start: vi.fn(() => Promise.resolve()),
+    pause: vi.fn(() => Promise.resolve()),
+    destroy: vi.fn(() => Promise.resolve()),
+  };
+}

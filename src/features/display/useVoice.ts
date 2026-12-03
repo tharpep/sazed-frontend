@@ -60,7 +60,6 @@ const CONVERSATION_KEY = "sazed-conversation";
 const CUSTOM_VOICES_KEY = "sazed-custom-voices";
 const INTERRUPTS_KEY = "sazed-voice-interrupts";
 const SILENCE_WAIT_KEY = "sazed-voice-silence-ms";
-// vad-web 0.0.31 defaults to "legacy"; v6 is the newest Silero it ships. Frame size follows the model.
 export const VAD_MODEL = "v6";
 // How long a pause must last before the turn ends. The library default (1400 ms) added that much to every turn.
 export const DEFAULT_SILENCE_WAIT_MS = 800;
@@ -78,7 +77,7 @@ const SPEECH_FRAME_THRESHOLD = 0.3;
 
 function loadSilenceWait(): number {
   const stored = Number(localStorage.getItem(SILENCE_WAIT_KEY));
-  return Number.isFinite(stored) && stored > 0 ? stored : DEFAULT_SILENCE_WAIT_MS;
+  return (SILENCE_WAIT_CHOICES as readonly number[]).includes(stored) ? stored : DEFAULT_SILENCE_WAIT_MS;
 }
 
 function loadCustomProfiles(): CustomVoiceProfile[] {
@@ -749,6 +748,7 @@ export function useVoice({
           throw new Error("unmounted");
         }
         vadRef.current = vad;
+        vad.setOptions({ redemptionMs: silenceWaitRef.current });
         return vad;
       },
       (err) => {

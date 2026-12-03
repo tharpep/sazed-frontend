@@ -461,11 +461,13 @@ export function VoiceModal({
         <div className="flex flex-col gap-2">
           <div className="flex flex-col">
             <span className="text-meta font-medium text-ink-2">Pause before answering</span>
-            <span className="text-caption text-muted">Silence that ends your turn; raise it if Sazed cuts you off</span>
+            <span className="text-caption text-muted">
+              Milliseconds of silence that end your turn; raise it if Sazed cuts you off
+            </span>
           </div>
           <Segmented
             label="Pause before answering"
-            options={SILENCE_WAIT_CHOICES.map((ms) => ({ value: String(ms), label: `${ms} ms` }))}
+            options={SILENCE_WAIT_CHOICES.map((ms) => ({ value: String(ms), label: String(ms) }))}
             value={String(voice.silenceWaitMs)}
             onChange={(v) => voice.chooseSilenceWait(Number(v))}
           />
