@@ -90,7 +90,7 @@ function recognitionCtor(): (new () => ISpeechRecognition) | undefined {
   return (w.SpeechRecognition ?? w.webkitSpeechRecognition) as (new () => ISpeechRecognition) | undefined;
 }
 
-const WAKE_NAME = "sazed|saws|said|sayzed|saz\\s*it|says\\s*it|sized|say\\s*zed|sa[sz]ed|zed";
+const WAKE_NAME = "sazed|saws|said|sayzed|saz\\s*it|says\\s*it|sized|say\\s*zed|sa[sz]ed|zed|saw?[sz]{1,2}e?d";
 const WAKE_EDGE = /^[\s,.:;!?-]+|[\s,.:;!?-]+$/g;
 const WAKE_RE = new RegExp(
   `^[\\s,.:;!?-]*(?:(?:um+|uh+)[\\s,.]+)?(?:(?:hey|hi|ok(?:ay)?)[\\s,.]+)?(?:${WAKE_NAME})\\b(.*)$`,
