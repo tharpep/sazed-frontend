@@ -50,6 +50,11 @@ export function noteDocument(heading: string, notes: DocNote[], keepImages = fal
   return `# ${heading}\n\n${sections}`;
 }
 
+/** One opened note as plain text for Copy, Share and Ask Sazed: its own text, images as words. */
+export function noteText(note: DocNote): string {
+  return bodyOf(note, false);
+}
+
 export function askText(topic: string | null, document: string): string {
   return `${topic ? `Here are my notes on ${topic}:` : "Here are my notes:"}\n\n${document}`;
 }

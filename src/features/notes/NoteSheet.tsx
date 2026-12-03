@@ -30,7 +30,7 @@ import { asList, countItems, listTitle } from "./lists";
 import { MoveDialog } from "./MoveDialog";
 import { ImageTextFold } from "./ImageTextFold";
 import { canFix, canSave, imageTextToAdd, isDirty, noteFacts, saveError, withImageText } from "./noteEdit";
-import { NoteShareRow } from "./NoteShareRow";
+import { NoteShareMenu } from "./NoteShareMenu";
 import { NoteText } from "./NoteText";
 import { filedText, quickTopics } from "./topics";
 
@@ -340,6 +340,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
         >
           {full?.pinned ? "Unpin" : "Pin"}
         </Button>
+        {full && <NoteShareMenu key={full.path} full={full} className={FOOTER_BUTTON} onAsked={onClose} />}
         <Button
           variant="destructive"
           className={FOOTER_BUTTON}
@@ -350,6 +351,8 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
         </Button>
       </>
     );
+  } else if (note && full) {
+    footer = <NoteShareMenu key={full.path} full={full} className={FOOTER_BUTTON} onAsked={onClose} />;
   }
 
   const listed = full !== null && full.list !== null && !fixing;
@@ -410,7 +413,6 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
           {full.list ? "Back to plain text" : "Make this a list"}
         </Button>
       )}
-      {full !== null && !fixing && <NoteShareRow key={full.path} full={full} onAsked={onClose} />}
       {full !== null && !fixing && note && canFix(note.folder) && (
         <FiledUnder
           full={full}
