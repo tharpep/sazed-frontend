@@ -119,7 +119,7 @@ export function NotesPage() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-4 pb-8">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-4 pb-[calc(2rem+var(--view-strip-space,0px))]">
           <CaptureBox />
 
           <PendingCaptures items={queue.items} />
