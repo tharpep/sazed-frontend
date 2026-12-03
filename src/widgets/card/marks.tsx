@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -121,6 +121,28 @@ export function Meter({ share, thick = false }: { share: number; thick?: boolean
   return <StackedMeter thick={thick} parts={[{ share: Math.max(0.01, p), tone: meterTone(p) }]} />;
 }
 
+/** Whether a clamped box hides text. A web font that loads late reflows the text but keeps the box's height, so no resize fires; measure again then. */
+function useClipped(text: RefObject<HTMLDivElement | null>, open: boolean, children: ReactNode, lines: number): boolean {
+  const [clipped, setClipped] = useState(false);
+  useLayoutEffect(() => {
+    const el = text.current;
+    if (!el || open) return;
+    let live = true;
+    const measure = () => {
+      if (live) setClipped(el.scrollHeight > el.clientHeight + 1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    void document.fonts?.ready.then(measure);
+    return () => {
+      live = false;
+      observer.disconnect();
+    };
+  }, [text, open, children, lines]);
+  return clipped;
+}
+
 const CLAMP = { 3: "line-clamp-3", 6: "line-clamp-6" } as const;
 
 /** The one thing that needs him, clamped to six (or three) lines with a toggle; onClampedChange says when the clamp hides text. */
@@ -139,17 +161,7 @@ export function Callout({
 }) {
   const text = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [clipped, setClipped] = useState(false);
-
-  useLayoutEffect(() => {
-    const el = text.current;
-    if (!el || open) return;
-    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [open, children, lines]);
+  const clipped = useClipped(text, open, children, lines);
 
   useLayoutEffect(() => onClampedChange?.(clipped && !open), [clipped, open, onClampedChange]);
   useLayoutEffect(() => onOpenChange?.(open), [open, onOpenChange]);
@@ -223,17 +235,7 @@ function ShowToggle({
 export function ClampedText({ children, lines, className }: { children: ReactNode; lines: keyof typeof CLAMP; className?: string }) {
   const text = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [clipped, setClipped] = useState(false);
-
-  useLayoutEffect(() => {
-    const el = text.current;
-    if (!el || open) return;
-    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [open, children, lines]);
+  const clipped = useClipped(text, open, children, lines);
 
   return (
     <div className={className}>
