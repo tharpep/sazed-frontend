@@ -41,10 +41,12 @@ const END: Record<string, [label: string, tone: CellTone]> = {
 
 const STOP: Record<string, string> = { needs_input: "Question", paused: "Paused" };
 
+// Sazed's PAUSING_STOPS; a rate_limit pause resumes on its own once the plan resets, the others wait for resume_job.
 const PAUSE: Record<string, string> = {
-  timed_out: "Paused at its time limit",
-  tool_cap: "Paused at its tool-call cap",
-  shutdown: "Paused when the worker restarted",
+  timed_out: "Paused at its time limit. resume_job continues it.",
+  tool_cap: "Paused at its tool-call cap. resume_job continues it.",
+  shutdown: "Paused when the worker restarted. resume_job continues it.",
+  rate_limit: "Paused at a usage limit; it resumes on its own.",
 };
 
 const CURRENT: Record<string, [label: string, tone: CellTone]> = {
@@ -205,7 +207,7 @@ export function JobWidget({
       )}
       {status === "paused" && pause_reason && (
         <div data-pause className="mb-2 text-caption text-card-warn">
-          {PAUSE[pause_reason] ?? `Paused: ${pause_reason.replace(/_/g, " ")}`}. resume_job continues it.
+          {PAUSE[pause_reason] ?? `Paused: ${pause_reason.replace(/_/g, " ")}.`}
         </div>
       )}
 

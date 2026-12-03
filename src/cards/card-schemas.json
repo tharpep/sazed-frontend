@@ -616,7 +616,7 @@
         ]
       },
       "pause_reason": {
-        "description": "Why a paused job stopped: timed_out, tool_cap or shutdown",
+        "description": "Why a paused job stopped: timed_out, tool_cap or shutdown (resume_job continues it), or rate_limit (it resumes on its own)",
         "type": [
           "string",
           "null"

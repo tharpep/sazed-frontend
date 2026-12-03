@@ -111,6 +111,7 @@ describe("JobWidget", () => {
     expect(cells(draw("JobWidget", rejected))).toEqual(["Approve:planned", "Queued:planned", "Running:planned", "Cancelled:current:mut"]);
     const stopped = { ...rejected, recent_steps: ["Read: src/a.ts"], tools: 3 };
     expect(cells(draw("JobWidget", stopped))).toEqual(["Approve:done:ok", "Queued:done:ok", "Running:done:ok", "Cancelled:current:mut"]);
+    expect(cells(draw("JobWidget", { ...rejected, recent_steps: ["Read: src/a.ts"] }))[2]).toBe("Running:done:ok");
     expect(cells(draw("JobWidget", { ...rejected, pr_url: "https://github.com/example/example-app/pull/1" }))[2]).toBe("Running:done:ok");
     expect(cells(draw("JobWidget", { ...rejected, status: "failed" }))[2]).toBe("Running:done:ok");
   });
@@ -163,9 +164,13 @@ describe("JobWidget", () => {
   it("names why a paused job stopped, and only on a paused job", () => {
     const paused = { ...s.jobRunning, status: "paused", pause_reason: "tool_cap" };
     expect(draw("JobWidget", paused).querySelector("[data-pause]")!.textContent).toBe("Paused at its tool-call cap. resume_job continues it.");
-    expect(draw("JobWidget", { ...paused, pause_reason: "a_new_reason" }).querySelector("[data-pause]")!.textContent).toBe(
-      "Paused: a new reason. resume_job continues it."
-    );
+    const pauseText = (reason: string) => draw("JobWidget", { ...paused, pause_reason: reason }).querySelector("[data-pause]")!.textContent;
+    expect(["timed_out", "shutdown", "rate_limit", "a_new_reason"].map(pauseText)).toEqual([
+      "Paused at its time limit. resume_job continues it.",
+      "Paused when the worker restarted. resume_job continues it.",
+      "Paused at a usage limit; it resumes on its own.",
+      "Paused: a new reason.",
+    ]);
     expect(draw("JobWidget", { ...paused, status: "running" }).querySelector("[data-pause]")).toBeNull();
     expect(draw("JobWidget", { ...paused, pause_reason: null }).querySelector("[data-pause]")).toBeNull();
   });
