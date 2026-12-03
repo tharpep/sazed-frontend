@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import * as samples from "@/mock/cardSamples";
 
 import { getWidget } from "./catalog";
+import { clipLongText, mount, toggleLabels } from "./clampHarness";
 import { MERGE_LABEL } from "./mergeCall";
 import { needsAnswer, needsParts } from "./NeedsYouWidget";
 import { prPill, prVerdict, PullRequestWidget, sizeShare, topNames } from "./PullRequestWidget";
@@ -147,5 +149,19 @@ describe("PullRequestWidget props", () => {
     expect(prPill(samples.prFailing, samples.prFailing.pr!)).toEqual({ tone: "err", word: "failing" });
     expect(prVerdict(samples.prClosed, samples.prClosed.pr!)[0]).toBe("Closed without merging");
     expect(prVerdict(samples.prMerged, samples.prMerged.pr!)[0]).toBe("Merged");
+  });
+});
+
+describe("Needs you question callout in a live DOM", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("puts a 5,000-character question behind Show full question, and a short one in full", () => {
+    clipLongText();
+    const long = mount(NeedsYouWidget, samples.needsYouLong);
+    expect(toggleLabels(long.host)).toEqual(["Show full question"]);
+    long.unmount();
+    const short = mount(NeedsYouWidget, samples.needsYouReal);
+    expect(toggleLabels(short.host)).toEqual([]);
+    short.unmount();
   });
 });

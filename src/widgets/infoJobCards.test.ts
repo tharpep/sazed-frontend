@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import * as s from "@/mock/infoJobSamples";
 
 import { getWidget } from "./catalog";
-import { elapsedText, lifecycle } from "./JobWidget";
+import { clipLongText, mount, toggleLabels } from "./clampHarness";
+import { elapsedText, JobWidget, lifecycle } from "./JobWidget";
 
 const JOB_STATUSES = ["needs_approval", "queued", "running", "needs_input", "paused", "succeeded", "failed", "cancelled", "timed_out"];
 
@@ -203,5 +204,19 @@ describe("JobWidget", () => {
     expect(el.querySelector("[data-ci]")!.textContent).toBe("CI passed");
     const bad = draw("JobWidget", { ...s.jobWaiting, pr_url: "javascript:alert(1)" });
     expect(bad.querySelector('a[href^="javascript"]')).toBeNull();
+  });
+});
+
+describe("job question callout in a live DOM", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("puts a 5,000-character question behind Show full question, and a short one in full", () => {
+    clipLongText();
+    const long = mount(JobWidget, getWidget("JobWidget")!.props.parse(s.jobLong) as Parameters<typeof JobWidget>[0]);
+    expect(toggleLabels(long.host)).toEqual(["Show full question"]);
+    long.unmount();
+    const short = mount(JobWidget, getWidget("JobWidget")!.props.parse(s.jobWaiting) as Parameters<typeof JobWidget>[0]);
+    expect(toggleLabels(short.host)).toEqual([]);
+    short.unmount();
   });
 });
