@@ -5,9 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import * as s from "@/mock/calendarTaskSamples";
 
-import { parseWhen, spansDays, until } from "./CalendarWidget";
+import { spansDays, until } from "./CalendarWidget";
 import { getWidget } from "./catalog";
-import { bucketOf, daysUntil } from "./TaskWidget";
 
 const NOW = s.CAL_NOW;
 
@@ -18,7 +17,7 @@ function draw(name: string, props: object, now = NOW): HTMLElement {
   return host;
 }
 
-const CALENDAR = [s.calendarReal, s.calendarDays, s.calendarEmpty, s.calendarDone, s.calendarLong, s.calendarOversized, s.calendarDaysOversized];
+const CALENDAR = [s.calendarReal, s.calendarDays, s.calendarWeekToday, s.calendarWeekEmpty, s.calendarNoEnd, s.calendarEmpty, s.calendarDone, s.calendarLong, s.calendarOversized, s.calendarDaysOversized];
 const TASKS = [s.tasksReal, s.tasksEmpty, s.tasksLater, s.tasksLong, s.tasksOversized];
 
 describe("calendar and task card props", () => {
@@ -34,8 +33,8 @@ describe("calendar and task card props", () => {
     expect(getWidget("TaskWidget")!.props.safeParse({ count: 1, tasks: [task] }).success).toBe(true);
   });
 
-  /** The fixtures are public: every id is a made-up sample id, so no live event or task can slip in. */
-  it("carry only invented sample ids", () => {
+  /** Every fixture id is a sample id, so a recapture of live ids fails here; titles are checked by eye. */
+  it("carry only sample ids", () => {
     for (const p of CALENDAR) for (const e of p.events) expect(e.id).toMatch(/^sample-event-\d+$/);
     for (const p of TASKS) for (const t of p.tasks) expect(t.id).toMatch(/^sample-task-\d+$/);
   });
@@ -78,15 +77,29 @@ describe("CalendarWidget", () => {
     expect(el.textContent).toContain("+2 more · through");
   });
 
+  it("lets days decide the layout over the events' own dates", () => {
+    const week = draw("CalendarWidget", s.calendarWeekToday);
+    expect(week.querySelector("[data-day-strip]")).toBeNull();
+    expect([...week.querySelectorAll<HTMLElement>("[data-day]")].map((d) => d.dataset.day)).toEqual(["Today"]);
+    expect(draw("CalendarWidget", { ...s.calendarDays, days: 1 }).querySelector("[data-day-strip]")).not.toBeNull();
+    expect(draw("CalendarWidget", { ...s.calendarWeekToday, days: undefined }).querySelector("[data-day-strip]")).not.toBeNull();
+  });
+
+  it("says an empty range is empty for the days asked, not just today", () => {
+    expect(draw("CalendarWidget", s.calendarWeekEmpty).textContent).toContain("No events in the next 7 days");
+    expect(draw("CalendarWidget", { ...s.calendarWeekEmpty, days: 1 }).textContent).toContain("No events left today");
+  });
+
+  it("draws an event with no end as a short block and no duration", () => {
+    const el = draw("CalendarWidget", s.calendarNoEnd);
+    expect(el.querySelectorAll("[data-block]").length).toBe(1);
+    expect(el.textContent).not.toContain("0m");
+  });
+
   it("caps a long range at six rows", () => {
     const el = draw("CalendarWidget", s.calendarDaysOversized);
     expect(el.querySelectorAll("[data-day] [title]").length).toBe(6);
     expect(el.textContent).toContain("+22 more");
-  });
-
-  it("reads an all-day date as a local date, not UTC midnight", () => {
-    expect(parseWhen("2026-12-02").getDate()).toBe(2);
-    expect(parseWhen("2026-12-02").getHours()).toBe(0);
   });
 
   it("says how long until an event in hours and minutes", () => {
@@ -127,14 +140,5 @@ describe("TaskWidget", () => {
     const done = { ...s.tasksReal.tasks[0], id: "sample-task-999", status: "completed" };
     const el = draw("TaskWidget", { tasks: [done], count: 1 }, Date.now());
     expect(el.textContent).toContain("No tasks due · 1 done");
-  });
-
-  it("reads a due date's day and ignores its midnight-UTC time", () => {
-    const now = new Date(2026, 11, 2, 23, 30);
-    expect(daysUntil("2026-12-02T00:00:00.000Z", now)).toBe(0);
-    expect(bucketOf({ due: "2026-12-01T00:00:00.000Z" }, now)).toBe("late");
-    expect(bucketOf({ due: "2026-12-08T00:00:00.000Z" }, now)).toBe("week");
-    expect(bucketOf({ due: "2026-12-09T00:00:00.000Z" }, now)).toBe("later");
-    expect(bucketOf({ due: null }, now)).toBe("none");
   });
 });

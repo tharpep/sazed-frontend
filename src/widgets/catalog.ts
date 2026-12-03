@@ -436,7 +436,10 @@ export const WIDGET_CATALOG = {
   }),
   CalendarWidget: widget({
     component: CalendarWidget,
-    props: z.object({ events: z.array(calendarEvent) }),
+    props: z.object({
+      events: z.array(calendarEvent),
+      days: z.int().min(1).nullish().describe("Days the query covered; 1 draws today's strip, more groups by day. Absent: read from the events"),
+    }),
     describe: (p) => `Calendar: ${p.events.length} events${p.events[0] ? `, first ${p.events[0].title}` : ""}`,
     ownership: "ambient",
     description: "Calendar events: today as a day strip with what is left, or several days grouped by day.",

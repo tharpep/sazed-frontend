@@ -5,18 +5,15 @@ const today = new Date();
 today.setHours(0, 0, 0, 0);
 
 /** 1:50 pm today, the time the mockup's calendar is drawn at. */
-export const CAL_NOW = today.getTime() + (13 * 60 + 50) * 60_000;
+export const CAL_NOW = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 13, 50).getTime();
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const date = (day: number) => {
-  const d = new Date(today.getTime() + day * 86_400_000);
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + day);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
-const at = (day: number, hour: number) => {
-  const d = new Date(today.getTime() + day * 86_400_000);
-  d.setHours(Math.floor(hour), Math.round((hour % 1) * 60));
-  return d.toISOString();
-};
+const at = (day: number, hour: number) =>
+  new Date(today.getFullYear(), today.getMonth(), today.getDate() + day, Math.floor(hour), Math.round((hour % 1) * 60)).toISOString();
 
 let n = 0;
 const ev = (title: string, day: number, from: number, to: number, location: string | null = null) => ({
@@ -56,6 +53,12 @@ export const calendarDays = {
 };
 
 export const calendarEmpty = { events: [], count: 0 };
+
+export const calendarWeekEmpty = { events: [], count: 0, days: 7 };
+
+export const calendarWeekToday = { events: [ev("Dentist", 0, 15, 16, "Corner Street Dental"), ev("Gym", 0, 18, 19)], count: 2, days: 7 };
+
+export const calendarNoEnd = { events: [{ ...ev("Reminder with no end", 0, 16, 16), end: "" }], count: 1 };
 
 export const calendarDone = {
   events: [ev("Standup", 0, 9.5, 9.75), ev("Focus block", 0, 10, 12)],

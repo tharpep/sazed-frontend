@@ -11,6 +11,7 @@ const STRIP_START = 7;
 const STRIP_END = 21;
 const TICKS = [9, 12, 15, 18];
 const MIN = 60_000;
+const NO_END_HOURS = 0.5;
 
 interface Timed {
   event: CalendarEvent;
@@ -83,9 +84,10 @@ function useNow(fixed?: number): Date {
 }
 
 /** The calendar as a day (calendar_today) or as several days grouped by day (get_events over a range). */
-export function CalendarWidget({ events, now: fixed }: { events: CalendarEvent[]; now?: number }) {
+export function CalendarWidget({ events, days, now: fixed }: { events: CalendarEvent[]; days?: number | null; now?: number }) {
   const now = useNow(fixed);
-  return spansDays(events, now) ? <RangeCard events={events} now={now} /> : <DayCard events={events} now={now} />;
+  const range = days != null ? days > 1 : spansDays(events, now);
+  return range ? <RangeCard events={events} days={days} now={now} /> : <DayCard events={events} now={now} />;
 }
 
 function EventRow({ t, label }: { t: Timed; label: string }) {
@@ -93,7 +95,7 @@ function EventRow({ t, label }: { t: Timed; label: string }) {
     <div title={t.event.title} className="flex min-w-0 items-center gap-2.5 py-[3px]">
       <Num className="w-16 flex-none text-card-ink-3">{label}</Num>
       <span className="min-w-0 flex-1 truncate">{t.event.title}</span>
-      {!t.event.all_day && <Num className="flex-none text-card-ink-3">{duration(t.start, t.end)}</Num>}
+      {!t.event.all_day && t.end > t.start && <Num className="flex-none text-card-ink-3">{duration(t.start, t.end)}</Num>}
     </div>
   );
 }
@@ -156,7 +158,7 @@ function DayStrip({ events, now }: { events: Timed[]; now: Date }) {
   const hours = (d: Date) => (startOfDay(d).getTime() < today ? 0 : startOfDay(d).getTime() > today ? 24 : hourOf(d));
   const nowHour = hourOf(now);
   const blocks = events
-    .map((t) => ({ t, from: x(hours(t.start)), to: x(hours(t.end)) }))
+    .map((t) => ({ t, from: x(hours(t.start)), to: x(t.end > t.start ? hours(t.end) : hours(t.start) + NO_END_HOURS) }))
     .filter((b) => b.to > b.from);
   return (
     <div className="mt-1 mb-1" data-day-strip>
@@ -188,12 +190,12 @@ function DayStrip({ events, now }: { events: Timed[]; now: Date }) {
   );
 }
 
-function RangeCard({ events, now }: { events: CalendarEvent[]; now: Date }) {
+function RangeCard({ events, days, now }: { events: CalendarEvent[]; days?: number | null; now: Date }) {
   const all = timeline(events, now).filter((t) => t.end > now || (t.event.all_day && t.day === dayKey(now)));
   const next = all.find((t) => !t.event.all_day) ?? all[0];
   const shown = all.slice(0, RANGE_ROWS);
   const more = all.length - shown.length;
-  const days = [...new Set(shown.map((t) => t.day))];
+  const groups = [...new Set(shown.map((t) => t.day))];
   const last = all[all.length - 1];
 
   let tail: string | undefined;
@@ -209,9 +211,9 @@ function RangeCard({ events, now }: { events: CalendarEvent[]; now: Date }) {
         {last && last.day !== dayKey(now) ? ` – ${dayName(new Date(Number(last.day)))}` : ""}
       </CardHeader>
       <CardAnswer className="line-clamp-2" tail={tail}>
-        {!next ? "No events left" : next.event.all_day ? next.event.title : next.start <= now ? `${next.event.title} now` : `${next.event.title} at ${clock(next.start)}`}
+        {!next ? (days != null ? `No events in the next ${days} days` : "No events left") : next.event.all_day ? next.event.title : next.start <= now ? `${next.event.title} now` : `${next.event.title} at ${clock(next.start)}`}
       </CardAnswer>
-      {days.map((day) => (
+      {groups.map((day) => (
         <div key={day} data-day={dayLabel(day, now)}>
           <CardSection>{dayLabel(day, now)}</CardSection>
           {shown

@@ -36,12 +36,12 @@ export function bucketOf(task: Pick<Task, "due">, now: Date): Bucket {
   return days < 7 ? "week" : "later";
 }
 
-function dueLabel(task: Task, now: Date): { text: string; tone?: Tone } | null {
+export function dueLabel(task: Pick<Task, "due">, now: Date): { text: string; tone?: Tone } | null {
   const days = task.due ? daysUntil(task.due, now) : null;
   if (days == null) return null;
   if (days < 0) return { text: `${plural(-days, "day", "days")} late`, tone: "err" };
   if (days === 0) return { text: "today", tone: "warn" };
-  const day = new Date(startOfDay(now).getTime() + days * DAY);
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
   return { text: day.toLocaleDateString("en-GB", days < 7 ? { weekday: "short" } : { day: "numeric", month: "short" }) };
 }
 
