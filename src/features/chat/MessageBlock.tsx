@@ -122,9 +122,11 @@ interface MessageBlockProps {
   message: MessageType;
   index?: number;
   isLastStreaming?: boolean;
+  /** The props of the one ConfirmCard still waiting for an answer, when it is in this message. */
+  liveConfirm?: Record<string, unknown>;
 }
 
-export const MessageBlock = memo(function MessageBlock({ message, index, isLastStreaming = false }: MessageBlockProps) {
+export const MessageBlock = memo(function MessageBlock({ message, index, isLastStreaming = false, liveConfirm }: MessageBlockProps) {
   const isUser = message.role === "user";
   const prefersReducedMotion = useReducedMotion();
   const hasBlocks = !isUser && message.blocks && message.blocks.length > 0;
@@ -190,7 +192,12 @@ export const MessageBlock = memo(function MessageBlock({ message, index, isLastS
       {visibleBlocks.length > 0 ? (
         visibleBlocks.map((block, i) =>
           block.type === "ui" ? (
-            <WidgetRenderer key={i} name={block.component} props={block.props} onSend={isStreaming ? undefined : send} />
+            <WidgetRenderer
+              key={i}
+              name={block.component}
+              props={block.props}
+              onSend={isStreaming || (block.component === "ConfirmCard" && block.props !== liveConfirm) ? undefined : send}
+            />
           ) : (
             <div key={i} className="text-[0.9375rem] leading-[1.55] text-ink">
               <MessageMarkdown

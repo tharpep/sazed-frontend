@@ -76,7 +76,8 @@ function runningRow(job: WorkingJob): TaskRow {
 }
 
 /** The rail's three groups from the board's command view: what waits on Pryce, what runs, and what
- * failed in the command's done window. A failed card that waits on him counts once, as failed. */
+ * failed among the failed cards and the command's newest finished jobs (Sazed sends five). A failed
+ * card that waits on him counts once, as failed. */
 export function taskGroups(command: CommandSummary | null, now = new Date()): TaskGroups {
   if (!command) return NO_GROUPS;
   const failedCards = command.needs.filter(failed);

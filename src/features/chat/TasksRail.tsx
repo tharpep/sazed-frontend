@@ -11,9 +11,11 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/chatStore";
+import { useNavStore } from "@/store/navStore";
 import { WidgetRenderer } from "@/widgets/WidgetRenderer";
 
-import { pendingApproval, taskGroups, tasksLabel, type TaskRow, type TaskTarget } from "./tasks";
+import { useChatLoading } from "./openSession";
+import { pendingApproval, taskGroups, tasksLabel, type PendingApproval, type TaskRow, type TaskTarget } from "./tasks";
 
 export interface Tasks {
   command: CommandSummary | null;
@@ -35,6 +37,16 @@ export function useTasks(): Tasks {
   }, []);
   useVisiblePoll(reload, COMMAND_POLL_MS);
   return { command, error, reload };
+}
+
+/** The approval the open conversation waits on, while that conversation is the one on screen.
+ * During a load the store still holds the previous conversation, so a "yes" would go there. */
+function useRailApproval(): PendingApproval | null {
+  const messages = useChatStore((s) => s.messages);
+  const isStreaming = useChatStore((s) => s.isStreaming);
+  const loading = useChatLoading();
+  const showing = useNavStore((s) => s.view.chat === "conversation");
+  return isStreaming || loading || !showing ? null : pendingApproval(messages);
 }
 
 function open(target: TaskTarget) {
@@ -89,13 +101,11 @@ function Group({ title, count, children }: { title: string; count: number; child
   );
 }
 
-/** What waits on Pryce, what runs and what failed recently; an approval the open conversation is
+/** What waits on Pryce, what runs and what failed; an approval the open conversation is
  * waiting on answers here through the same card and send as in the thread. */
 export function TasksPanel({ tasks, onOpen = () => undefined }: { tasks: Tasks; onOpen?: () => void }) {
-  const messages = useChatStore((s) => s.messages);
-  const isStreaming = useChatStore((s) => s.isStreaming);
   const send = useChatStore((s) => s.send);
-  const approval = isStreaming ? null : pendingApproval(messages);
+  const approval = useRailApproval();
   const groups = taskGroups(tasks.command);
   const waiting = groups.waiting.length + (approval ? 1 : 0);
   const empty = tasks.command && waiting + groups.running.length + groups.failed.length === 0;
@@ -134,7 +144,7 @@ export function TasksPanel({ tasks, onOpen = () => undefined }: { tasks: Tasks; 
         </Group>
       )}
       {groups.failed.length > 0 && (
-        <Group title="Failed recently" count={groups.failed.length}>
+        <Group title="Failed" count={groups.failed.length}>
           <Rows rows={groups.failed} tone="err" onOpen={onOpen} />
         </Group>
       )}
@@ -146,15 +156,13 @@ export function TasksPanel({ tasks, onOpen = () => undefined }: { tasks: Tasks; 
 export function TasksButton({ tasks }: { tasks: Tasks }) {
   const [openSheet, setOpenSheet] = useState(false);
   const isMobile = useIsMobile();
-  const messages = useChatStore((s) => s.messages);
-  const isStreaming = useChatStore((s) => s.isStreaming);
-  const approvals = !isStreaming && pendingApproval(messages) ? 1 : 0;
+  const approvals = useRailApproval() ? 1 : 0;
   const groups = taskGroups(tasks.command);
   const urgent = approvals + groups.waiting.length + groups.failed.length > 0;
   return (
     <>
       <div className="flex flex-none justify-center border-t border-line px-4 pt-2">
-        <Chip tone={urgent ? "warn" : "neutral"} className="before:-inset-y-2" onClick={() => setOpenSheet(true)}>
+        <Chip tone={urgent ? "warn" : "neutral"} onClick={() => setOpenSheet(true)}>
           {tasks.command ? tasksLabel(groups, approvals) : "Tasks"}
         </Chip>
       </div>

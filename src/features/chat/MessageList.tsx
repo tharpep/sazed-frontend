@@ -3,6 +3,7 @@ import { ArrowDown } from "lucide-react";
 
 import { useChatStore } from "@/store/chatStore";
 import { MessageBlock } from "@/features/chat/MessageBlock";
+import { pendingApproval } from "@/features/chat/tasks";
 
 export function MessageList() {
   const messages = useChatStore((s) => s.messages);
@@ -13,6 +14,8 @@ export function MessageList() {
   const prevStreamingRef = useRef(false);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const rafId = useRef(0);
+  // An older or answered approval stays inert: a plain "yes" confirms whatever is pending now.
+  const liveConfirm = pendingApproval(messages)?.props;
 
   useEffect(() => () => {
     if (rafId.current) cancelAnimationFrame(rafId.current);
@@ -64,6 +67,7 @@ export function MessageList() {
               message={msg}
               index={i}
               isLastStreaming={isStreaming && i === messages.length - 1}
+              liveConfirm={i === messages.length - 1 ? liveConfirm : undefined}
             />
           ))}
           <div ref={bottomRef} />
