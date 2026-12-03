@@ -15,6 +15,16 @@ export function canSave(original: string, draft: string): boolean {
   return isDirty(original, draft) && draft.trim() !== "";
 }
 
+/** The image text still worth offering: none once the note's body already holds it. */
+export function imageTextToAdd(text: string, imageText: string | null | undefined): string {
+  const read = (imageText ?? "").trim();
+  return read && !text.includes(read) ? read : "";
+}
+
+export function withImageText(text: string, imageText: string): string {
+  return `${text.trimEnd()}\n\n${imageText.trim()}`.trim();
+}
+
 export function saveError(err: unknown): string {
   if (err instanceof ApiError && err.status === 409) {
     return "This note changed since you opened it. Close it and open it again.";

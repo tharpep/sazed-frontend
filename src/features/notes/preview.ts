@@ -13,6 +13,11 @@ const LINK_ONLY = /^https?:\/\/\S+$/;
 const SENTENCE_END = /[.?!](\s|$)/;
 const IMAGE_LINE = /^\s*!\[[^\]]*\]\(\/?(attachments\/[^)\s]+)\)\s*$/;
 
+/** The first non-empty line of the text read in a note's images, or "". */
+export function imageTitle(imageText: string | null | undefined): string {
+  return (imageText ?? "").split("\n").find((line) => line.trim() !== "")?.trim() ?? "";
+}
+
 /** The note's text with its image lines left out, for anywhere that reads it as words. */
 export function withoutImages(text: string): string {
   return text

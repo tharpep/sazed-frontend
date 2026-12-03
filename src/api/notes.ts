@@ -28,6 +28,7 @@ export interface Note {
   pinned: boolean;
   list: ListCount | null;
   images?: string[];
+  image_text?: string | null;
 }
 
 export interface NotesResult {
@@ -99,6 +100,7 @@ export interface FullNote {
   pinned: boolean;
   list: ListCount | null;
   images?: string[];
+  image_text?: string | null;
 }
 
 export interface SavedNote {

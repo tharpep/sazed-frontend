@@ -28,7 +28,8 @@ import { ListView } from "./ListView";
 import { makeSaver } from "./listSaver";
 import { asList, countItems, listTitle } from "./lists";
 import { MoveDialog } from "./MoveDialog";
-import { canFix, canSave, isDirty, noteFacts, saveError } from "./noteEdit";
+import { ImageTextFold } from "./ImageTextFold";
+import { canFix, canSave, imageTextToAdd, isDirty, noteFacts, saveError, withImageText } from "./noteEdit";
 import { NoteText } from "./NoteText";
 import { filedText, quickTopics } from "./topics";
 
@@ -259,6 +260,23 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
     }
   }
 
+  async function addImageText(read: string) {
+    if (!full || !path || busy || listSaving) return;
+    const text = withImageText(full.text, read);
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await saveNote(path, text, version.current);
+      version.current = saved.version;
+      setFull((now) => (now && now.path === path ? { ...now, text, version: saved.version } : now));
+      onChanged();
+    } catch (err) {
+      setError(saveError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function applyMove(result: MovedNote) {
     if (!note) return;
     const moved: Note = { ...note, path: result.path, topic: result.topic, folder: "notes" };
@@ -334,6 +352,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
   }
 
   const listed = full !== null && full.list !== null && !fixing;
+  const imageText = full ? imageTextToAdd(full.text, full.image_text) : "";
   let title = "Note";
   let description = note ? noteFacts(note, new Date()) : undefined;
   if (listed) {
@@ -369,6 +388,14 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
           )}
           {full !== null && !listed && (
             <NoteText text={full.text} />
+          )}
+          {imageText && note && (
+            <ImageTextFold
+              text={imageText}
+              canAdd={canFix(note.folder)}
+              busy={busy || listSaving}
+              onAdd={() => void addImageText(imageText)}
+            />
           )}
         </>
       )}
