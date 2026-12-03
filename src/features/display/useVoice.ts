@@ -11,12 +11,14 @@ import { createFillerStore } from "./fillers";
 import { splitSpeech } from "./speechSegments";
 import { exchangesFromConversation, keepRecent, newExchange, type Cut, type Exchange } from "./turns";
 import {
+  newReplyId,
   newTurn,
   postTurn,
   stampFetchStart,
   stampFiller,
   stampFirstByte,
   stampFirstSound,
+  stampServedEngine,
   TYPED_TURN,
   type TurnSeed,
   type TurnTiming,
@@ -213,7 +215,9 @@ export function useVoice({
   const scheduledSourcesRef = useRef<AudioBufferSourceNode[]>([]);
   const sentenceIndexRef = useRef(0);
   const nextPlayIndexRef = useRef(0);
-  const decodedBuffersRef = useRef<Map<number, AudioBuffer>>(new Map());
+  // null marks a sentence that will not play, so the sentences after it still do.
+  const decodedBuffersRef = useRef<Map<number, AudioBuffer | null>>(new Map());
+  const replyIdRef = useRef("");
   const abortCtrlRef = useRef<AbortController | null>(null);
   const kokoroQueueRef = useRef<Promise<void>>(Promise.resolve());
   const lastExchangeAtRef = useRef(stored?.at ?? 0);
@@ -425,9 +429,10 @@ export function useVoice({
     const ctx = getAudioContext();
     while (decodedBuffersRef.current.has(nextPlayIndexRef.current)) {
       const idx = nextPlayIndexRef.current;
-      const audioBuffer = decodedBuffersRef.current.get(idx)!;
+      const audioBuffer = decodedBuffersRef.current.get(idx);
       decodedBuffersRef.current.delete(idx);
       nextPlayIndexRef.current++;
+      if (!audioBuffer) continue;
 
       const now = ctx.currentTime;
       const startAt = Math.max(now, nextPlayTimeRef.current);
@@ -493,11 +498,23 @@ export function useVoice({
     sentence: string,
     index: number,
     signal: AbortSignal,
-    { engine, voiceId }: TtsVoice
+    { engine, voiceId }: TtsVoice,
+    replyId: string
   ) {
     if (signal.aborted) return;
+
+    function skipSentence() {
+      decodedBuffersRef.current.set(index, null);
+      finishedRef.current++;
+      schedulePendingSentences();
+      if (streamDoneRef.current && finishedRef.current >= spokenRef.current) finalize();
+    }
+
     const raw = stripMarkdownForTts(sentence);
-    if (!raw) return;
+    if (!raw) {
+      skipSentence();
+      return;
+    }
 
     const turn = turnRef.current;
     if (turn && index === 0) stampFetchStart(turn, engine);
@@ -531,24 +548,33 @@ export function useVoice({
     }
 
     try {
-      const buf = await fetchSpeechAudio(
-        { text: raw, voice: voiceId, engine, format: "mp3" },
+      const spoken = await fetchSpeechAudio(
+        { text: raw, voice: voiceId, engine, format: "mp3", reply_id: replyId },
         signal,
         turn && index === 0 ? () => stampFirstByte(turn) : undefined
       );
       if (signal.aborted) return;
+      if (turn) stampServedEngine(turn, engine, spoken.engine);
 
       const ctx = getAudioContext();
       if (ctx.state === "suspended") {
         await ctx.resume();
       }
-      const audioBuffer = await ctx.decodeAudioData(buf.slice(0));
+      const audioBuffer = await ctx.decodeAudioData(spoken.audio.slice(0));
       if (signal.aborted) return;
 
       decodedBuffersRef.current.set(index, audioBuffer);
       schedulePendingSentences();
-    } catch {
+    } catch (err) {
       if (signal.aborted) return;
+      // Sazed answered, so it already tried Fish and Kokoro: the browser voice would only swap
+      // voices mid-reply. It speaks only when Sazed itself cannot be reached.
+      if (err instanceof ApiError) {
+        skipSentence();
+        return;
+      }
+      decodedBuffersRef.current.set(index, null);
+      schedulePendingSentences();
       if (typeof speechSynthesis !== "undefined") {
         const u = new SpeechSynthesisUtterance(raw);
         u.onstart = () => {
@@ -581,16 +607,17 @@ export function useVoice({
       abortCtrlRef.current = new AbortController();
     }
     const signal = abortCtrlRef.current.signal;
+    const replyId = replyIdRef.current;
 
     for (const segment of segments) {
       spokenRef.current++;
       const idx = sentenceIndexRef.current++;
       if (kokoro) {
         kokoroQueueRef.current = kokoroQueueRef.current.then(() =>
-          enqueueSentence(segment, idx, signal, voice)
+          enqueueSentence(segment, idx, signal, voice, replyId)
         );
       } else {
-        void enqueueSentence(segment, idx, signal, voice);
+        void enqueueSentence(segment, idx, signal, voice, replyId);
       }
     }
   }
@@ -620,6 +647,7 @@ export function useVoice({
     streamDoneRef.current = false;
     finalizedRef.current = false;
     fillerPlayedRef.current = false;
+    replyIdRef.current = newReplyId();
     sentenceIndexRef.current = 0;
     nextPlayIndexRef.current = 0;
     decodedBuffersRef.current.clear();

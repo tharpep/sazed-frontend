@@ -1,10 +1,12 @@
 import { useSettingsStore } from "../store/settingsStore";
+import { ApiError } from "./client";
 
 export interface SpeechOptions {
   text: string;
   voice?: string;
   engine?: "kokoro" | "fish";
   format?: "mp3" | "wav";
+  reply_id?: string;
 }
 
 export interface VoiceInfo {
@@ -28,11 +30,17 @@ function getKey(): string {
   return useSettingsStore.getState().getEffectiveKey();
 }
 
+export interface SpeechAudio {
+  audio: ArrayBuffer;
+  engine: string | null;
+}
+
+/** Throws ApiError when Sazed answered with an error, and the fetch error when it was not reached. */
 export async function fetchSpeechAudio(
   opts: SpeechOptions,
   signal?: AbortSignal,
   onFirstByte?: () => void
-): Promise<ArrayBuffer> {
+): Promise<SpeechAudio> {
   const base = getBase();
   const key = getKey();
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -47,10 +55,11 @@ export async function fetchSpeechAudio(
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(text || `HTTP ${res.status}`);
+    throw new ApiError(text || `HTTP ${res.status}`, res.status);
   }
 
-  if (!res.body) return res.arrayBuffer();
+  const engine = res.headers.get("X-TTS-Engine");
+  if (!res.body) return { audio: await res.arrayBuffer(), engine };
 
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -69,7 +78,7 @@ export async function fetchSpeechAudio(
     out.set(c, offset);
     offset += c.length;
   }
-  return out.buffer;
+  return { audio: out.buffer, engine };
 }
 
 export interface VoiceTurnRow {
