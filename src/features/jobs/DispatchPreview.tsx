@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
 import type { JobDetail } from "@/api/jobs";
+import { Facts } from "@/components/system";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { dollars, stateWord, type TaskState } from "@/features/plans/dispatchRun";
 import { useNavStore } from "@/store/navStore";
@@ -85,19 +87,10 @@ export function hoursMinutes(secs: number): string {
 }
 
 const WRAP = "min-w-0 [overflow-wrap:anywhere]";
-const PRE = cn(WRAP, "rounded-md border border-border bg-surface p-2 font-mono text-xs whitespace-pre-wrap text-ink");
+const PRE = cn(WRAP, "rounded-md border border-border bg-surface p-2 font-mono text-caption whitespace-pre-wrap text-ink");
 
-function Facts({ rows }: { rows: ReadonlyArray<readonly [string, ReactNode]> }) {
-  return (
-    <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-2.5 gap-y-1 text-xs">
-      {rows.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className={cn(WRAP, "text-muted")}>{label}</dt>
-          <dd className={cn(WRAP, "text-ink")}>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+function factRows(rows: ReadonlyArray<readonly [string, ReactNode]>): [string, ReactNode][] {
+  return rows.map(([label, value]) => [label, <span className={WRAP}>{value}</span>]);
 }
 
 const mono = (text: string) => <span className="font-mono whitespace-pre-wrap">{text}</span>;
@@ -126,24 +119,25 @@ export function DispatchPreview({ job }: { job: Job }) {
   return (
     <section aria-label="Dispatch plan" className="flex min-w-0 flex-col gap-3 rounded-md border border-border px-3 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h3 className="text-sm font-medium text-ink">Dispatch plan</h3>
+        <h3 className="text-body font-medium text-ink">Dispatch plan</h3>
         {planId && (
-          <button
-            type="button"
+          <Button
+            variant="link"
+            size="sm"
             onClick={() => useNavStore.getState().openItem({ kind: "dispatch", id: planId })}
-            className="text-xs text-primary hover:underline max-sm:min-h-11"
+            className="px-0 phone:min-h-11"
           >
             Open the live view
-          </button>
+          </Button>
         )}
       </div>
-      {facts.length > 0 && <Facts rows={facts} />}
+      {facts.length > 0 && <Facts rows={factRows(facts)} />}
       {d.tasks.length === 0 ? (
-        <p className="text-xs text-muted">The job carries no tasks.</p>
+        <p className="text-caption text-muted">The job carries no tasks.</p>
       ) : (
         <ol aria-label="Tasks" className="flex flex-col divide-y divide-border border-t border-border">
           {d.tasks.map((t) => (
-            <li key={t.id} className="flex min-w-0 flex-col gap-1 py-2 text-xs">
+            <li key={t.id} className="flex min-w-0 flex-col gap-1 py-2 text-caption">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <span className={cn(WRAP, "font-mono font-medium text-ink")}>{t.id}</span>
                 <span className={cn(WRAP, "text-muted")}>{t.profile}</span>
@@ -154,7 +148,7 @@ export function DispatchPreview({ job }: { job: Job }) {
               </div>
               {t.goal && <p className={cn(WRAP, "whitespace-pre-wrap text-ink")}>{t.goal}</p>}
               <Facts
-                rows={[
+                rows={factRows([
                   ["Done when", t.done ? <span className="whitespace-pre-wrap">{t.done}</span> : "not stated"],
                   [
                     "Check",
@@ -170,25 +164,25 @@ export function DispatchPreview({ job }: { job: Job }) {
                   ["Owns", mono(t.owns.join(", ") || "nothing")],
                   ["After", t.depends_on.join(", ") || "nothing"],
                   ...t.extra.map(([key, value]) => [key, mono(value)] as const),
-                ]}
+                ])}
               />
             </li>
           ))}
         </ol>
       )}
       {d.files.length > 0 && (
-        <div className="flex min-w-0 flex-col border-t border-border pt-2 text-xs">
+        <div className="flex min-w-0 flex-col border-t border-border pt-2 text-caption">
           <h4 className="text-muted">Interface files</h4>
           {d.files.map(([path, content]) => (
             <details key={path} className="min-w-0">
-              <summary className={cn(WRAP, "cursor-pointer py-1 font-mono text-ink max-sm:py-3.5")}>{path}</summary>
+              <summary className={cn(WRAP, "cursor-pointer py-1 font-mono text-ink phone:py-3.5")}>{path}</summary>
               <pre className={PRE}>{content}</pre>
             </details>
           ))}
         </div>
       )}
       {d.config && (
-        <div className="flex min-w-0 flex-col gap-1 border-t border-border pt-2 text-xs">
+        <div className="flex min-w-0 flex-col gap-1 border-t border-border pt-2 text-caption">
           <h4 className="text-muted">Config</h4>
           <pre className={PRE}>{d.config}</pre>
         </div>

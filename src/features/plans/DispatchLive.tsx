@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { getDispatchPlan, type DispatchPlan } from "@/api/dispatch";
 import { errorText } from "@/api/homelab";
 import { StatusPill } from "@/components/system";
+import { Button } from "@/components/ui/button";
 import { Reader } from "@/components/shell/Reader";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { MiniRow, SystemBox, TaskCard } from "./DispatchCards";
@@ -163,9 +164,9 @@ export function DispatchLive({ plan, onBack, onOpenPlan }: { plan: string; onBac
             {data.job_id && (
               <span>
                 Job{" "}
-                <button type="button" onClick={() => openJob(data.job_id!)} className="font-mono text-primary hover:underline">
+                <Button variant="link" onClick={() => openJob(data.job_id!)} className="h-auto p-0 font-mono text-meta">
                   {data.job_id.slice(0, 8)}
-                </button>
+                </Button>
               </span>
             )}
             {data.project && (
