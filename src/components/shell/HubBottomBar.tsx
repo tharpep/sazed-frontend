@@ -66,7 +66,7 @@ export function HubBottomBar({ moreOpen, onMore, onPinPicker, running }: HubBott
     <nav
       aria-label="Hubs"
       className={cn(
-        "relative z-(--z-bar) grid flex-none border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]",
+        "relative z-(--z-bar) grid flex-none border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] in-data-[keyboard=up]:hidden",
         pin ? "grid-cols-6" : "grid-cols-5"
       )}
     >

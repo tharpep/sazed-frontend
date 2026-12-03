@@ -96,6 +96,12 @@ describe("flatten", () => {
       "Tweaks\n• Audio. Install an EQ.\n☐ eggs\nDone now"
     );
   });
+
+  it("drops a merged note's date emphasis and rules", () => {
+    expect(flatten("## Dock\n_2026-11-30_\n\nOrdered.\n\n---\n\n## Launcher\n*soon*, try_this")).toBe(
+      "Dock\n2026-11-30\nOrdered.\nLauncher\nsoon, try_this"
+    );
+  });
 });
 
 describe("links", () => {

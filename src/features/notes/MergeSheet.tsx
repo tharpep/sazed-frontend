@@ -139,7 +139,7 @@ export function MergeSheet({ request, onClose, onMerged }: Props) {
         ))}
       </ul>
       <span className="text-caption text-muted">Preview: every word kept, each note under its own heading.</span>
-      <pre className="text-meta max-h-64 overflow-auto rounded-[8px] bg-raised p-2.5 whitespace-pre-wrap text-ink-2">
+      <pre className="text-meta max-h-64 min-h-40 shrink-0 overflow-auto rounded-[8px] bg-raised p-2.5 whitespace-pre-wrap text-ink-2">
         {preview}
       </pre>
       {tooLong && (

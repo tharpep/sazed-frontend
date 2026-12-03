@@ -89,17 +89,20 @@ export function forReading(text: string): string {
   return linkCitations(text).replace(/([^\n])\n(?=[^\n\s\-*•#|>])/g, "$1\n\n");
 }
 
-/** Markdown read as plain lines: no heading marks or emphasis, bullets as "•", one blank line at most. */
+/** Markdown read as plain lines: no heading marks, emphasis or rules, bullets as "•", one blank line at most. */
 export function flatten(md: string): string {
   return md
     .split("\n")
     .map((line) =>
-      line
-        .replace(/^#{1,6}\s+/, "")
-        .replace(/^\s*[-*•]\s+\[( |x)\]\s+/i, "☐ ")
-        .replace(/^\s*[-*]\s+/, "• ")
-        .replace(/\*\*|__|`/g, "")
-        .trim()
+      /^\s*([-*_])(\s*\1){2,}\s*$/.test(line)
+        ? ""
+        : line
+            .replace(/^#{1,6}\s+/, "")
+            .replace(/^\s*[-*•]\s+\[( |x)\]\s+/i, "☐ ")
+            .replace(/^\s*[-*]\s+/, "• ")
+            .replace(/\*\*|__|`/g, "")
+            .replace(/(^|\s)([_*])(\S(?:[^\n]*?\S)?)\2(?=$|[\s.,;:!?)])/g, "$1$3")
+            .trim()
     )
     .join("\n")
     .replace(/\n{2,}/g, "\n");

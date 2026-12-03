@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { askText, canMerge, cleanTitle, copiedText, mergeTitle, noteDocument, oldestFirst, type DocNote } from "./document";
+import { askText, canMerge, cleanTitle, copiedText, mergeTitle, noteDocument, noteText, oldestFirst, type DocNote } from "./document";
 
 function note(over: Partial<DocNote> = {}): DocNote {
   return { path: "inbox/a.md", folder: "inbox", title: "A", time: "2026-11-02T09:00:00Z", body: "a body", ...over };
@@ -57,5 +57,19 @@ describe("helpers", () => {
     expect(askText(null, "doc")).toBe("Here are my notes:\n\ndoc");
     expect(copiedText(1)).toBe("Copied 1 note");
     expect(copiedText(3)).toBe("Copied 3 notes");
+  });
+});
+
+describe("noteText", () => {
+  it("is the note's own text, with an image as words", () => {
+    const note: DocNote = {
+      path: "notes/Thor Pro/a.md",
+      folder: "notes",
+      title: "Thor Pro",
+      time: "2026-12-03T10:02:00Z",
+      body: "# Thor Pro\n\n![](/attachments/2026-12/x-1.webp)\nDock arrives Thursday.",
+      image_text: "Order 4417\nThursday",
+    };
+    expect(noteText(note)).toBe("# Thor Pro\n\n[Image: Order 4417]\nDock arrives Thursday.");
   });
 });
