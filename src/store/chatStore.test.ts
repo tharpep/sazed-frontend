@@ -119,6 +119,21 @@ describe("loadSession", () => {
   });
 });
 
+describe("the device a request names", () => {
+  it("is this browser's console, the same on a send and on an edit", () => {
+    void useChatStore.getState().send("hello");
+    const [[sent]] = api.postMessageStream.mock.calls;
+    expect(sent.device).toMatch(/^console:.+/);
+
+    api.postEditMessageStream.mockReset();
+    api.postEditMessageStream.mockImplementation(() => new Promise(() => undefined));
+    useChatStore.setState({ sessionId: "a", isStreaming: false, messages: [{ role: "user", content: "hello" }] });
+    void useChatStore.getState().editMessage(0, "hello again");
+    const [[edited]] = api.postEditMessageStream.mock.calls;
+    expect(edited.device).toBe(sent.device);
+  });
+});
+
 describe("rawMessagesToMessages", () => {
   it("makes one answer of the assistant rows a tool call splits", () => {
     const messages = rawMessagesToMessages([
