@@ -86,9 +86,13 @@ export async function uploadAttachment(captureId: string, n: number, base64: str
   }) as Promise<Attachment>;
 }
 
+/** The widths the notes service makes card copies at: the small thumbnail and the cover. */
+export type CardWidth = 180 | 1080;
+
 /** An `<img>` can't send the API key, so images show only where the proxy adds it (the tailnet console). */
-export function attachmentUrl(path: string): string {
-  return gatewayUrl(`/vault/attachment?path=${encodeURIComponent(path.replace(/^\//, ""))}`);
+export function attachmentUrl(path: string, width?: CardWidth): string {
+  const query = `path=${encodeURIComponent(path.replace(/^\//, ""))}${width ? `&w=${width}` : ""}`;
+  return gatewayUrl(`/vault/attachment?${query}`);
 }
 
 export interface FullNote {

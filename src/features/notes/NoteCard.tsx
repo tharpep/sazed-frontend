@@ -159,7 +159,7 @@ function Body({ note, showTopic }: { note: Note; showTopic: boolean }) {
       <span className="flex flex-col">
         <span className="relative block h-48 w-full overflow-hidden rounded-t-[10px] bg-raised">
           <img
-            src={attachmentUrl(images[0])}
+            src={attachmentUrl(images[0], 1080)}
             alt="Image"
             loading="lazy"
             className="size-full object-cover object-top"
@@ -180,7 +180,7 @@ function Body({ note, showTopic }: { note: Note; showTopic: boolean }) {
         {meta}
       </span>
       <span className="relative size-14 shrink-0 overflow-hidden rounded-[8px] border border-line bg-raised">
-        <img src={attachmentUrl(images[0])} alt="" loading="lazy" className="size-full object-cover object-top" />
+        <img src={attachmentUrl(images[0], 180)} alt="" loading="lazy" className="size-full object-cover object-top" />
         <More count={images.length} />
       </span>
     </span>
