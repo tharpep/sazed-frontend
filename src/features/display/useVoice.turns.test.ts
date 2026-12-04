@@ -90,6 +90,16 @@ describe("useVoice's turns", () => {
     act(() => root.unmount());
   });
 
+  it("names this browser's Display as the device on every turn", async () => {
+    answer();
+    const root = await mount();
+    for (const q of ["one", "two"]) await act(async () => voice.ask(q));
+    const devices = stream.mock.calls.map(([body]) => body.device);
+    expect(devices[0]).toMatch(/^display:.+/);
+    expect(devices[1]).toBe(devices[0]);
+    act(() => root.unmount());
+  });
+
   it("keeps a reply cut off by a stop as text, marked as cut", async () => {
     answer({ hold: true });
     const root = await mount();

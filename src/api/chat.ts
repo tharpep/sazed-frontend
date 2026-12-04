@@ -9,6 +9,7 @@ export interface PostMessageBody {
   timezone?: string;
   location?: { latitude: number; longitude: number; accuracy?: number };
   screen?: string[];
+  device: string;
 }
 
 export interface EditMessageBody {
@@ -18,6 +19,7 @@ export interface EditMessageBody {
   mode?: string;
   timezone?: string;
   location?: { latitude: number; longitude: number; accuracy?: number };
+  device: string;
 }
 
 export interface StreamTiming {

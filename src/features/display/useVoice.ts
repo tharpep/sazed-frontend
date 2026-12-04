@@ -5,6 +5,7 @@ import { fetchSpeechAudio, fetchVoices, transcribeAudio, type VoiceListResponse 
 import { postMessageStream } from "@/api/chat";
 import { ApiError } from "@/api/client";
 import { getConversation } from "@/api/conversations";
+import { deviceFor } from "@/api/device";
 import { encodeWav } from "@/lib/audioWav";
 import { toolCallPending } from "@/lib/toolMap";
 import { createFillerStore } from "./fillers";
@@ -677,6 +678,7 @@ export function useVoice({
         mode: "voice",
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         screen: screenRef.current?.(),
+        device: deviceFor("display"),
       },
       {
         onSession: (id) => {

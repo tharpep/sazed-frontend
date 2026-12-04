@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { Message, MessageBlock, ToolBlock, UIBlock } from "../mock/data";
 import { postEditMessageStream, postMessageStream } from "../api/chat";
 import type { StreamCallbacks } from "../api/chat";
+import { deviceFor } from "../api/device";
 
 // Device location enriches requests but must never gate them: geolocation can
 // take seconds (or sit on a permission prompt) before resolving. Request it
@@ -223,6 +224,7 @@ export const useChatStore = create<ChatState>((set, get) => {
           message: trimmed,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           location,
+          device: deviceFor("console"),
         },
         makeCallbacks(controller),
         controller.signal,
@@ -263,6 +265,7 @@ export const useChatStore = create<ChatState>((set, get) => {
           message: trimmed,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           location,
+          device: deviceFor("console"),
         },
         makeCallbacks(controller),
         controller.signal,
