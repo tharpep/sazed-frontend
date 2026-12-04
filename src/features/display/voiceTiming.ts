@@ -44,6 +44,15 @@ export function stampFetchStart(t: TurnTiming, engine: string) {
   t.ttsFetchAt = performance.now();
 }
 
+/** Records "fish>kokoro" on the turn when Sazed answered a sentence with another engine. */
+export function stampServedEngine(t: TurnTiming, asked: string, served: string | null) {
+  if (served && served !== asked) t.engine = `${asked}>${served}`;
+}
+
+export function newReplyId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export function stampFirstByte(t: TurnTiming) {
   if (t.ttsFetchAt !== null) t.ttsFirstByteMs = Math.round(performance.now() - t.ttsFetchAt);
 }

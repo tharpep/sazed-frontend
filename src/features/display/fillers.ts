@@ -71,10 +71,14 @@ export function createFillerStore(opts: {
       if (hit) bytes = await hit.arrayBuffer();
     } catch {}
     if (!bytes) {
-      bytes = await fetchSpeechAudio({ text: line, voice: clip.voice, engine: clip.engine, format: "mp3" });
-      try {
-        await cache?.put(key, new Response(bytes.slice(0), { headers: { "Content-Type": "audio/mpeg" } }));
-      } catch {}
+      const spoken = await fetchSpeechAudio({ text: line, voice: clip.voice, engine: clip.engine, format: "mp3" });
+      bytes = spoken.audio;
+      // A Fish clip Kokoro answered while Fish was down must not stand in for the Fish voice for good.
+      if (spoken.engine === null || spoken.engine === clip.engine) {
+        try {
+          await cache?.put(key, new Response(bytes.slice(0), { headers: { "Content-Type": "audio/mpeg" } }));
+        } catch {}
+      }
     }
     return opts.getContext().decodeAudioData(bytes.slice(0));
   }
