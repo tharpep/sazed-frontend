@@ -144,9 +144,9 @@ const RUN_SEEDS: RunSeed[] = [
   },
   {
     id: "run-3",
-    project: "Agent dispatch",
-    title: "Dispatch: heartbeats, task 3 of 5",
-    doing: "Waiting on its review",
+    project: "Sazed console",
+    title: "Dispatch: board columns, task 3 of 5",
+    doing: "Waiting on an answer",
     host: "worker",
     heard: "12m ago",
     elapsed: "1h 08m",
@@ -299,7 +299,7 @@ export const TODAY: Today = {
 
 export const TASKS_DUE = TODAY.entries!.length;
 
-export interface MockNote {
+interface MockNote {
   id: string;
   title: string;
   topic: string;
@@ -326,7 +326,7 @@ function track(project: string, statuses: WorkstreamStatus[]): Workstream[] {
   }));
 }
 
-export interface MockProject {
+interface MockProject {
   id: string;
   title: string;
   step: string;
@@ -347,11 +347,6 @@ export const PROJECTS: MockProject[] = [
   project("notes", "Notes app", "Step 4: file on the server", ["done", "done", "in_flight", "needs_me", "planned"]),
   project("homelab", "Homelab upkeep", "Step 5: backups", ["done", "done", "done", "done", "in_flight", "planned", "planned"]),
 ];
-
-export const STEPS_DONE = PROJECTS.reduce((n, p) => n + p.steps.filter((s) => s.status === "done").length, 0);
-export const STEPS_TOTAL = PROJECTS.reduce((n, p) => n + p.steps.length, 0);
-
-export const ALL_ITEMS: Item[] = [...NEEDS, ...RUNNING, ...READY, ...SHIPPED];
 
 export type SinceKind = "asks" | "failed" | "shipped" | "waiting";
 
@@ -375,18 +370,17 @@ export const SINCE: Since[] = [
     kind: "asks",
     label: "Asks you",
     title: QUIET_RUN.title,
-    line: "Reap after 10 minutes or 15?",
+    line: "Keep the Done column on phones?",
     where: "Open the session",
     body: [
-      "The heartbeat task is paused on one question. The plan says ten minutes, but two of last week's review tasks ran silent for twelve and finished.",
+      "The board columns task is paused on one question. The plan keeps a Done column, but on a phone it pushes Review off the screen.",
       "It stays paused until someone answers. No session is open on it.",
     ],
     facts: [
       ["Kind", "Dispatch task"],
       ["Host", "worker"],
-      ["Paused for", "12m"],
     ],
-    answers: ["10 minutes", "15 minutes"],
+    answers: ["Keep it", "Fold it"],
   },
   {
     id: "since-failed",

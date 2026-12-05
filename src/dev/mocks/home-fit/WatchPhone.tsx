@@ -22,7 +22,7 @@ const NOT_IN_THE_BRIEF = RUNNING.filter((run) => !run.quiet);
 
 function TopBar({ asking }: { asking: number }) {
   return (
-    <header className="flex h-12 flex-none items-center gap-2 border-b border-line bg-bg pr-1 pl-4">
+    <header className="flex h-(--phone-head-h) flex-none items-center gap-2 border-b border-line bg-bg pr-1 pl-4">
       <h1 className="text-title font-semibold">Home</h1>
       <span className="min-w-0 flex-1 truncate font-mono text-meta text-muted">
         {RUNNING.length} running{asking > 0 && ` · ${asking} asks you`}
@@ -32,17 +32,26 @@ function TopBar({ asking }: { asking: number }) {
   );
 }
 
+interface Sheet {
+  item: Since;
+  open: boolean;
+  asking: boolean;
+}
+
 export function WatchPhone() {
   const [answer, setAnswer] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<{ item: Since; open: boolean } | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const asking = answer ? 0 : SINCE.filter((s) => s.answers).length;
+  const answered = `You answered "${answer}". It is running again.`;
+  const show = (item: Since) => setSheet({ item, open: true, asking: Boolean(item.answers && !answer) });
   const close = () => setSheet((s) => s && { ...s, open: false });
   const reply = (text: string) => {
     setAnswer(text);
     close();
   };
-  const open = sheet?.item;
-  const openAsks = Boolean(open?.answers && !answer);
+  const shown = sheet?.item;
+  const sheetAsks = sheet?.asking ?? false;
+  const settled = Boolean(shown?.answers && !sheetAsks);
 
   return (
     <PhoneScreen header={<TopBar asking={asking} />} tabs={FOUR_TABS} homeCount={asking} className="gap-2 py-2">
@@ -50,18 +59,18 @@ export function WatchPhone() {
         <Head title="Since you last looked" note={LAST_LOOKED} />
         <ListSection>
           {SINCE.map((item) => {
-            const answered = Boolean(item.answers && answer);
+            const done = Boolean(item.answers && answer);
             return (
               <ListRow
                 key={item.id}
-                leading={<span className={cn("size-2 rounded-full", toneDot[answered ? "ok" : KIND_TONE[item.kind]])} />}
+                leading={<span className={cn("size-2 rounded-full", toneDot[done ? "ok" : KIND_TONE[item.kind]])} />}
                 title={item.title}
-                description={<OneLine>{answered ? `You answered ${answer}. It is running again.` : item.line}</OneLine>}
+                description={<OneLine>{done ? answered : item.line}</OneLine>}
                 meta={item.answers ? undefined : item.label}
-                onClick={() => setSheet({ item, open: true })}
+                onClick={() => show(item)}
                 action={
                   item.answers && !answer ? (
-                    <Button size="sm" className="h-11 px-3.5 desk:h-7" onClick={() => setSheet({ item, open: true })}>
+                    <Button size="sm" className="h-11 px-3.5 desk:h-7" onClick={() => show(item)}>
                       Answer
                     </Button>
                   ) : undefined
@@ -116,38 +125,34 @@ export function WatchPhone() {
 
       <DetailPanel
         open={sheet?.open ?? false}
-        title={open?.title}
-        description={open && (openAsks ? "Paused on a question" : open.label)}
+        title={shown?.title}
+        description={shown && (sheetAsks ? "Paused on a question" : settled ? "Running again" : shown.label)}
         onClose={close}
         footer={
-          open &&
-          (openAsks ? (
+          shown && (
             <>
-              {open.answers!.map((a) => (
-                <Button key={a} className="h-11 flex-1" onClick={() => reply(a)}>
-                  {a}
-                </Button>
-              ))}
+              {sheetAsks &&
+                shown.answers!.map((a) => (
+                  <Button key={a} className="h-11 flex-1" onClick={() => reply(a)}>
+                    {a}
+                  </Button>
+                ))}
               <Button variant="outline" className="h-11 flex-1" onClick={close}>
-                {open.where}
+                {shown.where}
               </Button>
             </>
-          ) : (
-            <Button variant="outline" className="h-11 flex-1" onClick={close}>
-              {open.where}
-            </Button>
-          ))
+          )
         }
       >
-        {open && (
+        {shown && (
           <>
-            {openAsks && <p className="text-body font-medium text-ink">{open.line}</p>}
-            {open.body.map((p) => (
+            {sheetAsks && <p className="text-body font-medium text-ink">{shown.line}</p>}
+            {(settled ? [answered] : shown.body).map((p) => (
               <p key={p} className="text-body text-ink-2">
                 {p}
               </p>
             ))}
-            <Facts rows={open.facts} />
+            <Facts rows={shown.facts} />
           </>
         )}
       </DetailPanel>

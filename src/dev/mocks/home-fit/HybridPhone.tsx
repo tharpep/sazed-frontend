@@ -15,7 +15,7 @@ const NOTES_SHOWN = 2;
 
 function TopBar({ needs }: { needs: number }) {
   return (
-    <header className="flex h-12 flex-none items-center gap-2 border-b border-line bg-bg pr-1 pl-4">
+    <header className="flex h-(--phone-head-h) flex-none items-center gap-2 border-b border-line bg-bg pr-1 pl-4">
       <h1 className="text-title font-semibold">Home</h1>
       <span className="min-w-0 flex-1 truncate font-mono text-meta text-muted">
         {needs} need you · {RUNNING.length} running
@@ -39,7 +39,7 @@ export function HybridPhone() {
   };
 
   return (
-    <PhoneScreen header={<TopBar needs={needs.length} />} tabs={FOUR_TABS} className="gap-2 py-2">
+    <PhoneScreen header={<TopBar needs={needs.length} />} tabs={FOUR_TABS} homeCount={needs.length} className="gap-2 py-2">
       <section className="flex flex-col gap-1">
         <Head title="Needs you" count={needs.length} />
         <ListSection>

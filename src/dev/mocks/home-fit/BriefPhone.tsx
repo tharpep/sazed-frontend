@@ -21,7 +21,7 @@ export function BriefPhone() {
   const first = needs[0];
 
   return (
-    <PhoneScreen header={<TodayHeader />} tabs={TODAY_TABS} className="gap-3 py-3">
+    <PhoneScreen header={<TodayHeader />} tabs={TODAY_TABS} homeCount={needs.length} className="gap-3 py-3">
       <p className="truncate text-title text-ink">
         <span className="font-medium">{RUNNING.length} things in progress</span> and{" "}
         <span className="font-medium text-warn">{needs.length} that need you</span>

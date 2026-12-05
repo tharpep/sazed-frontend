@@ -38,7 +38,7 @@ const SLOT_CLASS =
 
 const PILL_CLASS = "relative grid h-[26px] w-12 place-items-center rounded-[13px] in-aria-[current=page]:bg-raised [&_svg]:size-5";
 
-export function TabBar({ tabs, homeCount = NEEDS.length }: { tabs: Tab[]; homeCount?: number }) {
+function TabBar({ tabs, homeCount = NEEDS.length }: { tabs: Tab[]; homeCount?: number }) {
   const [current, setCurrent] = useState("home");
   return (
     <nav
@@ -69,9 +69,9 @@ export function TabBar({ tabs, homeCount = NEEDS.length }: { tabs: Tab[]; homeCo
   );
 }
 
-export function AskDock() {
+function AskDock() {
   return (
-    <div className="flex h-14 flex-none flex-col justify-center border-t border-line bg-bg px-3">
+    <div className="flex h-14 flex-none flex-col justify-center border-t border-line bg-bg px-3 [&_button]:h-11 [&_form]:py-0 [&_input]:h-11">
       <AskField onSend={() => {}} isStreaming={false} onStop={() => {}} />
     </div>
   );
@@ -137,7 +137,7 @@ export function PhoneScreen({ header, tabs, homeCount, className, children }: Ph
         </div>
       </main>
       {fit.over > 0 && (
-        <p role="status" className="flex-none bg-err px-4 py-0.5 text-center text-caption text-bg">
+        <p role="status" className="absolute inset-x-0 top-0 z-20 bg-err px-4 py-0.5 text-center text-caption text-bg">
           Overflows the first screen by {fit.over} px
         </p>
       )}
@@ -177,7 +177,7 @@ export function OneLine({ children }: { children: ReactNode }) {
 
 export function Spinner({ quiet }: { quiet?: boolean }) {
   return quiet ? (
-    <span aria-label="Quiet" className="size-2 rounded-full bg-warn" />
+    <span role="img" aria-label="Quiet" className="size-2 rounded-full bg-warn" />
   ) : (
     <span
       aria-hidden="true"

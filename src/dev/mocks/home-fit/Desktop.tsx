@@ -25,7 +25,7 @@ const SHIPPED_SHOWN = 4;
 
 const TONE: Record<Group, Tone> = { need: "warn", run: "accent", ready: "neutral", done: "ok" };
 
-function Rail() {
+function Rail({ needs }: { needs: number }) {
   return (
     <nav aria-label="Hubs" className="flex w-(--rail-w) flex-none flex-col items-center gap-0.5 py-2">
       <span
@@ -40,9 +40,9 @@ function Rail() {
           <Button key={h.id} variant="ghost" aria-current={h.id === "home" ? "page" : undefined} className={RAIL_ITEM_CLASS}>
             <Icon aria-hidden="true" />
             {h.label}
-            {h.id === "home" && (
+            {h.id === "home" && needs > 0 && (
               <b className="absolute top-[3px] right-[7px] font-mono text-caption leading-[14px] font-medium text-warn">
-                {NEEDS.length}
+                {needs}
               </b>
             )}
           </Button>
@@ -218,7 +218,7 @@ export function DesktopFrame() {
 
   return (
     <div className="flex h-[900px] w-[1440px] overflow-hidden bg-sidebar text-ink">
-      <Rail />
+      <Rail needs={needs.length} />
       <main className="my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-bg">
         <header className="flex h-12 flex-none items-center gap-4 border-b border-line pr-3 pl-6">
           <h1 className="text-title font-semibold">Home</h1>
