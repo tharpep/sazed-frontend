@@ -38,7 +38,7 @@ const SLOT_CLASS =
 
 const PILL_CLASS = "relative grid h-[26px] w-12 place-items-center rounded-[13px] in-aria-[current=page]:bg-raised [&_svg]:size-5";
 
-export function TabBar({ tabs }: { tabs: Tab[] }) {
+export function TabBar({ tabs, homeCount = NEEDS.length }: { tabs: Tab[]; homeCount?: number }) {
   const [current, setCurrent] = useState("home");
   return (
     <nav
@@ -56,9 +56,9 @@ export function TabBar({ tabs }: { tabs: Tab[] }) {
         >
           <span className={PILL_CLASS}>
             <t.icon aria-hidden="true" />
-            {t.key === "home" && (
+            {t.key === "home" && homeCount > 0 && (
               <b className="absolute -top-0.5 right-0.5 font-mono text-caption leading-none font-medium text-warn">
-                {NEEDS.length}
+                {homeCount}
               </b>
             )}
           </span>
@@ -121,11 +121,12 @@ function useOverflow() {
 interface PhoneScreenProps {
   header: ReactNode;
   tabs: Tab[];
+  homeCount?: number;
   className?: string;
   children: ReactNode;
 }
 
-export function PhoneScreen({ header, tabs, className, children }: PhoneScreenProps) {
+export function PhoneScreen({ header, tabs, homeCount, className, children }: PhoneScreenProps) {
   const fit = useOverflow();
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-bg text-ink">
@@ -141,7 +142,7 @@ export function PhoneScreen({ header, tabs, className, children }: PhoneScreenPr
         </p>
       )}
       <AskDock />
-      <TabBar tabs={tabs} />
+      <TabBar tabs={tabs} homeCount={homeCount} />
     </div>
   );
 }
@@ -152,9 +153,10 @@ interface HeadProps {
   note?: string;
   more?: string;
   onMore?: () => void;
+  action?: ReactNode;
 }
 
-export function Head({ title, count, note, more, onMore }: HeadProps) {
+export function Head({ title, count, note, more, onMore, action }: HeadProps) {
   return (
     <div className="flex h-6 min-w-0 items-center gap-2">
       <SectionHead title={title} count={count} className="flex-none" />
@@ -164,6 +166,7 @@ export function Head({ title, count, note, more, onMore }: HeadProps) {
           {more}
         </MoreLink>
       )}
+      {action && <span className="ml-auto flex-none">{action}</span>}
     </div>
   );
 }

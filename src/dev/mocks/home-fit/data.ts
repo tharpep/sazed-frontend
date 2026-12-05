@@ -352,3 +352,77 @@ export const STEPS_DONE = PROJECTS.reduce((n, p) => n + p.steps.filter((s) => s.
 export const STEPS_TOTAL = PROJECTS.reduce((n, p) => n + p.steps.length, 0);
 
 export const ALL_ITEMS: Item[] = [...NEEDS, ...RUNNING, ...READY, ...SHIPPED];
+
+export type SinceKind = "asks" | "failed" | "shipped" | "waiting";
+
+export interface Since {
+  id: string;
+  kind: SinceKind;
+  label: string;
+  title: string;
+  line: string;
+  where: string;
+  body: string[];
+  facts: [string, string][];
+  answers?: string[];
+}
+
+export const LAST_LOOKED = "5h ago";
+
+export const SINCE: Since[] = [
+  {
+    id: "since-asks",
+    kind: "asks",
+    label: "Asks you",
+    title: QUIET_RUN.title,
+    line: "Reap after 10 minutes or 15?",
+    where: "Open the session",
+    body: [
+      "The heartbeat task is paused on one question. The plan says ten minutes, but two of last week's review tasks ran silent for twelve and finished.",
+      "It stays paused until someone answers. No session is open on it.",
+    ],
+    facts: [
+      ["Kind", "Dispatch task"],
+      ["Host", "worker"],
+      ["Paused for", "12m"],
+    ],
+    answers: ["10 minutes", "15 minutes"],
+  },
+  {
+    id: "since-failed",
+    kind: "failed",
+    label: "Failed",
+    title: "Research: backup tools that verify a restore",
+    line: "The model name was rejected.",
+    where: "Open the job",
+    body: ["The research job stopped at its first call because the worker's model name is no longer accepted."],
+    facts: [
+      ["Kind", "Research job"],
+      ["Failed", "2h ago"],
+      ["Ran for", "4s"],
+    ],
+  },
+  {
+    id: "since-shipped",
+    kind: "shipped",
+    label: "Shipped",
+    title: "4 pull requests merged",
+    line: "Since 08:20, across four projects.",
+    where: "Open Shipped",
+    body: SHIPPED.slice(0, 4).map((s) => `${s.title}. ${s.body[0]}`),
+    facts: [["Merged", "4"]],
+  },
+  {
+    id: "since-waiting",
+    kind: "waiting",
+    label: "Waiting",
+    title: `1 pull request and ${NEEDS.length - 1} plans`,
+    line: "Each waits in the session that wrote it.",
+    where: "Open the list",
+    body: [
+      "One reviewed pull request and three plans wait on your word. You give it in the session that wrote them, or on the pull request.",
+      ...NEEDS.map((n) => `${n.project}: ${n.state}.`),
+    ],
+    facts: [["Oldest", `${NEEDS[NEEDS.length - 1].meta} ago`]],
+  },
+];
