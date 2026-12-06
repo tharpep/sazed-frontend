@@ -39,6 +39,16 @@ export interface StreamCallbacks {
   onError: (err: Error) => void;
 }
 
+export function errorDetail(body: string, status: number): string {
+  let detail: unknown;
+  try {
+    detail = (JSON.parse(body) as { detail?: unknown } | null)?.detail;
+  } catch {
+    detail = undefined;
+  }
+  return typeof detail === "string" && detail ? detail : body || `HTTP ${status}`;
+}
+
 function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === "AbortError";
 }
@@ -76,8 +86,7 @@ async function streamRequest(
   }
 
   if (!res.ok) {
-    const text = await res.text();
-    callbacks.onError(new Error(text || `HTTP ${res.status}`));
+    callbacks.onError(new Error(errorDetail(await res.text(), res.status)));
     return;
   }
 

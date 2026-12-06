@@ -118,15 +118,18 @@ function MessageMarkdown({ content, isStreaming }: { content: string; isStreamin
   );
 }
 
+const EARLIER_OPACITY = 0.6;
+
 interface MessageBlockProps {
   message: MessageType;
   index?: number;
   isLastStreaming?: boolean;
   /** The props of the one ConfirmCard still waiting for an answer, when it is in this message. */
   liveConfirm?: Record<string, unknown>;
+  earlier?: boolean;
 }
 
-export const MessageBlock = memo(function MessageBlock({ message, index, isLastStreaming = false, liveConfirm }: MessageBlockProps) {
+export const MessageBlock = memo(function MessageBlock({ message, index, isLastStreaming = false, liveConfirm, earlier = false }: MessageBlockProps) {
   const isUser = message.role === "user";
   const prefersReducedMotion = useReducedMotion();
   const hasBlocks = !isUser && message.blocks && message.blocks.length > 0;
@@ -138,7 +141,7 @@ export const MessageBlock = memo(function MessageBlock({ message, index, isLastS
   const [draft, setDraft] = useState(shownText);
   const isMobile = useIsMobile();
 
-  const canEdit = isUser && index !== undefined && !message.isError && !isStreaming;
+  const canEdit = isUser && index !== undefined && !earlier && !message.isError && !isStreaming;
 
   function startEdit() {
     setDraft(shownText);
@@ -179,9 +182,10 @@ export const MessageBlock = memo(function MessageBlock({ message, index, isLastS
   return (
     <motion.div
       initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
+      animate={{ opacity: earlier ? EARLIER_OPACITY : 1, y: 0 }}
       transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
       className={cn("max-w-full", isUser ? "ml-auto" : "mr-auto")}
+      data-earlier={earlier || undefined}
     >
       <div className={cn("mb-1 text-xs font-medium text-muted", isUser && "text-right")}>
         {isUser ? "You" : "Sazed"}

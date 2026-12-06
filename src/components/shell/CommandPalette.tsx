@@ -16,7 +16,7 @@ import {
 
 import { fetchServices, type Service } from "@/api/homelab";
 import { useTheme } from "@/components/theme/ThemeProvider";
-import { startNewChat } from "@/features/chat/openSession";
+import { startFresh } from "@/features/chat/openSession";
 import { cn } from "@/lib/utils";
 import {
   buildEntries,
@@ -34,7 +34,7 @@ import { useUiStore } from "@/store/uiStore";
 
 const ACTION_ICON: Record<PaletteAction, LucideIcon> = {
   settings: Settings,
-  "new-chat": MessageSquarePlus,
+  "fresh-start": MessageSquarePlus,
   "theme:light": Sun,
   "theme:dark": Moon,
   "theme:system": Monitor,
@@ -120,7 +120,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     else if (e.kind === "app") window.open(e.url, "_blank", "noopener,noreferrer");
     else if (e.action === "settings") {
       useUiStore.getState().setSettingsOpen(true);
-    } else if (e.action === "new-chat") startNewChat();
+    } else if (e.action === "fresh-start") void startFresh();
     else setTheme(e.action === "theme:light" ? "light" : e.action === "theme:dark" ? "dark" : "system");
   }
 

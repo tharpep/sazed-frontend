@@ -11,6 +11,7 @@ vi.mock("@/api/audio", () => ({
   fetchSpeechAudio: vi.fn(),
   transcribeAudio: vi.fn(),
 }));
+vi.mock("@/api/conversations", () => ({ getCurrentConversation: () => new Promise(() => {}) }));
 
 import { DEFAULT_SILENCE_WAIT_MS, useVoice, VAD_MODEL } from "./useVoice";
 

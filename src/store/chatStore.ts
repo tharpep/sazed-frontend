@@ -34,9 +34,10 @@ function _getLocation(): { latitude: number; longitude: number; accuracy?: numbe
   _requestLocationInBackground();
   return _cachedLocation ?? undefined;
 }
-import { getConversation } from "../api/conversations";
+import { freshStart, getConversation, getCurrentConversation } from "../api/conversations";
 import type { RawMessage, RawContentBlock } from "../api/conversations";
 import { toolUseToToolCall, toolCallPending } from "../lib/toolMap";
+import { withoutClockLine } from "../features/chat/clockLine";
 import { useSessionStore } from "./sessionStore";
 
 function isRawContentBlockArray(
@@ -81,12 +82,44 @@ export function rawMessagesToMessages(raw: RawMessage[]): Message[] {
   return result;
 }
 
+export const EDIT_TARGET_GONE = "That message changed on the server, so the conversation was refreshed. Try the edit again.";
+
+const LOAD_FAILED = "Couldn't load the conversation.";
+
+interface StreamPlan {
+  sentId: string | null;
+  editing?: boolean;
+}
+
+function sameTextBefore(messages: Message[], from: number, atIndex: number): number {
+  const want = withoutClockLine(messages[atIndex].content);
+  return messages.slice(from, atIndex).filter((m) => m.role === "user" && withoutClockLine(m.content) === want).length;
+}
+
+export function locateEditedRow(rows: Message[], text: string, skip = 0): { row: number; messageIndex: number } | null {
+  const want = withoutClockLine(text);
+  const users = rows.flatMap((m, i) => (m.role === "user" ? [i] : []));
+  let left = skip;
+  for (let u = 0; u < users.length; u++) {
+    if (withoutClockLine(rows[users[u]].content) !== want) continue;
+    if (left-- > 0) continue;
+    return { row: users[u], messageIndex: u };
+  }
+  return null;
+}
+
+interface LoadCurrentOptions {
+  quiet?: boolean;
+}
+
 interface ChatState {
   sessionId: string | null;
   // The session loadSession is fetching. Only the newest request lands; newSession or another
   // load makes an older response stale.
   loadingSessionId: string | null;
+  loadingCurrent: boolean;
   messages: Message[];
+  earlierCount: number;
   isStreaming: boolean;
   controller: AbortController | null;
   sessionLoadError: string | null;
@@ -94,20 +127,38 @@ interface ChatState {
   stop: () => void;
   editMessage: (atIndex: number, newText: string) => Promise<void>;
   newSession: () => void;
+  freshStart: () => Promise<void>;
   loadSession: (id: string) => Promise<void>;
+  loadCurrent: (options?: LoadCurrentOptions) => Promise<void>;
   dismissSessionLoadError: () => void;
 }
 
 export const useChatStore = create<ChatState>((set, get) => {
-  // Shared between send() and editMessage() — the only difference between the two
-  // is which endpoint kicks off the stream; the SSE event handling is identical.
-  // Every callback checks it still belongs to the current stream: once a load or a new chat has
-  // replaced the controller, a late event would write into the conversation now on screen.
-  function makeCallbacks(controller: AbortController): StreamCallbacks {
+  async function refreshStretch(id: string) {
+    const shown = get().messages;
+    let rows: Message[];
+    try {
+      rows = rawMessagesToMessages((await getConversation(id)).messages);
+    } catch {
+      return;
+    }
+    const s = get();
+    if (s.messages !== shown || s.sessionId !== id) return;
+    set({ messages: [...s.messages.slice(0, s.earlierCount), ...rows] });
+  }
+
+  function makeCallbacks(controller: AbortController, plan: StreamPlan): StreamCallbacks {
     const live = () => get().controller === controller;
+    let named: string | null = null;
     return {
       onSession: (id) => {
-        if (live()) set({ sessionId: id });
+        if (!live()) return;
+        named = id;
+        set((s) =>
+          s.sessionId !== null && s.sessionId !== id
+            ? { sessionId: id, earlierCount: Math.max(s.messages.length - 2, 0) }
+            : { sessionId: id }
+        );
       },
 
       onToolStart: (name) => {
@@ -174,6 +225,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         if (!live()) return;
         set({ isStreaming: false, controller: null });
         useSessionStore.getState().loadSessions();
+        if (named !== null && named !== plan.sentId) void refreshStretch(named);
       },
 
       onError: (err) => {
@@ -185,8 +237,10 @@ export const useChatStore = create<ChatState>((set, get) => {
             content: `${err.message}`,
             isError: true,
           };
-          return { messages, isStreaming: false, controller: null };
+          return { messages, isStreaming: false, controller: null, ...(plan.editing ? { sessionLoadError: err.message } : {}) };
         });
+        const id = named ?? plan.sentId;
+        if (plan.editing && id !== null) void refreshStretch(id);
       },
     };
   }
@@ -194,7 +248,9 @@ export const useChatStore = create<ChatState>((set, get) => {
   return {
     sessionId: null,
     loadingSessionId: null,
+    loadingCurrent: false,
     messages: [],
+    earlierCount: 0,
     isStreaming: false,
     controller: null,
     sessionLoadError: null,
@@ -215,6 +271,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         ],
         isStreaming: true,
         controller,
+        loadingCurrent: false,
       }));
 
       const location = _getLocation();
@@ -226,7 +283,7 @@ export const useChatStore = create<ChatState>((set, get) => {
           location,
           device: deviceFor("console"),
         },
-        makeCallbacks(controller),
+        makeCallbacks(controller, { sentId: sessionId }),
         controller.signal,
       );
     },
@@ -238,44 +295,107 @@ export const useChatStore = create<ChatState>((set, get) => {
     editMessage: async (atIndex: number, newText: string) => {
       const trimmed = newText.trim();
       if (!trimmed || get().isStreaming) return;
-      const { sessionId, messages } = get();
-      if (!sessionId) return;
-      if (messages[atIndex]?.role !== "user") return;
-
-      // Backend counts only real user-text messages (0-based) when resolving which
-      // message to replace — this must match rawMessagesToMessages' filtering exactly.
-      const messageIndex = messages.slice(0, atIndex + 1).filter((m) => m.role === "user").length - 1;
+      const { sessionId, messages, earlierCount } = get();
+      if (!sessionId || atIndex < earlierCount) return;
+      const target = messages[atIndex];
+      if (target?.role !== "user") return;
 
       const controller = new AbortController();
+      set({ isStreaming: true, controller });
+      let rows: Message[];
+      try {
+        rows = rawMessagesToMessages((await getConversation(sessionId)).messages);
+      } catch (err) {
+        if (get().controller !== controller) return;
+        set({ isStreaming: false, controller: null });
+        if (!controller.signal.aborted) set({ sessionLoadError: err instanceof Error ? err.message : LOAD_FAILED });
+        return;
+      }
+      if (get().controller !== controller) return;
+      if (controller.signal.aborted) {
+        set({ isStreaming: false, controller: null });
+        return;
+      }
+
+      const synced = [...messages.slice(0, earlierCount), ...rows];
+      const found = locateEditedRow(rows, target.content, sameTextBefore(messages, earlierCount, atIndex));
+      if (!found) {
+        set({ messages: synced, isStreaming: false, controller: null, sessionLoadError: EDIT_TARGET_GONE });
+        return;
+      }
+
       set({
         messages: [
-          ...messages.slice(0, atIndex),
+          ...synced.slice(0, earlierCount + found.row),
           { role: "user" as const, content: trimmed },
           { role: "assistant" as const, content: "", blocks: [] },
         ],
-        isStreaming: true,
-        controller,
       });
 
       const location = _getLocation();
       await postEditMessageStream(
         {
           session_id: sessionId,
-          message_index: messageIndex,
+          message_index: found.messageIndex,
           message: trimmed,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           location,
           device: deviceFor("console"),
         },
-        makeCallbacks(controller),
+        makeCallbacks(controller, { sentId: sessionId, editing: true }),
         controller.signal,
       );
     },
 
     newSession: () => {
       get().controller?.abort();
-      set({ sessionId: null, loadingSessionId: null, messages: [], isStreaming: false, controller: null, sessionLoadError: null });
+      set({
+        sessionId: null,
+        loadingSessionId: null,
+        loadingCurrent: false,
+        messages: [],
+        earlierCount: 0,
+        isStreaming: false,
+        controller: null,
+        sessionLoadError: null,
+      });
       useSessionStore.setState({ activeSessionId: null });
+    },
+
+    freshStart: async () => {
+      try {
+        await freshStart(deviceFor("console"));
+      } catch (err) {
+        set({ sessionLoadError: err instanceof Error ? `Couldn't start fresh: ${err.message}` : "Couldn't start fresh." });
+        return;
+      }
+      get().newSession();
+    },
+
+    loadCurrent: async ({ quiet = false }: LoadCurrentOptions = {}) => {
+      get().controller?.abort();
+      set({ loadingCurrent: true, loadingSessionId: null, isStreaming: false, controller: null });
+      try {
+        const res = await getCurrentConversation();
+        if (!get().loadingCurrent) return;
+        const messages = rawMessagesToMessages(res.messages);
+        set({
+          sessionId: res.session_id,
+          loadingCurrent: false,
+          messages,
+          earlierCount: res.open ? 0 : messages.length,
+          sessionLoadError: null,
+        });
+      } catch (err) {
+        if (!get().loadingCurrent) return;
+        set({
+          sessionId: null,
+          loadingCurrent: false,
+          messages: [],
+          earlierCount: 0,
+          ...(quiet ? {} : { sessionLoadError: err instanceof Error ? err.message : LOAD_FAILED }),
+        });
+      }
     },
 
     loadSession: async (id: string) => {
@@ -284,7 +404,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       // whatever conversation just loaded (they index off "the last message",
       // which is now a different conversation's last message).
       get().controller?.abort();
-      set({ loadingSessionId: id });
+      set({ loadingSessionId: id, loadingCurrent: false });
       try {
         const res = await getConversation(id);
         if (get().loadingSessionId !== id) return;
@@ -295,6 +415,7 @@ export const useChatStore = create<ChatState>((set, get) => {
           sessionId: id,
           loadingSessionId: null,
           messages,
+          earlierCount: 0,
           isStreaming: false,
           controller: null,
           sessionLoadError: null,

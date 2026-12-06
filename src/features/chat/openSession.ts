@@ -30,30 +30,38 @@ export function backToChats() {
   backInHistory(() => useNavStore.getState().go("chat", "list"));
 }
 
-/** Shows an empty conversation in Chat. */
-export function startNewChat() {
-  useChatStore.getState().newSession();
+export function startFresh() {
   useNavStore.getState().go("chat", "conversation");
+  return useChatStore.getState().freshStart();
 }
 
-/** In the hub shell, navStore's open["chat:conversation"] names the conversation Chat shows, and the
- * chat store holds it. Naming a new session there (a list row, the palette, Recent, Activity) loads
- * it; in every other disagreement the slot follows the chat store: a new chat's first reply, a
- * new chat, a failed or superseded load, and a page or retap that cleared navStore's items.
- * Returns the unsubscribe. */
+export async function openMainConversation() {
+  useNavStore.getState().go("chat", "conversation");
+  if (useChatStore.getState().isStreaming) return;
+  await useChatStore.getState().loadCurrent();
+}
+
 export function startSessionSync(): () => void {
   // The slot can be left over from before a layout switch; loading it could abort a live stream.
   setOpenSession(shownSession());
+  const start = useChatStore.getState();
+  if (!shownSession() && !start.loadingCurrent && start.messages.length === 0) void start.loadCurrent({ quiet: true });
+  let namedDuringLoad: string | null = null;
 
   const offNav = useNavStore.subscribe((s, prev) => {
     const id = s.open["chat:conversation"]?.id;
     if (id === prev.open["chat:conversation"]?.id) return;
     if (!id) {
+      namedDuringLoad = null;
       setOpenSession(shownSession());
       return;
     }
     useSessionStore.setState({ activeSessionId: id });
     const chat = useChatStore.getState();
+    if (chat.loadingCurrent) {
+      namedDuringLoad = id;
+      return;
+    }
     if (id === chat.loadingSessionId) return;
     // Picking the conversation already on screen while another loads cancels that load.
     if (id === chat.sessionId) {
@@ -63,7 +71,12 @@ export function startSessionSync(): () => void {
     void chat.loadSession(id);
   });
   const offChat = useChatStore.subscribe((s, prev) => {
-    if (s.sessionId !== prev.sessionId || s.loadingSessionId !== prev.loadingSessionId) setOpenSession(shownSession());
+    if (prev.loadingCurrent && !s.loadingCurrent && namedDuringLoad !== null) {
+      const named = namedDuringLoad;
+      namedDuringLoad = null;
+      if (s.sessionId !== null && named !== s.sessionId && named !== s.loadingSessionId) void s.loadSession(named);
+    }
+    if (s.loadingCurrent !== prev.loadingCurrent || s.sessionId !== prev.sessionId || s.loadingSessionId !== prev.loadingSessionId) setOpenSession(shownSession());
   });
   return () => {
     offNav();
@@ -73,7 +86,7 @@ export function startSessionSync(): () => void {
 
 /** True while Chat names a conversation whose transcript has not landed yet. */
 export function useChatLoading(): boolean {
-  return useChatStore((s) => s.loadingSessionId !== null);
+  return useChatStore((s) => s.loadingSessionId !== null || s.loadingCurrent);
 }
 
 /** The open conversation's title for the shell: "New chat" with none open, undefined until the

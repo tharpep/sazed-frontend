@@ -19,7 +19,7 @@ vi.mock("@/api/audio", () => ({
 }));
 const stream = vi.hoisted(() => vi.fn());
 vi.mock("@/api/chat", () => ({ postMessageStream: stream }));
-vi.mock("@/api/conversations", () => ({ getConversation: vi.fn() }));
+vi.mock("@/api/conversations", () => ({ getCurrentConversation: () => new Promise(() => {}) }));
 
 import { useVoice } from "./useVoice";
 
