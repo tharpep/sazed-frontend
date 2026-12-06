@@ -1,5 +1,6 @@
 import { appendToDraft, NEW_CHAT_DRAFT } from "@/features/chat/draftStore";
-import { startNewChat } from "@/features/chat/openSession";
+import { openMainConversation } from "@/features/chat/openSession";
+import { useChatStore } from "@/store/chatStore";
 import { askText } from "./document";
 
 export function canShare(): boolean {
@@ -25,8 +26,7 @@ export async function shareText(title: string, text: string): Promise<void> {
   }
 }
 
-/** Opens a new chat with the notes in its draft, unsent, so Pryce types his question under them. */
-export function askSazed(topic: string | null, document: string) {
-  startNewChat();
-  appendToDraft(NEW_CHAT_DRAFT, askText(topic, document));
+export async function askSazed(topic: string | null, document: string) {
+  await openMainConversation();
+  appendToDraft(useChatStore.getState().sessionId ?? NEW_CHAT_DRAFT, askText(topic, document));
 }

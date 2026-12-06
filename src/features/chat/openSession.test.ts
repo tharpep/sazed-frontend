@@ -4,15 +4,17 @@ import type { GetConversationResponse } from "@/api/conversations";
 
 const api = vi.hoisted(() => ({
   getConversation: vi.fn(),
+  getCurrentConversation: vi.fn(),
+  freshStart: vi.fn(),
   listConversations: vi.fn(async () => ({ conversations: [] })),
 }));
 
-vi.mock("@/api/conversations", () => ({ getConversation: api.getConversation, listConversations: api.listConversations }));
+vi.mock("@/api/conversations", () => api);
 
 import { useChatStore } from "@/store/chatStore";
 import { useNavStore } from "@/store/navStore";
 import { useSessionStore, type ChatSession } from "@/store/sessionStore";
-import { conversationItems, openSession, startNewChat, startSessionSync } from "./openSession";
+import { conversationItems, openMainConversation, openSession, startFresh, startSessionSync } from "./openSession";
 
 const chatInitial = useChatStore.getState();
 const sessionInitial = useSessionStore.getState();
@@ -37,13 +39,20 @@ const openChat = () => useNavStore.getState().open["chat:conversation"]?.id;
 
 let stop: () => void;
 
-beforeEach(() => {
+const noStretch = { session_id: null, open: false, started_at: null, messages: [] };
+
+beforeEach(async () => {
   api.getConversation.mockReset();
   api.getConversation.mockImplementation(async (id: string) => conversation(id));
+  api.getCurrentConversation.mockReset();
+  api.getCurrentConversation.mockResolvedValue(noStretch);
+  api.freshStart.mockReset();
+  api.freshStart.mockResolvedValue(undefined);
   useChatStore.setState(chatInitial, true);
   useSessionStore.setState(sessionInitial, true);
   useNavStore.setState({ hub: "home", open: {}, read: {}, recent: [] });
   stop = startSessionSync();
+  await vi.waitFor(() => expect(useChatStore.getState().loadingCurrent).toBe(false));
 });
 
 afterEach(() => stop());
@@ -111,18 +120,121 @@ describe("the open conversation in the hub shell", () => {
     expect(openChat()).toBe("a");
   });
 
-  it("clears the open session for a new chat", () => {
-    useChatStore.setState({ sessionId: "a" });
-    startNewChat();
+  it("closes the stretch through the route on a Fresh start, then clears the open session", async () => {
+    useChatStore.setState({ sessionId: "a", messages: [{ role: "user", content: "hi" }] });
+    await startFresh();
+    expect(api.freshStart).toHaveBeenCalledWith(expect.stringMatching(/^console:.+/));
     const nav = useNavStore.getState();
     expect(openChat()).toBeUndefined();
     expect(nav.hub).toBe("chat");
     expect(nav.view.chat).toBe("conversation");
     expect(useChatStore.getState().sessionId).toBeNull();
+    expect(useChatStore.getState().messages).toEqual([]);
+  });
+
+  it("keeps the conversation on screen when the Fresh start route fails", async () => {
+    useChatStore.setState({ sessionId: "a", messages: [{ role: "user", content: "hi" }] });
+    api.freshStart.mockRejectedValue(new Error("offline"));
+    await startFresh();
+    expect(useChatStore.getState().sessionId).toBe("a");
+    expect(useChatStore.getState().sessionLoadError).toMatch(/offline/);
+  });
+});
+
+describe("openMainConversation", () => {
+  it("leaves a streaming reply running and opens Chat on it", async () => {
+    const controller = new AbortController();
+    useChatStore.setState({ sessionId: "s1", isStreaming: true, controller });
+    api.getCurrentConversation.mockClear();
+    await openMainConversation();
+    expect(controller.signal.aborted).toBe(false);
+    expect(api.getCurrentConversation).not.toHaveBeenCalled();
+    expect(useNavStore.getState().view.chat).toBe("conversation");
   });
 });
 
 describe("startSessionSync on start", () => {
+  it("opens Chat on the main conversation's current stretch", async () => {
+    stop();
+    useChatStore.setState(chatInitial, true);
+    api.getCurrentConversation.mockResolvedValue({ ...noStretch, session_id: "s1", open: true, messages: conversation("s1").messages });
+    stop = startSessionSync();
+    await vi.waitFor(() => expect(useChatStore.getState().sessionId).toBe("s1"));
+    expect(openChat()).toBe("s1");
+    expect(useChatStore.getState().messages).toEqual([{ role: "user", content: "from s1" }]);
+    expect(api.getConversation).not.toHaveBeenCalled();
+  });
+
+  function restoreDuringStartupLoad(restoredId: string) {
+    stop();
+    useChatStore.setState(chatInitial, true);
+    const current = deferred<unknown>();
+    api.getCurrentConversation.mockReturnValue(current.promise);
+    stop = startSessionSync();
+    useNavStore.setState({ open: { "chat:conversation": { kind: "session", id: restoredId } } });
+    current.resolve({ ...noStretch, session_id: "s-closed", open: false, messages: conversation("s-closed").messages });
+  }
+
+  it("keeps the current stretch's state when a reload restores its id while the startup load runs", async () => {
+    restoreDuringStartupLoad("s-closed");
+    await vi.waitFor(() => expect(useChatStore.getState().sessionId).toBe("s-closed"));
+    await Promise.resolve();
+    expect(useChatStore.getState().earlierCount).toBe(1);
+    expect(api.getConversation).not.toHaveBeenCalled();
+    expect(openChat()).toBe("s-closed");
+  });
+
+  it("still loads another session a reload restores while the startup load runs", async () => {
+    restoreDuringStartupLoad("old-chat");
+    await vi.waitFor(() => expect(useChatStore.getState().sessionId).toBe("old-chat"));
+    expect(useChatStore.getState().earlierCount).toBe(0);
+    expect(useChatStore.getState().messages).toEqual([{ role: "user", content: "from old-chat" }]);
+    expect(openChat()).toBe("old-chat");
+  });
+
+  it("holds a restored id for the startup load a remounted sync did not start itself", async () => {
+    stop();
+    useChatStore.setState(chatInitial, true);
+    const current = deferred<unknown>();
+    api.getCurrentConversation.mockClear();
+    api.getCurrentConversation.mockReturnValue(current.promise);
+    stop = startSessionSync();
+    stop();
+    stop = startSessionSync();
+    useNavStore.setState({ open: { "chat:conversation": { kind: "session", id: "s-closed" } } });
+    current.resolve({ ...noStretch, session_id: "s-closed", open: false, messages: conversation("s-closed").messages });
+    await vi.waitFor(() => expect(useChatStore.getState().sessionId).toBe("s-closed"));
+    await Promise.resolve();
+    expect(api.getConversation).not.toHaveBeenCalled();
+    expect(useChatStore.getState().earlierCount).toBe(1);
+    expect(api.getCurrentConversation).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a row picked during the startup load once a Fresh start ends that load", async () => {
+    stop();
+    useChatStore.setState(chatInitial, true);
+    const current = deferred<unknown>();
+    api.getCurrentConversation.mockReturnValue(current.promise);
+    stop = startSessionSync();
+    openSession("old-chat");
+    await startFresh();
+    current.resolve({ ...noStretch, session_id: "s-closed", open: false, messages: conversation("s-closed").messages });
+    await current.promise;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(api.getConversation).not.toHaveBeenCalled();
+    expect(useChatStore.getState()).toMatchObject({ sessionId: null, messages: [], loadingSessionId: null });
+    expect(openChat()).toBeUndefined();
+  });
+
+  it("fails quietly offline, with no error notice on whatever hub is open", async () => {
+    stop();
+    useChatStore.setState(chatInitial, true);
+    api.getCurrentConversation.mockRejectedValue(new Error("offline"));
+    stop = startSessionSync();
+    await vi.waitFor(() => expect(useChatStore.getState().loadingCurrent).toBe(false));
+    expect(useChatStore.getState().sessionLoadError).toBeNull();
+  });
+
   it("writes the chat store's session into open.chat instead of loading a stale one", () => {
     stop();
     useChatStore.setState({ sessionId: "live" });

@@ -47,6 +47,39 @@ export async function getConversation(
   return data as GetConversationResponse;
 }
 
+export interface CurrentConversation {
+  session_id: string | null;
+  open: boolean;
+  started_at: string | null;
+  messages: RawMessage[];
+}
+
+export const MOCK_CONVERSATION_KEY = "sazed-mock-conversation";
+
+export function mockingConversation(): boolean {
+  try {
+    return localStorage.getItem(MOCK_CONVERSATION_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export async function getCurrentConversation(): Promise<CurrentConversation> {
+  if (import.meta.env.DEV && mockingConversation()) return (await import("@/mock/conversation")).mockCurrentConversation();
+  const data = (await apiFetch("/conversations/current")) as Partial<CurrentConversation>;
+  return {
+    session_id: data.session_id ?? null,
+    open: data.open === true,
+    started_at: data.started_at ?? null,
+    messages: Array.isArray(data.messages) ? data.messages : [],
+  };
+}
+
+export async function freshStart(device: string): Promise<void> {
+  if (import.meta.env.DEV && mockingConversation()) return (await import("@/mock/conversation")).mockFreshStart();
+  await apiFetch("/conversations/fresh", { method: "POST", body: JSON.stringify({ device }) });
+}
+
 export interface ArchiveResponse {
   sessions_archived: number;
   messages_archived: number;

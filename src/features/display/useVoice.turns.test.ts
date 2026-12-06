@@ -16,8 +16,8 @@ vi.mock("@/api/audio", () => ({
 }));
 const stream = vi.hoisted(() => vi.fn());
 vi.mock("@/api/chat", () => ({ postMessageStream: stream }));
-const getConversation = vi.hoisted(() => vi.fn());
-vi.mock("@/api/conversations", () => ({ getConversation }));
+const getCurrentConversation = vi.hoisted(() => vi.fn());
+vi.mock("@/api/conversations", () => ({ getCurrentConversation }));
 
 import { useVoice } from "./useVoice";
 
@@ -45,9 +45,9 @@ function fakeVad() {
 }
 
 /** Answers each message with "re: <message>" and finishes, unless `hold` keeps it streaming. */
-function answer({ hold = false } = {}) {
+function answer({ hold = false, session = "s1" } = {}) {
   stream.mockImplementation((body: { message: string }, cb: StreamCallbacks) => {
-    cb.onSession("s1");
+    cb.onSession(session);
     cb.onText(`re: ${body.message}`);
     if (!hold) cb.onDone();
     return Promise.resolve();
@@ -58,7 +58,8 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("sazed-mute", "true");
   stream.mockReset();
-  getConversation.mockReset();
+  getCurrentConversation.mockReset();
+  getCurrentConversation.mockResolvedValue({ session_id: null, open: false, started_at: null, messages: [] });
   micVadNew.mockReset();
   micVadNew.mockReturnValue(new Promise(() => {}));
   vi.stubGlobal("AudioContext", class {
@@ -86,7 +87,7 @@ describe("useVoice's turns", () => {
       ["two", "re: two"],
       ["three", "re: three"],
     ]);
-    expect(stream.mock.calls.map(([body]) => body.session_id)).toEqual([undefined, "s1", "s1"]);
+    expect(stream.mock.calls.map(([body]) => body.session_id)).toEqual([undefined, undefined, undefined]);
     act(() => root.unmount());
   });
 
@@ -171,62 +172,97 @@ describe("useVoice's turns", () => {
   });
 
   it("puts restored turns ahead of a turn asked before the restore landed", async () => {
-    localStorage.setItem("sazed-display-session", JSON.stringify({ id: "s0", at: Date.now() }));
     let land!: (v: unknown) => void;
-    getConversation.mockReturnValue(new Promise((r) => (land = r)));
-    stream.mockImplementation((body: { message: string }, cb: StreamCallbacks) => {
-      cb.onSession("s0");
-      cb.onText(`re: ${body.message}`);
-      cb.onDone();
-      return Promise.resolve();
-    });
+    getCurrentConversation.mockReturnValue(new Promise((r) => (land = r)));
+    answer({ session: "s0" });
     const root = await mount();
     await act(async () => voice.ask("quick one"));
     await act(async () =>
       land({
         session_id: "s0",
-        message_count: 2,
+        open: true,
+        started_at: null,
         messages: [
           { role: "user", content: "earlier", timestamp: new Date(Date.now() - 60_000).toISOString() },
           { role: "assistant", content: [{ type: "text", text: "sure" }], timestamp: new Date(Date.now() - 59_000).toISOString() },
         ],
       })
     );
-    expect(stream.mock.calls[0][0].session_id).toBe("s0");
     expect(voice.exchanges.map((e) => e.question)).toEqual(["earlier", "quick one"]);
     act(() => root.unmount());
   });
 
-  it("restores the Display's session after a reload and keeps talking in it", async () => {
-    localStorage.setItem("sazed-display-session", JSON.stringify({ id: "s0", at: Date.now() }));
-    getConversation.mockResolvedValue({
+  it("restores the main conversation's open stretch and sends no session id", async () => {
+    getCurrentConversation.mockResolvedValue({
       session_id: "s0",
-      message_count: 2,
+      open: true,
+      started_at: "2026-12-03T09:00:00Z",
       messages: [
-        { role: "user", content: "earlier", timestamp: "2026-12-03T09:00:00Z" },
+        { role: "user", content: "typed on the console", timestamp: "2026-12-03T09:00:00Z" },
         { role: "assistant", content: [{ type: "text", text: "sure" }], timestamp: "2026-12-03T09:00:02Z" },
       ],
     });
-    answer();
+    answer({ session: "s0" });
     const root = await mount();
-    expect(getConversation).toHaveBeenCalledWith("s0");
-    expect(voice.exchanges.map((e) => e.question)).toEqual(["earlier"]);
+    expect(getCurrentConversation).toHaveBeenCalledTimes(1);
+    expect(voice.exchanges.map((e) => e.question)).toEqual(["typed on the console"]);
     await act(async () => voice.ask("and now"));
-    expect(stream.mock.calls[0][0].session_id).toBe("s0");
-    expect(voice.exchanges.map((e) => e.question)).toEqual(["earlier", "and now"]);
+    expect(stream.mock.calls[0][0]).not.toHaveProperty("session_id");
+    expect(voice.exchanges.map((e) => e.question)).toEqual(["typed on the console", "and now"]);
     act(() => root.unmount());
   });
 
-  it("starts clean when the stored session is older than the idle limit", async () => {
-    localStorage.setItem("sazed-display-session", JSON.stringify({ id: "s0", at: Date.now() - 11 * 60_000 }));
-    getConversation.mockResolvedValue({ session_id: "s0", message_count: 1, messages: [{ role: "user", content: "old", timestamp: "2026-12-03T09:00:00Z" }] });
+  it("keeps no session of its own across a reload: the next turn after one sends no id", async () => {
+    answer({ session: "s0" });
+    const first = await mount();
+    await act(async () => voice.ask("before the reload"));
+    act(() => first.unmount());
+    getCurrentConversation.mockResolvedValue({ session_id: "s0", open: false, started_at: null, messages: [] });
+    const second = await mount();
+    expect(voice.exchanges).toEqual([]);
+    await act(async () => voice.ask("after the reload"));
+    expect(stream.mock.calls[1][0]).not.toHaveProperty("session_id");
+    expect(voice.exchanges.map((e) => e.question)).toEqual(["after the reload"]);
+    act(() => second.unmount());
+  });
+
+  it("restores nothing from a stretch that is no longer open", async () => {
+    getCurrentConversation.mockResolvedValue({
+      session_id: "s0",
+      open: false,
+      started_at: "2026-12-03T09:00:00Z",
+      messages: [{ role: "user", content: "old", timestamp: "2026-12-03T09:00:00Z" }],
+    });
+    const root = await mount();
+    expect(voice.exchanges).toEqual([]);
+    act(() => root.unmount());
+  });
+
+  it("keeps talking in one session however long the Display sat idle", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     answer();
     const root = await mount();
-    expect(voice.exchanges.map((e) => e.question)).toEqual(["old"]);
-    await act(async () => voice.ask("new day"));
-    expect(stream.mock.calls[0][0].session_id).toBeUndefined();
-    expect(voice.exchanges.map((e) => e.question)).toEqual(["new day"]);
-    expect(JSON.parse(localStorage.getItem("sazed-display-session")!).id).toBe("s1");
+    await act(async () => voice.ask("morning"));
+    vi.setSystemTime(Date.now() + 60 * 60_000);
+    await act(async () => voice.ask("an hour later"));
+    expect(voice.exchanges.map((e) => e.question)).toEqual(["morning", "an hour later"]);
+    vi.useRealTimers();
+    act(() => root.unmount());
+  });
+
+  it("drops the earlier turns when the server answers in a new stretch", async () => {
+    let id = "s1";
+    stream.mockImplementation((body: { message: string }, cb: StreamCallbacks) => {
+      cb.onSession(id);
+      cb.onText(`re: ${body.message}`);
+      cb.onDone();
+      return Promise.resolve();
+    });
+    const root = await mount();
+    await act(async () => voice.ask("before"));
+    id = "s2";
+    await act(async () => voice.ask("after the gap"));
+    expect(voice.exchanges.map((e) => e.question)).toEqual(["after the gap"]);
     act(() => root.unmount());
   });
 });

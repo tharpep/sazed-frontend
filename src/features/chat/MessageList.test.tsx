@@ -28,10 +28,50 @@ afterEach(() => {
   host.remove();
 });
 
-function show(messages: Message[]) {
-  useChatStore.setState({ messages, isStreaming: false, send });
+function show(messages: Message[], earlierCount = 0) {
+  useChatStore.setState({ messages, earlierCount, isStreaming: false, send });
   act(() => root.render(<MessageList />));
 }
+
+const exchange = (q: string): Message[] => [
+  { role: "user", content: q },
+  { role: "assistant", content: `re: ${q}` },
+];
+
+const dividers = () => host.querySelectorAll('[data-slot="earlier-divider"]');
+const editButtons = () => host.querySelectorAll('[aria-label="Edit message"]');
+
+describe("MessageList's Earlier divider", () => {
+  it("draws no divider while the whole conversation is the open stretch", () => {
+    show([...exchange("one"), ...exchange("two")]);
+    expect(dividers()).toHaveLength(0);
+    expect(editButtons()).toHaveLength(2);
+  });
+
+  it("puts the divider between the earlier stretch and the new messages, editable only below it", () => {
+    show([...exchange("old"), ...exchange("new")], 2);
+    const [divider] = dividers();
+    expect(divider.textContent).toBe("Earlier");
+    const before = [...host.querySelectorAll("[data-earlier]")];
+    expect(before).toHaveLength(2);
+    expect(before.every((el) => el.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(editButtons()).toHaveLength(1);
+    expect(divider.compareDocumentPosition(editButtons()[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("draws the divider under a stretch that is no longer open before anything new is said", () => {
+    show(exchange("old"), 2);
+    const [divider] = dividers();
+    const earlier = [...host.querySelectorAll("[data-earlier]")];
+    expect(earlier[earlier.length - 1].compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(editButtons()).toHaveLength(0);
+  });
+
+  it("keeps an approval above the divider inert", () => {
+    show(waitingOnApproval(), waitingOnApproval().length);
+    expect(yesButtons()[0].disabled).toBe(true);
+  });
+});
 
 const yesButtons = () =>
   [...host.querySelectorAll('[aria-label="Approval needed"]')].map(

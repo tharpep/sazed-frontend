@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { create } from "zustand";
 
@@ -8,26 +7,15 @@ import { useChatStore } from "@/store/chatStore";
 import { cn } from "@/lib/utils";
 import { useNavStore } from "@/store/navStore";
 import { Composer } from "./Composer";
+import { TWO_PANES, useMediaQuery } from "./chatLayout";
 import { ConversationList, useConversationList } from "./ConversationList";
 import { NEW_CHAT_DRAFT } from "./draftStore";
 import { MessageList } from "./MessageList";
 import { backToChats, openSession, useChatLoading, useOpenChatTitle } from "./openSession";
 import { TasksButton, TasksPanel, useTasks } from "./TasksRail";
 
-const TWO_PANES = "(min-width: 900px)";
 // Narrower, the rail would squeeze the conversation beside the list; the Tasks button takes over.
 const TASKS_RAIL = "(min-width: 1200px)";
-
-function useWidth(query: string) {
-  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const mql = window.matchMedia(query);
-    const onChange = () => setWide(mql.matches);
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
-  }, [query]);
-  return wide;
-}
 
 // The page remounts on every view switch, so the search lives outside it: Back from a
 // conversation returns to the same filtered list.
@@ -45,8 +33,8 @@ export function ChatHub() {
   // Loads on every mount, the conversation view too, so the shell can name the open conversation.
   const data = useConversationList(true, query);
   const isMobile = useIsMobile();
-  const wide = useWidth(TWO_PANES);
-  const rail = useWidth(TASKS_RAIL) && !isMobile;
+  const wide = useMediaQuery(TWO_PANES);
+  const rail = useMediaQuery(TASKS_RAIL) && !isMobile;
   const tasks = useTasks();
   const title = useOpenChatTitle();
   const loading = useChatLoading();
@@ -98,11 +86,7 @@ export function ChatHub() {
   return (
     <div className={cn("grid min-h-0 flex-1", rail ? "grid-cols-[232px_minmax(0,1fr)_22rem]" : "grid-cols-[232px_minmax(0,1fr)]")}>
       <div className="flex min-h-0 flex-col border-r border-line">{list}</div>
-      {view === "conversation" ? (
-        conversation
-      ) : (
-        <p className="grid place-items-center p-6 text-meta text-muted">Pick a conversation, or start a new one.</p>
-      )}
+      {conversation}
       {rail && (
         <aside aria-label="Tasks" className="min-h-0 overflow-y-auto border-l border-line">
           <TasksPanel tasks={tasks} />

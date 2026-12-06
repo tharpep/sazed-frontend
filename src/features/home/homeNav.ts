@@ -1,3 +1,4 @@
+import { openMainConversation } from "@/features/chat/openSession";
 import type { NavTarget } from "@/nav/hubViews";
 import { useChatStore } from "@/store/chatStore";
 import { useNavStore } from "@/store/navStore";
@@ -23,11 +24,7 @@ export function openDispatch(plan: string) {
   useNavStore.getState().openItem({ kind: "dispatch", id: plan });
 }
 
-// Home's ask field always starts a new chat and answers in Chat: a question typed on Home must
-// never land in a session opened elsewhere (an automation run's, say), nor stream off-screen.
-export function askFromHome(text: string) {
-  const chat = useChatStore.getState();
-  chat.newSession();
-  useNavStore.getState().go("chat", "conversation");
-  return chat.send(text);
+export async function askFromHome(text: string) {
+  await openMainConversation();
+  return useChatStore.getState().send(text);
 }

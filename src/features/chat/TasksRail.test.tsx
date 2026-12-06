@@ -9,6 +9,7 @@ import { postMessageStream } from "@/api/chat";
 import { useChatStore } from "@/store/chatStore";
 import { useNavStore } from "@/store/navStore";
 
+import { TWO_PANES } from "./chatLayout";
 import { TasksPanel, type Tasks } from "./TasksRail";
 import { command, doneJob, needsCard, waitingOnApproval, workingJob } from "./tasksFixtures";
 
@@ -22,7 +23,7 @@ const realSend = useChatStore.getState().send;
 beforeEach(() => {
   send.mockClear();
   vi.mocked(postMessageStream).mockClear();
-  useChatStore.setState({ messages: [], isStreaming: false, loadingSessionId: null, sessionId: null, controller: null, send });
+  useChatStore.setState({ messages: [], earlierCount: 0, isStreaming: false, loadingSessionId: null, loadingCurrent: false, sessionId: null, controller: null, send });
   useNavStore.setState((s) => ({ view: { ...s.view, chat: "conversation" } }));
   host = document.createElement("div");
   document.body.append(host);
@@ -32,6 +33,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  vi.restoreAllMocks();
 });
 
 function show(tasks: Partial<Tasks>) {
@@ -98,11 +100,31 @@ describe("TasksPanel", () => {
     expect(host.textContent).not.toContain("In this conversation");
   });
 
-  it("hides the approval on the conversation list", () => {
+  it("hides an approval left in a stretch that is no longer open, above the Earlier divider", () => {
+    const rows = waitingOnApproval();
+    useChatStore.setState({ sessionId: "s-closed", messages: rows, earlierCount: rows.length });
+    show({ command: command() });
+    expect(approvalCard()).toBeNull();
+  });
+
+  function onListView({ twoPanes }: { twoPanes: boolean }) {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) =>
+        ({ matches: twoPanes && query === TWO_PANES, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList
+    );
     useNavStore.setState((s) => ({ view: { ...s.view, chat: "list" } }));
     useChatStore.setState({ messages: waitingOnApproval() });
     show({ command: command() });
+  }
+
+  it("hides the approval on the conversation list when the list fills the page", () => {
+    onListView({ twoPanes: false });
     expect(approvalCard()).toBeNull();
+  });
+
+  it("shows the approval on the list view when two panes put the conversation beside it", () => {
+    onListView({ twoPanes: true });
+    expect(approvalCard()).not.toBeNull();
   });
 
   it("drops the approval once the conversation has answered it", () => {
