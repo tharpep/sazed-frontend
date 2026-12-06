@@ -17,10 +17,9 @@ export const DEFAULT_FOLDS: Folds = {
   elsewhere: false,
 };
 
-type Store = Pick<Storage, "getItem" | "setItem">;
+export type Store = Pick<Storage, "getItem" | "setItem">;
 
-// Reading `localStorage` itself throws where site data is blocked, so the lookup is guarded too.
-function browserStorage(): Store | null {
+export function browserStorage(): Store | null {
   try {
     return window.localStorage;
   } catch {
