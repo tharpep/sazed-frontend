@@ -55,7 +55,7 @@ export function NoteShareMenu({ full, className, onAsked }: { full: FullNote; cl
           className={ITEM}
           onClick={() => {
             onAsked();
-            askSazed(full.topic, text);
+            void askSazed(full.topic, text);
           }}
         >
           <Bot /> Ask Sazed

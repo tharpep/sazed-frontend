@@ -14,6 +14,7 @@ import { useChatStore } from "@/store/chatStore";
 import { useNavStore } from "@/store/navStore";
 import { WidgetRenderer } from "@/widgets/WidgetRenderer";
 
+import { TWO_PANES, useMediaQuery } from "./chatLayout";
 import { useChatLoading } from "./openSession";
 import { pendingApproval, taskGroups, tasksLabel, type PendingApproval, type TaskRow, type TaskTarget } from "./tasks";
 
@@ -43,10 +44,13 @@ export function useTasks(): Tasks {
  * During a load the store still holds the previous conversation, so a "yes" would go there. */
 function useRailApproval(): PendingApproval | null {
   const messages = useChatStore((s) => s.messages);
+  const earlierCount = useChatStore((s) => s.earlierCount);
   const isStreaming = useChatStore((s) => s.isStreaming);
   const loading = useChatLoading();
-  const showing = useNavStore((s) => s.view.chat === "conversation");
-  return isStreaming || loading || !showing ? null : pendingApproval(messages);
+  const twoPanes = useMediaQuery(TWO_PANES);
+  const showing = useNavStore((s) => s.view.chat === "conversation") || twoPanes;
+  const aboveDivider = messages.length <= earlierCount;
+  return isStreaming || loading || !showing || aboveDivider ? null : pendingApproval(messages);
 }
 
 function open(target: TaskTarget) {

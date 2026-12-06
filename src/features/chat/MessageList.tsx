@@ -1,12 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 
+import { Separator } from "@/components/ui/separator";
 import { useChatStore } from "@/store/chatStore";
 import { MessageBlock } from "@/features/chat/MessageBlock";
 import { pendingApproval } from "@/features/chat/tasks";
 
+function EarlierDivider() {
+  return (
+    <div data-slot="earlier-divider" className="flex items-center gap-3 text-caption text-muted">
+      <Separator className="flex-1" />
+      <span>Earlier</span>
+      <Separator className="flex-1" />
+    </div>
+  );
+}
+
 export function MessageList() {
   const messages = useChatStore((s) => s.messages);
+  const earlierCount = useChatStore((s) => s.earlierCount);
   const isStreaming = useChatStore((s) => s.isStreaming);
   const sessionId = useChatStore((s) => s.sessionId);
   const areaRef = useRef<HTMLDivElement>(null);
@@ -62,14 +74,18 @@ export function MessageList() {
       <div ref={areaRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6">
           {messages.map((msg, i) => (
-            <MessageBlock
-              key={i}
-              message={msg}
-              index={i}
-              isLastStreaming={isStreaming && i === messages.length - 1}
-              liveConfirm={i === messages.length - 1 ? liveConfirm : undefined}
-            />
+            <Fragment key={i}>
+              {earlierCount > 0 && i === earlierCount && <EarlierDivider />}
+              <MessageBlock
+                message={msg}
+                index={i}
+                earlier={i < earlierCount}
+                isLastStreaming={isStreaming && i === messages.length - 1}
+                liveConfirm={i === messages.length - 1 && i >= earlierCount ? liveConfirm : undefined}
+              />
+            </Fragment>
           ))}
+          {earlierCount > 0 && earlierCount === messages.length && <EarlierDivider />}
           <div ref={bottomRef} />
         </div>
       </div>

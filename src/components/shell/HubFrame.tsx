@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { startNewChat, startSessionSync, useOpenChatTitle } from "@/features/chat/openSession";
+import { startFresh, startSessionSync, useOpenChatTitle } from "@/features/chat/openSession";
 import { useSystemSummary } from "@/features/homelab/useSystemSummary";
 import { SettingsDialog } from "@/features/settings/SettingsPage";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -49,7 +49,7 @@ function desktopSearch() {
   usePaletteStore.getState().setOpen(true);
 }
 
-const NEW_CHAT = { label: "New chat", onClick: startNewChat };
+const FRESH_START = { label: "Fresh start", onClick: () => void startFresh() };
 
 /** The six-hub shell: header, content, docked field and hub bar on phones; rail and page panel
  * with the title row on desktop (useIsMobile's PHONE_QUERY decides). */
@@ -115,7 +115,7 @@ export function HubFrame({ children, docked }: HubFrameProps) {
                 <HubTitleRow
                   onSearch={desktopSearch}
                   onCapture={capture ? () => setCaptureOpen(true) : undefined}
-                  action={inChat ? NEW_CHAT : undefined}
+                  action={inChat ? FRESH_START : undefined}
                   onActionSlot={setActionSlot}
                 />
                 {children}
@@ -148,7 +148,7 @@ function PhoneFrame({
 
   return (
     <>
-      <PhoneHeader onSearch={phoneSearch} chatTitle={chatTitle} chatAction={NEW_CHAT} />
+      <PhoneHeader onSearch={phoneSearch} chatTitle={chatTitle} chatAction={FRESH_START} />
       {/* The strip and the + overlay the page instead of taking a row, so hiding them never resizes
           the scroller; pages pad their ends by --view-strip-space and --capture-space to clear them. */}
       <main

@@ -4,7 +4,7 @@ import { MicVAD } from "@ricky0123/vad-web";
 import { fetchSpeechAudio, fetchVoices, transcribeAudio, type VoiceListResponse } from "@/api/audio";
 import { postMessageStream } from "@/api/chat";
 import { ApiError } from "@/api/client";
-import { getConversation } from "@/api/conversations";
+import { getCurrentConversation } from "@/api/conversations";
 import { deviceFor } from "@/api/device";
 import { encodeWav } from "@/lib/audioWav";
 import { toolCallPending } from "@/lib/toolMap";
@@ -57,7 +57,6 @@ const CONVERSATION_KEY = "sazed-conversation";
 const CUSTOM_VOICES_KEY = "sazed-custom-voices";
 const INTERRUPTS_KEY = "sazed-voice-interrupts";
 const SILENCE_WAIT_KEY = "sazed-voice-silence-ms";
-const SESSION_KEY = "sazed-display-session";
 export const VAD_MODEL = "v6";
 // How long a pause must last before the turn ends. The library default (1400 ms) added that much to every turn.
 export const DEFAULT_SILENCE_WAIT_MS = 800;
@@ -66,7 +65,6 @@ const DEFAULT_MIN_SPEECH_MS = 400;
 // Speaker bleed is short; a real interruption lasts longer than this.
 const BARGE_IN_MIN_SPEECH_MS = 500;
 const NO_SPEECH_TIMEOUT_MS = 8_000;
-const SESSION_IDLE_MS = 10 * 60_000;
 const MIC_CONSTRAINTS: MediaStreamConstraints = {
   audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
 };
@@ -76,25 +74,6 @@ const SPEECH_FRAME_THRESHOLD = 0.3;
 function loadSilenceWait(): number {
   const stored = Number(localStorage.getItem(SILENCE_WAIT_KEY));
   return (SILENCE_WAIT_CHOICES as readonly number[]).includes(stored) ? stored : DEFAULT_SILENCE_WAIT_MS;
-}
-
-interface StoredSession {
-  id: string;
-  at: number;
-}
-
-function loadSession(): StoredSession | null {
-  try {
-    const raw = JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null") as Partial<StoredSession> | null;
-    return raw && typeof raw.id === "string" && typeof raw.at === "number" ? { id: raw.id, at: raw.at } : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveSession(id: string | null, at: number) {
-  if (id) localStorage.setItem(SESSION_KEY, JSON.stringify({ id, at }));
-  else localStorage.removeItem(SESSION_KEY);
 }
 
 function loadCustomProfiles(): CustomVoiceProfile[] {
@@ -207,8 +186,7 @@ export function useVoice({
   ];
 
   const phaseRef = useRef<Phase>("idle");
-  const [stored] = useState(loadSession);
-  const sessionIdRef = useRef<string | null>(stored?.id ?? null);
+  const sessionIdRef = useRef<string | null>(null);
   const ttsBufferRef = useRef("");
   const spokenRef = useRef(0);
   const finishedRef = useRef(0);
@@ -238,7 +216,7 @@ export function useVoice({
   const replyIdRef = useRef("");
   const abortCtrlRef = useRef<AbortController | null>(null);
   const kokoroQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const lastExchangeAtRef = useRef(stored?.at ?? 0);
+  const lastExchangeAtRef = useRef(0);
   const exchangeRef = useRef<AbortController | null>(null);
   const epochRef = useRef(0);
   const speechActiveRef = useRef(false);
@@ -331,34 +309,28 @@ export function useVoice({
   }, [voiceUri]);
 
   useEffect(() => {
-    if (!stored) return;
     let active = true;
-    getConversation(stored.id).then(
+    getCurrentConversation().then(
       (res) => {
-        if (!active || sessionIdRef.current !== stored.id) return;
-        // A turn asked before the restore landed continues the same session, so the restored
-        // turns go ahead of it; rows the server already has for that turn are left out.
+        if (!active || !res.open || !res.session_id) return;
+        if (sessionIdRef.current !== null && sessionIdRef.current !== res.session_id) return;
+        sessionIdRef.current = res.session_id;
         setExchanges((prev) => {
           const since = prev[0]?.at ?? Infinity;
           const restored = exchangesFromConversation(res.messages).filter((e) => e.at === null || e.at < since);
           return keepRecent([...restored, ...prev]);
         });
       },
-      (err) => {
-        if (!active || !(err instanceof ApiError) || err.status !== 404) return;
-        if (sessionIdRef.current === stored.id) sessionIdRef.current = null;
-        saveSession(sessionIdRef.current, lastExchangeAtRef.current);
-      }
+      () => undefined
     );
     return () => {
       active = false;
     };
-  }, [stored]);
+  }, []);
 
   function markExchangeAt() {
     lastExchangeAtRef.current = Date.now();
     setTurnEndedAt(lastExchangeAtRef.current);
-    saveSession(sessionIdRef.current, lastExchangeAtRef.current);
   }
 
   function markCut(cut: Cut) {
@@ -645,9 +617,6 @@ export function useVoice({
   }
 
   async function send(text: string, seed: TurnSeed = TYPED_TURN) {
-    // A fresh session drops the old turns too, so the screen shows what Sazed still remembers.
-    const fresh = lastExchangeAtRef.current > 0 && Date.now() - lastExchangeAtRef.current > SESSION_IDLE_MS;
-    if (fresh) sessionIdRef.current = null;
     setEngaged(true);
     postTurnRecord("interrupted");
     turnRef.current = newTurn(seed);
@@ -658,7 +627,7 @@ export function useVoice({
     const { signal } = ctrl;
     clearNoSpeechTimer();
     setPhaseTracked("thinking");
-    setExchanges((prev) => keepRecent([...(fresh ? [] : prev), newExchange(text, Date.now())]));
+    setExchanges((prev) => keepRecent([...prev, newExchange(text, Date.now())]));
     ttsBufferRef.current = "";
     spokenRef.current = 0;
     finishedRef.current = 0;
@@ -673,7 +642,6 @@ export function useVoice({
 
     await postMessageStream(
       {
-        session_id: sessionIdRef.current ?? undefined,
         message: text,
         mode: "voice",
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -682,8 +650,9 @@ export function useVoice({
       },
       {
         onSession: (id) => {
+          const rolledOver = sessionIdRef.current !== null && sessionIdRef.current !== id;
           sessionIdRef.current = id;
-          saveSession(id, Date.now());
+          if (rolledOver && !signal.aborted) setExchanges((prev) => prev.slice(-1));
         },
         onToolIntent: (name) => playFiller(name, signal),
         onToolStart: (name) => {

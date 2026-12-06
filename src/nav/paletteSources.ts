@@ -24,7 +24,7 @@ import type { HubId, NavTarget } from "./hubViews";
 
 export type PaletteGroup = "Recent" | "Hubs" | "Apps" | "Views" | "Items" | "Actions";
 export type ThemeChoice = "light" | "dark" | "system";
-export type PaletteAction = "settings" | "new-chat" | `theme:${ThemeChoice}`;
+export type PaletteAction = "settings" | "fresh-start" | `theme:${ThemeChoice}`;
 
 interface EntryBase {
   key: string;
@@ -194,7 +194,7 @@ export function buildEntries({ recent: opened, services, privateRevealed, items,
       action: `theme:${choice}`,
     });
   }
-  entries.push({ kind: "action", key: "action:new-chat", group: "Actions", label: "New chat", hint: "", action: "new-chat" });
+  entries.push({ kind: "action", key: "action:fresh-start", group: "Actions", label: "Fresh start", hint: "", action: "fresh-start" });
   return entries;
 }
 
