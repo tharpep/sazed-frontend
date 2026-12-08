@@ -1,6 +1,8 @@
 import type { DoneJob, NeedsCard } from "@/api/command";
+import type { Session } from "@/api/sessions";
 
 import type { Ask, Brief, Waiting } from "./brief";
+import { orderSessions } from "./sessions";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -14,6 +16,13 @@ export type StuckTarget = "job" | "plan" | "card";
 
 export function askTotal(brief: Pick<Brief, "askCount">, approvalsPending: number): number {
   return brief.askCount + approvalsPending;
+}
+
+export function steadySessions(sessions: readonly Session[]): Session[] {
+  const started = [...sessions].sort(
+    (a, b) => b.started_at.localeCompare(a.started_at) || a.session_id.localeCompare(b.session_id)
+  );
+  return orderSessions(started);
 }
 
 export function countsLine(running: number, asks: number): string {

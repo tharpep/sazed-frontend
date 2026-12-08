@@ -37,12 +37,13 @@ import {
   nothingNewLine,
   prLink,
   shippedTitle,
+  steadySessions,
   sinceNote,
   stuckCount,
   stuckTarget,
   waitingLine,
 } from "./phoneBrief";
-import { heardOf, isWarn, orderSessions, sessionTitle, span, statusWord } from "./sessions";
+import { heardOf, isWarn, sessionTitle, span, statusWord } from "./sessions";
 import { clock } from "./steps";
 import { ago } from "./summary";
 import { useLastLooked } from "./useLastLooked";
@@ -103,6 +104,7 @@ export function PhoneHome() {
   const today = useToday();
   const { sinceEpochMs, marked } = useLastLooked();
   const [asksOpen, setAsksOpen] = useState(false);
+  const [allRuns, setAllRuns] = useState(false);
   const [panel, setPanel] = useState<{ panel: Panel; open: boolean } | null>(null);
   const [openJob, setOpenJob] = useState<string | null>(null);
   const [openAgent, setOpenAgent] = useState<{ session: string; agent: string | null } | null>(null);
@@ -145,7 +147,7 @@ export function PhoneHome() {
   const runs: Run[] = useMemo(
     () => [
       ...(command?.working ?? []).map((job): Run => ({ kind: "job", job })),
-      ...orderSessions(sessions ?? []).map((session): Run => ({ kind: "session", session })),
+      ...steadySessions(sessions ?? []).map((session): Run => ({ kind: "session", session })),
     ],
     [command?.working, sessions]
   );
@@ -262,11 +264,15 @@ export function PhoneHome() {
           <Head
             title="Working"
             count={command ? runs.length : undefined}
-            action={<MoreLink onClick={() => goTo({ hub: "agents", view: "runs" })}>View all</MoreLink>}
+            action={
+              runs.length > RUNS_SHOWN && (
+                <MoreLink onClick={() => setAllRuns((all) => !all)}>{allRuns ? "Show fewer" : "View all"}</MoreLink>
+              )
+            }
           />
           {runs.length > 0 && (
             <ListSection>
-              {runs.slice(0, RUNS_SHOWN).map((run) => {
+              {(allRuns ? runs : runs.slice(0, RUNS_SHOWN)).map((run) => {
                 if (run.kind === "job") {
                   const { job } = run;
                   const open = job.job_id ? () => setOpenJob(job.job_id!) : job.plan ? () => openDispatch(job.plan!) : undefined;

@@ -18,6 +18,7 @@ import {
   prLink,
   shippedTitle,
   sinceNote,
+  steadySessions,
   stuckCount,
   stuckTarget,
   waitingLine,
@@ -255,5 +256,25 @@ describe("prLink", () => {
     expect(prLink({ pr_url: null, pr: { url: "https://x/2" } as NeedsCard["pr"] })).toBe("https://x/2");
     expect(prLink({ pr_url: null, pr: null })).toBeNull();
     expect(prLink({ pr_url: null })).toBeNull();
+  });
+});
+
+describe("steadySessions", () => {
+  const s = (id: string, started_at: string, over: Partial<Session> = {}) =>
+    ({ session_id: id, started_at, status: "working", question: null, ...over }) as Session;
+
+  it("keeps the same order whatever order the server sends", () => {
+    const a = s("a", "2026-12-08T09:00:00Z");
+    const b = s("b", "2026-12-08T10:00:00Z");
+    const c = s("c", "2026-12-08T10:00:00Z");
+    const ids = (list: Session[]) => steadySessions(list).map((x) => x.session_id);
+    expect(ids([a, b, c])).toEqual(["b", "c", "a"]);
+    expect(ids([c, a, b])).toEqual(["b", "c", "a"]);
+  });
+
+  it("still puts a session with a question first", () => {
+    const old = s("old", "2026-12-08T08:00:00Z", { question: { text: "Go?", agent_id: null, asked_at: "2026-12-08T11:00:00Z" } });
+    const fresh = s("fresh", "2026-12-08T11:00:00Z");
+    expect(steadySessions([fresh, old]).map((x) => x.session_id)).toEqual(["old", "fresh"]);
   });
 });
