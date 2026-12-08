@@ -3,11 +3,9 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { listActivity, type ActivityEvent } from "@/api/activity";
 import { getAutomation, listAutomations } from "@/api/automations";
 import { listBacklog, type BacklogItem } from "@/api/backlog";
-import { getBoard } from "@/api/board";
 import { COMMAND_POLL_MS, getCommand, type CommandSummary } from "@/api/command";
-import { fetchCalendarToday, fetchTasksDueToday } from "@/api/display";
 import { fetchServices, fetchStorage, type Service } from "@/api/homelab";
-import { listProjects, type Project, type ProjectCard } from "@/api/projects";
+import { listProjects, type Project } from "@/api/projects";
 import type { Session } from "@/api/sessions";
 import { Button } from "@/components/ui/button";
 import { CardSheet, openCardSheet } from "@/features/backlog/CardSheet";
@@ -25,7 +23,9 @@ import { Done } from "./Done";
 import { type FoldId, useHomeFolds } from "./folds";
 import { LinkRows, ProjectsBox, ShippedBox, TodayBox, TodayLine } from "./HomeSide";
 import { askFromHome, goTo, openSystem } from "./homeNav";
+import { useBoardCards, useToday } from "./homePolls";
 import { NeedsYou, PLAN_ROWS } from "./NeedsYou";
+import { PhoneHome } from "./PhoneHome";
 import { Ready } from "./Ready";
 import { Running } from "./Running";
 import { QuietLine, StaleBanner } from "./SessionHealth";
@@ -36,21 +36,15 @@ import { useRunningDetails } from "./sessionDetail";
 import {
   failedStep,
   latestFailure,
-  NO_TODAY,
   nextRun,
-  nextToday,
   projectsByRank,
   readyCount,
   runSentence,
   topReady,
-  type Today,
 } from "./summary";
 
 const NAME = "Pryce";
 const SIDE_POLL_MS = 30_000;
-const TODAY_POLL_MS = 5 * 60_000;
-const SHIPPED_EVERY_MS = 5 * 60_000;
-const SHIPPED_CHECK_MS = 60_000;
 
 function getPeriod(): string {
   const h = new Date().getHours();
@@ -90,18 +84,17 @@ function projectTitles(projects: Project[]): Map<string, string> {
   return new Map(projects.flatMap((p) => p.workstreams.map((w) => [w.id, p.title] as const)));
 }
 
-export function HomePage() {
+function DesktopHome() {
   const privateRevealed = useUiStore((s) => s.privateRevealed);
   const togglePrivate = useUiStore((s) => s.togglePrivate);
   const isStreaming = useChatStore((s) => s.isStreaming);
   const stopReply = useChatStore((s) => s.stop);
-  const isMobile = useIsMobile();
   const { folds, fold, setAll } = useHomeFolds();
   const [command, setCommand] = useState<CommandSummary | null>(null);
   const [commandError, setCommandError] = useState(false);
   const [side, setSide] = useState<Side>(NO_SIDE);
-  const [shipped, setShipped] = useState<ProjectCard[] | null>(null);
-  const [today, setToday] = useState<Today>(NO_TODAY);
+  const [shipped, fetchShipped] = useBoardCards();
+  const today = useToday();
   const [openJob, setOpenJob] = useState<string | null>(null);
   const [openAgent, setOpenAgent] = useState<{ session: string; agent: string | null } | null>(null);
   const sideSeq = useRef(0);
@@ -151,32 +144,6 @@ export function HomePage() {
     });
   }, []);
 
-  const loadToday = useCallback(async () => {
-    const [calendar, tasks] = await Promise.allSettled([fetchCalendarToday(), fetchTasksDueToday()]);
-    setToday((prev) =>
-      nextToday(
-        prev,
-        calendar.status === "fulfilled" ? calendar.value.events : null,
-        tasks.status === "fulfilled" ? tasks.value.count : null
-      )
-    );
-  }, []);
-
-  // GET /board is about 180 KB and done cards change slowly, so Shipped refreshes on its own clock
-  // and after a sheet reports a change.
-  const shippedAt = useRef(0);
-  const fetchShipped = useCallback(() => {
-    shippedAt.current = Date.now();
-    getBoard().then(
-      (board) => setShipped(board.cards),
-      () => undefined
-    );
-  }, []);
-  // The visible poll also fires whenever the page comes back into view, which must not refetch early.
-  const loadShipped = useCallback(() => {
-    if (Date.now() - shippedAt.current >= SHIPPED_EVERY_MS) fetchShipped();
-  }, [fetchShipped]);
-
   const refreshAll = useCallback(() => {
     loadCommand();
     loadSide();
@@ -185,8 +152,6 @@ export function HomePage() {
 
   useVisiblePoll(loadCommand, COMMAND_POLL_MS);
   useVisiblePoll(loadSide, SIDE_POLL_MS);
-  useVisiblePoll(loadShipped, SHIPPED_CHECK_MS);
-  useVisiblePoll(loadToday, TODAY_POLL_MS);
 
   const checked = (side.services ?? []).filter((s) => (privateRevealed || !s.private) && s.lifecycle !== "planned");
   const down = checked.filter((s) => statusOf(s) === "down").length;
@@ -220,7 +185,6 @@ export function HomePage() {
     () => [...(command?.plans_to_approve ?? []), ...(shipped ?? [])],
     [command?.plans_to_approve, shipped]
   );
-  const askInline = !isMobile;
   const shippedTotal = useMemo(
     () => (shipped ? shippedDays(shipped).reduce((n, d) => n + d.cards.length, 0) : 0),
     [shipped]
@@ -344,8 +308,8 @@ export function HomePage() {
               </>
             )}
             <Ready top={side.backlog ? topReady(side.backlog) : []} total={ready} fold={fold("ready")} />
-            <Done done={done} compact={isMobile} onOpenJob={setOpenJob} fold={fold("done")} />
-            {askInline && <AskField onSend={askFromHome} isStreaming={isStreaming} onStop={stopReply} />}
+            <Done done={done} onOpenJob={setOpenJob} fold={fold("done")} />
+            <AskField onSend={askFromHome} isStreaming={isStreaming} onStop={stopReply} />
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <TodayBox today={today} className="hidden @min-[860px]:block" />
@@ -363,4 +327,8 @@ export function HomePage() {
       />
     </div>
   );
+}
+
+export function HomePage() {
+  return useIsMobile() ? <PhoneHome /> : <DesktopHome />;
 }
