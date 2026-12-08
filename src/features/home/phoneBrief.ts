@@ -1,7 +1,7 @@
-import type { DoneJob, NeedsCard } from "@/api/command";
+import type { CommandSummary, DoneJob, NeedsCard } from "@/api/command";
 import type { Session } from "@/api/sessions";
 
-import type { Ask, Brief, Waiting } from "./brief";
+import { buildBrief, type Ask, type Brief, type Waiting } from "./brief";
 import { orderSessions } from "./sessions";
 
 const MINUTE_MS = 60_000;
@@ -16,6 +16,14 @@ export type StuckTarget = "job" | "plan" | "card";
 
 export function askTotal(brief: Pick<Brief, "askCount">, approvalsPending: number): number {
   return brief.askCount + approvalsPending;
+}
+
+export function badgeCount(command: CommandSummary, approvalsPending: number): number {
+  return askTotal(buildBrief(command, [], 0), approvalsPending);
+}
+
+export function shownAt(commandAskedAt: number | null, cardsAskedAt: number | null): number | null {
+  return commandAskedAt === null || cardsAskedAt === null ? null : Math.min(commandAskedAt, cardsAskedAt);
 }
 
 export function steadySessions(sessions: readonly Session[]): Session[] {

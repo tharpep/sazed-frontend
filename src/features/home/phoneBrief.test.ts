@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import type { CardAction, DoneJob, NeedsCard } from "@/api/command";
+import type { CardAction, CommandSummary, DoneJob, NeedsCard } from "@/api/command";
 import type { ProjectCard } from "@/api/projects";
 import type { Session } from "@/api/sessions";
-import type { Ask, Brief, Waiting } from "./brief";
+import { buildBrief, type Ask, type Brief, type Waiting } from "./brief";
 import {
   agoWords,
   ASKS_SHOWN,
   askBody,
   askSheet,
   askTotal,
+  badgeCount,
   confirmationsTitle,
   countsLine,
   failedWord,
@@ -17,6 +18,7 @@ import {
   nothingNewLine,
   prLink,
   shippedTitle,
+  shownAt,
   sinceNote,
   steadySessions,
   stuckCount,
@@ -276,5 +278,44 @@ describe("steadySessions", () => {
     const old = s("old", "2026-12-08T08:00:00Z", { question: { text: "Go?", agent_id: null, asked_at: "2026-12-08T11:00:00Z" } });
     const fresh = s("fresh", "2026-12-08T11:00:00Z");
     expect(steadySessions([fresh, old]).map((x) => x.session_id)).toEqual(["old", "fresh"]);
+  });
+});
+
+describe("badgeCount", () => {
+  const ask = (id: string, over: Partial<NeedsCard> = {}) =>
+    ({ id, kind: "job", title: id, stage: "needs_me", next: "", actions: [], question: null, job_status: null, ...over }) as NeedsCard;
+  const command = (needs: NeedsCard[], sessions: Session[] = []): CommandSummary => ({
+    needs,
+    working: [],
+    done: { succeeded: 0, failed: 0, latest: [], window_hours: 24 },
+    sessions,
+  });
+
+  it("is the page's asks-you count whatever the marker and the board hold", () => {
+    const c = command(
+      [ask("q", { job_status: "needs_input" }), ask("a", { job_status: "needs_approval" }), ask("f", { job_status: "failed" })],
+      [{ session_id: "s", started_at: "2026-12-08T09:00:00Z", status: "working", question: { text: "Go?", agent_id: null, asked_at: "2026-12-08T10:00:00Z" } } as Session]
+    );
+    const done = [{ id: "d", title: "d", stage: "done", done_at: "2026-12-08T11:00:00Z" } as ProjectCard];
+    for (const since of [0, Date.parse("2026-12-08T10:30:00Z"), Date.now()]) {
+      expect(badgeCount(c, 2)).toBe(askTotal(buildBrief(c, done, since), 2));
+    }
+    expect(badgeCount(c, 2)).toBe(5);
+  });
+
+  it("leaves stuck jobs off the badge", () => {
+    expect(badgeCount(command([ask("f", { job_status: "failed" }), ask("p", { job_status: "paused" })]), 0)).toBe(0);
+  });
+});
+
+describe("shownAt", () => {
+  it.each<[number | null, number | null, number | null]>([
+    [null, null, null],
+    [100, null, null],
+    [null, 100, null],
+    [100, 200, 100],
+    [300, 200, 200],
+  ])("command %s and board %s show data from %s", (command, cards, expected) => {
+    expect(shownAt(command, cards)).toBe(expected);
   });
 });

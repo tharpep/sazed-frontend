@@ -27,13 +27,14 @@ export function useToday(): Today {
   return today;
 }
 
-export function useBoardCards(): [ProjectCard[] | null, () => void] {
-  const [cards, setCards] = useState<ProjectCard[] | null>(null);
+export function useBoardCards(): [ProjectCard[] | null, () => void, number | null] {
+  const [board, setBoard] = useState<{ cards: ProjectCard[]; askedAt: number } | null>(null);
   const fetchedAt = useRef(0);
   const fetchCards = useCallback(() => {
-    fetchedAt.current = Date.now();
+    const askedAt = Date.now();
+    fetchedAt.current = askedAt;
     getBoard().then(
-      (board) => setCards(board.cards),
+      ({ cards }) => setBoard((prev) => (prev && prev.askedAt > askedAt ? prev : { cards, askedAt })),
       () => undefined
     );
   }, []);
@@ -41,5 +42,5 @@ export function useBoardCards(): [ProjectCard[] | null, () => void] {
     if (Date.now() - fetchedAt.current >= SHIPPED_EVERY_MS) fetchCards();
   }, [fetchCards]);
   useVisiblePoll(checkCards, SHIPPED_CHECK_MS);
-  return [cards, fetchCards];
+  return [board?.cards ?? null, fetchCards, board?.askedAt ?? null];
 }

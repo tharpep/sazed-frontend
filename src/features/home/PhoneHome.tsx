@@ -37,6 +37,7 @@ import {
   nothingNewLine,
   prLink,
   shippedTitle,
+  shownAt,
   steadySessions,
   sinceNote,
   stuckCount,
@@ -96,13 +97,14 @@ function jobLine(job: WorkingJob): string {
 }
 
 export function PhoneHome() {
-  const [command, setCommand] = useState<CommandSummary | null>(null);
+  const [loaded, setLoaded] = useState<{ command: CommandSummary; askedAt: number } | null>(null);
+  const command = loaded?.command ?? null;
   const [commandError, setCommandError] = useState(false);
   const [pending, setPending] = useState(0);
   const [notes, setNotes] = useState<Note[] | null>(null);
-  const [boardCards, fetchBoardCards] = useBoardCards();
+  const [boardCards, fetchBoardCards, cardsAskedAt] = useBoardCards();
   const today = useToday();
-  const { sinceEpochMs, marked } = useLastLooked();
+  const { sinceEpochMs, marked } = useLastLooked(shownAt(loaded?.askedAt ?? null, cardsAskedAt));
   const [asksOpen, setAsksOpen] = useState(false);
   const [allRuns, setAllRuns] = useState(false);
   const [panel, setPanel] = useState<{ panel: Panel; open: boolean } | null>(null);
@@ -111,9 +113,10 @@ export function PhoneHome() {
   const [captureOpen, setCaptureOpen] = useState(false);
 
   const loadCommand = useCallback(() => {
+    const askedAt = Date.now();
     getCommand()
       .then((c) => {
-        setCommand(c);
+        setLoaded((prev) => (prev && prev.askedAt > askedAt ? prev : { command: c, askedAt }));
         setCommandError(false);
       })
       .catch(() => setCommandError(true));
