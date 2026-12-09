@@ -54,6 +54,10 @@ export function litSlot(hub: HubId, view: string): BarSlotId | "more" {
   return hub === "work" ? "board" : "more";
 }
 
+export function isHere(slot: { hub: HubId; view?: string }, hub: HubId, view: string): boolean {
+  return slot.hub === hub && (slot.view === undefined || slot.view === view);
+}
+
 export function moreHub(hub: HubId, view: string): HubId | null {
   return litSlot(hub, view) === "more" ? hub : null;
 }

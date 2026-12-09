@@ -3,7 +3,7 @@ import { Ellipsis, LoaderCircle } from "lucide-react";
 
 import { useWaitingCount } from "@/hooks/useWaitingCount";
 import { useNavStore } from "@/store/navStore";
-import { HUB_ICON, PHONE_BAR, hubDef, litSlot, moreHub } from "./hubMeta";
+import { HUB_ICON, PHONE_BAR, hubDef, isHere, litSlot, moreHub } from "./hubMeta";
 
 interface HubBottomBarProps {
   moreOpen: boolean;
@@ -25,6 +25,7 @@ export function HubBottomBar({ moreOpen, onMore, running }: HubBottomBarProps) {
   const hub = useNavStore((s) => s.hub);
   const view = useNavStore((s) => s.view[s.hub]);
   const go = useNavStore((s) => s.go);
+  const retap = useNavStore((s) => s.retap);
   const waiting = useWaitingCount();
 
   const lit = litSlot(hub, view);
@@ -42,7 +43,7 @@ export function HubBottomBar({ moreOpen, onMore, running }: HubBottomBarProps) {
         <button
           key={id}
           type="button"
-          onClick={() => go(slotHub, slotView)}
+          onClick={() => (isHere({ hub: slotHub, view: slotView }, hub, view) ? retap : go)(slotHub, slotView)}
           aria-current={lit === id ? "page" : undefined}
           className={slot}
         >

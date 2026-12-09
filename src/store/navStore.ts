@@ -80,6 +80,7 @@ interface NavState {
   // item a page holds in its own state.
   retaps: number;
   go: (hub: HubId, view?: string) => void;
+  retap: (hub: HubId, view?: string) => void;
   setSub: <K extends SubKey>(key: K, value: SubValue<K>) => void;
   setScroll: (hubView: string, top: number) => void;
   openItem: (ref: ItemRef) => void;
@@ -206,21 +207,26 @@ export const useNavStore = create<NavState>((set, get) => ({
   scroll: {},
   recent: loadRecent(),
   retaps: 0,
+  retap: (hub, view) => {
+    const s = get();
+    const first = view !== undefined && isView(hub, view) ? view : firstView(hub);
+    const views = { ...s.view, [hub]: first };
+    writeJson(() => localStorage, VIEW_KEY, views);
+    set({
+      hub,
+      view: views,
+      open: withoutHub(s.open, hub),
+      read: withoutHub(s.read, hub),
+      sheet: withoutHub(s.sheet, hub),
+      scroll: { ...s.scroll, [`${hub}:${first}`]: 0 },
+      retaps: s.retaps + 1,
+    });
+  },
   go: (hub, view) => {
     const s = get();
     if (view !== undefined && !isView(hub, view)) view = undefined;
     if (hub === s.hub && view === undefined) {
-      const first = firstView(hub);
-      const views = { ...s.view, [hub]: first };
-      writeJson(() => localStorage, VIEW_KEY, views);
-      set({
-        view: views,
-        open: withoutHub(s.open, hub),
-        read: withoutHub(s.read, hub),
-        sheet: withoutHub(s.sheet, hub),
-        scroll: { ...s.scroll, [`${hub}:${first}`]: 0 },
-        retaps: s.retaps + 1,
-      });
+      get().retap(hub);
       return;
     }
     const views = view === undefined ? s.view : { ...s.view, [hub]: view };

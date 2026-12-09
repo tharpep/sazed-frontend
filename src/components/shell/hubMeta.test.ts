@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { HUB_VIEWS, type HubId } from "@/nav/hubViews";
-import { MORE_HUBS, PHONE_BAR, isNotes, litSlot, moreHub } from "./hubMeta";
+import { MORE_HUBS, PHONE_BAR, isHere, isNotes, litSlot, moreHub } from "./hubMeta";
 
 const viewsOf = (hub: HubId) => HUB_VIEWS.find((h) => h.id === hub)!.views.map((v) => v.id);
 
@@ -121,5 +121,20 @@ describe("moreHub", () => {
         if (named !== null) expect(MORE_HUBS).toContain(named);
       }
     }
+  });
+});
+
+describe("isHere", () => {
+  const slot = (id: string) => PHONE_BAR.find((s) => s.id === id)!;
+  it.each<[string, HubId, string, boolean]>([
+    ["board", "work", "board", true],
+    ["board", "work", "projects", false],
+    ["notes", "library", "notes", true],
+    ["notes", "library", "journal", false],
+    ["home", "home", "home", true],
+    ["chat", "chat", "conversation", true],
+    ["chat", "home", "home", false],
+  ])("a tap on %s from %s:%s is a retap: %s", (id, hub, view, here) => {
+    expect(isHere(slot(id), hub, view)).toBe(here);
   });
 });
