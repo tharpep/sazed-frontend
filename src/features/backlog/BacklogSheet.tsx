@@ -17,6 +17,7 @@ import {
 import { errorText } from "@/api/homelab";
 import type { ProjectCard } from "@/api/projects";
 import { claudeLink, type Session } from "@/api/sessions";
+import { useProjectTitles } from "@/features/projects/useProjectTitles";
 import { mergeLabelOf } from "@/widgets/mergeCall";
 import { PLAN_NEXT, planStep, sessionLabel, visibleNext } from "@/widgets/projectWork";
 import { openPlanSection, PlanStrip, useCardPlan } from "./PlanStrip";
@@ -41,7 +42,6 @@ interface Props {
   onCardChanged: (card: ProjectCard) => void;
   /** The card's live session when it says it is an orchestrator. */
   orchestrator?: Pick<Session, "session_id"> | null;
-  alsoAffects?: readonly string[];
 }
 
 const field =
@@ -61,7 +61,6 @@ export function BacklogSheet({
   onOpenJob,
   onCardChanged,
   orchestrator = null,
-  alsoAffects = [],
 }: Props) {
   const [repo, setRepo] = useState("");
   const [note, setNote] = useState("");
@@ -123,6 +122,9 @@ export function BacklogSheet({
     setApproving(true);
   }
 
+  const slugs = card?.also_affects ?? [];
+  const titles = useProjectTitles(slugs.length > 0);
+  const alsoAffects = slugs.map((slug) => titles.get(slug) ?? slug);
   const isOpen = item !== null && isOpenStatus(item.status);
   const work = item ? workLabel(item) : null;
   const step = card ? planStep(card) : null;

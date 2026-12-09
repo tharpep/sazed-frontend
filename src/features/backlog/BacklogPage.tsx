@@ -23,7 +23,20 @@ import { SUB_CHOICES, useNavStore, useSub, type SubValue } from "@/store/navStor
 import { BacklogSheet } from "./BacklogSheet";
 import { CardRow, CardTile, type CardView } from "./BoardCards";
 import { TYPE_LABEL, ageLabel, isOpenStatus } from "./format";
-import { NEXT_LIMIT, STAGES, backlogId, groupByStage, olderDone, openingStage, rowStartsJob, shownNext, type StageInfo } from "./stages";
+import { NotReadyFold } from "./NotReadyFold";
+import {
+  NEXT_LIMIT,
+  STAGES,
+  backlogId,
+  groupByStage,
+  olderDone,
+  openingStage,
+  rowStartsJob,
+  shownNext,
+  splitNext,
+  stageCounts,
+  type StageInfo,
+} from "./stages";
 
 const REFRESH_MS = 15_000;
 const OPEN_REFRESH_MS = 60_000;
@@ -73,7 +86,7 @@ function matchesType(item: BacklogItem, type: SubValue<"work:board.type">) {
   return type === "all" || item.type === type;
 }
 
-export function BacklogPage() {
+export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }) {
   const navItem = useNavStore((s) => s.open["work:board"]);
   const openId = navItem?.kind === "backlog" ? navItem.id : null;
   const typeChoice = useSub("work:board.type");
@@ -247,6 +260,7 @@ export function BacklogPage() {
       place: card.stage,
       rank: card.rank,
       failed: card.job_status !== null && STOPPED.has(card.job_status),
+      quiet: card.stage === "next" && card.ready === false,
       onOpen: () => {
         if (id) openBacklog(id);
         else if (card.job_id) setJobId(card.job_id);
@@ -271,11 +285,18 @@ export function BacklogPage() {
     };
   }
 
-  const count = (id: CardStage) => groups?.[id].length ?? 0;
+  const counts = groups ? stageCounts(groups) : null;
+  const count = (id: CardStage) => counts?.[id] ?? 0;
+  const next = groups ? splitNext(groups.next) : null;
+  const notReady = (next?.rest ?? []).map(boardView);
 
   function stageCards(id: CardStage): CardView[] {
-    if (!groups) return [];
-    return (id === "next" ? shownNext(groups.next, showAllNext) : groups[id]).map(boardView);
+    if (!groups || !next) return [];
+    return (id === "next" ? shownNext(next.ready, showAllNext) : groups[id]).map(boardView);
+  }
+
+  function notReadyFold(layout: "list" | "column"): ReactNode {
+    return notReady.length > 0 && <NotReadyFold cards={notReady} layout={layout} acting={acting} defaultOpen={notReadyOpen} />;
   }
 
   function nextToggle(className: string): ReactNode {
@@ -404,11 +425,12 @@ export function BacklogPage() {
           {groups && (
             <div className="flex min-h-0 flex-1 gap-3 px-6 pb-4">
               {STAGES.map((s) => (
-                <Column key={s.id} stage={s} count={count(s.id)}>
+                <Column key={s.id} stage={s} count={count(s.id)} more={s.id === "next" && notReady.length > 0}>
                   {stageCards(s.id).map((c) => (
                     <CardTile key={c.key} card={c} acting={acting} />
                   ))}
                   {s.id === "next" && nextToggle(COLUMN_LINK)}
+                  {s.id === "next" && notReadyFold("column")}
                   {s.id === "done" &&
                     doneTail(
                       (c) => <CardTile key={c.key} card={c} acting={acting} />,
@@ -424,7 +446,7 @@ export function BacklogPage() {
       ) : (
         <>
           {groups && shownStage && (
-            <StageBar groups={groups} value={shownStage} onPick={pickStage} />
+            <StageBar counts={stageCounts(groups)} value={shownStage} onPick={pickStage} />
           )}
           <div className="flex flex-none flex-col gap-2 px-3 pt-2.5 sm:px-6">
             <ToolsRow picker={typePicker} action={addAction} />
@@ -439,7 +461,12 @@ export function BacklogPage() {
                 acting={acting}
                 tail={
                   shownStage === "next"
-                    ? nextToggle(LIST_LINK)
+                    ? (
+                        <>
+                          {nextToggle(LIST_LINK)}
+                          {notReadyFold("list")}
+                        </>
+                      )
                     : shownStage === "done"
                       ? doneTail(
                           (c) => <CardRow key={c.key} card={c} acting={acting} />,
@@ -482,11 +509,11 @@ const COLUMN_LINK =
   "rounded-md px-1 py-1.5 text-left text-meta text-muted transition-colors hover:bg-surface hover:text-ink";
 
 export function StageBar({
-  groups,
+  counts,
   value,
   onPick,
 }: {
-  groups: Record<CardStage, ProjectCard[]>;
+  counts: Record<CardStage, number>;
   value: CardStage;
   onPick: (id: CardStage) => void;
 }) {
@@ -497,7 +524,7 @@ export function StageBar({
       className="mx-3 mt-2 grid flex-none grid-cols-5 gap-0.5 rounded-[10px] border border-line bg-surface p-0.5 sm:mx-6 sm:mt-3.5"
     >
       {STAGES.map((s) => {
-        const n = groups[s.id].length;
+        const n = counts[s.id];
         const on = s.id === value;
         return (
           <button
@@ -562,9 +589,8 @@ export function StageList({
   );
 }
 
-export function Column({ stage, count, children }: { stage: StageInfo; count: number; children: ReactNode }) {
-  // An empty stage folds to a strip; Done stays open because older and dismissed cards hang off it.
-  if (count === 0 && stage.id !== "done") {
+export function Column({ stage, count, more = false, children }: { stage: StageInfo; count: number; more?: boolean; children: ReactNode }) {
+  if (count === 0 && stage.id !== "done" && !more) {
     return (
       <section
         aria-label={`${stage.name}, 0 cards`}

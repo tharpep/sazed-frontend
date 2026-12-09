@@ -1,5 +1,13 @@
-import { NextBoard } from "./parked/NextBoard";
+import { BacklogPage } from "@/features/backlog/BacklogPage";
+
+import { MockApi, type MockSetup } from "./parked/MockApi";
+
+const SETUP: MockSetup = { board: "mixed" };
 
 export default function Mock() {
-  return <NextBoard foldOpen />;
+  return (
+    <MockApi setup={SETUP}>
+      <BacklogPage notReadyOpen />
+    </MockApi>
+  );
 }

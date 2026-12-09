@@ -26,6 +26,7 @@ export const STATUS_LABEL: Record<BacklogStatus, string> = {
   done: "Done",
   dismissed: "Dismissed",
   stale: "Stale",
+  parked: "Someday",
 };
 
 /** Still waiting on Pryce: the only cards that can be approved or parked. */

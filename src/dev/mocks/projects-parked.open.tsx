@@ -1,5 +1,13 @@
-import { ProjectsList } from "./parked/ProjectsList";
+import { ProjectsPage } from "@/features/projects/ProjectsPage";
+
+import { MockApi, type MockSetup } from "./parked/MockApi";
+
+const SETUP: MockSetup = { parked: true };
 
 export default function Mock() {
-  return <ProjectsList parkedOpen />;
+  return (
+    <MockApi setup={SETUP}>
+      <ProjectsPage parkedOpen />
+    </MockApi>
+  );
 }

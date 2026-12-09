@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BacklogItem } from "@/api/backlog";
 import type { CardStage, ProjectCard } from "@/api/projects";
-import { NEXT_LIMIT, STAGES, backlogId, groupByStage, olderDone, openingStage, shownNext } from "./stages";
+import { NEXT_LIMIT, STAGES, backlogId, cardRef, groupByStage, olderDone, openingStage, shownNext, splitNext, stageCounts } from "./stages";
 
 function card(id: string, stage: CardStage, extra: Partial<ProjectCard> = {}): ProjectCard {
   return {
@@ -84,6 +84,48 @@ describe("shownNext", () => {
     expect(NEXT_LIMIT).toBe(10);
     expect(shownNext(next, false).map((c) => c.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(shownNext(next, true)).toHaveLength(13);
+  });
+});
+
+describe("splitNext", () => {
+  const next = [card("a", "next", { ready: true }), card("b", "next", { ready: false }), card("c", "next"), card("d", "next", { ready: false })];
+
+  it("splits Next into ready cards and the rest, keeping order", () => {
+    const { ready, rest } = splitNext(next);
+    expect(ready.map((c) => c.title)).toEqual(["a", "c"]);
+    expect(rest.map((c) => c.title)).toEqual(["b", "d"]);
+  });
+
+  it("counts a card with no ready field as ready, so an older Sazed shows everything", () => {
+    const { ready, rest } = splitNext([card("a", "next"), card("b", "next")]);
+    expect(ready).toHaveLength(2);
+    expect(rest).toEqual([]);
+  });
+});
+
+describe("stageCounts", () => {
+  it("counts only ready cards in Next and every card elsewhere", () => {
+    const groups = groupByStage(
+      [card("a", "next", { ready: true }), card("b", "next", { ready: false }), card("c", "next", { ready: false }), card("d", "inbox"), card("e", "done")],
+      "all"
+    );
+    expect(stageCounts(groups)).toEqual({ inbox: 1, next: 1, doing: 0, needs_me: 0, done: 1 });
+  });
+
+  it("falls back to the old total when no card says ready", () => {
+    const groups = groupByStage([card("a", "next"), card("b", "next")], "all");
+    expect(stageCounts(groups).next).toBe(2);
+  });
+
+  it("counts zero when no Next card is ready", () => {
+    expect(stageCounts(groupByStage([card("a", "next", { ready: false })], "all")).next).toBe(0);
+  });
+});
+
+describe("cardRef", () => {
+  it("accepts a bare backlog id or a card id", () => {
+    expect(cardRef("abc")).toBe("item:abc");
+    expect(cardRef("item:abc")).toBe("item:abc");
   });
 });
 

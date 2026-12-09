@@ -6,7 +6,7 @@ import type { ProjectCard } from "./projects";
 // --- Types (mirror sazed app/backlog + routers/backlog.py) ---
 
 export type BacklogType = "idea" | "bug" | "gap" | "optimization" | "planned" | "known_issue";
-export type BacklogStatus = "new" | "shortlisted" | "approved" | "done" | "dismissed" | "stale";
+export type BacklogStatus = "new" | "shortlisted" | "approved" | "done" | "dismissed" | "stale" | "parked";
 export type BacklogView = "open" | "done" | "dismissed" | "all";
 
 export interface BacklogItem {

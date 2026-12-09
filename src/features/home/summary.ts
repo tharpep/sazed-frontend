@@ -68,7 +68,7 @@ export function topReady(items: BacklogItem[], n = READY_SHOWN): BacklogItem[] {
 
 export function projectsByRank(projects: Project[], n = PROJECTS_SHOWN): Project[] {
   return projects
-    .filter((p) => p.state === "active")
+    .filter((p) => p.state === "active" && p.tier !== "parked")
     .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity))
     .slice(0, n);
 }

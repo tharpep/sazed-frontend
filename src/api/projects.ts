@@ -1,6 +1,8 @@
 import { apiFetch } from "./client";
 import type { DispatchPlanSummary } from "./dispatch";
 
+export type ProjectTier = "active" | "parked" | null;
+
 export type CardStage = "inbox" | "next" | "doing" | "needs_me" | "done";
 export type WorkstreamStatus = "done" | "dropped" | "needs_me" | "in_flight" | "blocked" | "next" | "planned";
 
@@ -104,6 +106,17 @@ export interface ProjectCard {
   // Optional because a Sazed before slice 4 (migration 041), and older MCP payloads, send neither.
   plan_approval?: PlanApproval | null;
   started?: CardStart | null;
+  tier?: ProjectTier;
+  ready?: boolean;
+  moved_at?: string | null;
+  also_affects?: string[];
+}
+
+export interface AffectedBy {
+  id: string;
+  title: string;
+  stage: CardStage;
+  home: string;
 }
 
 export interface Workstream {
@@ -144,6 +157,9 @@ export interface Project {
   current: { id: string; title: string; status: WorkstreamStatus } | null;
   workstreams: Workstream[];
   dispatch_runs?: ProjectDispatchRun[];
+  tier?: ProjectTier;
+  last_activity_at?: string | null;
+  affected_by?: AffectedBy[];
 }
 
 // The endpoints are not deployed yet, so a dev build falls back to fixtures when the fetch fails.

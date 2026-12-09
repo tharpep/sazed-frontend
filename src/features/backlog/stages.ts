@@ -46,6 +46,24 @@ export function openingStage(groups: StageGroups): CardStage {
   return (["needs_me", "inbox"] as const).find((id) => groups[id].length > 0) ?? "next";
 }
 
+export function splitNext(next: readonly ProjectCard[]): { ready: ProjectCard[]; rest: ProjectCard[] } {
+  return { ready: next.filter((c) => c.ready !== false), rest: next.filter((c) => c.ready === false) };
+}
+
+export function stageCounts(groups: StageGroups): Record<CardStage, number> {
+  return {
+    inbox: groups.inbox.length,
+    next: splitNext(groups.next).ready.length,
+    doing: groups.doing.length,
+    needs_me: groups.needs_me.length,
+    done: groups.done.length,
+  };
+}
+
+export function cardRef(id: string): string {
+  return id.startsWith("item:") ? id : itemCardId(id);
+}
+
 /** Next shows its top cards until Pryce asks for the rest. */
 export function shownNext(next: readonly ProjectCard[], showAll: boolean): readonly ProjectCard[] {
   return showAll ? next : next.slice(0, NEXT_LIMIT);

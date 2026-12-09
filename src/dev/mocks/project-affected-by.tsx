@@ -1,19 +1,13 @@
-import { useMemo } from "react";
+import { ProjectsPage } from "@/features/projects/ProjectsPage";
 
-import { Page, PageBody } from "@/components/system";
-import { ProjectWidget } from "@/widgets/ProjectWidget";
+import { MockApi, type MockSetup } from "./parked/MockApi";
 
-import { mockProjectDetail } from "./parked/fixtures";
-
-const noop = () => undefined;
+const SETUP: MockSetup = { open: { "work:projects": { kind: "project", id: "the-board" } } };
 
 export default function Mock() {
-  const { affected_by, ...project } = useMemo(mockProjectDetail, []);
   return (
-    <Page>
-      <PageBody>
-        <ProjectWidget {...project} affectedBy={affected_by} onBack={noop} onOpenCard={noop} />
-      </PageBody>
-    </Page>
+    <MockApi setup={SETUP}>
+      <ProjectsPage />
+    </MockApi>
   );
 }
