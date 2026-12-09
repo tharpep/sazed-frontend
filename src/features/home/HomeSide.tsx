@@ -76,11 +76,11 @@ export function TodayBox({ today, className }: { today: Today; className?: strin
   );
 }
 
-export function ProjectsBox({ projects, fold }: { projects: Project[] | null; fold: FoldState }) {
+export function ProjectsBox({ projects, waiting, fold }: { projects: Project[] | null; waiting: number; fold: FoldState }) {
   if (!projects?.length) {
     return (
       <section aria-label="Projects by rank" className="min-w-0">
-        <StillLine title="Projects" text={projects ? "No active projects." : "…"} />
+        <StillLine title="Projects" text={projects ? `No active projects${waiting > 0 ? ` · ${waiting} waiting on you` : ""}.` : "…"} />
       </section>
     );
   }
@@ -88,7 +88,7 @@ export function ProjectsBox({ projects, fold }: { projects: Project[] | null; fo
     <section aria-label="Projects by rank" className="min-w-0">
       <Fold
         title="Projects"
-        summary={<Summary count={projects.length} note="by rank" />}
+        summary={<Summary count={projects.length} note={waiting > 0 ? `by rank · ${waiting} waiting` : "by rank"} />}
         open={fold.open}
         onOpenChange={fold.onOpenChange}
       >

@@ -364,8 +364,8 @@ export function BacklogSheet({
             <section aria-label="Also affects" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border px-3 py-2">
               <h3 className="text-body text-ink">Also affects</h3>
               <ul className="flex flex-wrap gap-1.5">
-                {alsoAffects.map((name) => (
-                  <li key={name} className="rounded-md bg-raised px-2 py-0.5 text-meta text-ink-2">
+                {alsoAffects.map((name, i) => (
+                  <li key={slugs[i]} className="rounded-md bg-raised px-2 py-0.5 text-meta text-ink-2">
                     {name}
                   </li>
                 ))}

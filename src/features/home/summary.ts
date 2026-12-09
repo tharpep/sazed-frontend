@@ -66,6 +66,12 @@ export function topReady(items: BacklogItem[], n = READY_SHOWN): BacklogItem[] {
     .slice(0, n);
 }
 
+export function waitingProjects(projects: Project[]): number {
+  return projects.filter(
+    (p) => p.state === "active" && (p.workstreams.some((w) => w.status === "needs_me") || p.progress.needs_me > 0)
+  ).length;
+}
+
 export function projectsByRank(projects: Project[], n = PROJECTS_SHOWN): Project[] {
   return projects
     .filter((p) => p.state === "active" && p.tier !== "parked")

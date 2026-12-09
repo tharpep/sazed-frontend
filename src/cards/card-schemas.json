@@ -1503,17 +1503,9 @@
                             },
                             "tier": {
                               "description": "active when any of its projects is active, parked when none is, null with no project",
-                              "anyOf": [
-                                {
-                                  "type": "string",
-                                  "enum": [
-                                    "active",
-                                    "parked"
-                                  ]
-                                },
-                                {
-                                  "type": "null"
-                                }
+                              "type": [
+                                "string",
+                                "null"
                               ]
                             },
                             "ready": {
@@ -1620,17 +1612,9 @@
                 },
                 "tier": {
                   "description": "parked after 21 quiet days; null unless the project is active; absent counts as active",
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "enum": [
-                        "active",
-                        "parked"
-                      ]
-                    },
-                    {
-                      "type": "null"
-                    }
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "last_activity_at": {
@@ -1653,14 +1637,7 @@
                         "type": "string"
                       },
                       "stage": {
-                        "type": "string",
-                        "enum": [
-                          "inbox",
-                          "next",
-                          "doing",
-                          "needs_me",
-                          "done"
-                        ]
+                        "type": "string"
                       },
                       "home": {
                         "type": "string",
@@ -2523,17 +2500,9 @@
                       },
                       "tier": {
                         "description": "active when any of its projects is active, parked when none is, null with no project",
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "enum": [
-                              "active",
-                              "parked"
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "ready": {
@@ -2640,17 +2609,9 @@
           },
           "tier": {
             "description": "parked after 21 quiet days; null unless the project is active; absent counts as active",
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "active",
-                  "parked"
-                ]
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "last_activity_at": {
@@ -2673,14 +2634,7 @@
                   "type": "string"
                 },
                 "stage": {
-                  "type": "string",
-                  "enum": [
-                    "inbox",
-                    "next",
-                    "doing",
-                    "needs_me",
-                    "done"
-                  ]
+                  "type": "string"
                 },
                 "home": {
                   "type": "string",

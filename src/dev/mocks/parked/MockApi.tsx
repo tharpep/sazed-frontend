@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 
 import type { ItemsByView } from "@/store/navStore";
 import { useNavStore } from "@/store/navStore";
 
-import { mockBoard, mockItems, mockProjectDetail, mockProjectList, type BoardShape } from "./fixtures";
+import { mockBoard, mockItems, mockProjectDetail, mockProjectList, type BoardShape, type ProjectMix } from "./fixtures";
 
 export interface MockSetup {
-  parked?: boolean;
+  parked?: ProjectMix;
   board?: BoardShape;
   open?: ItemsByView;
 }
@@ -14,7 +14,7 @@ export interface MockSetup {
 const STAGE_KEY = "sazed-board-stage";
 
 function answer(setup: Required<Pick<MockSetup, "parked" | "board">>, url: URL): unknown {
-  const path = url.pathname.replace(/\/$/, "");
+  const path = url.pathname.replace(/^\/api(?=\/)/, "").replace(/\/$/, "");
   if (path === "/board") return mockBoard(setup.board);
   if (path === "/board/projects") return { projects: mockProjectList(setup.parked) };
   const project = path.match(/^\/board\/projects\/([^/]+)$/);
@@ -27,8 +27,8 @@ function answer(setup: Required<Pick<MockSetup, "parked" | "board">>, url: URL):
 
 function install(setup: MockSetup): () => void {
   const original = window.fetch;
-  const resolved = { parked: setup.parked ?? true, board: setup.board ?? "mixed" };
-  window.fetch = async (input, init) => {
+  const resolved = { parked: setup.parked ?? "some", board: setup.board ?? "mixed" };
+  const patch: typeof window.fetch = async (input, init) => {
     const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(raw, window.location.href);
     if (/^\/(src|node_modules|@)/.test(url.pathname)) return original(input, init);
@@ -38,24 +38,23 @@ function install(setup: MockSetup): () => void {
       headers: { "Content-Type": "application/json" },
     });
   };
+  window.fetch = patch;
   return () => {
-    window.fetch = original;
+    if (window.fetch === patch) window.fetch = original;
   };
 }
 
 export function MockApi({ setup, children }: { setup: MockSetup; children: ReactNode }) {
-  const restore = useRef<(() => void) | null>(null);
-  useState(() => {
+  const [installed, setInstalled] = useState(false);
+  useLayoutEffect(() => {
     useNavStore.setState({ open: setup.open ?? {}, sheet: {} });
     sessionStorage.setItem(STAGE_KEY, "next");
-    restore.current = install(setup);
-  });
-  useEffect(() => {
-    restore.current ??= install(setup);
+    const restore = install(setup);
+    setInstalled(true);
     return () => {
-      restore.current?.();
-      restore.current = null;
+      restore();
+      setInstalled(false);
     };
   }, [setup]);
-  return children;
+  return installed ? children : null;
 }

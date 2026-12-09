@@ -1,7 +1,7 @@
 import { apiFetch } from "./client";
 import type { DispatchPlanSummary } from "./dispatch";
 
-export type ProjectTier = "active" | "parked" | null;
+export type ProjectTier = string | null;
 
 export type CardStage = "inbox" | "next" | "doing" | "needs_me" | "done";
 export type WorkstreamStatus = "done" | "dropped" | "needs_me" | "in_flight" | "blocked" | "next" | "planned";
@@ -115,7 +115,7 @@ export interface ProjectCard {
 export interface AffectedBy {
   id: string;
   title: string;
-  stage: CardStage;
+  stage: string;
   home: string;
 }
 
@@ -162,7 +162,6 @@ export interface Project {
   affected_by?: AffectedBy[];
 }
 
-// The endpoints are not deployed yet, so a dev build falls back to fixtures when the fetch fails.
 export async function listProjects(): Promise<Project[]> {
   try {
     const data = (await apiFetch("/board/projects")) as { projects: Project[] };

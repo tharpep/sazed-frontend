@@ -35,6 +35,7 @@ import {
   shownNext,
   splitNext,
   stageCounts,
+  withNoneText,
   type StageInfo,
 } from "./stages";
 
@@ -425,7 +426,7 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
           {groups && (
             <div className="flex min-h-0 flex-1 gap-3 px-6 pb-4">
               {STAGES.map((s) => (
-                <Column key={s.id} stage={s} count={count(s.id)} more={s.id === "next" && notReady.length > 0}>
+                <Column key={s.id} stage={withNoneText(s, notReady.length > 0)} count={count(s.id)} more={s.id === "next" && notReady.length > 0}>
                   {stageCards(s.id).map((c) => (
                     <CardTile key={c.key} card={c} acting={acting} />
                   ))}
@@ -455,7 +456,7 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
           <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-[calc(1.5rem+env(safe-area-inset-bottom)+var(--view-strip-space,0px)+var(--capture-space,0px))] sm:px-6">
             {groups && shownStage && (
               <StageList
-                stage={STAGES.find((s) => s.id === shownStage)!}
+                stage={withNoneText(STAGES.find((s) => s.id === shownStage)!, notReady.length > 0)}
                 count={count(shownStage)}
                 cards={stageCards(shownStage)}
                 acting={acting}

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 
-import type { CardStage, Project, ProjectCard, Workstream, WorkstreamStatus } from "@/api/projects";
+import type { Project, ProjectCard, Workstream, WorkstreamStatus } from "@/api/projects";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -31,11 +31,11 @@ type OpenableCard = Pick<ProjectCard, "id" | "job_id"> & { kind: string };
 export interface AffectedCard {
   id: string;
   title: string;
-  stage: CardStage;
+  stage: string;
   home: string;
 }
 
-const STAGE_WORD: Record<CardStage, string> = {
+const STAGE_WORD: Record<string, string> = {
   inbox: "Inbox",
   next: "Next",
   doing: "In flight",
@@ -335,7 +335,7 @@ function AffectedBy({ cards, onOpen }: { cards: readonly AffectedCard[]; onOpen:
             >
               <span className="text-meta text-ink">{card.title}</span>
               <span className="text-caption text-muted">
-                {STAGE_WORD[card.stage]} · home: {card.home}
+                {STAGE_WORD[card.stage] ?? card.stage} · home: {card.home}
               </span>
             </Button>
           </li>

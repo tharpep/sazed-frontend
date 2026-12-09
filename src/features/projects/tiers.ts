@@ -5,7 +5,7 @@ const DAY_MS = 86_400_000;
 
 const byRank = (a: Project, b: Project) => (a.rank ?? Infinity) - (b.rank ?? Infinity);
 
-export function isParked(project: Pick<Project, "tier">): boolean {
+function isParked(project: Pick<Project, "tier">): boolean {
   return project.tier === "parked";
 }
 

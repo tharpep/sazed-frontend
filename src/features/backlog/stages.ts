@@ -17,6 +17,12 @@ export const STAGES: readonly StageInfo[] = [
   { id: "done", name: "Done", say: "Last 14 days.", none: "Nothing finished in the last 14 days." },
 ];
 
+export const NOTHING_READY = "Nothing ready to pick up. The rest wait on an earlier step or a parked project.";
+
+export function withNoneText(stage: StageInfo, hasNotReady: boolean): StageInfo {
+  return stage.id === "next" && hasNotReady ? { ...stage, none: NOTHING_READY } : stage;
+}
+
 export const NEXT_LIMIT = 10;
 
 /** Whether a board row offers its one-click Approve, which starts a worker job at once. A card from

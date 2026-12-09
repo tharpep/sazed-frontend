@@ -80,9 +80,9 @@ function stepLine(p: Project): string {
 }
 
 /** "19 projects · 3 in flight · none waiting on you". */
-export function projectsAnswer(projects: readonly Project[]) {
+export function projectsAnswer(projects: readonly Project[], parked: readonly Project[] = []) {
   const flight = projects.filter((p) => has(p, "in_flight")).length;
-  const waiting = projects.filter((p) => has(p, "needs_me") || p.progress.needs_me > 0).length;
+  const waiting = [...projects, ...parked].filter((p) => has(p, "needs_me") || p.progress.needs_me > 0).length;
   return {
     head: `${projects.length} ${projects.length === 1 ? "project" : "projects"}`,
     tail: (
@@ -146,7 +146,7 @@ function ParkedFold({ rows, open, onOpen }: { rows: ParkedRow[]; open: boolean; 
 
 /** Every project as a row: its state, a segmented step track and the current step. */
 export function ProjectsWidget({ projects, onOpen, limit, parked, parkedOpen = false }: ProjectsWidgetProps) {
-  if (projects.length === 0) {
+  if (projects.length === 0 && !parked?.length) {
     return (
       <CardFrame>
         <CardHeader>Projects</CardHeader>
@@ -156,7 +156,7 @@ export function ProjectsWidget({ projects, onOpen, limit, parked, parkedOpen = f
   }
   const shown = limit ? projects.slice(0, limit) : projects;
   const hidden = projects.slice(shown.length);
-  const answer = projectsAnswer(projects);
+  const answer = projectsAnswer(projects, parked?.map((r) => r.project));
   return (
     <CardFrame>
       <div className="@container">

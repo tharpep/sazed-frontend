@@ -20,7 +20,7 @@ export interface CardView {
 }
 
 function Glyph({ card }: { card: CardView }) {
-  if (card.place === "next" && card.rank != null) return <>{card.rank}</>;
+  if (card.place === "next" && card.rank != null && !card.quiet) return <>{card.rank}</>;
   if (card.place === "doing")
     return (
       <span
@@ -87,7 +87,7 @@ export function CardRow({ card, acting }: { card: CardView; acting: boolean }) {
 
 /** A card as a column tile: the five-column layout from 1100px. */
 export function CardTile({ card, acting }: { card: CardView; acting: boolean }) {
-  const glyph = card.place === "next" ? card.rank != null : card.place === "doing" || card.place === "needs_me";
+  const glyph = card.place === "next" ? card.rank != null && !card.quiet : card.place === "doing" || card.place === "needs_me";
   return swipeable(
     card,
     <div className="relative rounded-lg border border-line bg-surface transition-colors hover:border-muted/50">

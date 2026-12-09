@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BacklogItem } from "@/api/backlog";
 import type { CardStage, ProjectCard } from "@/api/projects";
-import { NEXT_LIMIT, STAGES, backlogId, cardRef, groupByStage, olderDone, openingStage, shownNext, splitNext, stageCounts } from "./stages";
+import { NEXT_LIMIT, STAGES, backlogId, cardRef, groupByStage, olderDone, openingStage, shownNext, splitNext, stageCounts, withNoneText, NOTHING_READY } from "./stages";
 
 function card(id: string, stage: CardStage, extra: Partial<ProjectCard> = {}): ProjectCard {
   return {
@@ -119,6 +119,20 @@ describe("stageCounts", () => {
 
   it("counts zero when no Next card is ready", () => {
     expect(stageCounts(groupByStage([card("a", "next", { ready: false })], "all")).next).toBe(0);
+  });
+});
+
+describe("withNoneText", () => {
+  const next = STAGES.find((s) => s.id === "next")!;
+  const inbox = STAGES.find((s) => s.id === "inbox")!;
+
+  it("says nothing is ready when Next holds only cards that are not", () => {
+    expect(withNoneText(next, true).none).toBe(NOTHING_READY);
+  });
+
+  it("keeps the stage's own text when Next is truly empty, and for every other stage", () => {
+    expect(withNoneText(next, false).none).toBe(next.none);
+    expect(withNoneText(inbox, true).none).toBe(inbox.none);
   });
 });
 

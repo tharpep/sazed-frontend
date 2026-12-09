@@ -2,7 +2,7 @@ import { ProjectsPage } from "@/features/projects/ProjectsPage";
 
 import { MockApi, type MockSetup } from "./parked/MockApi";
 
-const SETUP: MockSetup = { parked: true };
+const SETUP: MockSetup = { parked: "some" };
 
 export default function Mock() {
   return (

@@ -31,7 +31,9 @@ function parkedFrom(from: Project, slug: string, title: string, headline: string
   });
 }
 
-export function mockProjectList(withParked: boolean): Project[] {
+export type ProjectMix = "some" | "none" | "all";
+
+export function mockProjectList(mix: ProjectMix): Project[] {
   const active = [
     tiered(base("the-board"), "active", 0, { rank: 1 }),
     tiered(base("sazed-chat"), "active", 2, { rank: 2 }),
@@ -39,18 +41,18 @@ export function mockProjectList(withParked: boolean): Project[] {
     tiered(base("homelab-move"), null, 9, { rank: 4, state: "paused" }),
     tiered(base("vault"), "active", 14, { rank: 5 }),
   ];
-  if (!withParked) return active;
-  return [
-    ...active,
+  const parked = [
     parkedFrom(base("vault"), "phone-shortcuts", "Phone shortcuts", "Two shortcuts are drafted. Nothing has shipped.", 6, 34),
     parkedFrom(base("agent-stack"), "desktop-app", "Desktop app", "The shell builds. Signing is not started.", 7, 41),
-    parkedFrom(base("vault"), "finance-import", "Finance import", "Statements parse. Categories are not decided.", 8, 58),
+    parkedFrom(base("sazed-chat"), "finance-import", "Finance import", "Statements parse. Categories are not decided.", 8, 58),
     parkedFrom(base("agent-stack"), "photo-archive", "Photo archive", "Only the folder plan exists.", 9, 96),
   ];
+  if (mix === "none") return active;
+  return mix === "all" ? parked : [...active, ...parked];
 }
 
 export function mockProjectDetail(slug: string): Project | null {
-  const project = mockProjectList(true).find((p) => p.slug === slug);
+  const project = mockProjectList("some").find((p) => p.slug === slug);
   if (!project) return null;
   const withCards = { ...project, workstreams: mockProject(slug)?.workstreams ?? project.workstreams };
   if (slug !== "the-board") return withCards;
