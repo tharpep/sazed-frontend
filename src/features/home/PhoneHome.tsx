@@ -21,6 +21,7 @@ import { AgentStepsSheet } from "./AgentSteps";
 import { buildBrief, type Ask, type Waiting } from "./brief";
 import { CardActions } from "./CardActions";
 import { MoreLink } from "./Group";
+import { HeldActions } from "./HeldActions";
 import { TodayLine } from "./HomeSide";
 import { goTo, openDispatch } from "./homeNav";
 import { useBoardCards, useToday } from "./homePolls";
@@ -197,6 +198,8 @@ export function PhoneHome() {
         <p className="font-mono text-meta text-muted">
           {command ? countsLine(runs.length, asking) : commandError ? "Couldn't reach Sazed's board." : "Loading…"}
         </p>
+
+        <HeldActions layout="phone" />
 
         <section className="flex flex-col gap-1">
           <Head title="Since you last looked" note={sinceNote(sinceEpochMs, marked, now)} />
