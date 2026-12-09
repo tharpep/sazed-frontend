@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { Bot, House, LayoutGrid, Library, MessageSquare, Server, SquareKanban } from "lucide-react";
+import { Bot, House, LayoutGrid, Library, MessageSquare, NotebookPen, Server, SquareKanban } from "lucide-react";
 
 import { HUB_VIEWS, type HubId } from "@/nav/hubViews";
 
@@ -25,8 +25,38 @@ export const HUB_ICON: Record<HubId, Icon> = {
 // "MCP servers" is the only view label too long for the phone's view strip at 360px.
 const SHORT_LABEL: Record<string, string> = { "agents:mcp": "MCP" };
 
-export const PHONE_BAR_HUBS = ["home", "chat", "work", "apps"] as const satisfies readonly HubId[];
-export const MORE_HUBS = ["agents", "system", "library"] as const satisfies readonly HubId[];
+export type BarSlotId = "home" | "chat" | "board" | "notes";
+
+export interface PhoneBarSlot {
+  id: BarSlotId;
+  label: string;
+  icon: Icon;
+  hub: HubId;
+  view?: string;
+}
+
+export const PHONE_BAR: readonly PhoneBarSlot[] = [
+  { id: "home", label: "Home", icon: HUB_ICON.home, hub: "home" },
+  { id: "chat", label: "Chat", icon: HUB_ICON.chat, hub: "chat" },
+  { id: "board", label: "Board", icon: HUB_ICON.work, hub: "work", view: "board" },
+  { id: "notes", label: "Notes", icon: NotebookPen, hub: "library", view: "notes" },
+];
+
+export const MORE_HUBS = ["apps", "agents", "system", "library"] as const satisfies readonly HubId[];
+
+export function isNotes(hub: HubId, view: string) {
+  return hub === "library" && view === "notes";
+}
+
+export function litSlot(hub: HubId, view: string): BarSlotId | "more" {
+  if (isNotes(hub, view)) return "notes";
+  if (hub === "home" || hub === "chat") return hub;
+  return hub === "work" ? "board" : "more";
+}
+
+export function moreHub(hub: HubId, view: string): HubId | null {
+  return litSlot(hub, view) === "more" ? hub : null;
+}
 
 export function hubDef(hub: HubId) {
   return HUB_VIEWS.find((h) => h.id === hub)!;

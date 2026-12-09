@@ -1,10 +1,9 @@
-import { Pin, Search, Settings } from "lucide-react";
+import { Search, Settings } from "lucide-react";
 
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import type { HubId } from "@/nav/hubViews";
 import { useNavStore } from "@/store/navStore";
-import { useUiStore } from "@/store/uiStore";
 import { HUB_ICON, MORE_HUBS, hubDef, shortLabel } from "./hubMeta";
 import { SHEET_CLASS, SHEET_CLOSE_CLASS, SHEET_ROW_CLASS } from "./sheetClasses";
 
@@ -13,14 +12,11 @@ interface HubMoreSheetProps {
   onOpenChange: (open: boolean) => void;
   onSearch: () => void;
   onSettings: () => void;
-  onPin: () => void;
   summaries?: Partial<Record<HubId, string>>;
 }
 
-/** Agents, System and Library with their views as chips, then Pin to bar, Settings and Search. */
-export function HubMoreSheet({ open, onOpenChange, onSearch, onSettings, onPin, summaries = {} }: HubMoreSheetProps) {
+export function HubMoreSheet({ open, onOpenChange, onSearch, onSettings, summaries = {} }: HubMoreSheetProps) {
   const hub = useNavStore((s) => s.hub);
-  const pin = useUiStore((s) => s.pin);
   const views = useNavStore((s) => s.view);
   const go = useNavStore((s) => s.go);
 
@@ -83,7 +79,6 @@ export function HubMoreSheet({ open, onOpenChange, onSearch, onSettings, onPin, 
           })}
           <div className="my-1 h-px bg-line" />
           {[
-            { title: "Pin to bar", hint: pin ? `${pin.label} is pinned` : "Nothing pinned", Icon: Pin, action: onPin },
             { title: "Settings", hint: "Theme, connection and old sessions", Icon: Settings, action: onSettings },
             { title: "Search", hint: "Every hub, view, app and item", Icon: Search, action: onSearch },
           ].map(({ title, hint, Icon, action }) => (

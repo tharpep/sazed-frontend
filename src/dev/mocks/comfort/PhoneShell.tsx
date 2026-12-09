@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode, type UIEvent } from "react";
 import { Ellipsis, Plus, Search, Settings } from "lucide-react";
 
-import { HUB_ICON, MORE_HUBS, PHONE_BAR_HUBS, hasViewTabs, hubDef, shortLabel } from "@/components/shell/hubMeta";
+import { HUB_ICON, hasViewTabs, hubDef, shortLabel } from "@/components/shell/hubMeta";
 import { Segmented } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,9 @@ interface PhoneShellProps {
   onPin: (key: string) => void;
   at: string | null;
 }
+
+const PHONE_BAR_HUBS = ["home", "chat", "work", "apps"] as const satisfies readonly HubId[];
+const MORE_HUBS = ["agents", "system", "library"] as const satisfies readonly HubId[];
 
 type SheetId = "more" | "views" | "pin" | "search" | "capture" | null;
 
