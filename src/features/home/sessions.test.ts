@@ -6,7 +6,6 @@ import { readSessionFields, type Session, type SessionAgent, type SessionStep } 
 import {
   agentLine,
   heardOf,
-  linkWord,
   listSome,
   orderSessions,
   sessionTitle,
@@ -16,7 +15,6 @@ import {
   staleSteps,
   statusWord,
   stepText,
-  subagents,
   visibleSteps,
 } from "./sessions";
 
@@ -81,17 +79,6 @@ describe("session rows", () => {
     expect(sessionTitle(session("7c0e5a7e-2b1f-4f57-9a43-3d0f2f1a9c11", { branch: null, repo: null }))).toBe("Session 7c0e5a7e");
   });
 
-  it("says no card, or why the link failed", () => {
-    expect(linkWord(session("s"))).toBe("no card");
-    expect(linkWord(session("s", { link: { status: "ambiguous", card_id: null, candidates: ["item:a", "item:b"] } }))).toBe("2 cards match");
-    expect(linkWord(session("s", { link: { status: "unknown_card", card_id: null, candidates: ["item:z"] } }))).toBe("card not on the board");
-    const linked = session("s", {
-      card: { id: "item:1", title: "t", stage: "doing", next: "" },
-      project: { slug: "board", title: "The board" },
-    });
-    expect(linkWord(linked)).toBe("The board");
-  });
-
   it("puts a question first, then running, quiet and idle, keeping Sazed's order within each", () => {
     const q = { text: "Allow Bash?", agent_id: null, asked_at: "2026-11-21T11:59:00Z" };
     const list = [
@@ -113,11 +100,6 @@ describe("agents and steps", () => {
     first_at: null,
     last_at: null,
     steps,
-  });
-
-  it("lists subagents only, in Sazed's order", () => {
-    expect(subagents([agent(null, []), agent("a", []), agent("b", [])]).map((a) => a.agent_id)).toEqual(["a", "b"]);
-    expect(subagents(undefined)).toEqual([]);
   });
 
   it("shows the newest steps, newest last, and counts the earlier ones", () => {
@@ -186,7 +168,6 @@ describe("reading the command's session fields", () => {
     expect(row.link.candidates).toEqual([]);
     expect(row.card).toBeNull();
     expect(row.question?.text).toBe("");
-    expect(linkWord(row)).toBe("several cards match");
     expect(() => sessionTitle(row)).not.toThrow();
     expect(readSessionFields({ sessions: [{ ...session("t"), link: null, status: 3 }] }).sessions![0]).toMatchObject({
       link: { status: "none", candidates: [] },

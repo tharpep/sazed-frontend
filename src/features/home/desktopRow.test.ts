@@ -334,6 +334,43 @@ describe("the facts rows when a PR is present", () => {
   });
 });
 
+describe("a ready-to-merge card's label and snapshot warning", () => {
+  const passing = { state: "passing", passed: 4, total: 4, runs: [] };
+  const mergeView = (over: Partial<PrSnapshot>, card: Partial<NeedsCard> = {}) =>
+    view(command({ needs: [needs("m1", { actions: [action("merge")], repo: "tharpep/sazed", pr: pr({ checks: passing, ...over }), ...card })] }), "merge:m1");
+
+  it("labels a reviewed PR and names it", () => {
+    const v = mergeView({ review: { verdict: "approve", source: null, url: "" } });
+    expect(v.mergeLabel).toEqual({ label: "Ready to merge · reviewed", pr: "sazed#12" });
+  });
+
+  it("labels a PR with no review", () => {
+    expect(mergeView({}).mergeLabel).toEqual({ label: "Ready to merge · no review", pr: "sazed#12" });
+  });
+
+  it("warns that the snapshot is old once it passes the limit", () => {
+    expect(mergeView({ fetched_at: "2026-12-08T11:40:00Z" }).snapshotWarn).toBe("snapshot 20 min old");
+    expect(mergeView({ fetched_at: "2026-12-08T09:00:00Z" }).snapshotWarn).toBe("snapshot 3h old");
+  });
+
+  it("has no warning for a fresh snapshot or one never fetched", () => {
+    expect(mergeView({ fetched_at: "2026-12-08T11:58:00Z" })).not.toHaveProperty("snapshotWarn");
+    expect(mergeView({ fetched_at: null })).not.toHaveProperty("snapshotWarn");
+  });
+
+  it("has neither label nor warning for a card with no PR", () => {
+    const v = view(command({ needs: [needs("m1", { actions: [action("merge")], repo: "tharpep/sazed", pr: null, pr_number: 7, next: "Ready to merge" })] }), "merge:m1");
+    expect(v).not.toHaveProperty("mergeLabel");
+    expect(v).not.toHaveProperty("snapshotWarn");
+  });
+
+  it("has neither label nor warning when the PR is not ready to merge", () => {
+    const v = mergeView({ checks: { state: "failing", passed: 1, total: 4, runs: [] }, fetched_at: "2026-12-08T09:00:00Z" });
+    expect(v).not.toHaveProperty("mergeLabel");
+    expect(v).not.toHaveProperty("snapshotWarn");
+  });
+});
+
 describe("a plan to approve", () => {
   it("says where the plan is and that approving starts nothing", () => {
     const cmd = command({ plans_to_approve: [projectCard("p1", { stage: "needs_me", plan_section: "4", plan_version: 3, repo: "tharpep/sazed" })] });
