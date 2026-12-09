@@ -87,7 +87,7 @@ export const homelabDown = {
   last_cycle_at: ago(120),
   services: liveServices.services.map((s) =>
     s.id === "jellyseerr"
-      ? { ...s, up: false, detail: "HTTP 502", since: ago(14 * 60), open_url: "https://sazed.tail77c590.ts.net/?open=service:jellyseerr" }
+      ? { ...s, up: false, detail: "HTTP 502", since: ago(14 * 60), open_url: "https://sazed.example.ts.net/?open=service:jellyseerr" }
       : s
   ),
 };
@@ -116,7 +116,7 @@ export const homelabOversized = {
     since: ago(i * 600),
     in_maintenance: i === 40,
     muted: false,
-    open_url: `https://sazed.tail77c590.ts.net/?open=service:svc-${i}`,
+    open_url: `https://sazed.example.ts.net/?open=service:svc-${i}`,
   })),
 };
 

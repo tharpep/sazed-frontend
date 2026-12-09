@@ -53,7 +53,7 @@ const QUESTION: NeedsYouItem = {
   updated_at: "2026-11-25T10:41:00+00:00",
 };
 
-const OPEN_HOME = "https://sazed.tail77c590.ts.net/?page=home";
+const OPEN_HOME = "https://sazed.example.ts.net/?page=home";
 
 /** The H mockup's data: one question, 14 merge calls, two running. */
 export const needsYouReal: NeedsYouView = {
@@ -140,7 +140,7 @@ const CARD: Omit<PullRequestView, "pr"> = {
   repo: "tharpep/sazed",
   job_id: null,
   job_status: null,
-  open_url: "https://sazed.tail77c590.ts.net/?open=backlog:0f3c5a1e-7d2b-4c8e-9a61-2b7e4d9c1f00",
+  open_url: "https://sazed.example.ts.net/?open=backlog:0f3c5a1e-7d2b-4c8e-9a61-2b7e4d9c1f00",
 };
 
 /** The H mockup's PR: open, 6 of 6 checks, no review. */
@@ -181,7 +181,7 @@ export const prMerged: PullRequestView = {
     merged_at: "2026-11-25T19:32:10+00:00",
     fetched_at: "2026-11-25T20:00:25.022418+00:00",
   },
-  open_url: "https://sazed.tail77c590.ts.net/?open=backlog:28388972-97c9-489c-90a2-e9f22d65ba9f",
+  open_url: "https://sazed.example.ts.net/?open=backlog:28388972-97c9-489c-90a2-e9f22d65ba9f",
 };
 
 export const prClosed: PullRequestView = { ...CARD, stage: "doing", pr: { ...OPEN_PR, state: "closed", review: { verdict: "request_changes", source: "agy", url: OPEN_PR.url } } };

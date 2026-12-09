@@ -2,7 +2,7 @@ import type { DispatchCardTask, DispatchRunView } from "@/api/dispatch";
 
 const NOW = "2026-11-26T14:30:00+00:00";
 const at = (secondsAgo: number) => new Date(Date.parse(NOW) - secondsAgo * 1000).toISOString();
-const OPEN = (plan: string) => `https://sazed.tail77c590.ts.net/?open=dispatch:${plan}`;
+const OPEN = (plan: string) => `https://sazed.example.ts.net/?open=dispatch:${plan}`;
 
 function row(state: string, phase: string, line: string, secondsAgo: number) {
   return { state, phase, line, received_at: at(secondsAgo) };
