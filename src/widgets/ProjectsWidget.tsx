@@ -1,4 +1,8 @@
+import type { ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+
 import type { Project, Workstream, WorkstreamStatus } from "@/api/projects";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
 import { CardAnswer, CardFrame, CardHeader, MoreLine, Num } from "./card/frame";
@@ -14,6 +18,13 @@ interface ProjectsWidgetProps {
   onOpen?: (slug: string) => void;
   /** Rows shown before "+N more"; absent lists every project. */
   limit?: number;
+  parked?: ParkedRow[];
+  parkedOpen?: boolean;
+}
+
+export interface ParkedRow {
+  project: Project;
+  quiet: string;
 }
 
 const CELL: Record<WorkstreamStatus, string> = {
@@ -93,7 +104,7 @@ export function moreLine(hidden: readonly Project[]): string {
   return [`+${hidden.length} more, by rank`, pausedText].filter(Boolean).join(" · ");
 }
 
-function ProjectRow({ project: p, onOpen }: { project: Project; onOpen?: (slug: string) => void }) {
+function ProjectRow({ project: p, onOpen, word }: { project: Project; onOpen?: (slug: string) => void; word?: ReactNode }) {
   return (
     <div data-project-row className={cn("relative border-t border-card-line py-[5px]", onOpen && "hover:bg-card-track/50")}>
       <div className="mb-[3px] flex min-w-0 items-baseline gap-2 text-body">
@@ -108,7 +119,7 @@ function ProjectRow({ project: p, onOpen }: { project: Project; onOpen?: (slug: 
         ) : (
           <span className="min-w-0 flex-1 truncate">{p.title}</span>
         )}
-        <span data-state>{stateWord(p)}</span>
+        <span data-state>{word ?? stateWord(p)}</span>
       </div>
       {p.workstreams.length > 0 && <SegmentTrack steps={p.workstreams} currentId={p.current?.id ?? null} />}
       <div className="mt-[3px] truncate text-caption text-card-ink-3">{stepLine(p)}</div>
@@ -116,8 +127,25 @@ function ProjectRow({ project: p, onOpen }: { project: Project; onOpen?: (slug: 
   );
 }
 
+function ParkedFold({ rows, open, onOpen }: { rows: ParkedRow[]; open: boolean; onOpen?: (slug: string) => void }) {
+  return (
+    <Collapsible defaultOpen={open} className="border-t border-card-line">
+      <CollapsibleTrigger className="group flex min-h-11 w-full cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left text-body text-card-ink-2 hover:text-card-ink desk:min-h-8">
+        Parked
+        <Num className="text-card-ink-3">{rows.length}</Num>
+        <ChevronDown aria-hidden="true" className="ml-auto size-3.5 text-card-ink-3 transition-transform group-data-[panel-open]:rotate-180" />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        {rows.map(({ project, quiet }) => (
+          <ProjectRow key={project.id} project={project} onOpen={onOpen} word={<Num className="text-card-ink-3">{quiet}</Num>} />
+        ))}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
 /** Every project as a row: its state, a segmented step track and the current step. */
-export function ProjectsWidget({ projects, onOpen, limit }: ProjectsWidgetProps) {
+export function ProjectsWidget({ projects, onOpen, limit, parked, parkedOpen = false }: ProjectsWidgetProps) {
   if (projects.length === 0) {
     return (
       <CardFrame>
@@ -133,11 +161,12 @@ export function ProjectsWidget({ projects, onOpen, limit }: ProjectsWidgetProps)
     <CardFrame>
       <div className="@container">
         <CardHeader right="by rank">Projects</CardHeader>
-        <CardAnswer tail={answer.tail}>{answer.head}</CardAnswer>
+        <CardAnswer tail={answer.tail}>{parked?.length ? `${projects.length} active` : answer.head}</CardAnswer>
         {shown.map((p) => (
           <ProjectRow key={p.id} project={p} onOpen={onOpen} />
         ))}
         {hidden.length > 0 && <MoreLine>{moreLine(hidden)}</MoreLine>}
+        {parked && parked.length > 0 && <ParkedFold rows={parked} open={parkedOpen} onOpen={onOpen} />}
       </div>
     </CardFrame>
   );

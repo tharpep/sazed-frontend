@@ -481,7 +481,7 @@ const LIST_LINK =
 const COLUMN_LINK =
   "rounded-md px-1 py-1.5 text-left text-meta text-muted transition-colors hover:bg-surface hover:text-ink";
 
-function StageBar({
+export function StageBar({
   groups,
   value,
   onPick,
@@ -528,7 +528,7 @@ function StageBar({
   );
 }
 
-function StageList({
+export function StageList({
   stage,
   count,
   cards,
@@ -562,7 +562,7 @@ function StageList({
   );
 }
 
-function Column({ stage, count, children }: { stage: StageInfo; count: number; children: ReactNode }) {
+export function Column({ stage, count, children }: { stage: StageInfo; count: number; children: ReactNode }) {
   // An empty stage folds to a strip; Done stays open because older and dismissed cards hang off it.
   if (count === 0 && stage.id !== "done") {
     return (

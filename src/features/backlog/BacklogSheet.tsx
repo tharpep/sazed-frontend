@@ -41,6 +41,7 @@ interface Props {
   onCardChanged: (card: ProjectCard) => void;
   /** The card's live session when it says it is an orchestrator. */
   orchestrator?: Pick<Session, "session_id"> | null;
+  alsoAffects?: readonly string[];
 }
 
 const field =
@@ -60,6 +61,7 @@ export function BacklogSheet({
   onOpenJob,
   onCardChanged,
   orchestrator = null,
+  alsoAffects = [],
 }: Props) {
   const [repo, setRepo] = useState("");
   const [note, setNote] = useState("");
@@ -356,6 +358,18 @@ export function BacklogSheet({
             </section>
           )}
           {item.repos.length > 0 && <p className="text-caption text-muted">Repos: {item.repos.join(", ")}</p>}
+          {alsoAffects.length > 0 && (
+            <section aria-label="Also affects" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border px-3 py-2">
+              <h3 className="text-body text-ink">Also affects</h3>
+              <ul className="flex flex-wrap gap-1.5">
+                {alsoAffects.map((name) => (
+                  <li key={name} className="rounded-md bg-raised px-2 py-0.5 text-meta text-ink-2">
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {item.sources.length > 0 && (
             <section aria-label="Sources" className="flex flex-col gap-1">
               <h3 className="text-body font-medium text-ink">Sources</h3>
