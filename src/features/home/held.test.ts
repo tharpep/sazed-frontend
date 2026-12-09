@@ -4,6 +4,7 @@ import type { Approval } from "@/api/approvals";
 import { ApiError } from "@/api/client";
 import {
   actorLabel,
+  addNotice,
   argsView,
   canApprove,
   conflictKind,
@@ -11,6 +12,7 @@ import {
   heldRows,
   movedIds,
   releaseOutcome,
+  removeNotice,
   toolName,
   whoWhen,
   type HeldApproval,
@@ -171,9 +173,18 @@ describe("conflictKind", () => {
     expect(conflictKind(new ApiError(JSON.stringify({ detail }), 409))).toBe("handled");
   });
 
-  it("is reopened when the release did not run and the row is waiting again", () => {
+  it("is reopened for the exact detail Sazed sends when a release did not run", () => {
     const detail = "Tool unavailable. It is waiting for an answer again.";
     expect(conflictKind(new ApiError(JSON.stringify({ detail }), 409))).toBe("reopened");
+  });
+
+  it("is reopened when the body is plain text ending the same way", () => {
+    expect(conflictKind(new ApiError("Nope. It is waiting for an answer again.", 409))).toBe("reopened");
+  });
+
+  it("is handled when the phrase is not the end of the detail", () => {
+    const detail = "It is waiting for an answer again. Not really.";
+    expect(conflictKind(new ApiError(JSON.stringify({ detail }), 409))).toBe("handled");
   });
 
   it("is null for other statuses and other errors", () => {
@@ -216,5 +227,28 @@ describe("expiresIn", () => {
 
   it("is empty when there is no expiry", () => {
     expect(expiresIn(null, now)).toBe("");
+  });
+});
+
+describe("addNotice and removeNotice", () => {
+  const warn = (id: number) => ({ id, text: `warn ${id}`, warn: true });
+  const calm = (id: number) => ({ id, text: `calm ${id}`, warn: false });
+
+  it("replaces an earlier neutral note with a newer one", () => {
+    expect(addNotice([calm(1)], calm(2))).toEqual([calm(2)]);
+  });
+
+  it("never lets a neutral note replace a warning", () => {
+    expect(addNotice([warn(1)], calm(2))).toEqual([warn(1), calm(2)]);
+    expect(addNotice([warn(1), calm(2)], calm(3))).toEqual([warn(1), calm(3)]);
+  });
+
+  it("stacks warnings", () => {
+    expect(addNotice([warn(1), calm(2)], warn(3))).toEqual([warn(1), calm(2), warn(3)]);
+  });
+
+  it("removes one note by id", () => {
+    expect(removeNotice([warn(1), calm(2)], 1)).toEqual([calm(2)]);
+    expect(removeNotice([warn(1)], 9)).toEqual([warn(1)]);
   });
 });

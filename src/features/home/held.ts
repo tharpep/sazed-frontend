@@ -13,7 +13,7 @@ export type ArgsView =
 const ACTORS: Record<string, string> = { chat: "Chat", think: "Think mode", automation: "An automation" };
 const RELEASED_LINE_MAX = 120;
 const UNKNOWN_TOOL = "unknown tool";
-const REOPENED = /waiting for an answer again/;
+const REOPENED = / It is waiting for an answer again\.$/;
 
 /** The held actions among pending approvals, oldest first. */
 export function heldRows(rows: Approval[]): HeldApproval[] {
@@ -66,10 +66,35 @@ export function releaseOutcome(released: Released | null | undefined): { text: s
   return { text: line ? `${lead} ${line}` : lead, problem: true };
 }
 
+function detailOf(message: string): string {
+  try {
+    const parsed = JSON.parse(message) as { detail?: unknown };
+    if (typeof parsed.detail === "string") return parsed.detail;
+  } catch {
+    /* plain text body */
+  }
+  return message;
+}
+
 /** A 409 is either a row already decided, expired or unknown, or a release that did not run and left the row waiting. */
 export function conflictKind(err: unknown): "handled" | "reopened" | null {
   if (!(err instanceof ApiError) || err.status !== 409) return null;
-  return REOPENED.test(err.message) ? "reopened" : "handled";
+  return REOPENED.test(detailOf(err.message)) ? "reopened" : "handled";
+}
+
+export interface Notice {
+  id: number;
+  text: string;
+  warn: boolean;
+}
+
+/** A warning stays and stacks; a neutral note replaces only the neutral note before it. */
+export function addNotice(notices: Notice[], next: Notice): Notice[] {
+  return next.warn ? [...notices, next] : [...notices.filter((n) => n.warn), next];
+}
+
+export function removeNotice(notices: Notice[], id: number): Notice[] {
+  return notices.filter((n) => n.id !== id);
 }
 
 /** "in 3d", or "expired" once the time has passed; empty when the row never expires. */

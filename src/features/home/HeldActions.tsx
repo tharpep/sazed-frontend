@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 import {
   actorLabel,
+  addNotice,
   argsView,
   canApprove,
   conflictKind,
@@ -21,13 +22,14 @@ import {
   heldRows,
   movedIds,
   releaseOutcome,
+  removeNotice,
   toolName,
   whoWhen,
   type HeldApproval,
+  type Notice,
 } from "./held";
 
 type Verdict = "approve" | "deny";
-type Announcement = { text: string; warn: boolean; sticky: boolean };
 
 const NOTE_SHOWN_MS = 10_000;
 const SETTLE_MS = 450;
@@ -41,23 +43,18 @@ const TOOL_ICON: Record<string, ReactNode> = {
 
 function useSettling(ids: string[]): ReadonlySet<string> {
   const previous = useRef<string[]>([]);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [settling, setSettling] = useState<ReadonlySet<string>>(new Set());
-  const key = ids.join("\n");
+  const key = ids.join(",");
   useLayoutEffect(() => {
     const moved = movedIds(previous.current, ids);
     previous.current = ids;
     if (moved.length === 0) return;
     setSettling((s) => new Set([...s, ...moved]));
-    setTimeout(
-      () =>
-        setSettling((s) => {
-          const next = new Set(s);
-          moved.forEach((id) => next.delete(id));
-          return next;
-        }),
-      SETTLE_MS
-    );
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setSettling(new Set()), SETTLE_MS);
   }, [key]);
+  useEffect(() => () => clearTimeout(timer.current), []);
   return settling;
 }
 
@@ -66,7 +63,8 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState<Record<string, Verdict>>({});
   const [failed, setFailed] = useState<Record<string, string>>({});
-  const [note, setNote] = useState<Announcement | null>(null);
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const noticeId = useRef(0);
   const inflight = useRef(new Set<string>());
   const decided = useRef(new Set<string>());
   const requested = useRef(0);
@@ -96,11 +94,12 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
   }, [commit]);
   useVisiblePoll(load, COMMAND_POLL_MS);
 
+  const calmId = notices.find((n) => !n.warn)?.id;
   useEffect(() => {
-    if (!note || note.sticky) return;
-    const id = setTimeout(() => setNote(null), NOTE_SHOWN_MS);
-    return () => clearTimeout(id);
-  }, [note]);
+    if (calmId === undefined) return;
+    const timeout = setTimeout(() => setNotices((ns) => removeNotice(ns, calmId)), NOTE_SHOWN_MS);
+    return () => clearTimeout(timeout);
+  }, [calmId]);
 
   useEffect(() => {
     const index = focusIndex.current;
@@ -108,11 +107,11 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
     focusIndex.current = null;
     const held = rootRef.current?.querySelectorAll<HTMLElement>("[data-held-id]") ?? [];
     const next = held[Math.min(index, held.length - 1)]?.querySelector<HTMLElement>("button:not(:disabled)");
-    (next ?? noteRef.current)?.focus();
+    (next ?? noteRef.current)?.focus({ preventScroll: true });
   }, [rows, rootRef, noteRef]);
 
   const announce = useCallback((row: HeldApproval, text: string, warn = false) => {
-    setNote({ text: `${row.title} · ${text}`, warn, sticky: warn });
+    setNotices((ns) => addNotice(ns, { id: ++noticeId.current, text: `${row.title} · ${text}`, warn }));
   }, []);
 
   const drop = useCallback(
@@ -149,7 +148,9 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
         if (conflict === "handled") {
           drop(row, "Already handled.");
         } else if (conflict === "reopened") {
-          announce(row, errorText(err), true);
+          const text = errorText(err);
+          setFailed((f) => ({ ...f, [row.id]: text }));
+          announce(row, text, true);
           load();
         } else {
           setFailed((f) => ({ ...f, [row.id]: `Couldn't ${verdict} that. ${errorText(err)}` }));
@@ -162,7 +163,8 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
     [drop, announce, load]
   );
 
-  return { rows, loadFailed, busy, failed, note, settling, decide, dismiss: () => setNote(null) };
+  const dismiss = useCallback((id: number) => setNotices((ns) => removeNotice(ns, id)), []);
+  return { rows, loadFailed, busy, failed, notices, settling, decide, dismiss };
 }
 
 type Held = ReturnType<typeof useHeldActions>;
@@ -195,11 +197,11 @@ function ArgsBlock({ args }: { args: unknown }) {
   );
 }
 
-function decideProps(held: Held, row: HeldApproval) {
+function decideProps(held: Held, row: HeldApproval, settles = true) {
   return {
     label: row.title,
     busy: held.busy[row.id],
-    settling: held.settling.has(row.id),
+    settling: settles && held.settling.has(row.id),
     approvable: canApprove(row),
     onDecide: (verdict: Verdict) => void held.decide(row, verdict),
   };
@@ -370,7 +372,7 @@ function HeldPanel({
       title={row?.title ?? ""}
       description={row?.reason}
       onClose={onClose}
-      footer={row && <Decide stretch {...decideProps(held, row)} />}
+      footer={row && <Decide stretch {...decideProps(held, row, false)} />}
     >
       {row && (
         <div className="flex flex-col gap-4">
@@ -399,7 +401,7 @@ export function HeldActions({ layout }: { layout: "phone" | "desktop" }) {
   const noteRef = useRef<HTMLDivElement>(null);
   const held = useHeldActions(rootRef, noteRef);
   const [shown, setShown] = useState<{ row: HeldApproval; open: boolean } | null>(null);
-  const { rows, note } = held;
+  const { rows, notices } = held;
 
   useEffect(() => {
     if (shown?.open && rows && !rows.some((r) => r.id === shown.row.id)) setShown({ ...shown, open: false });
@@ -433,20 +435,20 @@ export function HeldActions({ layout }: { layout: "phone" | "desktop" }) {
 
   return (
     <>
-      <div ref={noteRef} role="status" tabIndex={-1} className="outline-none empty:absolute empty:size-0">
-        {note && (
-          <Note tone={note.warn ? "warn" : "neutral"} className="[overflow-wrap:anywhere]">
-            {note.text}
-            {note.sticky && (
-              <Button variant="ghost" size="sm" className="ml-2 h-7 px-2" onClick={held.dismiss}>
+      <div ref={rootRef} className="flex flex-col gap-3 empty:hidden">
+        {list}
+      </div>
+      <div ref={noteRef} role="status" tabIndex={-1} className="flex flex-col gap-3 outline-none empty:absolute empty:size-0">
+        {notices.map((n) => (
+          <Note key={n.id} tone={n.warn ? "warn" : "neutral"} className="[overflow-wrap:anywhere]">
+            {n.text}
+            {n.warn && (
+              <Button variant="ghost" size="sm" className="ml-2 h-11 px-2 desk:h-7" onClick={() => held.dismiss(n.id)}>
                 Dismiss
               </Button>
             )}
           </Note>
-        )}
-      </div>
-      <div ref={rootRef} className="flex flex-col gap-3 empty:hidden">
-        {list}
+        ))}
       </div>
       {layout === "desktop" && (
         <HeldPanel shown={shown} held={held} onClose={() => setShown((s) => s && { ...s, open: false })} />
