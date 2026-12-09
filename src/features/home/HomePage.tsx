@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { listActivity, type ActivityEvent } from "@/api/activity";
 import { getAutomation, listAutomations } from "@/api/automations";
@@ -23,7 +23,7 @@ import { buildSections, desktopCounts, resolveKey, selectedRow } from "./desktop
 import { useHomeFolds } from "./folds";
 import { HeldActions } from "./HeldActions";
 import { HomeDetail } from "./HomeDetail";
-import { HomeList } from "./HomeList";
+import { focusRow, HomeList, type ListStatus } from "./HomeList";
 import { LinkRows, NotesBox, ProjectsBox, TodayBox } from "./HomeSide";
 import { askFromHome, goTo, openSystem } from "./homeNav";
 import { useHomeFeed, useToday } from "./homePolls";
@@ -79,8 +79,7 @@ function DesktopHome() {
   const isStreaming = useChatStore((s) => s.isStreaming);
   const stopReply = useChatStore((s) => s.stop);
   const { fold } = useHomeFolds();
-  const feed = useHomeFeed();
-  const { command, commandError, pending, notes, boardCards, sinceEpochMs, marked, loadCommand } = feed;
+  const { command, commandError, pending, notes, boardCards, sinceEpochMs, marked, loadCommand, refreshAll: refreshFeed } = useHomeFeed();
   const [side, setSide] = useState<Side>(NO_SIDE);
   const today = useToday();
   const [selected, setSelected] = useState<string | null>(null);
@@ -126,9 +125,9 @@ function DesktopHome() {
   }, []);
 
   const refreshAll = useCallback(() => {
-    feed.refreshAll();
+    refreshFeed();
     loadSide();
-  }, [feed, loadSide]);
+  }, [refreshFeed, loadSide]);
 
   useVisiblePoll(loadSide, SIDE_POLL_MS);
 
@@ -154,7 +153,26 @@ function DesktopHome() {
         : [],
     [command, brief, pending, side.backlog, shippedOpen, plansOpen]
   );
+  const resolved = resolveKey(sections, selected);
+  if (resolved !== selected) setSelected(resolved);
   const row = selectedRow(sections, selected);
+  const status: ListStatus = command ? "loaded" : commandError ? "error" : "loading";
+  const detail = useRef<HTMLElement>(null);
+  const refocus = useRef(false);
+  const changed = useCallback(() => {
+    refocus.current = true;
+    loadCommand();
+  }, [loadCommand]);
+  useEffect(() => {
+    if (!refocus.current) return;
+    const active = document.activeElement;
+    if (!active || active === document.body) {
+      if (selected) focusRow(selected);
+      refocus.current = false;
+    } else if (!detail.current?.contains(active)) {
+      refocus.current = false;
+    }
+  }, [sections, selected]);
   const sheetCards = useMemo(
     () => [...(command?.plans_to_approve ?? []), ...(boardCards ?? [])],
     [command?.plans_to_approve, boardCards]
@@ -199,9 +217,9 @@ function DesktopHome() {
   ];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <header className="flex flex-none items-center gap-x-4 border-b border-line py-3 pr-[19rem] pl-6">
-        <h1 className="font-display text-heading font-normal tracking-[-0.01em] text-ink">
+    <div className="@container flex min-h-0 flex-1 flex-col overflow-hidden">
+      <header className="flex flex-none items-center gap-x-4 gap-y-2 border-b border-line py-3 pr-[19rem] pl-6 @max-[760px]:flex-wrap">
+        <h1 className="flex-none font-display text-heading font-normal tracking-[-0.01em] text-ink">
           Good {getPeriod()},{" "}
           <Button
             variant="ghost"
@@ -211,15 +229,16 @@ function DesktopHome() {
             {NAME}
           </Button>
         </h1>
-        <p className="min-w-0 truncate font-mono text-meta text-muted">{counts}</p>
-        <div className="ml-auto w-[460px] min-w-0 shrink">
+        <p className="min-w-0 shrink-[20] truncate font-mono text-meta text-muted @max-[760px]:hidden">{counts}</p>
+        <div className="ml-auto w-[460px] min-w-0 shrink @max-[760px]:flex-1 @max-[760px]:basis-40">
           <AskField onSend={askFromHome} isStreaming={isStreaming} onStop={stopReply} />
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
         <HomeList
+          status={status}
           sections={sections}
-          selected={resolveKey(sections, selected)}
+          selected={selected}
           projectOf={side.projectOf}
           sinceEpochMs={sinceEpochMs}
           marked={marked}
@@ -227,25 +246,27 @@ function DesktopHome() {
           onShowAllShipped={() => setShippedOpen(true)}
           onShowAllPlans={() => setPlansOpen(true)}
         />
-        <section aria-label="Selected item" className="min-w-0 flex-1 overflow-y-auto">
-          <div className="max-w-[680px] px-8 [&>div:first-child:not(:empty)]:pt-6">
-            <HeldActions layout="desktop" />
-          </div>
-          <HomeDetail
-            row={row}
-            projectOf={side.projectOf}
-            onChanged={loadCommand}
-            onOpenJob={setOpenJob}
-            onOpenSession={openSession}
-          />
-        </section>
-        <aside className="flex w-[300px] flex-none flex-col gap-3 overflow-y-auto border-l border-line p-3 *:flex-none">
-          {health && <StaleBanner health={health} cards={boardCards} projects={side.projects} />}
-          <TodayBox today={today} className="flex-none" />
-          <NotesBox notes={notes} onNew={() => setCaptureOpen(true)} />
-          <ProjectsBox projects={side.projects} fold={fold("projects")} />
-          <LinkRows label="Elsewhere" rows={links} fold={fold("elsewhere")} />
-        </aside>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto @[1180px]:flex-row @[1180px]:overflow-visible">
+          <section ref={detail} aria-label="Selected item" className="min-w-0 flex-none @[1180px]:flex-1 @[1180px]:overflow-y-auto">
+            <div className="max-w-[680px] px-8 [&>div:first-child:not(:empty)]:pt-6">
+              <HeldActions layout="desktop" />
+            </div>
+            <HomeDetail
+              row={row}
+              projectOf={side.projectOf}
+              onChanged={changed}
+              onOpenJob={setOpenJob}
+              onOpenSession={openSession}
+            />
+          </section>
+          <aside className="flex w-full max-w-[680px] flex-none flex-col gap-3 border-t border-line px-8 py-3 *:flex-none @[1180px]:px-3 @[1180px]:w-[300px] @[1180px]:max-w-none @[1180px]:overflow-y-auto @[1180px]:border-t-0 @[1180px]:border-l">
+            {health && <StaleBanner health={health} cards={boardCards} projects={side.projects} />}
+            <TodayBox today={today} />
+            <NotesBox notes={notes} onNew={() => setCaptureOpen(true)} />
+            <ProjectsBox projects={side.projects} fold={fold("projects")} />
+            <LinkRows label="Elsewhere" rows={links} fold={fold("elsewhere")} />
+          </aside>
+        </div>
       </div>
       <JobSheet jobId={openJob} onClose={() => setOpenJob(null)} onChanged={loadCommand} onOpenJob={setOpenJob} />
       <CardSheet view="home:home" cards={sheetCards} sessions={sessions} onChanged={refreshAll} />

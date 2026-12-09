@@ -46,6 +46,7 @@ interface ListRowProps {
   onClick?: () => void;
   /** Set when the row opens details under itself; drives aria-expanded. */
   expanded?: boolean;
+  current?: boolean;
 }
 
 const ROW_COLUMNS = {
@@ -68,6 +69,7 @@ export function ListRow({
   wrap,
   onClick,
   expanded,
+  current,
 }: ListRowProps) {
   const className = cn(
     "grid w-full items-start gap-x-3 px-3 py-2.5 text-left md:px-4",
@@ -119,7 +121,7 @@ export function ListRow({
   );
   if (stretched) return <div className={cn(className, "relative")}>{body}</div>;
   return onClick ? (
-    <button type="button" onClick={onClick} aria-expanded={expanded} className={className}>
+    <button type="button" onClick={onClick} aria-expanded={expanded} aria-current={current ? "true" : undefined} className={className}>
       {body}
     </button>
   ) : (

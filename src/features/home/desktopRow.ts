@@ -2,7 +2,8 @@ import type { NeedsCard, WorkingJob } from "@/api/command";
 import type { ProjectCard } from "@/api/projects";
 import type { Session } from "@/api/sessions";
 import { TYPE_LABEL } from "@/features/backlog/format";
-import { mergeCallLine, prName } from "@/features/backlog/proof";
+import { mergeCallLine, oldSnapshotText, prName } from "@/features/backlog/proof";
+import { mergeLabelOf } from "@/widgets/mergeCall";
 import { cardPrRef, sessionLabel } from "@/widgets/projectWork";
 
 import { askBody, failedWord, jobLine } from "./phoneBrief";
@@ -20,6 +21,8 @@ export interface RowView {
   tag: string | null;
   body: string | null;
   facts: [string, string][];
+  mergeLabel?: { label: string; pr: string };
+  snapshotWarn?: string;
 }
 
 const AGENT: Record<WorkingJob["agent"], string> = { claude: "Claude Code", agy: "agy" };
@@ -46,6 +49,13 @@ function cardFacts(card: NeedsCard): [string, string][] {
     ["Updated", `${ago(card.updated_at)} ago`],
     ["Job", card.job_id],
   ]);
+}
+
+function mergeExtras(card: NeedsCard): Pick<RowView, "mergeLabel" | "snapshotWarn"> {
+  const label = mergeLabelOf(card);
+  if (!label || !card.pr) return {};
+  const old = oldSnapshotText(card.pr);
+  return { mergeLabel: { label, pr: prName(card.pr) }, ...(old && { snapshotWarn: `snapshot ${old}` }) };
 }
 
 function sessionView(session: Session, title: string, body: string | null, meta: string): RowView {
@@ -120,7 +130,15 @@ export function rowView(row: Row, projectOf: ReadonlyMap<string, string>): RowVi
     case "merge": {
       const { card } = source;
       const text = card.pr ? mergeCallLine(card.pr) : card.next;
-      return { title: card.title, line: text, meta: ago(card.updated_at), tag: project(card) ?? card.repo, body: text || null, facts: cardFacts(card) };
+      return {
+        title: card.title,
+        line: text,
+        meta: ago(card.updated_at),
+        tag: project(card) ?? card.repo,
+        body: text || null,
+        facts: cardFacts(card),
+        ...mergeExtras(card),
+      };
     }
     case "plan": {
       const { card } = source;

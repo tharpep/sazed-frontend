@@ -36,14 +36,6 @@ export function sessionTitle(s: Pick<Session, "card" | "branch" | "repo" | "sess
   return `Session ${sessionLabel(s.session_id)}`;
 }
 
-/** The meta line's lead: the project, or why there is no card. */
-export function linkWord(s: Pick<Session, "card" | "project" | "link">): string {
-  if (s.card) return s.project?.title ?? "No step";
-  if (s.link?.status === "ambiguous") return s.link.candidates?.length ? `${s.link.candidates.length} cards match` : "several cards match";
-  if (s.link?.status === "unknown_card") return "card not on the board";
-  return "no card";
-}
-
 const RANK: Record<string, number> = { running: 1, [NOT_HEARD]: 2, idle: 3 };
 
 /** A session asking a question first, then running, gone quiet and idle; Sazed's newest-heard
@@ -74,11 +66,6 @@ export function heardOf(lastHeard: string | null | undefined, status: string | n
 export function agentName(agent: Pick<SessionAgent, "agent_id" | "agent_type">): string {
   if (agent.agent_id === null) return "Main thread";
   return agent.agent_type || `Agent ${agent.agent_id.slice(0, 6)}`;
-}
-
-/** The subagents of a session, oldest first as Sazed orders them; the main thread is the row itself. */
-export function subagents(agents: readonly SessionAgent[] | undefined): SessionAgent[] {
-  return (agents ?? []).filter((a) => a.agent_id !== null);
 }
 
 const KIND_WORD: Record<string, string> = {

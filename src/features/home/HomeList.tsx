@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
 
 import { ListMore, ListRow, SectionHead } from "@/components/system";
 import { openMainConversation } from "@/features/chat/openSession";
@@ -10,7 +10,10 @@ import { goTo } from "./homeNav";
 import { confirmationsTitle, nothingNewLine, shippedHead, sinceNote } from "./phoneBrief";
 import { isWarn } from "./sessions";
 
+export type ListStatus = "loading" | "error" | "loaded";
+
 interface ListProps {
+  status: ListStatus;
   sections: Section[];
   selected: string | null;
   projectOf: ReadonlyMap<string, string>;
@@ -22,6 +25,10 @@ interface ListProps {
 }
 
 const toBoard = () => goTo({ hub: "work", view: "board" });
+
+export function focusRow(key: string): void {
+  document.querySelector<HTMLElement>(`nav[aria-label="Home list"] [data-row-key="${CSS.escape(key)}"] button`)?.focus();
+}
 
 function OneLine({ children, className }: { children: string; className?: string }) {
   return <span className={cn("block truncate", className)}>{children}</span>;
@@ -60,9 +67,10 @@ function RowItem({ row, selected, projectOf, onSelect }: { row: Row; selected: b
   const view = rowView(row, projectOf);
   const quiet = row.source.kind === "session" && isWarn(row.source.session.status);
   return (
-    <div data-row-key={row.key} aria-current={selected ? "true" : undefined} className={cn(selected && "bg-raised")}>
+    <div data-row-key={row.key} className={cn("[&_button]:scroll-mt-9", selected && "bg-raised")}>
       <ListRow
         flush
+        current={selected}
         title={view.title}
         description={<OneLine className={cn(quiet && "text-warn")}>{view.line}</OneLine>}
         meta={view.meta}
@@ -72,8 +80,7 @@ function RowItem({ row, selected, projectOf, onSelect }: { row: Row; selected: b
   );
 }
 
-export function HomeList({ sections, selected, projectOf, sinceEpochMs, marked, onSelect, onShowAllShipped, onShowAllPlans }: ListProps) {
-  const nav = useRef<HTMLElement>(null);
+export function HomeList({ status, sections, selected, projectOf, sinceEpochMs, marked, onSelect, onShowAllShipped, onShowAllPlans }: ListProps) {
   const now = Date.now();
 
   function onKeyDown(e: KeyboardEvent<HTMLElement>) {
@@ -82,16 +89,21 @@ export function HomeList({ sections, selected, projectOf, sinceEpochMs, marked, 
     const key = neighbourKey(sections, selected, e.key === "ArrowDown" ? 1 : -1);
     if (!key) return;
     onSelect(key);
-    const rows = nav.current?.querySelectorAll<HTMLElement>("[data-row-key]") ?? [];
-    [...rows].find((el) => el.dataset.rowKey === key)?.querySelector("button")?.focus();
+    focusRow(key);
   }
 
   return (
-    <nav ref={nav} aria-label="Home list" onKeyDown={onKeyDown} className="w-[360px] flex-none overflow-y-auto border-r border-line">
+    <nav
+      aria-label="Home list"
+      onKeyDown={onKeyDown}
+      className="w-[300px] flex-none overflow-y-auto border-r border-line @[1180px]:w-[360px]"
+    >
       <p className="px-4 pt-3 pb-2 text-caption text-muted">
         Since you last looked <span className="text-ink-2">{sinceNote(sinceEpochMs, marked, now)}</span>
       </p>
-      {nothingNew(sections) && <p className="px-4 pb-3 text-meta text-ink-2">{nothingNewLine(sinceEpochMs, marked, now)}</p>}
+      {status === "loading" && <p className="px-4 pb-3 text-meta text-muted">Loading…</p>}
+      {status === "error" && <p className="px-4 pb-3 text-meta text-err">Couldn't reach Sazed's board.</p>}
+      {status === "loaded" && nothingNew(sections) && <p className="px-4 pb-3 text-meta text-ink-2">{nothingNewLine(sinceEpochMs, marked, now)}</p>}
       {sections.map((s) => (
         <section key={s.id} aria-label={s.title} className="flex flex-col">
           <SectionHead
