@@ -21,6 +21,7 @@ import { AgentStepsSheet } from "./AgentSteps";
 import { AskField } from "./AskField";
 import { Done } from "./Done";
 import { type FoldId, useHomeFolds } from "./folds";
+import { HeldActions } from "./HeldActions";
 import { LinkRows, ProjectsBox, ShippedBox, TodayBox, TodayLine } from "./HomeSide";
 import { askFromHome, goTo, openSystem } from "./homeNav";
 import { useBoardCards, useToday } from "./homePolls";
@@ -281,6 +282,7 @@ function DesktopHome() {
 
         <div className="mt-5 grid items-start gap-7 @min-[860px]:grid-cols-[minmax(0,1fr)_300px]">
           <div className="flex min-w-0 flex-col gap-4">
+            <HeldActions layout="desktop" />
             {quiet && health && <QuietLine health={health} />}
             {health && <StaleBanner health={health} cards={shipped} projects={side.projects} />}
             {!quiet && (
