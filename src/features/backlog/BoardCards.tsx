@@ -13,13 +13,14 @@ export interface CardView {
   place: CardStage | "older" | "dismissed";
   rank: number | null;
   failed: boolean;
+  quiet?: boolean;
   onOpen: () => void;
   onApprove?: () => void;
   onDismiss?: () => void;
 }
 
 function Glyph({ card }: { card: CardView }) {
-  if (card.place === "next" && card.rank != null) return <>{card.rank}</>;
+  if (card.place === "next" && card.rank != null && !card.quiet) return <>{card.rank}</>;
   if (card.place === "doing")
     return (
       <span
@@ -38,11 +39,12 @@ function Glyph({ card }: { card: CardView }) {
   return null;
 }
 
-const quiet = (card: CardView) => card.place === "done" || card.place === "older";
+const settled = (card: CardView) => card.place === "done" || card.place === "older";
 
 function titleClass(card: CardView) {
   if (card.place === "dismissed") return "font-normal text-muted line-through decoration-line";
-  return quiet(card) ? "font-normal text-ink-2" : "font-medium text-ink";
+  if (card.quiet) return "font-normal text-muted";
+  return settled(card) ? "font-normal text-ink-2" : "font-medium text-ink";
 }
 
 function swipeable(card: CardView, content: ReactNode) {
@@ -65,7 +67,7 @@ export function CardRow({ card, acting }: { card: CardView; acting: boolean }) {
         </span>
         <span className="min-w-0">
           <span className={cn("line-clamp-2 text-body [overflow-wrap:anywhere]", titleClass(card))}>{card.title}</span>
-          <span className="mt-0.5 block text-meta text-ink-2">{card.next}</span>
+          <span className={cn("mt-0.5 block text-meta", card.quiet ? "text-muted" : "text-ink-2")}>{card.next}</span>
           <span className="mt-0.5 block truncate text-caption text-muted">{card.meta}</span>
         </span>
       </button>
@@ -85,7 +87,7 @@ export function CardRow({ card, acting }: { card: CardView; acting: boolean }) {
 
 /** A card as a column tile: the five-column layout from 1100px. */
 export function CardTile({ card, acting }: { card: CardView; acting: boolean }) {
-  const glyph = card.place === "next" ? card.rank != null : card.place === "doing" || card.place === "needs_me";
+  const glyph = card.place === "next" ? card.rank != null && !card.quiet : card.place === "doing" || card.place === "needs_me";
   return swipeable(
     card,
     <div className="relative rounded-lg border border-line bg-surface transition-colors hover:border-muted/50">
@@ -104,7 +106,7 @@ export function CardTile({ card, acting }: { card: CardView; acting: boolean }) 
         )}
         <span className="min-w-0">
           <span className={cn("line-clamp-3 text-body [overflow-wrap:anywhere]", titleClass(card))}>{card.title}</span>
-          <span className="mt-[3px] block text-meta text-ink-2">{card.next}</span>
+          <span className={cn("mt-[3px] block text-meta", card.quiet ? "text-muted" : "text-ink-2")}>{card.next}</span>
           <span
             className={cn(
               "mt-1.5 flex min-w-0 items-center text-caption text-muted",

@@ -66,6 +66,22 @@ describe("Projects card", () => {
   it("reads one line when there are no projects", () => {
     expect(draw(ProjectsWidget, { projects: [] }).textContent).toContain("No projects yet");
   });
+
+  it("keeps the Parked fold under a 0 active header when every project is parked", () => {
+    const parked = list(samples.projectsReal)
+      .slice(0, 2)
+      .map((project) => ({ project, quiet: "quiet 40 days" }));
+    const el = draw(ProjectsWidget, { projects: [], parked });
+    expect(el.textContent).not.toContain("No projects yet");
+    expect(el.textContent).toContain("0 active");
+    expect(el.textContent).toContain("Parked");
+  });
+
+  it("counts a parked project's waiting step in the header", () => {
+    const waiting = list(samples.projectsWaiting)[2];
+    const el = draw(ProjectsWidget, { projects: [], parked: [{ project: waiting, quiet: "quiet 40 days" }] });
+    expect(el.textContent).toContain("1 waiting");
+  });
 });
 
 describe("Project card", () => {

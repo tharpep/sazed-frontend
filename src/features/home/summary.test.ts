@@ -108,6 +108,15 @@ describe("projectsByRank", () => {
     ] as Project[];
     expect(projectsByRank(projects).map((p) => p.id)).toEqual(["a", "b", "u"]);
   });
+
+  it("drops parked projects and keeps one with no tier", () => {
+    const projects = [
+      { id: "old", state: "active", rank: 1, tier: "parked" },
+      { id: "live", state: "active", rank: 2, tier: "active" },
+      { id: "plain", state: "active", rank: 3 },
+    ] as Project[];
+    expect(projectsByRank(projects).map((p) => p.id)).toEqual(["live", "plain"]);
+  });
 });
 
 describe("the automations line", () => {

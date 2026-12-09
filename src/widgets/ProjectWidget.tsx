@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 
 import type { Project, ProjectCard, Workstream, WorkstreamStatus } from "@/api/projects";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { CardAnswer, CardFrame, CardHeader, Num } from "./card/frame";
@@ -25,11 +26,29 @@ const GROUP_SHOWN = 8;
 // the host's height cap.
 const BIG_LADDER = 24;
 
+type OpenableCard = Pick<ProjectCard, "id" | "job_id"> & { kind: string };
+
+export interface AffectedCard {
+  id: string;
+  title: string;
+  stage: string;
+  home: string;
+}
+
+const STAGE_WORD: Record<string, string> = {
+  inbox: "Inbox",
+  next: "Next",
+  doing: "In flight",
+  needs_me: "Needs you",
+  done: "Done",
+};
+
 interface ProjectWidgetProps extends Project {
+  affectedBy?: readonly AffectedCard[];
   /** Absent in MCP Apps hosts, where there is no list to go back to. */
   onBack?: () => void;
   /** Console only: with it the step ladder and card lists draw under the card. */
-  onOpenCard?: (card: ProjectCard) => void;
+  onOpenCard?: (card: OpenableCard) => void;
 }
 
 const MARK: Record<WorkstreamStatus, StepMark> = {
@@ -300,8 +319,42 @@ function CardList({
   );
 }
 
+function AffectedBy({ cards, onOpen }: { cards: readonly AffectedCard[]; onOpen: (card: AffectedCard) => void }) {
+  return (
+    <section aria-label="Also affected by" className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3 md:p-4">
+      <h3 className="text-meta text-muted">
+        Also affected by <span className="font-mono text-caption">{cards.length}</span>
+      </h3>
+      <ul className="flex flex-col">
+        {cards.map((card) => (
+          <li key={card.id}>
+            <Button
+              variant="ghost"
+              onClick={() => onOpen(card)}
+              className="-mx-2 h-auto min-h-11 w-[calc(100%+1rem)] flex-col items-start justify-center gap-0 px-2 py-1 text-left font-normal whitespace-normal sm:min-h-0"
+            >
+              <span className="text-meta text-ink">{card.title}</span>
+              <span className="text-caption text-muted">
+                {STAGE_WORD[card.stage] ?? card.stage} · home: {card.home}
+              </span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** The console's ladder under the card: every step with its cards, then In flight, Needs you and Next. */
-function ProjectLadder({ project, onOpenCard }: { project: Project; onOpenCard: (card: ProjectCard) => void }) {
+function ProjectLadder({
+  project,
+  affectedBy,
+  onOpenCard,
+}: {
+  project: Project;
+  affectedBy: readonly AffectedCard[];
+  onOpenCard: (card: OpenableCard) => void;
+}) {
   const { workstreams } = project;
   const currentId = project.current?.id ?? null;
   // Held here rather than per row, so a poll that reorders steps keeps what Pryce opened.
@@ -366,11 +419,13 @@ function ProjectLadder({ project, onOpenCard }: { project: Project; onOpenCard: 
         <CardList title="Needs you" items={byStage("needs_me")} onOpen={onOpenCard} />
         <CardList title="Next" items={byStage("next")} onOpen={onOpenCard} />
       </div>
+
+      {affectedBy.length > 0 && <AffectedBy cards={affectedBy} onOpen={(card) => onOpenCard({ id: card.id, kind: "item", job_id: null })} />}
     </>
   );
 }
 
-export function ProjectWidget({ onBack, onOpenCard, ...project }: ProjectWidgetProps) {
+export function ProjectWidget({ onBack, onOpenCard, affectedBy = [], ...project }: ProjectWidgetProps) {
   if (!onBack && !onOpenCard) return <ProjectCardView {...project} />;
   return (
     <div className="flex flex-col gap-5">
@@ -387,7 +442,7 @@ export function ProjectWidget({ onBack, onOpenCard, ...project }: ProjectWidgetP
         )}
         <ProjectCardView {...project} />
       </div>
-      {onOpenCard && <ProjectLadder project={project} onOpenCard={onOpenCard} />}
+      {onOpenCard && <ProjectLadder project={project} affectedBy={affectedBy} onOpenCard={onOpenCard} />}
     </div>
   );
 }

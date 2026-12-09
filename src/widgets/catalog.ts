@@ -5,7 +5,7 @@ import * as z from "zod";
 import type { CalendarEvent, EmailMessage, Task, UpcomingPayment } from "../api/display";
 import type { CardPr, NeedsYouItem, NeedsYouView, PullRequestView } from "../api/command";
 import type { DispatchCardTask, DispatchRunView } from "../api/dispatch";
-import type { Project } from "../api/projects";
+import type { Project, ProjectTier } from "../api/projects";
 import { CalendarWidget } from "./CalendarWidget";
 import { ConfirmCard } from "./ConfirmCard";
 import { ContainerWidget } from "./ContainerWidget";
@@ -141,6 +141,8 @@ const boardProgress = z.object({
 
 const workstreamStatus = z.enum(["done", "dropped", "needs_me", "in_flight", "blocked", "next", "planned"]);
 
+const tierWord = z.string().nullable() as z.ZodType<ProjectTier>;
+
 const projectCard = z.object({
   id: z.string(),
   kind: z.enum(["item", "job"]),
@@ -227,6 +229,10 @@ const projectCard = z.object({
     .nullable()
     .optional()
     .describe("Who started the card; absent from payloads before slice 4"),
+  tier: tierWord.optional().describe("active when any of its projects is active, parked when none is, null with no project"),
+  ready: z.boolean().optional().describe("Ready to pick up from Next; absent counts as ready"),
+  moved_at: z.string().nullable().optional().describe("When the card last moved"),
+  also_affects: z.array(z.string()).optional().describe("Slugs of the other projects the card touches"),
 });
 
 const workstream = z.object({
@@ -272,6 +278,19 @@ const project = z.object({
       })
     )
     .optional(),
+  tier: tierWord.optional().describe("parked after 21 quiet days; null unless the project is active; absent counts as active"),
+  last_activity_at: z.string().nullable().optional().describe("The newest card move, plan save or creation"),
+  affected_by: z
+    .array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        stage: z.string(),
+        home: z.string().describe("Slug of the card's home project"),
+      })
+    )
+    .optional()
+    .describe("Cards homed in other projects that list this one under also_affects"),
 });
 
 // The two new cards take stage and kind as plain strings and every PR detail as optional, so one

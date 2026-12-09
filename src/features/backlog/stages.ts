@@ -17,6 +17,12 @@ export const STAGES: readonly StageInfo[] = [
   { id: "done", name: "Done", say: "Last 14 days.", none: "Nothing finished in the last 14 days." },
 ];
 
+export const NOTHING_READY = "Nothing ready to pick up. The rest wait on an earlier step or a parked project.";
+
+export function withNoneText(stage: StageInfo, hasNotReady: boolean): StageInfo {
+  return stage.id === "next" && hasNotReady ? { ...stage, none: NOTHING_READY } : stage;
+}
+
 export const NEXT_LIMIT = 10;
 
 /** Whether a board row offers its one-click Approve, which starts a worker job at once. A card from
@@ -44,6 +50,24 @@ export function groupByStage(cards: readonly ProjectCard[], type: SubValue<"work
 /** The stage a phone opens on: what waits on Pryce, else what needs sorting, else what is next. */
 export function openingStage(groups: StageGroups): CardStage {
   return (["needs_me", "inbox"] as const).find((id) => groups[id].length > 0) ?? "next";
+}
+
+export function splitNext(next: readonly ProjectCard[]): { ready: ProjectCard[]; rest: ProjectCard[] } {
+  return { ready: next.filter((c) => c.ready !== false), rest: next.filter((c) => c.ready === false) };
+}
+
+export function stageCounts(groups: StageGroups): Record<CardStage, number> {
+  return {
+    inbox: groups.inbox.length,
+    next: splitNext(groups.next).ready.length,
+    doing: groups.doing.length,
+    needs_me: groups.needs_me.length,
+    done: groups.done.length,
+  };
+}
+
+export function cardRef(id: string): string {
+  return id.startsWith("item:") ? id : itemCardId(id);
 }
 
 /** Next shows its top cards until Pryce asks for the rest. */

@@ -7,16 +7,19 @@ import { getProject, listProjects, type Project } from "@/api/projects";
 import { ToolsRow } from "@/components/shell/ToolsRow";
 import { useNavStore } from "@/store/navStore";
 import { CardSheet, openCardSheet } from "@/features/backlog/CardSheet";
+import { cardRef } from "@/features/backlog/stages";
 import { ProjectPlans } from "@/features/plans/ProjectPlans";
 import { ProjectDispatchRuns } from "./ProjectDispatchRuns";
 import { NewProjectForm } from "./NewProjectForm";
 import { ProjectEditor } from "./ProjectEditor";
+import { parkedRows, splitProjects } from "./tiers";
+import { useProjectTitles } from "./useProjectTitles";
 import { ProjectWidget } from "@/widgets/ProjectWidget";
 import { ProjectsWidget } from "@/widgets/ProjectsWidget";
 
 const REFRESH_MS = 10_000;
 
-export function ProjectsPage() {
+export function ProjectsPage({ parkedOpen = false }: { parkedOpen?: boolean }) {
   const navProject = useNavStore((s) => s.open["work:projects"]);
   const slug = navProject?.kind === "project" ? navProject.id : null;
   const [projects, setProjects] = useState<Project[] | null>(null);
@@ -76,6 +79,9 @@ export function ProjectsPage() {
   }
 
   const shown = project && project.slug === slug ? project : null;
+  const affectedBy = shown?.affected_by ?? [];
+  const titles = useProjectTitles(affectedBy.length > 0);
+  const { active, parked } = splitProjects(projects ?? []);
 
   return (
     <Page>
@@ -98,7 +104,12 @@ export function ProjectsPage() {
               <ProjectEditor project={shown} onChanged={load} onDone={() => setEditingSlug(null)} />
             ) : (
               <>
-                <ProjectWidget {...shown} onBack={back} onOpenCard={openCardSheet} />
+                <ProjectWidget
+                  {...shown}
+                  affectedBy={affectedBy.map((a) => ({ ...a, id: cardRef(a.id), home: titles.get(a.home) ?? a.home }))}
+                  onBack={back}
+                  onOpenCard={openCardSheet}
+                />
                 <ProjectPlans project={shown.slug} />
                 <ProjectDispatchRuns runs={shown.dispatch_runs ?? []} />
                 <CardSheet view="work:projects" cards={shown.workstreams.flatMap((w) => w.cards ?? [])} onChanged={load} />
@@ -121,7 +132,7 @@ export function ProjectsPage() {
             {projects.length === 0 ? (
               <EmptyState title="No projects yet">Projects group a plan's workstreams and their cards.</EmptyState>
             ) : (
-              <ProjectsWidget projects={projects} onOpen={(s) => open(s)} />
+              <ProjectsWidget projects={active} parked={parkedRows(parked)} parkedOpen={parkedOpen} onOpen={(s) => open(s)} />
             )}
           </>
         ) : (

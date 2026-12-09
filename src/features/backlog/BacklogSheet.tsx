@@ -17,6 +17,7 @@ import {
 import { errorText } from "@/api/homelab";
 import type { ProjectCard } from "@/api/projects";
 import { claudeLink, type Session } from "@/api/sessions";
+import { useProjectTitles } from "@/features/projects/useProjectTitles";
 import { mergeLabelOf } from "@/widgets/mergeCall";
 import { PLAN_NEXT, planStep, sessionLabel, visibleNext } from "@/widgets/projectWork";
 import { openPlanSection, PlanStrip, useCardPlan } from "./PlanStrip";
@@ -121,6 +122,9 @@ export function BacklogSheet({
     setApproving(true);
   }
 
+  const slugs = card?.also_affects ?? [];
+  const titles = useProjectTitles(slugs.length > 0);
+  const alsoAffects = slugs.map((slug) => titles.get(slug) ?? slug);
   const isOpen = item !== null && isOpenStatus(item.status);
   const work = item ? workLabel(item) : null;
   const step = card ? planStep(card) : null;
@@ -356,6 +360,18 @@ export function BacklogSheet({
             </section>
           )}
           {item.repos.length > 0 && <p className="text-caption text-muted">Repos: {item.repos.join(", ")}</p>}
+          {alsoAffects.length > 0 && (
+            <section aria-label="Also affects" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border px-3 py-2">
+              <h3 className="text-body text-ink">Also affects</h3>
+              <ul className="flex flex-wrap gap-1.5">
+                {alsoAffects.map((name, i) => (
+                  <li key={slugs[i]} className="rounded-md bg-raised px-2 py-0.5 text-meta text-ink-2">
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {item.sources.length > 0 && (
             <section aria-label="Sources" className="flex flex-col gap-1">
               <h3 className="text-body font-medium text-ink">Sources</h3>
