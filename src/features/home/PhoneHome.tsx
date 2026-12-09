@@ -1,9 +1,7 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 
-import { getActivitySummary } from "@/api/activity";
-import { COMMAND_POLL_MS, getCommand, type CommandSummary, type DoneJob, type NeedsCard, type WorkingJob } from "@/api/command";
-import { listNotes, type Note } from "@/api/notes";
+import type { DoneJob, NeedsCard, WorkingJob } from "@/api/command";
 import type { ProjectCard } from "@/api/projects";
 import type { Session } from "@/api/sessions";
 import { CaptureSheet } from "@/components/shell/CaptureSheet";
@@ -14,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { CardSheet, openCardSheet } from "@/features/backlog/CardSheet";
 import { openMainConversation } from "@/features/chat/openSession";
 import { JobSheet } from "@/features/jobs/JobSheet";
-import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 import { cn } from "@/lib/utils";
 
 import { AgentStepsSheet } from "./AgentSteps";
@@ -24,7 +21,7 @@ import { MoreLink } from "./Group";
 import { HeldActions } from "./HeldActions";
 import { TodayLine } from "./HomeSide";
 import { goTo, openDispatch } from "./homeNav";
-import { useBoardCards, useToday } from "./homePolls";
+import { useHomeFeed, useToday } from "./homePolls";
 import { dispatchPlan } from "./NeedsYou";
 import {
   ASK_NOTE,
@@ -35,10 +32,10 @@ import {
   countsLine,
   failedWord,
   foldAsks,
+  jobLine,
   nothingNewLine,
   prLink,
   shippedTitle,
-  shownAt,
   steadySessions,
   sinceNote,
   stuckCount,
@@ -48,11 +45,8 @@ import {
 import { heardOf, isWarn, sessionTitle, span, statusWord } from "./sessions";
 import { clock } from "./steps";
 import { ago } from "./summary";
-import { useLastLooked } from "./useLastLooked";
 
 const RUNS_SHOWN = 3;
-const SIDE_POLL_MS = 60_000;
-const NOTES_SHOWN = 3;
 const TAP = "h-11 desk:h-7";
 
 type Panel =
@@ -92,56 +86,15 @@ function Head({ title, count, note, action }: { title: string; count?: number; n
   );
 }
 
-function jobLine(job: WorkingJob): string {
-  if (job.kind === "dispatch" && job.line) return job.line;
-  return job.steps[0] ?? [job.repo, job.plan && `plan ${job.plan}`].filter(Boolean).join(" · ");
-}
-
 export function PhoneHome() {
-  const [loaded, setLoaded] = useState<{ command: CommandSummary; askedAt: number } | null>(null);
-  const command = loaded?.command ?? null;
-  const [commandError, setCommandError] = useState(false);
-  const [pending, setPending] = useState(0);
-  const [notes, setNotes] = useState<Note[] | null>(null);
-  const [boardCards, fetchBoardCards, cardsAskedAt] = useBoardCards();
+  const { command, commandError, pending, notes, boardCards, sinceEpochMs, marked, loadCommand, refreshAll } = useHomeFeed();
   const today = useToday();
-  const { sinceEpochMs, marked } = useLastLooked(shownAt(loaded?.askedAt ?? null, cardsAskedAt));
   const [asksOpen, setAsksOpen] = useState(false);
   const [allRuns, setAllRuns] = useState(false);
   const [panel, setPanel] = useState<{ panel: Panel; open: boolean } | null>(null);
   const [openJob, setOpenJob] = useState<string | null>(null);
   const [openAgent, setOpenAgent] = useState<{ session: string; agent: string | null } | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
-
-  const loadCommand = useCallback(() => {
-    const askedAt = Date.now();
-    getCommand()
-      .then((c) => {
-        setLoaded((prev) => (prev && prev.askedAt > askedAt ? prev : { command: c, askedAt }));
-        setCommandError(false);
-      })
-      .catch(() => setCommandError(true));
-  }, []);
-  const loadPending = useCallback(() => {
-    getActivitySummary().then(
-      (s) => setPending(s.now.approvals_pending),
-      () => undefined
-    );
-  }, []);
-  const loadNotes = useCallback(() => {
-    listNotes({ limit: NOTES_SHOWN }).then(
-      (r) => setNotes(r.notes),
-      () => undefined
-    );
-  }, []);
-  const refreshAll = useCallback(() => {
-    loadCommand();
-    fetchBoardCards();
-  }, [loadCommand, fetchBoardCards]);
-
-  useVisiblePoll(loadCommand, COMMAND_POLL_MS);
-  useVisiblePoll(loadPending, SIDE_POLL_MS);
-  useVisiblePoll(loadNotes, SIDE_POLL_MS);
 
   const brief = useMemo(
     () => (command ? buildBrief(command, boardCards ?? [], sinceEpochMs) : null),

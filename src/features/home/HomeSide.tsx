@@ -1,18 +1,18 @@
-import { useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { ChevronRight, Plus } from "lucide-react";
 
-import type { Project, ProjectCard } from "@/api/projects";
-import { openCardSheet } from "@/features/backlog/CardSheet";
+import type { Note } from "@/api/notes";
+import type { Project } from "@/api/projects";
 import { Fold } from "@/components/system";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { cardPrRef, stepNumbers } from "@/widgets/projectWork";
+import { stepNumbers } from "@/widgets/projectWork";
 import { MiniTrack } from "@/widgets/stepTrack";
 
 import type { FoldState } from "./folds";
 import { MoreLink, StillLine } from "./Group";
 import { goTo, openProject } from "./homeNav";
-import { clockOf, firstRows, shippedDays } from "./shipped";
-import type { Today } from "./summary";
+import { ago, type Today } from "./summary";
 
 const box = "min-w-0 overflow-hidden rounded-[10px] border border-line bg-surface";
 const boxHead = "flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-line px-3.5 py-2.5 text-meta font-medium text-ink";
@@ -76,6 +76,36 @@ export function TodayBox({ today, className }: { today: Today; className?: strin
   );
 }
 
+export function NotesBox({ notes, onNew }: { notes: Note[] | null; onNew: () => void }) {
+  return (
+    <section aria-label="Notes" className={box}>
+      <div className={cn(boxHead, "items-center last:border-b-0")}>
+        <h2>Notes</h2>
+        <Button variant="ghost" size="sm" className="-my-1 -mr-2 ml-auto gap-1 px-2 font-normal text-ink" onClick={onNew}>
+          <Plus aria-hidden="true" />
+          New note
+        </Button>
+      </div>
+      {notes && notes.length > 0 && (
+        <ul className="divide-y divide-line">
+          {notes.map((n) => (
+            <li key={n.path}>
+              <Button
+                variant="ghost"
+                className="h-9 w-full justify-start gap-2 rounded-none px-3.5 font-normal text-ink"
+                onClick={() => goTo({ hub: "library", view: "notes" })}
+              >
+                <span className="min-w-0 flex-1 truncate text-left">{n.title}</span>
+                <span className="flex-none text-caption text-muted">{ago(n.time)}</span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function ProjectsBox({ projects, fold }: { projects: Project[] | null; fold: FoldState }) {
   if (!projects?.length) {
     return (
@@ -130,81 +160,6 @@ export function ProjectsBox({ projects, fold }: { projects: Project[] | null; fo
 function stepLabel(p: Project): string {
   const n = p.current ? stepNumbers(p.workstreams).get(p.current.id) : undefined;
   return p.current && n ? `Step ${n}: ${p.current.title}` : "No open step";
-}
-
-const SHIPPED_SHOWN = 8;
-
-/** Done cards from the board's 14 days by local day; a row opens the card over Home. */
-export function ShippedBox({
-  cards,
-  projectOf,
-  fold,
-}: {
-  cards: ProjectCard[] | null;
-  projectOf: Map<string, string>;
-  fold: FoldState;
-}) {
-  const [all, setAll] = useState(false);
-  const days = cards ? shippedDays(cards) : [];
-  const total = days.reduce((n, d) => n + d.cards.length, 0);
-  const shown = all ? days : firstRows(days, SHIPPED_SHOWN);
-  if (!total) {
-    return (
-      <section aria-label="Shipped" className="min-w-0">
-        <StillLine title="Shipped" text={cards ? "Nothing in the last 14 days." : "…"} />
-      </section>
-    );
-  }
-  return (
-    <section aria-label="Shipped" className="min-w-0">
-      <Fold
-        title="Shipped"
-        summary={<Summary count={total} note="last 14 days" />}
-        open={fold.open}
-        onOpenChange={fold.onOpenChange}
-      >
-        <div className={flush}>
-          {shown.map((d) => (
-            <div key={d.key}>
-              <h3 className="flex items-baseline gap-1.5 px-3.5 pt-2.5 pb-0.5 text-caption font-medium text-ink-2">
-                {d.label}
-                <span className="font-mono font-normal text-muted tabular-nums">{d.cards.length || "none"}</span>
-              </h3>
-              <ul className="divide-y divide-line">
-                {d.cards.map((c) => {
-                  const project = c.workstream_id ? projectOf.get(c.workstream_id) : undefined;
-                  return (
-                    <li key={c.id}>
-                      <button
-                        type="button"
-                        onClick={() => openCardSheet(c)}
-                        className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2.5 gap-y-0.5 px-3.5 py-2 text-left hover:bg-raised"
-                      >
-                        <span className="line-clamp-2 text-meta text-ink">{c.title}</span>
-                        <span className="font-mono text-caption text-muted tabular-nums">{clockOf(c.done_at!)}</span>
-                        <span className="col-span-2 truncate text-caption text-muted">
-                          {[project, cardPrRef(c) ?? "Marked done"].filter(Boolean).join(" · ")}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-          {total > SHIPPED_SHOWN && (
-            <button
-              type="button"
-              onClick={() => setAll(!all)}
-              className="flex min-h-11 w-full items-center border-t border-line px-3.5 text-meta text-muted hover:bg-raised hover:text-ink desk:min-h-9"
-            >
-              {all ? "Show fewer" : `Show all ${total}`}
-            </button>
-          )}
-        </div>
-      </Fold>
-    </section>
-  );
 }
 
 interface LinkRow {

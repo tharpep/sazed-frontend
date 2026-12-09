@@ -361,23 +361,7 @@
       "count": 1
     }
   },
-  "src/features/home/Done.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/features/home/Group.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/features/home/HomePage.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 2
-    },
     "no-restricted-syntax": {
       "count": 1
     }
@@ -387,26 +371,11 @@
       "count": 1
     },
     "no-restricted-syntax": {
-      "count": 4
-    }
-  },
-  "src/features/home/NeedsYou.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 1
-    }
-  },
-  "src/features/home/Ready.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
+      "count": 2
     }
   },
   "src/features/home/SessionHealth.tsx": {
     "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/features/home/SessionRow.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
       "count": 1
     }
   },

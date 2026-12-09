@@ -5,21 +5,6 @@ import { dayTime } from "@/widgets/projectWork";
 
 import { openProject } from "./homeNav";
 import { listSome, staleSessions, staleSince, staleSteps } from "./sessions";
-import { clockOf } from "./shipped";
-
-function when(iso: string, now = new Date()): string {
-  return new Date(iso).toDateString() === now.toDateString() ? clockOf(iso) : dayTime(iso);
-}
-
-/** Home's one line when nothing runs and nothing waits (mockup h-phone-quiet). */
-export function QuietLine({ health }: { health: SessionHealth }) {
-  return (
-    <p className="rounded-[10px] border border-line bg-surface px-3.5 py-2.5 text-meta text-ink-2">
-      Nothing running and nothing waits on you.{" "}
-      {health.last_heard_at ? `Last heard from a session ${when(health.last_heard_at)}.` : "No session has reported yet."}
-    </p>
-  );
-}
 
 const STEP_BUTTON =
   "inline-flex items-center rounded-md underline decoration-warn/50 underline-offset-2 hover:decoration-warn max-sm:min-h-11";

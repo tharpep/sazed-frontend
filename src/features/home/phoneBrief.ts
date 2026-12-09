@@ -1,4 +1,4 @@
-import type { CommandSummary, DoneJob, NeedsCard } from "@/api/command";
+import type { CommandSummary, DoneJob, NeedsCard, WorkingJob } from "@/api/command";
 import type { Session } from "@/api/sessions";
 
 import { buildBrief, type Ask, type Brief, type Waiting } from "./brief";
@@ -37,6 +37,11 @@ export function countsLine(running: number, asks: number): string {
   return asks > 0 ? `${running} running · ${asks} asks you` : `${running} running`;
 }
 
+export function jobLine(job: WorkingJob): string {
+  if (job.kind === "dispatch" && job.line) return job.line;
+  return job.steps[0] ?? [job.repo, job.plan && `plan ${job.plan}`].filter(Boolean).join(" · ");
+}
+
 export function agoWords(ms: number): string {
   if (ms < MINUTE_MS) return "just now";
   if (ms < HOUR_MS) return `${Math.floor(ms / MINUTE_MS)}m ago`;
@@ -54,8 +59,14 @@ export function nothingNewLine(sinceEpochMs: number, marked: boolean, nowEpochMs
     : "Nothing new in the last 24 hours.";
 }
 
+const beyondBoard = (sinceEpochMs: number, nowEpochMs: number) => nowEpochMs - sinceEpochMs > BOARD_KEEPS_DONE_MS;
+
 export function shippedTitle(count: number, sinceEpochMs: number, nowEpochMs: number): string {
-  return nowEpochMs - sinceEpochMs > BOARD_KEEPS_DONE_MS ? `${count} shipped in the last 14 days` : `${count} shipped`;
+  return beyondBoard(sinceEpochMs, nowEpochMs) ? `${count} shipped in the last 14 days` : `${count} shipped`;
+}
+
+export function shippedHead(sinceEpochMs: number, nowEpochMs: number): string {
+  return beyondBoard(sinceEpochMs, nowEpochMs) ? "Shipped in the last 14 days" : "Shipped";
 }
 
 export function stuckCount(brief: Pick<Brief, "stuck" | "failedWithoutCard">): number {

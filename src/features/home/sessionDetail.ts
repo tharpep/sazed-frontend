@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { ApiError } from "@/api/client";
-import { getSession, type Session, type SessionDetail } from "@/api/sessions";
+import { getSession, type SessionDetail } from "@/api/sessions";
 
 // One cache and one throttle for every reader of GET /sessions/{id} (Home's rows, the steps
 // sheet, the card sheet's Now), so a sheet open over Home never doubles the requests for an id.
@@ -101,21 +101,4 @@ export function pruneSessionDetails(liveIds: ReadonlySet<string>) {
     cache.delete(id);
     snapshots.delete(id);
   }
-}
-
-/** Home's agent rows: only running sessions can have agents worth a row, so only they are fetched,
- * and again only once Sazed has heard from them since. Driven by the command poll. */
-export function useRunningDetails(sessions: readonly Session[] | undefined): Record<string, SessionDetail> {
-  useSyncExternalStore(subscribe, () => version);
-  useEffect(() => {
-    if (!sessions) return;
-    pruneSessionDetails(new Set(sessions.map((s) => s.session_id)));
-    for (const s of sessions) if (s.status === "running") loadSessionDetail(s.session_id, s.last_heard_at);
-  }, [sessions]);
-  const out: Record<string, SessionDetail> = {};
-  for (const s of sessions ?? []) {
-    const d = snapshots.get(s.session_id)?.detail;
-    if (d) out[s.session_id] = d;
-  }
-  return out;
 }
