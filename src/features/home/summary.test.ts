@@ -16,7 +16,6 @@ import {
   runSentence,
   todayEntries,
   topReady,
-  waitingProjects,
 } from "./summary";
 
 const NOW = new Date(2026, 10, 12, 12, 0);
@@ -108,17 +107,6 @@ describe("projectsByRank", () => {
       { id: "a", state: "active", rank: 1 },
     ] as Project[];
     expect(projectsByRank(projects).map((p) => p.id)).toEqual(["a", "b", "u"]);
-  });
-
-  it("counts a parked project waiting on you, though the list drops it", () => {
-    const projects = [
-      { id: "old", state: "active", rank: 1, tier: "parked", workstreams: [{ status: "needs_me" }], progress: { needs_me: 0 } },
-      { id: "live", state: "active", rank: 2, tier: "active", workstreams: [{ status: "in_flight" }], progress: { needs_me: 0 } },
-      { id: "cards", state: "active", rank: 3, workstreams: [], progress: { needs_me: 2 } },
-      { id: "idle", state: "paused", rank: 4, workstreams: [{ status: "needs_me" }], progress: { needs_me: 1 } },
-    ] as unknown as Project[];
-    expect(waitingProjects(projects)).toBe(2);
-    expect(projectsByRank(projects).map((p) => p.id)).toEqual(["live", "cards"]);
   });
 
   it("drops parked projects and keeps one with no tier", () => {

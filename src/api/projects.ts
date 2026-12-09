@@ -1,7 +1,7 @@
 import { apiFetch } from "./client";
 import type { DispatchPlanSummary } from "./dispatch";
 
-export type ProjectTier = string | null;
+export type ProjectTier = "active" | "parked" | (string & {}) | null;
 
 export type CardStage = "inbox" | "next" | "doing" | "needs_me" | "done";
 export type WorkstreamStatus = "done" | "dropped" | "needs_me" | "in_flight" | "blocked" | "next" | "planned";

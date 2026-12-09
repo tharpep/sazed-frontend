@@ -38,7 +38,6 @@ import {
   latestFailure,
   nextRun,
   projectsByRank,
-  waitingProjects,
   readyCount,
   runSentence,
   topReady,
@@ -64,7 +63,6 @@ interface Side {
   runLine: string | null;
   runAlert: boolean;
   projects: Project[] | null;
-  projectsWaiting: number;
   projectOf: Map<string, string>;
   latest: ActivityEvent | null;
   backlog: BacklogItem[] | null;
@@ -76,7 +74,6 @@ const NO_SIDE: Side = {
   runLine: null,
   runAlert: false,
   projects: null,
-  projectsWaiting: 0,
   projectOf: new Map(),
   latest: null,
   backlog: null,
@@ -141,7 +138,6 @@ function DesktopHome() {
       runLine: runSentence(failure, step, nextRun(autos)),
       runAlert: failure !== null,
       projects: projects.status === "fulfilled" ? projectsByRank(projects.value) : null,
-      projectsWaiting: projects.status === "fulfilled" ? waitingProjects(projects.value) : 0,
       projectOf: projects.status === "fulfilled" ? projectTitles(projects.value) : new Map(),
       latest: activity.status === "fulfilled" ? (activity.value[0] ?? null) : null,
       backlog: backlog.status === "fulfilled" ? backlog.value : null,
@@ -317,7 +313,7 @@ function DesktopHome() {
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <TodayBox today={today} className="hidden @min-[860px]:block" />
-            <ProjectsBox projects={side.projects} waiting={side.projectsWaiting} fold={fold("projects")} />
+            <ProjectsBox projects={side.projects} fold={fold("projects")} />
             <ShippedBox cards={shipped} projectOf={side.projectOf} fold={fold("shipped")} />
             <LinkRows label="Elsewhere" rows={links} fold={fold("elsewhere")} />
           </div>
