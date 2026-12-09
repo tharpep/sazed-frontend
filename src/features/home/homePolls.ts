@@ -60,7 +60,7 @@ export interface HomeFeed {
   boardCards: ProjectCard[] | null;
   sinceEpochMs: number;
   marked: boolean;
-  loadCommand: () => void;
+  loadCommand: () => Promise<void>;
   refreshAll: () => void;
 }
 
@@ -74,7 +74,7 @@ export function useHomeFeed(): HomeFeed {
 
   const loadCommand = useCallback(() => {
     const askedAt = Date.now();
-    getCommand()
+    return getCommand()
       .then((c) => {
         setLoaded((prev) => (prev && prev.askedAt > askedAt ? prev : { command: c, askedAt }));
         setCommandError(false);

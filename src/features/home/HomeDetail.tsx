@@ -84,7 +84,8 @@ function Actions({ row, onChanged, onOpenJob, onOpenSession }: Omit<DetailProps,
     source.kind === "ask" && source.ask.reply !== "session" ? source.ask.card : source.kind === "stuck" || source.kind === "merge" ? source.card : null;
   const sheet = source.kind === "ask" && source.ask.reply !== "session" ? askSheet(source.ask) : null;
   const plan = needsCard ? dispatchPlan(needsCard) : source.kind === "job" && !source.job.job_id ? (source.job.plan ?? null) : null;
-  const hasCardActions = !!needsCard && needsCard.actions.length > 0 && sheet !== "plan";
+  const actions = needsCard ? needsCard.actions.filter((a) => source.kind !== "merge" || a.id !== "merge") : [];
+  const hasCardActions = actions.length > 0 && sheet !== "plan";
   const pr = source.kind === "merge" ? prLink(source.card) : null;
   const main = !hasCardActions;
   const planId = source.kind === "plan" ? backlogId(source.card) : null;
@@ -101,7 +102,7 @@ function Actions({ row, onChanged, onOpenJob, onOpenSession }: Omit<DetailProps,
         <CardActions
           key={row.key}
           cardId={needsCard.id}
-          actions={needsCard.actions}
+          actions={actions}
           onDone={onChanged}
           openText={sheet === "answer" ? "answer" : null}
           className={cn("[&>div]:justify-start", !pr && "w-full")}

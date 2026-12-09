@@ -55,9 +55,9 @@ export function TodayLine({ today, className }: { today: Today; className?: stri
   );
 }
 
-export function TodayBox({ today, className }: { today: Today; className?: string }) {
+export function TodayBox({ today }: { today: Today }) {
   return (
-    <section aria-label="Today" className={cn(box, className)}>
+    <section aria-label="Today" className={box}>
       <h2 className={boxHead}>
         Today <span className="font-normal text-muted">{dateLabel(new Date())}</span>
       </h2>

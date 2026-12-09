@@ -157,22 +157,18 @@ function DesktopHome() {
   if (resolved !== selected) setSelected(resolved);
   const row = selectedRow(sections, selected);
   const status: ListStatus = command ? "loaded" : commandError ? "error" : "loading";
-  const detail = useRef<HTMLElement>(null);
+  const [landed, setLanded] = useState(0);
   const refocus = useRef(false);
   const changed = useCallback(() => {
     refocus.current = true;
-    loadCommand();
+    void loadCommand().finally(() => setLanded((n) => n + 1));
   }, [loadCommand]);
   useEffect(() => {
     if (!refocus.current) return;
+    refocus.current = false;
     const active = document.activeElement;
-    if (!active || active === document.body) {
-      if (selected) focusRow(selected);
-      refocus.current = false;
-    } else if (!detail.current?.contains(active)) {
-      refocus.current = false;
-    }
-  }, [sections, selected]);
+    if ((!active || active === document.body) && selected) focusRow(selected);
+  }, [landed, selected]);
   const sheetCards = useMemo(
     () => [...(command?.plans_to_approve ?? []), ...(boardCards ?? [])],
     [command?.plans_to_approve, boardCards]
@@ -184,9 +180,7 @@ function DesktopHome() {
           sections.find((s) => s.id === "running")?.rows.length ?? 0,
           side.backlog ? readyCount(side.backlog) : null
         )
-      : commandError
-        ? "Couldn't reach Sazed's board."
-        : "Loading…";
+      : null;
   const openSession = (s: Session) =>
     s.card ? openCardSheet({ id: s.card.id, kind: "item", job_id: null }) : setOpenAgent({ session: s.session_id, agent: null });
 
@@ -229,7 +223,7 @@ function DesktopHome() {
             {NAME}
           </Button>
         </h1>
-        <p className="min-w-0 shrink-[20] truncate font-mono text-meta text-muted @max-[760px]:hidden">{counts}</p>
+        {counts && <p className="min-w-0 shrink-[20] truncate font-mono text-meta text-muted @max-[760px]:hidden">{counts}</p>}
         <div className="ml-auto w-[460px] min-w-0 shrink @max-[760px]:flex-1 @max-[760px]:basis-40">
           <AskField onSend={askFromHome} isStreaming={isStreaming} onStop={stopReply} />
         </div>
@@ -247,7 +241,7 @@ function DesktopHome() {
           onShowAllPlans={() => setPlansOpen(true)}
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto @[1180px]:flex-row @[1180px]:overflow-visible">
-          <section ref={detail} aria-label="Selected item" className="min-w-0 flex-none @[1180px]:flex-1 @[1180px]:overflow-y-auto">
+          <section aria-label="Selected item" className="min-w-0 flex-none @[1180px]:flex-1 @[1180px]:overflow-y-auto">
             <div className="max-w-[680px] px-8 [&>div:first-child:not(:empty)]:pt-6">
               <HeldActions layout="desktop" />
             </div>
