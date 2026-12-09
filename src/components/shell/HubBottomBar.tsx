@@ -1,19 +1,13 @@
 import type { ReactNode } from "react";
 import { Ellipsis, LoaderCircle } from "lucide-react";
 
-import { useLongPress } from "@/hooks/useLongPress";
 import { useWaitingCount } from "@/hooks/useWaitingCount";
-import { cn } from "@/lib/utils";
 import { useNavStore } from "@/store/navStore";
-import { useUiStore } from "@/store/uiStore";
-import { HUB_ICON, MORE_HUBS, PHONE_BAR_HUBS, hubDef } from "./hubMeta";
-import { currentSlot } from "./pinnedView";
+import { HUB_ICON, PHONE_BAR, hubDef, isHere, litSlot, moreHub } from "./hubMeta";
 
 interface HubBottomBarProps {
   moreOpen: boolean;
   onMore: () => void;
-  onPinPicker: () => void;
-  // From useRunningCount in the parent, which also feeds the More sheet; one poll serves both.
   running: number;
 }
 
@@ -27,68 +21,46 @@ function Badge({ children }: { children: ReactNode }) {
   return <b className="absolute -top-0.5 right-0.5 font-mono text-caption leading-none font-medium text-warn">{children}</b>;
 }
 
-/** The phone's hub bar: Home, Chat, Work, Apps, the pinned view and More. More takes the name of
- * an open Agents, System or Library hub; holding it picks the pinned view. */
-export function HubBottomBar({ moreOpen, onMore, onPinPicker, running }: HubBottomBarProps) {
+export function HubBottomBar({ moreOpen, onMore, running }: HubBottomBarProps) {
   const hub = useNavStore((s) => s.hub);
   const view = useNavStore((s) => s.view[s.hub]);
   const go = useNavStore((s) => s.go);
-  const pin = useUiStore((s) => s.pin);
+  const retap = useNavStore((s) => s.retap);
   const waiting = useWaitingCount();
-  const press = useLongPress(onPinPicker);
 
-  const lit = currentSlot(hub, view, pin);
-  const outHub = (MORE_HUBS as readonly string[]).includes(lit) ? hub : null;
+  const lit = litSlot(hub, view);
+  const outHub = moreHub(hub, view);
   const OutIcon = outHub ? HUB_ICON[outHub] : Ellipsis;
   const outLabel = outHub ? hubDef(outHub).label : "More";
   const spin = running > 0 && outHub !== "agents";
 
-  const slots = PHONE_BAR_HUBS.map((id) => ({
-    key: id as string,
-    label: hubDef(id).label as string,
-    Icon: HUB_ICON[id],
-    current: lit === id,
-    onClick: () => go(id),
-    badge: id === "home" && waiting > 0 ? waiting : 0,
-  }));
-  if (pin) {
-    slots.push({
-      key: "pinned",
-      label: pin.label,
-      Icon: pin.icon,
-      current: lit === "pinned",
-      onClick: () => go(pin.hub, pin.view),
-      badge: 0,
-    });
-  }
-
   return (
     <nav
       aria-label="Hubs"
-      className={cn(
-        "relative z-(--z-bar) grid flex-none border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] in-data-[keyboard=up]:hidden",
-        pin ? "grid-cols-6" : "grid-cols-5"
-      )}
+      className="relative z-(--z-bar) grid flex-none grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] in-data-[keyboard=up]:hidden"
     >
-      {slots.map(({ key, label: text, Icon, current, onClick, badge }) => (
-        <button key={key} type="button" onClick={onClick} aria-current={current ? "page" : undefined} className={slot}>
+      {PHONE_BAR.map(({ id, label: text, icon: Icon, hub: slotHub, view: slotView }) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => (isHere({ hub: slotHub, view: slotView }, hub, view) ? retap : go)(slotHub, slotView)}
+          aria-current={lit === id ? "page" : undefined}
+          className={slot}
+        >
           <span className={pill}>
             <Icon className="size-5" aria-hidden="true" />
-            {badge > 0 && <Badge>{badge}</Badge>}
+            {id === "home" && waiting > 0 && <Badge>{waiting}</Badge>}
           </span>
           <span className={label}>{text}</span>
         </button>
       ))}
       <button
         type="button"
-        onClick={() => {
-          if (!press.swallowClick()) onMore();
-        }}
-        {...press.handlers}
+        onClick={onMore}
         aria-expanded={moreOpen}
         aria-label={`${outHub ? `${outLabel} is open. More` : "More"}${spin ? `, ${running} running` : ""}`}
         aria-current={outHub ? "page" : undefined}
-        className={cn(slot, "touch-manipulation select-none [-webkit-touch-callout:none]")}
+        className={slot}
       >
         <span className={pill}>
           <OutIcon className="size-5" aria-hidden="true" />

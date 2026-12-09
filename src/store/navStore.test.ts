@@ -161,3 +161,25 @@ describe("navStore sub: each view's third-level choice", () => {
     expect(useNavStore.getState().sub["system:homelab"]).toBe("list");
   });
 });
+
+describe("retap", () => {
+  it("resets the named view: items cleared, scroll to top, the view remounted", () => {
+    const s = useNavStore.getState;
+    s().go("work", "board");
+    s().openItem({ kind: "backlog", id: "c1" });
+    s().setScroll("work:board", 400);
+    const before = s().retaps;
+    s().retap("work", "board");
+    expect(s().view.work).toBe("board");
+    expect(s().open["work:board"]).toBeUndefined();
+    expect(s().scroll["work:board"]).toBe(0);
+    expect(s().retaps).toBe(before + 1);
+  });
+
+  it("falls back to the hub's first view without one, as a hub retap does", () => {
+    const s = useNavStore.getState;
+    s().go("work", "plans");
+    s().retap("work");
+    expect(s().view.work).toBe("projects");
+  });
+});

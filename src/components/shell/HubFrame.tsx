@@ -24,7 +24,6 @@ import { HubRail } from "./HubRail";
 import { HubTitleRow } from "./HubTitleRow";
 import { hasViewTabs } from "./hubMeta";
 import { PhoneHeader } from "./PhoneHeader";
-import { PinSheet } from "./PinSheet";
 import { ViewStrip } from "./ViewStrip";
 import { WindowBar } from "./WindowBar";
 
@@ -139,7 +138,6 @@ function PhoneFrame({
   onCapture,
 }: HubFrameProps & { onSettings: () => void; onCapture?: () => void }) {
   const [moreOpen, setMoreOpen] = useState(false);
-  const [pinOpen, setPinOpen] = useState(false);
   const running = useRunningCount();
   const chatTitle = useOpenChatTitle();
   const system = useSystemSummary(moreOpen);
@@ -175,16 +173,14 @@ function PhoneFrame({
         <ViewStrip root={main} />
       </main>
       {docked}
-      <HubBottomBar moreOpen={moreOpen} onMore={() => setMoreOpen(true)} onPinPicker={() => setPinOpen(true)} running={running} />
+      <HubBottomBar moreOpen={moreOpen} onMore={() => setMoreOpen(true)} running={running} />
       <HubMoreSheet
         open={moreOpen}
         onOpenChange={setMoreOpen}
         onSearch={phoneSearch}
         onSettings={onSettings}
-        onPin={() => setPinOpen(true)}
         summaries={{ agents: running > 0 ? `${running} running` : "Nothing running", system }}
       />
-      <PinSheet open={pinOpen} onOpenChange={setPinOpen} />
     </>
   );
 }
