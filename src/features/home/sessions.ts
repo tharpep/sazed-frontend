@@ -71,11 +71,6 @@ export function heardOf(lastHeard: string | null | undefined, status: string | n
   return { text: heardLabel(ageSince(lastHeard, now)), warn: isWarn(status) };
 }
 
-/** A session's questions count once each under Needs you. */
-export function questionCount(sessions: readonly Session[] | undefined): number {
-  return (sessions ?? []).filter((s) => s.question).length;
-}
-
 export function agentName(agent: Pick<SessionAgent, "agent_id" | "agent_type">): string {
   if (agent.agent_id === null) return "Main thread";
   return agent.agent_type || `Agent ${agent.agent_id.slice(0, 6)}`;

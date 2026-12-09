@@ -11,6 +11,7 @@ import { isWarn } from "./sessions";
 import { readyCount, topReady } from "./summary";
 
 export const SHIPPED_SHOWN = 5;
+export const PLANS_SHOWN = 3;
 
 export type SectionId = "asks" | "stuck" | "shipped" | "waiting" | "running" | "ready" | "done";
 
@@ -39,6 +40,7 @@ export interface Row {
 export type Extra =
   | { key: string; kind: "confirmations"; count: number }
   | { key: string; kind: "moreShipped"; count: number }
+  | { key: string; kind: "morePlans"; count: number }
   | { key: string; kind: "readyToStart"; count: number }
   | { key: string; kind: "moreReady"; count: number };
 
@@ -56,6 +58,7 @@ export interface ListInput {
   approvalsPending: number;
   backlog: BacklogItem[] | null;
   shippedOpen: boolean;
+  plansOpen: boolean;
 }
 
 const row = (source: RowSource, key: string, tone: Tone, state: string): Row => ({ key, kind: source.kind, tone, state, source });
@@ -79,13 +82,15 @@ function sessionRow(session: Session): Row {
   return row({ kind: "session", session }, `session:${session.session_id}`, "accent", sessionState(session));
 }
 
-export function buildSections({ command, brief, approvalsPending, backlog, shippedOpen }: ListInput): Section[] {
+export function buildSections({ command, brief, approvalsPending, backlog, shippedOpen, plansOpen }: ListInput): Section[] {
   const asks: Row[] = brief.asks.map((ask) => row({ kind: "ask", ask }, `ask:${ask.id}`, "warn", "Asks you"));
   const stuck = [...brief.stuck.map(stuckRow), ...brief.failedWithoutCard.map(failedRow)];
   const shipped = brief.shipped.map((card) => row({ kind: "shipped", card }, `shipped:${card.id}`, "ok", "Shipped"));
+  const plans = brief.waiting.plansToApprove.map((card) => row({ kind: "plan", card }, `plan:${card.id}`, "neutral", "Plan to approve"));
+  const plansShown = plansOpen ? plans : plans.slice(0, PLANS_SHOWN);
   const waiting = [
     ...brief.waiting.readyToMerge.map((card) => row({ kind: "merge", card }, `merge:${card.id}`, "neutral", "Ready to merge")),
-    ...brief.waiting.plansToApprove.map((card) => row({ kind: "plan", card }, `plan:${card.id}`, "neutral", "Plan to approve")),
+    ...plansShown,
   ];
   const running = [
     ...command.working.map((job) => row({ kind: "job", job }, jobKey(job), "accent", job.status === "queued" ? "Queued" : "Running")),
@@ -121,7 +126,7 @@ export function buildSections({ command, brief, approvalsPending, backlog, shipp
       title: "Waiting",
       count: brief.waitingCount,
       rows: waiting,
-      extras: extra("readyToStart", brief.waiting.readyToStart),
+      extras: [...extra("morePlans", plans.length - plansShown.length), ...extra("readyToStart", brief.waiting.readyToStart)],
     },
     { id: "running", title: "Running", count: running.length, rows: running, extras: [] },
     {

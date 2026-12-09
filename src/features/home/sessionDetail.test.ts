@@ -5,7 +5,7 @@ import { ApiError } from "@/api/client";
 const getSession = vi.fn();
 vi.mock("@/api/sessions", () => ({ getSession: (id: string) => getSession(id) }));
 
-const { loadSessionDetail, pruneSessionDetails } = await import("./sessionDetail");
+const { loadSessionDetail } = await import("./sessionDetail");
 
 afterEach(() => {
   vi.useRealTimers();
@@ -34,17 +34,6 @@ describe("loadSessionDetail", () => {
     loadSessionDetail("redeploy", "h1");
     expect(getSession).toHaveBeenCalledTimes(1);
     loadSessionDetail("redeploy", "h2");
-    expect(getSession).toHaveBeenCalledTimes(2);
-  });
-
-  it("forgets sessions that left the live list", async () => {
-    vi.useFakeTimers();
-    getSession.mockResolvedValue({ last_heard_at: "a", agents: [] });
-    loadSessionDetail("left");
-    await Promise.resolve();
-    await Promise.resolve();
-    pruneSessionDetails(new Set());
-    loadSessionDetail("left");
     expect(getSession).toHaveBeenCalledTimes(2);
   });
 

@@ -78,27 +78,9 @@ export function useSessionDetail(id: string | null): DetailState {
   const state = useSyncExternalStore(subscribe, () => read(id));
   useEffect(() => {
     if (!id) return;
-    watched.set(id, (watched.get(id) ?? 0) + 1);
     loadSessionDetail(id);
     const timer = setInterval(() => !document.hidden && loadSessionDetail(id), EVERY_MS);
-    return () => {
-      clearInterval(timer);
-      const n = (watched.get(id) ?? 1) - 1;
-      if (n > 0) watched.set(id, n);
-      else watched.delete(id);
-    };
+    return () => clearInterval(timer);
   }, [id]);
   return state;
-}
-
-const watched = new Map<string, number>();
-
-/** Forgets every session that is neither live nor open in a sheet, so the cache stays the size of
- * the live list. */
-export function pruneSessionDetails(liveIds: ReadonlySet<string>) {
-  for (const id of [...cache.keys()]) {
-    if (liveIds.has(id) || watched.has(id)) continue;
-    cache.delete(id);
-    snapshots.delete(id);
-  }
 }

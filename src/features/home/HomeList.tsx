@@ -18,6 +18,7 @@ interface ListProps {
   marked: boolean;
   onSelect: (key: string) => void;
   onShowAllShipped: () => void;
+  onShowAllPlans: () => void;
 }
 
 const toBoard = () => goTo({ hub: "work", view: "board" });
@@ -26,7 +27,7 @@ function OneLine({ children, className }: { children: string; className?: string
   return <span className={cn("block truncate", className)}>{children}</span>;
 }
 
-function ExtraRow({ extra, onShowAllShipped }: { extra: Extra; onShowAllShipped: () => void }) {
+function ExtraRow({ extra, onShowAllShipped, onShowAllPlans }: { extra: Extra; onShowAllShipped: () => void; onShowAllPlans: () => void }) {
   switch (extra.kind) {
     case "confirmations":
       return (
@@ -39,6 +40,8 @@ function ExtraRow({ extra, onShowAllShipped }: { extra: Extra; onShowAllShipped:
       );
     case "moreShipped":
       return <ListMore flush count={extra.count} onClick={onShowAllShipped} />;
+    case "morePlans":
+      return <ListMore flush count={extra.count} onClick={onShowAllPlans} />;
     case "readyToStart":
       return (
         <ListRow
@@ -69,7 +72,7 @@ function RowItem({ row, selected, projectOf, onSelect }: { row: Row; selected: b
   );
 }
 
-export function HomeList({ sections, selected, projectOf, sinceEpochMs, marked, onSelect, onShowAllShipped }: ListProps) {
+export function HomeList({ sections, selected, projectOf, sinceEpochMs, marked, onSelect, onShowAllShipped, onShowAllPlans }: ListProps) {
   const nav = useRef<HTMLElement>(null);
   const now = Date.now();
 
@@ -101,7 +104,7 @@ export function HomeList({ sections, selected, projectOf, sinceEpochMs, marked, 
               <RowItem key={row.key} row={row} selected={row.key === selected} projectOf={projectOf} onSelect={onSelect} />
             ))}
             {s.extras.map((extra) => (
-              <ExtraRow key={extra.key} extra={extra} onShowAllShipped={onShowAllShipped} />
+              <ExtraRow key={extra.key} extra={extra} onShowAllShipped={onShowAllShipped} onShowAllPlans={onShowAllPlans} />
             ))}
           </div>
         </section>

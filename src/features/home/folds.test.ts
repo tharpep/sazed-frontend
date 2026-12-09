@@ -14,21 +14,29 @@ function memory(initial: Record<string, string> = {}) {
 }
 
 describe("loadFolds", () => {
-  it("starts with Needs you and Running open and the rest closed", () => {
+  it("starts with Projects open and Elsewhere closed", () => {
+    expect(DEFAULT_FOLDS).toEqual({ projects: true, elsewhere: false });
     expect(loadFolds(memory())).toEqual(DEFAULT_FOLDS);
-    expect(DEFAULT_FOLDS.needs && DEFAULT_FOLDS.running).toBe(true);
-    expect(Object.entries(DEFAULT_FOLDS).filter(([, open]) => open).map(([id]) => id)).toEqual(["needs", "running"]);
   });
 
   it("keeps stored choices and fills the rest from the defaults", () => {
-    const store = memory({ [FOLDS_KEY]: JSON.stringify({ needs: false, shipped: true }) });
-    expect(loadFolds(store)).toEqual({ ...DEFAULT_FOLDS, needs: false, shipped: true });
+    const store = memory({ [FOLDS_KEY]: JSON.stringify({ projects: false }) });
+    expect(loadFolds(store)).toEqual({ projects: false, elsewhere: false });
+    const both = memory({ [FOLDS_KEY]: JSON.stringify({ projects: false, elsewhere: true }) });
+    expect(loadFolds(both)).toEqual({ projects: false, elsewhere: true });
+  });
+
+  it("drops stored ids of folds that no longer exist", () => {
+    const old = memory({ [FOLDS_KEY]: JSON.stringify({ needs: false, running: false, ready: true, done: true, shipped: true, elsewhere: true }) });
+    const loaded = loadFolds(old);
+    expect(loaded).toEqual({ projects: true, elsewhere: true });
+    expect(Object.keys(loaded).sort()).toEqual(["elsewhere", "projects"]);
   });
 
   it("ignores bad JSON, non-objects, non-boolean values and unknown ids", () => {
     expect(loadFolds(memory({ [FOLDS_KEY]: "{not json" }))).toEqual(DEFAULT_FOLDS);
     expect(loadFolds(memory({ [FOLDS_KEY]: "42" }))).toEqual(DEFAULT_FOLDS);
-    const odd = memory({ [FOLDS_KEY]: JSON.stringify({ running: "no", gone: true }) });
+    const odd = memory({ [FOLDS_KEY]: JSON.stringify({ projects: "no", gone: true }) });
     expect(loadFolds(odd)).toEqual(DEFAULT_FOLDS);
   });
 
@@ -47,7 +55,7 @@ describe("loadFolds", () => {
 describe("saveFolds", () => {
   it("writes one JSON map that loads back the same", () => {
     const store = memory();
-    const folds = { ...DEFAULT_FOLDS, needs: false, projects: true };
+    const folds = { projects: false, elsewhere: true };
     saveFolds(folds, store);
     expect(Object.keys(store.data)).toEqual([FOLDS_KEY]);
     expect(loadFolds(store)).toEqual(folds);

@@ -85,6 +85,7 @@ function DesktopHome() {
   const today = useToday();
   const [selected, setSelected] = useState<string | null>(null);
   const [shippedOpen, setShippedOpen] = useState(false);
+  const [plansOpen, setPlansOpen] = useState(false);
   const [openJob, setOpenJob] = useState<string | null>(null);
   const [openAgent, setOpenAgent] = useState<{ session: string; agent: string | null } | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -149,9 +150,9 @@ function DesktopHome() {
   const sections = useMemo(
     () =>
       command && brief
-        ? buildSections({ command, brief, approvalsPending: pending, backlog: side.backlog, shippedOpen })
+        ? buildSections({ command, brief, approvalsPending: pending, backlog: side.backlog, shippedOpen, plansOpen })
         : [],
-    [command, brief, pending, side.backlog, shippedOpen]
+    [command, brief, pending, side.backlog, shippedOpen, plansOpen]
   );
   const row = selectedRow(sections, selected);
   const sheetCards = useMemo(
@@ -224,6 +225,7 @@ function DesktopHome() {
           marked={marked}
           onSelect={setSelected}
           onShowAllShipped={() => setShippedOpen(true)}
+          onShowAllPlans={() => setPlansOpen(true)}
         />
         <section aria-label="Selected item" className="min-w-0 flex-1 overflow-y-auto">
           <div className="max-w-[680px] px-8 [&>div:first-child:not(:empty)]:pt-6">
@@ -237,7 +239,7 @@ function DesktopHome() {
             onOpenSession={openSession}
           />
         </section>
-        <aside className="flex w-[300px] flex-none flex-col gap-3 overflow-y-auto border-l border-line p-3">
+        <aside className="flex w-[300px] flex-none flex-col gap-3 overflow-y-auto border-l border-line p-3 *:flex-none">
           {health && <StaleBanner health={health} cards={boardCards} projects={side.projects} />}
           <TodayBox today={today} className="flex-none" />
           <NotesBox notes={notes} onNew={() => setCaptureOpen(true)} />

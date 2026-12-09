@@ -8,8 +8,6 @@ import { mockProject } from "@/mock/projects";
 import { getWidget } from "@/widgets/catalog";
 import { actorWord, PLAN_NEXT, planStep } from "@/widgets/projectWork";
 
-import { readyText } from "@/features/home/NeedsYou";
-
 import { stripCells } from "./PlanStrip";
 import { rowStartsJob } from "./stages";
 
@@ -177,14 +175,5 @@ describe("board rows", () => {
     const { plan_approval: _a, started: _s, ...old } = card({});
     expect(rowStartsJob(old, open)).toBe(true);
     expect(rowStartsJob(old, { ...open, repos: [] })).toBe(false);
-  });
-});
-
-describe("Ready to start line", () => {
-  it("hides at 0 and when absent, and counts otherwise", () => {
-    expect(readyText(0)).toBeNull();
-    expect(readyText(undefined)).toBeNull();
-    expect(readyText(1)).toBe("Ready to start: 1 card with an approved plan.");
-    expect(readyText(5)).toBe("Ready to start: 5 cards with approved plans.");
   });
 });

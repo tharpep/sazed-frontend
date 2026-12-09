@@ -9,7 +9,6 @@ import {
   linkWord,
   listSome,
   orderSessions,
-  questionCount,
   sessionTitle,
   span,
   staleSessions,
@@ -103,8 +102,6 @@ describe("session rows", () => {
       session("run2"),
     ];
     expect(orderSessions(list).map((s) => s.session_id)).toEqual(["ask", "run1", "run2", "quiet", "idle"]);
-    expect(questionCount(list)).toBe(1);
-    expect(questionCount(undefined)).toBe(0);
   });
 });
 
