@@ -23,22 +23,22 @@ describe("card links", () => {
   });
 
   it("allow a console link only as https in a ?open= or ?page= shape", () => {
-    expect(isConsoleLink("https://sazed.tail77c590.ts.net/?open=backlog:0f3c5a1e-7d2b-4c8e-9a61-2b7e4d9c1f00")).toBe(true);
-    expect(isConsoleLink("https://sazed.tail77c590.ts.net/?page=home")).toBe(true);
+    expect(isConsoleLink("https://sazed.example.ts.net/?open=backlog:0f3c5a1e-7d2b-4c8e-9a61-2b7e4d9c1f00")).toBe(true);
+    expect(isConsoleLink("https://sazed.example.ts.net/?page=home")).toBe(true);
     for (const bad of [
       "data:text/html,?open=job:1",
       "javascript:alert(1)//?open=job:1",
-      "http://sazed.tail77c590.ts.net/?open=job:1",
-      "https://sazed.tail77c590.ts.net/?open=wallet:1",
-      "https://sazed.tail77c590.ts.net/?open=job:..",
-      "https://sazed.tail77c590.ts.net/?page=nowhere",
-      "https://sazed.tail77c590.ts.net/",
-      "https://user:pass@sazed.tail77c590.ts.net/?open=job:1",
-      "https://user@sazed.tail77c590.ts.net/?open=job:1",
+      "http://sazed.example.ts.net/?open=job:1",
+      "https://sazed.example.ts.net/?open=wallet:1",
+      "https://sazed.example.ts.net/?open=job:..",
+      "https://sazed.example.ts.net/?page=nowhere",
+      "https://sazed.example.ts.net/",
+      "https://user:pass@sazed.example.ts.net/?open=job:1",
+      "https://user@sazed.example.ts.net/?open=job:1",
       "https://192.168.50.155/?open=job:1",
       "https://3232248475/?open=job:1",
       "https://[::1]/?open=job:1",
-      "https://sazed.tail77c590.ts.net:8443/?open=job:1",
+      "https://sazed.example.ts.net:8443/?open=job:1",
     ]) {
       expect(isConsoleLink(bad)).toBe(false);
     }
@@ -50,9 +50,9 @@ describe("card links", () => {
     );
     expect(pr).not.toContain("<a");
     expect(pr).toContain("Open PR (link not shown)");
-    const needs = renderToStaticMarkup(createElement(NeedsYouWidget, { ...samples.needsYouEmpty, open_url: "http://sazed.tail77c590.ts.net/?page=home" }));
+    const needs = renderToStaticMarkup(createElement(NeedsYouWidget, { ...samples.needsYouEmpty, open_url: "http://sazed.example.ts.net/?page=home" }));
     expect(needs).not.toContain("<a");
-    expect(renderToStaticMarkup(createElement(NeedsYouWidget, samples.needsYouEmpty))).toContain('href="https://sazed.tail77c590.ts.net/?page=home"');
+    expect(renderToStaticMarkup(createElement(NeedsYouWidget, samples.needsYouEmpty))).toContain('href="https://sazed.example.ts.net/?page=home"');
   });
 });
 

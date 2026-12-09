@@ -31,7 +31,7 @@ describe("info and job card props", () => {
 
   it("parse job_status and list_jobs as the gateway sends them today, extra keys included", () => {
     const id = "3e9c6f41-405d-4f88-a143-9d0e1f2a3b44";
-    const job = { job_id: id, status: "failed", kind: "research", model: "m", title: "t", error: "e", open_url: `https://sazed.tail77c590.ts.net/?open=job:${id}`, tools: 0, output_is_data: "x" };
+    const job = { job_id: id, status: "failed", kind: "research", model: "m", title: "t", error: "e", open_url: `https://sazed.example.ts.net/?open=job:${id}`, tools: 0, output_is_data: "x" };
     expect(getWidget("JobWidget")!.props.safeParse(job).success).toBe(true);
     const row = { job_id: id, kind: "research", status: "failed", title: "t", created_at: "2026-12-01T12:00:02+00:00", preview: "p", open_url: job.open_url };
     expect((getWidget("JobsWidget")!.props.parse({ jobs: [row] }) as { jobs: { open_url: string }[] }).jobs[0].open_url).toBe(job.open_url);
@@ -136,10 +136,10 @@ describe("JobWidget", () => {
 
   it("links to the console only when open_url opens this job", () => {
     const href = (p: object) => [...draw("JobWidget", p).querySelectorAll("a")].find((a) => a.textContent === "Open in console")?.getAttribute("href") ?? null;
-    expect(href(s.jobRunning)).toBe(`https://sazed.tail77c590.ts.net/?open=job:${s.jobRunning.job_id}`);
-    expect(href({ ...s.jobRunning, open_url: `https://sazed.tail77c590.ts.net/?open=job:${s.jobWaiting.job_id}` })).toBeNull();
-    expect(href({ ...s.jobRunning, open_url: `https://sazed.tail77c590.ts.net/?open=service:${s.jobRunning.job_id}` })).toBeNull();
-    expect(href({ ...s.jobRunning, open_url: `http://sazed.tail77c590.ts.net/?open=job:${s.jobRunning.job_id}` })).toBeNull();
+    expect(href(s.jobRunning)).toBe(`https://sazed.example.ts.net/?open=job:${s.jobRunning.job_id}`);
+    expect(href({ ...s.jobRunning, open_url: `https://sazed.example.ts.net/?open=job:${s.jobWaiting.job_id}` })).toBeNull();
+    expect(href({ ...s.jobRunning, open_url: `https://sazed.example.ts.net/?open=service:${s.jobRunning.job_id}` })).toBeNull();
+    expect(href({ ...s.jobRunning, open_url: `http://sazed.example.ts.net/?open=job:${s.jobRunning.job_id}` })).toBeNull();
     expect(href({ ...s.jobRunning, job_id: null })).toBeNull();
   });
 
