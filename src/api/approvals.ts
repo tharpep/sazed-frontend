@@ -1,25 +1,24 @@
 import { apiFetch } from "./client";
 
-/** One pending approval as Sazed sends it. Only `held_action` rows carry tool, actor, reason and args. */
 export interface Approval {
   id: string;
   kind: string;
   title: string;
   created_at: string;
   expires_at: string | null;
-  tool?: string;
-  actor?: string;
-  reason?: string;
+  tool?: string | null;
+  actor?: string | null;
+  reason?: string | null;
   args?: unknown;
 }
 
 export interface Released {
   status: string;
-  content: string;
+  content: string | null;
 }
 
 export interface Approved extends Approval {
-  released?: Released;
+  released?: Released | null;
 }
 
 export async function listPendingApprovals(): Promise<Approval[]> {

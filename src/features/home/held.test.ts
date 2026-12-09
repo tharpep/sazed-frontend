@@ -2,9 +2,21 @@ import { describe, expect, it } from "vitest";
 
 import type { Approval } from "@/api/approvals";
 import { ApiError } from "@/api/client";
-import { actorLabel, argEntries, expiresIn, heldRows, isAlreadyHandled, releasedLine } from "./held";
+import {
+  actorLabel,
+  argsView,
+  canApprove,
+  conflictKind,
+  expiresIn,
+  heldRows,
+  movedIds,
+  releaseOutcome,
+  toolName,
+  whoWhen,
+  type HeldApproval,
+} from "./held";
 
-function row(id: string, created_at: string, over: Partial<Approval> = {}): Approval {
+function row(id: string, created_at: string, over: Partial<Approval> = {}): HeldApproval {
   return {
     id,
     kind: "held_action",
@@ -16,7 +28,7 @@ function row(id: string, created_at: string, over: Partial<Approval> = {}): Appr
     reason: "It can't be undone.",
     args: {},
     ...over,
-  };
+  } as HeldApproval;
 }
 
 describe("heldRows", () => {
@@ -25,8 +37,8 @@ describe("heldRows", () => {
     expect(heldRows(rows).map((r) => r.id)).toEqual(["a"]);
   });
 
-  it("drops a held_action row that has no tool", () => {
-    expect(heldRows([row("a", "2026-12-09T08:00:00Z", { tool: undefined })])).toEqual([]);
+  it("keeps a held_action row whose tool is null", () => {
+    expect(heldRows([row("a", "2026-12-09T08:00:00Z", { tool: null })]).map((r) => r.id)).toEqual(["a"]);
   });
 
   it("puts the oldest first", () => {
@@ -41,28 +53,53 @@ describe("heldRows", () => {
   });
 });
 
-describe("argEntries", () => {
+describe("canApprove and toolName", () => {
+  it("allows a row that names its tool", () => {
+    expect(canApprove(row("a", "2026-12-09T08:00:00Z"))).toBe(true);
+    expect(toolName(row("a", "2026-12-09T08:00:00Z"))).toBe("send_email");
+  });
+
+  it("blocks a row whose tool is null or absent and calls it unknown", () => {
+    const nulled = row("a", "2026-12-09T08:00:00Z", { tool: null });
+    const absent = row("b", "2026-12-09T08:00:00Z", { tool: undefined });
+    expect([canApprove(nulled), canApprove(absent)]).toEqual([false, false]);
+    expect([toolName(nulled), toolName(absent)]).toEqual(["unknown tool", "unknown tool"]);
+  });
+});
+
+describe("argsView", () => {
   it("shows a string as it is, so a body keeps its line breaks", () => {
-    expect(argEntries({ body: "Hi Dana,\n\nSee you Friday." })).toEqual([["body", "Hi Dana,\n\nSee you Friday."]]);
+    expect(argsView({ body: "Hi Dana,\n\nSee you Friday." })).toEqual({
+      kind: "entries",
+      entries: [["body", "Hi Dana,\n\nSee you Friday."]],
+    });
   });
 
-  it("pretty-prints numbers and nested values", () => {
-    expect(argEntries({ vmid: 105, to: ["a@x.com"], opts: { dry: false } })).toEqual([
-      ["vmid", "105"],
-      ["to", '[\n  "a@x.com"\n]'],
-      ["opts", '{\n  "dry": false\n}'],
-    ]);
+  it("pretty-prints numbers, null and nested values", () => {
+    expect(argsView({ vmid: 105, to: ["a@x.com"], cc: null, opts: { dry: false } })).toEqual({
+      kind: "entries",
+      entries: [
+        ["vmid", "105"],
+        ["to", '[\n  "a@x.com"\n]'],
+        ["cc", "null"],
+        ["opts", '{\n  "dry": false\n}'],
+      ],
+    });
   });
 
-  it("shows null as null", () => {
-    expect(argEntries({ cc: null })).toEqual([["cc", "null"]]);
+  it("says arguments were not recorded for null or absent args", () => {
+    expect(argsView(null)).toEqual({ kind: "note", text: "Arguments not recorded" });
+    expect(argsView(undefined)).toEqual({ kind: "note", text: "Arguments not recorded" });
   });
 
-  it("gives no entries when args is not an object", () => {
-    expect(argEntries(undefined)).toEqual([]);
-    expect(argEntries(null)).toEqual([]);
-    expect(argEntries("x")).toEqual([]);
-    expect(argEntries([1, 2])).toEqual([]);
+  it("says there are no arguments for an empty object", () => {
+    expect(argsView({})).toEqual({ kind: "note", text: "No arguments" });
+  });
+
+  it("falls back to JSON for an array or a scalar", () => {
+    expect(argsView([1, 2])).toEqual({ kind: "raw", text: "[\n  1,\n  2\n]" });
+    expect(argsView(5)).toEqual({ kind: "raw", text: "5" });
+    expect(argsView("x")).toEqual({ kind: "raw", text: '"x"' });
   });
 });
 
@@ -76,37 +113,91 @@ describe("actorLabel", () => {
 
   it("falls back when there is no actor", () => {
     expect(actorLabel(undefined)).toBe("Sazed");
+    expect(actorLabel(null)).toBe("Sazed");
   });
 });
 
-describe("releasedLine", () => {
+describe("whoWhen", () => {
+  const now = new Date("2026-12-09T08:00:00Z");
+
+  it("names the actor and the age", () => {
+    expect(whoWhen(row("a", "2026-12-09T07:00:00Z", { actor: "think" }), now)).toBe("Think mode · 1h ago");
+  });
+
+  it("adds unknown tool when the row has none", () => {
+    expect(whoWhen(row("a", "2026-12-09T07:00:00Z", { tool: null }), now)).toBe("Chat · 1h ago · unknown tool");
+  });
+});
+
+describe("releaseOutcome", () => {
   it("says approved when the server sent no release", () => {
-    expect(releasedLine(undefined)).toBe("Approved.");
+    expect(releaseOutcome(undefined)).toEqual({ text: "Approved.", problem: false });
+    expect(releaseOutcome(null)).toEqual({ text: "Approved.", problem: false });
   });
 
-  it("adds the release status and the first line of its content", () => {
-    expect(releasedLine({ status: "sent", content: "Message queued\nid 42" })).toBe("Approved. sent: Message queued");
+  it("adds the first line of what came back on success", () => {
+    expect(releaseOutcome({ status: "success", content: "Message queued\nid 42" })).toEqual({
+      text: "Approved. Message queued",
+      problem: false,
+    });
   });
 
-  it("leaves out empty content", () => {
-    expect(releasedLine({ status: "sent", content: "  " })).toBe("Approved. sent");
+  it("leaves out empty or null content", () => {
+    expect(releaseOutcome({ status: "success", content: "  " })).toEqual({ text: "Approved.", problem: false });
+    expect(releaseOutcome({ status: "success", content: null })).toEqual({ text: "Approved.", problem: false });
+  });
+
+  it("calls any status but success a problem and keeps the status", () => {
+    expect(releaseOutcome({ status: "error", content: "SMTP refused" })).toEqual({
+      text: "Approved, but it ran with a problem (error). SMTP refused",
+      problem: true,
+    });
+    expect(releaseOutcome({ status: "error", content: null })).toEqual({
+      text: "Approved, but it ran with a problem (error).",
+      problem: true,
+    });
   });
 
   it("cuts a long first line", () => {
-    const line = releasedLine({ status: "ok", content: "x".repeat(300) });
-    expect(line.length).toBeLessThan(140);
-    expect(line.endsWith("…")).toBe(true);
+    const { text } = releaseOutcome({ status: "success", content: "x".repeat(300) });
+    expect(text.length).toBeLessThan(140);
+    expect(text.endsWith("…")).toBe(true);
   });
 });
 
-describe("isAlreadyHandled", () => {
-  it("is true for a 409", () => {
-    expect(isAlreadyHandled(new ApiError("decided", 409))).toBe(true);
+describe("conflictKind", () => {
+  it("is handled for a plain 409", () => {
+    const detail = "not waiting for an answer (already decided, expired or unknown)";
+    expect(conflictKind(new ApiError(JSON.stringify({ detail }), 409))).toBe("handled");
   });
 
-  it("is false for other statuses and other errors", () => {
-    expect(isAlreadyHandled(new ApiError("down", 500))).toBe(false);
-    expect(isAlreadyHandled(new TypeError("Failed to fetch"))).toBe(false);
+  it("is reopened when the release did not run and the row is waiting again", () => {
+    const detail = "Tool unavailable. It is waiting for an answer again.";
+    expect(conflictKind(new ApiError(JSON.stringify({ detail }), 409))).toBe("reopened");
+  });
+
+  it("is null for other statuses and other errors", () => {
+    expect(conflictKind(new ApiError("down", 500))).toBeNull();
+    expect(conflictKind(new TypeError("Failed to fetch"))).toBeNull();
+  });
+});
+
+describe("movedIds", () => {
+  it("is every id on the first load", () => {
+    expect(movedIds([], ["a", "b"])).toEqual(["a", "b"]);
+  });
+
+  it("is empty when nothing changed", () => {
+    expect(movedIds(["a", "b"], ["a", "b"])).toEqual([]);
+  });
+
+  it("names the rows that slid up after a drop", () => {
+    expect(movedIds(["a", "b", "c"], ["b", "c"])).toEqual(["b", "c"]);
+    expect(movedIds(["a", "b", "c"], ["a", "c"])).toEqual(["c"]);
+  });
+
+  it("leaves rows above a new arrival alone", () => {
+    expect(movedIds(["a"], ["a", "b"])).toEqual(["b"]);
   });
 });
 
