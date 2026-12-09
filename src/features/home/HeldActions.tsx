@@ -134,20 +134,35 @@ function Decide({
   onDeny,
   size = "default",
   stretch,
+  label,
 }: {
   busy: Verdict | undefined;
   onApprove: () => void;
   onDeny: () => void;
   size?: "default" | "sm";
   stretch?: boolean;
+  label?: string;
 }) {
   const tap = stretch && "h-11";
   return (
     <span className={cn("flex gap-2", stretch && "w-full [&>*]:flex-1")}>
-      <Button variant="outline" size={size} disabled={busy !== undefined} onClick={onDeny} className={cn(tap)}>
+      <Button
+        variant="outline"
+        size={size}
+        disabled={busy !== undefined}
+        onClick={onDeny}
+        className={cn(tap)}
+        aria-label={label && `Deny ${label}`}
+      >
         {busy === "deny" ? "Denying…" : "Deny"}
       </Button>
-      <Button size={size} disabled={busy !== undefined} onClick={onApprove} className={cn(tap)}>
+      <Button
+        size={size}
+        disabled={busy !== undefined}
+        onClick={onApprove}
+        className={cn(tap)}
+        aria-label={label && `Approve ${label}`}
+      >
         {busy === "approve" ? "Approving…" : "Approve"}
       </Button>
     </span>
@@ -282,6 +297,7 @@ function DesktopRows({ rows, held, onOpen }: { rows: HeldApproval[]; held: Held;
           action={
             <Decide
               size="sm"
+              label={row.title}
               busy={held.busy[row.id]}
               onApprove={() => void held.decide(row, "approve")}
               onDeny={() => void held.decide(row, "deny")}
