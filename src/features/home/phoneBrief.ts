@@ -18,6 +18,17 @@ export function askTotal(brief: Pick<Brief, "askCount">, approvalsPending: numbe
   return brief.askCount + approvalsPending;
 }
 
+export function nothingNew(brief: Brief | null, approvalsPending: number, unreviewed: number): boolean {
+  return (
+    brief !== null &&
+    askTotal(brief, approvalsPending) === 0 &&
+    stuckCount(brief) === 0 &&
+    brief.shipped.length === 0 &&
+    brief.waitingCount === 0 &&
+    unreviewed === 0
+  );
+}
+
 export function badgeCount(command: CommandSummary, approvalsPending: number): number {
   return askTotal(buildBrief(command, [], 0), approvalsPending);
 }
