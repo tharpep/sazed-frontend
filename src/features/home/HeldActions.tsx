@@ -23,6 +23,7 @@ import {
   movedIds,
   releaseOutcome,
   removeNotice,
+  failureChangedId,
   shiftedByFailure,
   toolName,
   whoWhen,
@@ -35,7 +36,7 @@ type Verdict = "approve" | "deny";
 const NOTE_SHOWN_MS = 10_000;
 const SETTLE_MS = 450;
 const NO_FAILURES: Record<string, string> = {};
-const REFUSED_NOTE = "Didn't run. It is waiting for you again.";
+const REFUSED_NOTE = "Didn't run.";
 
 const TOOL_ICON: Record<string, ReactNode> = {
   send_email: <Mail />,
@@ -62,10 +63,23 @@ function useSettling(ids: string[], failed: Record<string, string> = NO_FAILURES
     settle(moved);
   }, [key]);
   useLayoutEffect(() => {
+    const changed = failureChangedId(ids, previousFailed.current, failed);
     const shifted = shiftedByFailure(ids, previousFailed.current, failed);
     previousFailed.current = failed;
-    settle(shifted);
+    settle(changed === null ? [] : [changed, ...shifted]);
   }, [failed]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return settling;
+}
+
+function useSettleWhen(key: string): boolean {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [settling, setSettling] = useState(false);
+  useLayoutEffect(() => {
+    setSettling(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setSettling(false), SETTLE_MS);
+  }, [key]);
   useEffect(() => () => clearTimeout(timer.current), []);
   return settling;
 }
@@ -84,7 +98,9 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
   const rowsNow = useRef<HeldApproval[] | null>(null);
   const focusIndex = useRef<number | null>(null);
   const settling = useSettling(rows?.map((r) => r.id) ?? [], failed);
-  const noticeSettling = useSettling(notices.map((n) => String(n.id)));
+  const noticeSettling = useSettleWhen(
+    [rows?.map((r) => r.id).join(","), JSON.stringify(failed), notices.map((n) => n.id).join(",")].join("|")
+  );
 
   const commit = useCallback((next: HeldApproval[]) => {
     rowsNow.current = next;
@@ -229,6 +245,7 @@ function Decide({
   size = "default",
   stretch,
   icons,
+  locked,
 }: {
   label: string;
   busy: Verdict | undefined;
@@ -238,6 +255,7 @@ function Decide({
   size?: "default" | "sm";
   stretch?: boolean;
   icons?: boolean;
+  locked?: boolean;
 }) {
   const sizing = icons ? "size-11" : stretch ? "h-11" : undefined;
   const denyName = `${busy === "deny" ? "Denying" : "Deny"} ${label}`;
@@ -247,7 +265,7 @@ function Decide({
       <Button
         variant="outline"
         size={icons ? "icon" : size}
-        disabled={busy !== undefined}
+        disabled={busy !== undefined || locked}
         onClick={() => onDecide("deny")}
         className={sizing}
         aria-label={denyName}
@@ -256,7 +274,7 @@ function Decide({
       </Button>
       <Button
         size={icons ? "icon" : size}
-        disabled={busy !== undefined || !approvable}
+        disabled={busy !== undefined || !approvable || locked}
         onClick={() => onDecide("approve")}
         className={sizing}
         aria-label={approveName}
@@ -385,7 +403,7 @@ function HeldPanel({
       title={row?.title ?? ""}
       description={row?.reason}
       onClose={onClose}
-      footer={row && <Decide stretch {...decideProps(held, row, false)} />}
+      footer={row && <Decide stretch locked={!shown?.open} {...decideProps(held, row, false)} />}
     >
       {row && (
         <div className="flex flex-col gap-4">
@@ -459,7 +477,7 @@ export function HeldActions({ layout }: { layout: "phone" | "desktop" }) {
               <Button
                 variant="ghost"
                 size="sm"
-                className={cn("ml-2 h-11 px-2 desk:h-7", held.noticeSettling.has(String(n.id)) && "pointer-events-none")}
+                className={cn("ml-2 h-11 px-2 desk:h-7", held.noticeSettling && "pointer-events-none")}
                 onClick={() => held.dismiss(n.id)}
               >
                 Dismiss

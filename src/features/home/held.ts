@@ -112,8 +112,11 @@ export function movedIds(prev: string[], next: string[]): string[] {
   return next.filter((id, i) => prev[i] !== id);
 }
 
-/** The rows below the topmost one whose failure line appeared, went away or changed. */
+export function failureChangedId(ids: string[], before: Record<string, string>, after: Record<string, string>): string | null {
+  return ids.find((id) => (before[id] ?? "") !== (after[id] ?? "")) ?? null;
+}
+
 export function shiftedByFailure(ids: string[], before: Record<string, string>, after: Record<string, string>): string[] {
-  const top = ids.findIndex((id) => before[id] !== after[id]);
-  return top < 0 ? [] : ids.slice(top + 1);
+  const top = failureChangedId(ids, before, after);
+  return top === null ? [] : ids.slice(ids.indexOf(top) + 1);
 }
