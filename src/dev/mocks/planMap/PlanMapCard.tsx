@@ -7,7 +7,7 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { CardAnswer, CardFrame, CardHeader, MoreLine, Num } from "@/widgets/card/frame";
 import { StepSquare, type StepMark } from "@/widgets/card/marks";
 
-import { countsLine, STATUS_WORD, type MapStop, type MockPlan, type StopStatus } from "./model";
+import { countsLine, needYou, STATUS_WORD, type MapStop, type MockPlan, type StopStatus } from "./model";
 import { StopDetail } from "./StopDetail";
 
 const MARK: Record<StopStatus, StepMark> = {
@@ -42,7 +42,7 @@ function MapCardView({ plan, onOpen }: { plan: MockPlan; onOpen?: (id: string) =
   const needs = map.stops.filter((s) => s.resolved.status === "needs_me").length;
   return (
     <CardFrame>
-      <CardHeader right={needs > 0 && <Num className="text-card-warn">{needs} need you</Num>}>Plan map</CardHeader>
+      <CardHeader right={needs > 0 && <Num className="text-card-warn">{needYou(needs)}</Num>}>Plan map</CardHeader>
       <CardAnswer tail={`v${plan.version}`}>{plan.title}</CardAnswer>
       <div className="mb-2 text-caption text-card-ink-3">{countsLine(map.stops)}</div>
       <div className="flex flex-col gap-2.5">

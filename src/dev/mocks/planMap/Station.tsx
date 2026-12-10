@@ -137,6 +137,24 @@ function NowTag() {
   return <span className="rounded-sm bg-raised px-1 text-caption font-medium text-ink">Now</span>;
 }
 
+function NeedsTag() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-sm bg-warn/15 px-1 text-caption font-medium text-warn">
+      <Hand className="size-3" aria-hidden="true" />
+      Needs you
+    </span>
+  );
+}
+
+function Tags({ stop }: { stop: MapStop }) {
+  return (
+    <>
+      {stop.resolved.status === "needs_me" && <NeedsTag />}
+      {stop.resolved.current && <NowTag />}
+    </>
+  );
+}
+
 function label(stop: MapStop): string {
   const r = stop.resolved;
   return [stop.title, STATUS_WORD[r.status], progressText(r), r.byHand && "set by hand", r.current && "now"]
@@ -175,7 +193,7 @@ export function StationRow({ stops, selected, onOpen }: LineProps) {
           >
             <span className="flex items-center gap-2">
               <StationMarker stop={stop} number={i + 1} className="bg-clip-padding" />
-              {stop.resolved.current && <NowTag />}
+              <Tags stop={stop} />
             </span>
             <span className="line-clamp-2 text-body font-medium text-ink [overflow-wrap:anywhere]">{stop.title}</span>
             {stop.sub && <span className="line-clamp-2 text-caption text-ink-2 [overflow-wrap:anywhere]">{stop.sub}</span>}
@@ -214,7 +232,9 @@ export function StationColumn({ stops, selected, onOpen }: LineProps) {
             <span className="flex min-w-0 flex-col gap-1">
               <span className="flex items-start justify-between gap-2">
                 <span className="text-body font-medium text-ink [overflow-wrap:anywhere]">{stop.title}</span>
-                {stop.resolved.current && <NowTag />}
+                <span className="flex shrink-0 items-center gap-1">
+                  <Tags stop={stop} />
+                </span>
               </span>
               {stop.sub && <span className="text-caption text-ink-2 [overflow-wrap:anywhere]">{stop.sub}</span>}
               <StopFacts stop={stop} />

@@ -95,14 +95,14 @@ function fromCards(stop: DraftStop): Omit<Resolved, "current" | "byHand"> {
   const cards = stop.cards ?? [];
   const live = cards.filter((c) => c.stage !== "dropped");
   const done = live.filter((c) => c.stage === "done").length;
-  const going = live.filter((c) => c.stage === "doing" || c.stage === "needs_me").length;
+  const going = live.filter((c) => c.stage === "doing").length;
   const progress = { done, going, total: live.length };
   if (stop.closed) return { status: stop.closed, progress, noCards: false };
   if (cards.length > 0 && live.length === 0) return { status: "dropped", progress, noCards: false };
   if (live.length === 0) return { status: stop.blocked ? "blocked" : "planned", progress, noCards: true };
   if (done === live.length) return { status: "done", progress, noCards: false };
   if (live.some((c) => c.stage === "needs_me")) return { status: "needs_me", progress, noCards: false };
-  if (live.some((c) => c.stage === "doing") || done > 0) return { status: "in_flight", progress, noCards: false };
+  if (live.some((c) => c.stage === "doing")) return { status: "in_flight", progress, noCards: false };
   if (stop.blocked) return { status: "blocked", progress, noCards: false };
   if (live.some((c) => c.stage === "next" && c.ready)) return { status: "next", progress, noCards: false };
   return { status: "planned", progress, noCards: false };
@@ -110,16 +110,20 @@ function fromCards(stop: DraftStop): Omit<Resolved, "current" | "byHand"> {
 
 export function resolveMap(lanes: MapLane[], drafts: DraftStop[], edges: MapEdge[]): PlanMap {
   const stops: MapStop[] = drafts.map((d) => {
-    const linked = (d.links ?? []).some((l) => !d.dangling?.includes(l));
-    const resolved: Resolved = linked
-      ? { ...fromCards(d), current: false, byHand: false }
-      : { status: d.status ?? "planned", progress: { done: 0, going: 0, total: 0 }, current: false, byHand: true, noCards: false };
+    const live = (d.links ?? []).filter((l) => !d.dangling?.includes(l));
+    const sectionOnly = live.every((l) => l.startsWith("section:")) && !d.cards?.length;
+    const byHand = live.length === 0 || (sectionOnly && d.status !== undefined);
+    const resolved: Resolved = byHand
+      ? { status: d.status ?? "planned", progress: { done: 0, going: 0, total: 0 }, current: false, byHand: true, noCards: false }
+      : { ...fromCards(d), current: false, byHand: false };
+    if (d.ask) resolved.status = "needs_me";
     return { ...d, resolved };
   });
   for (const lane of lanes) {
     const inLane = stops.filter((s) => s.lane === lane.id);
     const now =
       inLane.find((s) => s.resolved.status === "needs_me" || s.resolved.status === "in_flight") ??
+      inLane.find((s) => s.resolved.status === "blocked") ??
       inLane.find((s) => s.resolved.status === "next");
     if (now) now.resolved.current = true;
   }
@@ -139,6 +143,10 @@ export function countByStatus(stops: MapStop[]): Partial<Record<StopStatus, numb
   return out;
 }
 
+export function needYou(n: number): string {
+  return `${n} ${n === 1 ? "needs" : "need"} you`;
+}
+
 const COUNT_WORD: Record<StopStatus, string> = {
   done: "done",
   in_flight: "in flight",
@@ -151,14 +159,19 @@ const COUNT_WORD: Record<StopStatus, string> = {
 
 export function countsLine(stops: MapStop[]): string {
   const counts = countByStatus(stops);
-  const parts = STATUS_ORDER.filter((s) => counts[s]).map((s) => `${counts[s]} ${COUNT_WORD[s]}`);
+  const parts = STATUS_ORDER.filter((s) => counts[s]).map((s) => (s === "needs_me" ? needYou(counts[s]!) : `${counts[s]} ${COUNT_WORD[s]}`));
   return [`${stops.length} stops`, ...parts].join(" · ");
 }
 
-export function laneSummary(stops: MapStop[]): { done: string; now: string | null } {
+export function laneSummary(stops: MapStop[]): { done: string; needs: string | null; now: string | null } {
   const done = stops.filter((s) => s.resolved.status === "done").length;
+  const needs = stops.filter((s) => s.resolved.status === "needs_me").length;
   const now = stops.find((s) => s.resolved.current);
-  return { done: `${done} of ${stops.length} done`, now: now ? now.title : null };
+  return { done: `${done} of ${stops.length} done`, needs: needs ? needYou(needs) : null, now: now ? now.title : null };
+}
+
+export function waitingStops(map: PlanMap): MapStop[] {
+  return map.lanes.flatMap((lane) => map.stops.filter((s) => s.lane === lane.id && s.resolved.status === "needs_me"));
 }
 
 export function progressText(r: Resolved): string | null {

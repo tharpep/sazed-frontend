@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { DetailPanel } from "@/components/shell/DetailPanel";
 import { Facts, Fold, ListRow, ListSection, Note, StatusPill, type Tone } from "@/components/system";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { PlanMarkdown, STAGE_DOT } from "@/features/plans/planParts";
 import { cn } from "@/lib/utils";
 
-import { progressText, STATUS_WORD, type MapCard, type MapStop, type MockPlan, type StopStatus } from "./model";
+import { progressText, STATUS_WORD, waitingStops, type MapCard, type MapStop, type MockPlan, type StopStatus } from "./model";
 import { ProgressLine, StationMarker } from "./Station";
 
 const TONE: Record<StopStatus, Tone> = {
@@ -69,6 +71,26 @@ function Edges({ title, rows, onOpen }: { title: string; rows: { stop: MapStop; 
   );
 }
 
+function WaitingStepper({ waiting, at, onOpen }: { waiting: MapStop[]; at: number; onOpen: (id: string) => void }) {
+  const prev = waiting[at - 1];
+  const next = waiting[at + 1];
+  return (
+    <div className="flex w-full items-center gap-2">
+      <Button variant="outline" disabled={!prev} onClick={() => prev && onOpen(prev.id)} aria-label="Previous stop that needs you">
+        <ChevronLeft data-icon="inline-start" aria-hidden="true" />
+        Previous
+      </Button>
+      <span className="flex-1 text-center text-meta text-ink-2 tabular-nums">
+        Needs you · {at + 1} of {waiting.length}
+      </span>
+      <Button variant="outline" disabled={!next} onClick={() => next && onOpen(next.id)} aria-label="Next stop that needs you">
+        Next
+        <ChevronRight data-icon="inline-end" aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
 export function StopDetail({ plan, stopId, onOpen, onClose }: { plan: MockPlan; stopId: string | null; onOpen: (id: string) => void; onClose: () => void }) {
   const map = plan.map;
   const stop = map?.stops.find((s) => s.id === stopId) ?? null;
@@ -88,6 +110,8 @@ export function StopDetail({ plan, stopId, onOpen, onClose }: { plan: MockPlan; 
         return from ? [{ stop: from, label: e.label, lane: laneName(from.lane) }] : [];
       })
     : [];
+  const waiting = map ? waitingStops(map) : [];
+  const at = stop ? waiting.indexOf(stop) : -1;
   const sections = (stop?.links ?? []).filter((l) => l.startsWith("section:") && !stop?.dangling?.includes(l));
 
   return (
@@ -96,6 +120,7 @@ export function StopDetail({ plan, stopId, onOpen, onClose }: { plan: MockPlan; 
       onClose={onClose}
       title={stop?.title ?? ""}
       description={stop ? `${laneName(stop.lane)} · stop ${inLane.indexOf(stop) + 1} of ${inLane.length}` : undefined}
+      footer={at >= 0 && <WaitingStepper waiting={waiting} at={at} onOpen={onOpen} />}
     >
       {stop && (
         <div className="flex flex-col gap-4">

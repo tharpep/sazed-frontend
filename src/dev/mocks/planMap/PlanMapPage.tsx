@@ -5,14 +5,15 @@ import { Chip, EmptyState, Fold, Note, Page, PageBody } from "@/components/syste
 import { PlanMarkdown, PlanStatePill } from "@/features/plans/planParts";
 import { useIsMobile } from "@/hooks/useIsMobile";
 
-import { countByStatus, countsLine, laneSummary, type MockPlan } from "./model";
+import { countsLine, laneSummary, needYou, waitingStops, type MockPlan } from "./model";
 import { MapKey, StationColumn, StationRow } from "./Station";
 import { StopDetail } from "./StopDetail";
 
-function LaneSummary({ done, now }: { done: string; now: string | null }) {
+function LaneSummary({ done, needs, now }: { done: string; needs: string | null; now: string | null }) {
   return (
     <span className="font-sans">
       {done}
+      {needs && <span className="text-warn"> · {needs}</span>}
       {now && <span className="text-ink-2"> · now: {now}</span>}
     </span>
   );
@@ -21,8 +22,8 @@ function LaneSummary({ done, now }: { done: string; now: string | null }) {
 function MapBody({ plan, selected, onOpen }: { plan: MockPlan; selected: string | null; onOpen: (id: string) => void }) {
   const isMobile = useIsMobile();
   const map = plan.map!;
-  const counts = countByStatus(map.stops);
-  const firstNeeds = map.stops.find((s) => s.resolved.status === "needs_me");
+  const waiting = waitingStops(map);
+  const firstNeeds = waiting[0];
   const asks = map.stops.filter((s) => s.ask);
   const broken = map.problems[0];
 
@@ -33,7 +34,7 @@ function MapBody({ plan, selected, onOpen }: { plan: MockPlan; selected: string 
         <div className="flex flex-wrap gap-2">
           {firstNeeds && (
             <Chip tone="warn" onClick={() => onOpen(firstNeeds.id)}>
-              {counts.needs_me} need you
+              {needYou(waiting.length)}
             </Chip>
           )}
           {asks.length > 0 && (
@@ -41,7 +42,7 @@ function MapBody({ plan, selected, onOpen }: { plan: MockPlan; selected: string 
               {asks.length} open {asks.length === 1 ? "question" : "questions"}
             </Chip>
           )}
-          {broken && <Chip onClick={() => onOpen(broken.stop)}>{map.problems.length} link to fix</Chip>}
+          {broken && <Chip onClick={() => onOpen(broken.stop)}>{map.problems.length} {map.problems.length === 1 ? "link" : "links"} to fix</Chip>}
         </div>
       )}
       {map.problems.length > 0 && (
