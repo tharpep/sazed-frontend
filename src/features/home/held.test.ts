@@ -9,6 +9,7 @@ import {
   canApprove,
   conflictKind,
   expiresIn,
+  failureChangedId,
   heldRows,
   movedIds,
   releaseOutcome,
@@ -254,6 +255,41 @@ describe("addNotice and removeNotice", () => {
   });
 });
 
+describe("failureChangedId", () => {
+  const ids = ["a", "b", "c"];
+
+  it("returns the row whose failure line appeared", () => {
+    expect(failureChangedId(ids, {}, { b: "Couldn't approve that." })).toBe("b");
+  });
+
+  it("returns the row whose failure line went away", () => {
+    expect(failureChangedId(ids, { b: "Couldn't approve that." }, {})).toBe("b");
+  });
+
+  it("returns the row whose failure line changed text", () => {
+    expect(failureChangedId(ids, { c: "x" }, { c: "y" })).toBe("c");
+  });
+
+  it("returns the topmost row when several changed", () => {
+    expect(failureChangedId(ids, {}, { c: "y", b: "x" })).toBe("b");
+    expect(failureChangedId(ids, { a: "x" }, { a: "y", c: "z" })).toBe("a");
+  });
+
+  it("returns null when no line changed", () => {
+    expect(failureChangedId(ids, {}, {})).toBeNull();
+    expect(failureChangedId(ids, { b: "x" }, { b: "x" })).toBeNull();
+  });
+
+  it("counts a missing entry and an empty string as equal", () => {
+    expect(failureChangedId(ids, {}, { b: "" })).toBeNull();
+    expect(failureChangedId(ids, { b: "" }, {})).toBeNull();
+  });
+
+  it("ignores failures for rows that are not listed", () => {
+    expect(failureChangedId(ids, {}, { gone: "x" })).toBeNull();
+  });
+});
+
 describe("shiftedByFailure", () => {
   const ids = ["a", "b", "c"];
 
@@ -281,5 +317,15 @@ describe("shiftedByFailure", () => {
 
   it("is empty when the changed row is the last", () => {
     expect(shiftedByFailure(ids, {}, { c: "x" })).toEqual([]);
+  });
+
+  it("is empty when an empty string replaces a missing entry", () => {
+    expect(shiftedByFailure(ids, {}, { a: "" })).toEqual([]);
+  });
+
+  it("returns only the rows below the changed one, never the changed row itself", () => {
+    const changed = failureChangedId(ids, {}, { b: "x" });
+    expect(shiftedByFailure(ids, {}, { b: "x" })).toEqual(ids.slice(ids.indexOf(changed!) + 1));
+    expect(shiftedByFailure(ids, {}, { b: "x" })).not.toContain("b");
   });
 });
