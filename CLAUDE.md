@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 - `pnpm dev` — Vite dev server at http://localhost:3000 (web only)
-- `pnpm dev:homelab` — same, against the live homelab console: mode `homelab` (`.env.homelab`) sets relative `/api` + `/gw`, and `vite.config.ts` proxies them to `https://sazed.tail77c590.ts.net` (override with `SAZED_LAB_URL`). Needs Tailscale on. No keys locally; Caddy on CT 106 adds them.
+- `pnpm dev:homelab` — same, against the live homelab console: mode `homelab` (`.env.homelab`) sets relative `/api` + `/gw`, and `vite.config.ts` proxies them to the console URL in `SAZED_LAB_URL` (set it in `.env.local`; no default). Needs Tailscale on. No keys locally; Caddy on CT 106 adds them.
 - `pnpm tauri dev` — Tauri desktop window (requires Rust toolchain)
 - `pnpm build` — TypeScript check + Vite build, then `vite.cards.config.ts` builds `dist/cards/widget.html`
 - `pnpm tauri build` — Full desktop build after `pnpm build`

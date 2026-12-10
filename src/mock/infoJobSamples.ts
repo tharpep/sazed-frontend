@@ -1,5 +1,5 @@
 // Made-up data only: this repo is public, so no live job titles, prompts, steps or service names.
-const CONSOLE = "https://sazed.tail77c590.ts.net";
+const CONSOLE = "https://sazed.example.ts.net";
 const LONG = "An extremely long label that keeps going and never stops ".repeat(6).trim();
 const open = (id: string) => `${CONSOLE}/?open=job:${id}`;
 

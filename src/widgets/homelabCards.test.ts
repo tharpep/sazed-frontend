@@ -127,7 +127,7 @@ describe("HomelabWidget", () => {
   it("spells out a down service with a console link and no restart button", () => {
     expect(homelabAnswer(s.homelabDown).text).toBe("Seerr is down");
     const html = draw("HomelabWidget", s.homelabDown);
-    expect(html).toContain('href="https://sazed.tail77c590.ts.net/?open=service:jellyseerr"');
+    expect(html).toContain('href="https://sazed.example.ts.net/?open=service:jellyseerr"');
     expect(html).toContain("HTTP 502 · CT 100 · down 14 min");
     expect(html).not.toMatch(/restart/i);
     expect(html).not.toContain("<button");
@@ -136,7 +136,7 @@ describe("HomelabWidget", () => {
   it("draws no link until the gateway sends one, and none that fails the service rule", () => {
     const seerr = { ...s.liveServices.services.find((x) => x.id === "jellyseerr")!, up: false };
     expect(draw("HomelabWidget", { ...s.homelabDown, services: [seerr] })).not.toContain("<a");
-    const bad = { ...seerr, open_url: "https://sazed.tail77c590.ts.net/?open=job:1" };
+    const bad = { ...seerr, open_url: "https://sazed.example.ts.net/?open=job:1" };
     expect(draw("HomelabWidget", { ...s.homelabDown, services: [bad] })).not.toContain("<a");
   });
 
@@ -157,9 +157,9 @@ describe("HomelabWidget", () => {
 
   it("links a down row only to its own service", () => {
     const seerr = { ...s.liveServices.services.find((x) => x.id === "jellyseerr")!, up: false };
-    const other = { ...seerr, open_url: "https://sazed.tail77c590.ts.net/?open=service:radarr" };
+    const other = { ...seerr, open_url: "https://sazed.example.ts.net/?open=service:radarr" };
     expect(draw("HomelabWidget", { ...s.homelabDown, services: [other] })).not.toContain("<a");
-    const plain = { ...seerr, open_url: "http://sazed.tail77c590.ts.net/?open=service:jellyseerr" };
+    const plain = { ...seerr, open_url: "http://sazed.example.ts.net/?open=service:jellyseerr" };
     expect(draw("HomelabWidget", { ...s.homelabDown, services: [plain] })).not.toContain("<a");
   });
 });

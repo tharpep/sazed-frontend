@@ -1,5 +1,5 @@
 import path from "path";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
@@ -9,11 +9,22 @@ const host = process.env.TAURI_DEV_HOST;
 // `pnpm dev:homelab` (mode "homelab", .env.homelab) points the app at relative /api and /gw;
 // these proxy them to the live console on the tailnet, server-side, so the browser stays
 // same-origin (the console's Caddy rejects cross-site browser requests) and holds no keys.
-// @ts-expect-error process is a nodejs global
-const labTarget = process.env.SAZED_LAB_URL || "https://sazed.tail77c590.ts.net";
+// The console URL comes from SAZED_LAB_URL (.env.local or the shell); it has no default.
+function labProxy(mode: string) {
+  // @ts-expect-error process is a nodejs global
+  const target = loadEnv(mode, process.cwd(), "").SAZED_LAB_URL;
+  if (!target) {
+    if (mode === "homelab") throw new Error("SAZED_LAB_URL is not set (see .env.example)");
+    return undefined;
+  }
+  return {
+    "/api": { target, changeOrigin: true },
+    "/gw": { target, changeOrigin: true },
+  };
+}
 
 // https://vite.dev/config/
-export default defineConfig(async () => ({
+export default defineConfig(async ({ mode }) => ({
   root: ".",
   plugins: [react(), tailwindcss()],
   resolve: {
@@ -42,9 +53,6 @@ export default defineConfig(async () => ({
       // 3. tell Vite to ignore watching `src-tauri`
       ignored: ["**/src-tauri/**"],
     },
-    proxy: {
-      "/api": { target: labTarget, changeOrigin: true },
-      "/gw": { target: labTarget, changeOrigin: true },
-    },
+    proxy: labProxy(mode),
   },
 }));

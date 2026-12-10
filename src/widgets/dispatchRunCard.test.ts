@@ -98,11 +98,11 @@ describe("Dispatch run reading", () => {
     expect(html).toContain("2 of 6 landed");
     expect(html).toContain("2 working · 1 asking");
     expect(html).toContain("t5 asks: Backfill all runs or the last 30 days?");
-    expect(html).toContain('href="https://sazed.tail77c590.ts.net/?open=dispatch:one-stack-seam-5"');
+    expect(html).toContain('href="https://sazed.example.ts.net/?open=dispatch:one-stack-seam-5"');
   });
 
   it("link only the ?open=dispatch:<plan> shape, and draw any other open_url as plain text", () => {
-    for (const open_url of ["https://evil.example/", "https://sazed.tail77c590.ts.net/?open=job:abc", "https://sazed.tail77c590.ts.net/?page=home", "https://sazed.tail77c590.ts.net/?open=dispatch:../x", "not a url"]) {
+    for (const open_url of ["https://evil.example/", "https://sazed.example.ts.net/?open=job:abc", "https://sazed.example.ts.net/?page=home", "https://sazed.example.ts.net/?open=dispatch:../x", "not a url"]) {
       const html = renderToStaticMarkup(createElement(DispatchRunWidget, { ...samples.dispatchRunning, open_url }));
       expect(html, open_url).not.toContain("<a");
       expect(html).toContain("Open in console (link not shown)");
