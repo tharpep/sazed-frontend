@@ -23,6 +23,8 @@ import {
   movedIds,
   releaseOutcome,
   removeNotice,
+  failureChangedId,
+  shiftedByFailure,
   toolName,
   whoWhen,
   type HeldApproval,
@@ -33,6 +35,7 @@ type Verdict = "approve" | "deny";
 
 const NOTE_SHOWN_MS = 10_000;
 const SETTLE_MS = 450;
+const REFUSED_NOTE = "Didn't run.";
 
 const TOOL_ICON: Record<string, ReactNode> = {
   send_email: <Mail />,
@@ -41,18 +44,40 @@ const TOOL_ICON: Record<string, ReactNode> = {
   research: <Search />,
 };
 
-function useSettling(ids: string[]): ReadonlySet<string> {
+function useSettling(ids: string[], failed: Record<string, string>): ReadonlySet<string> {
   const previous = useRef<string[]>([]);
+  const previousFailed = useRef(failed);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [settling, setSettling] = useState<ReadonlySet<string>>(new Set());
-  const key = ids.join(",");
-  useLayoutEffect(() => {
-    const moved = movedIds(previous.current, ids);
-    previous.current = ids;
+  const settle = (moved: string[]) => {
     if (moved.length === 0) return;
     setSettling((s) => new Set([...s, ...moved]));
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setSettling(new Set()), SETTLE_MS);
+  };
+  const key = ids.join(",");
+  useLayoutEffect(() => {
+    const moved = movedIds(previous.current, ids);
+    previous.current = ids;
+    settle(moved);
+  }, [key]);
+  useLayoutEffect(() => {
+    const changed = failureChangedId(ids, previousFailed.current, failed);
+    const shifted = shiftedByFailure(ids, previousFailed.current, failed);
+    previousFailed.current = failed;
+    settle(changed === null ? [] : [changed, ...shifted]);
+  }, [failed]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return settling;
+}
+
+function useSettleWhen(key: string): boolean {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [settling, setSettling] = useState(false);
+  useLayoutEffect(() => {
+    setSettling(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setSettling(false), SETTLE_MS);
   }, [key]);
   useEffect(() => () => clearTimeout(timer.current), []);
   return settling;
@@ -71,7 +96,10 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
   const applied = useRef(0);
   const rowsNow = useRef<HeldApproval[] | null>(null);
   const focusIndex = useRef<number | null>(null);
-  const settling = useSettling(rows?.map((r) => r.id) ?? []);
+  const settling = useSettling(rows?.map((r) => r.id) ?? [], failed);
+  const noticeSettling = useSettleWhen(
+    [rows?.map((r) => r.id).join(","), JSON.stringify(failed), notices.map((n) => n.id).join(",")].join("|")
+  );
 
   const commit = useCallback((next: HeldApproval[]) => {
     rowsNow.current = next;
@@ -150,7 +178,7 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
         } else if (conflict === "reopened") {
           const text = errorText(err);
           setFailed((f) => ({ ...f, [row.id]: text }));
-          announce(row, text, true);
+          announce(row, REFUSED_NOTE);
           load();
         } else {
           setFailed((f) => ({ ...f, [row.id]: `Couldn't ${verdict} that. ${errorText(err)}` }));
@@ -164,7 +192,7 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
   );
 
   const dismiss = useCallback((id: number) => setNotices((ns) => removeNotice(ns, id)), []);
-  return { rows, loadFailed, busy, failed, notices, settling, decide, dismiss };
+  return { rows, loadFailed, busy, failed, notices, settling, noticeSettling, decide, dismiss };
 }
 
 type Held = ReturnType<typeof useHeldActions>;
@@ -216,6 +244,7 @@ function Decide({
   size = "default",
   stretch,
   icons,
+  locked,
 }: {
   label: string;
   busy: Verdict | undefined;
@@ -225,6 +254,7 @@ function Decide({
   size?: "default" | "sm";
   stretch?: boolean;
   icons?: boolean;
+  locked?: boolean;
 }) {
   const sizing = icons ? "size-11" : stretch ? "h-11" : undefined;
   const denyName = `${busy === "deny" ? "Denying" : "Deny"} ${label}`;
@@ -234,7 +264,7 @@ function Decide({
       <Button
         variant="outline"
         size={icons ? "icon" : size}
-        disabled={busy !== undefined}
+        disabled={busy !== undefined || locked}
         onClick={() => onDecide("deny")}
         className={sizing}
         aria-label={denyName}
@@ -243,7 +273,7 @@ function Decide({
       </Button>
       <Button
         size={icons ? "icon" : size}
-        disabled={busy !== undefined || !approvable}
+        disabled={busy !== undefined || !approvable || locked}
         onClick={() => onDecide("approve")}
         className={sizing}
         aria-label={approveName}
@@ -372,7 +402,7 @@ function HeldPanel({
       title={row?.title ?? ""}
       description={row?.reason}
       onClose={onClose}
-      footer={row && <Decide stretch {...decideProps(held, row, false)} />}
+      footer={row && <Decide stretch locked={!shown?.open} {...decideProps(held, row, false)} />}
     >
       {row && (
         <div className="flex flex-col gap-4">
@@ -403,7 +433,7 @@ export function HeldActions({ layout }: { layout: "phone" | "desktop" }) {
   const [shown, setShown] = useState<{ row: HeldApproval; open: boolean } | null>(null);
   const { rows, notices } = held;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (shown?.open && rows && !rows.some((r) => r.id === shown.row.id)) setShown({ ...shown, open: false });
   }, [rows, shown]);
 
@@ -443,7 +473,12 @@ export function HeldActions({ layout }: { layout: "phone" | "desktop" }) {
           <Note key={n.id} tone={n.warn ? "warn" : "neutral"} className="[overflow-wrap:anywhere]">
             {n.text}
             {n.warn && (
-              <Button variant="ghost" size="sm" className="ml-2 h-11 px-2 desk:h-7" onClick={() => held.dismiss(n.id)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cn("ml-2 h-11 px-2 desk:h-7", held.noticeSettling && "pointer-events-none")}
+                onClick={() => held.dismiss(n.id)}
+              >
                 Dismiss
               </Button>
             )}

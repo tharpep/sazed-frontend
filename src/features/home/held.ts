@@ -111,3 +111,12 @@ export function expiresIn(iso: string | null, now = new Date()): string {
 export function movedIds(prev: string[], next: string[]): string[] {
   return next.filter((id, i) => prev[i] !== id);
 }
+
+export function failureChangedId(ids: string[], before: Record<string, string>, after: Record<string, string>): string | null {
+  return ids.find((id) => (before[id] ?? "") !== (after[id] ?? "")) ?? null;
+}
+
+export function shiftedByFailure(ids: string[], before: Record<string, string>, after: Record<string, string>): string[] {
+  const top = failureChangedId(ids, before, after);
+  return top === null ? [] : ids.slice(ids.indexOf(top) + 1);
+}
