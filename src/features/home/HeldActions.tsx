@@ -35,7 +35,6 @@ type Verdict = "approve" | "deny";
 
 const NOTE_SHOWN_MS = 10_000;
 const SETTLE_MS = 450;
-const NO_FAILURES: Record<string, string> = {};
 const REFUSED_NOTE = "Didn't run.";
 
 const TOOL_ICON: Record<string, ReactNode> = {
@@ -45,7 +44,7 @@ const TOOL_ICON: Record<string, ReactNode> = {
   research: <Search />,
 };
 
-function useSettling(ids: string[], failed: Record<string, string> = NO_FAILURES): ReadonlySet<string> {
+function useSettling(ids: string[], failed: Record<string, string>): ReadonlySet<string> {
   const previous = useRef<string[]>([]);
   const previousFailed = useRef(failed);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
