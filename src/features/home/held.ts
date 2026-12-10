@@ -111,3 +111,9 @@ export function expiresIn(iso: string | null, now = new Date()): string {
 export function movedIds(prev: string[], next: string[]): string[] {
   return next.filter((id, i) => prev[i] !== id);
 }
+
+/** The rows below the topmost one whose failure line appeared, went away or changed. */
+export function shiftedByFailure(ids: string[], before: Record<string, string>, after: Record<string, string>): string[] {
+  const top = ids.findIndex((id) => before[id] !== after[id]);
+  return top < 0 ? [] : ids.slice(top + 1);
+}

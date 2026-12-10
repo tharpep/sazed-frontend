@@ -23,6 +23,7 @@ import {
   movedIds,
   releaseOutcome,
   removeNotice,
+  shiftedByFailure,
   toolName,
   whoWhen,
   type HeldApproval,
@@ -33,6 +34,8 @@ type Verdict = "approve" | "deny";
 
 const NOTE_SHOWN_MS = 10_000;
 const SETTLE_MS = 450;
+const NO_FAILURES: Record<string, string> = {};
+const REFUSED_NOTE = "Didn't run. It is waiting for you again.";
 
 const TOOL_ICON: Record<string, ReactNode> = {
   send_email: <Mail />,
@@ -41,19 +44,28 @@ const TOOL_ICON: Record<string, ReactNode> = {
   research: <Search />,
 };
 
-function useSettling(ids: string[]): ReadonlySet<string> {
+function useSettling(ids: string[], failed: Record<string, string> = NO_FAILURES): ReadonlySet<string> {
   const previous = useRef<string[]>([]);
+  const previousFailed = useRef(failed);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [settling, setSettling] = useState<ReadonlySet<string>>(new Set());
-  const key = ids.join(",");
-  useLayoutEffect(() => {
-    const moved = movedIds(previous.current, ids);
-    previous.current = ids;
+  const settle = (moved: string[]) => {
     if (moved.length === 0) return;
     setSettling((s) => new Set([...s, ...moved]));
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setSettling(new Set()), SETTLE_MS);
+  };
+  const key = ids.join(",");
+  useLayoutEffect(() => {
+    const moved = movedIds(previous.current, ids);
+    previous.current = ids;
+    settle(moved);
   }, [key]);
+  useLayoutEffect(() => {
+    const shifted = shiftedByFailure(ids, previousFailed.current, failed);
+    previousFailed.current = failed;
+    settle(shifted);
+  }, [failed]);
   useEffect(() => () => clearTimeout(timer.current), []);
   return settling;
 }
@@ -71,7 +83,8 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
   const applied = useRef(0);
   const rowsNow = useRef<HeldApproval[] | null>(null);
   const focusIndex = useRef<number | null>(null);
-  const settling = useSettling(rows?.map((r) => r.id) ?? []);
+  const settling = useSettling(rows?.map((r) => r.id) ?? [], failed);
+  const noticeSettling = useSettling(notices.map((n) => String(n.id)));
 
   const commit = useCallback((next: HeldApproval[]) => {
     rowsNow.current = next;
@@ -150,7 +163,7 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
         } else if (conflict === "reopened") {
           const text = errorText(err);
           setFailed((f) => ({ ...f, [row.id]: text }));
-          announce(row, text, true);
+          announce(row, REFUSED_NOTE);
           load();
         } else {
           setFailed((f) => ({ ...f, [row.id]: `Couldn't ${verdict} that. ${errorText(err)}` }));
@@ -164,7 +177,7 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
   );
 
   const dismiss = useCallback((id: number) => setNotices((ns) => removeNotice(ns, id)), []);
-  return { rows, loadFailed, busy, failed, notices, settling, decide, dismiss };
+  return { rows, loadFailed, busy, failed, notices, settling, noticeSettling, decide, dismiss };
 }
 
 type Held = ReturnType<typeof useHeldActions>;
@@ -403,7 +416,7 @@ export function HeldActions({ layout }: { layout: "phone" | "desktop" }) {
   const [shown, setShown] = useState<{ row: HeldApproval; open: boolean } | null>(null);
   const { rows, notices } = held;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (shown?.open && rows && !rows.some((r) => r.id === shown.row.id)) setShown({ ...shown, open: false });
   }, [rows, shown]);
 
@@ -443,7 +456,12 @@ export function HeldActions({ layout }: { layout: "phone" | "desktop" }) {
           <Note key={n.id} tone={n.warn ? "warn" : "neutral"} className="[overflow-wrap:anywhere]">
             {n.text}
             {n.warn && (
-              <Button variant="ghost" size="sm" className="ml-2 h-11 px-2 desk:h-7" onClick={() => held.dismiss(n.id)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cn("ml-2 h-11 px-2 desk:h-7", held.noticeSettling.has(String(n.id)) && "pointer-events-none")}
+                onClick={() => held.dismiss(n.id)}
+              >
                 Dismiss
               </Button>
             )}
