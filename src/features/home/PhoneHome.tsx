@@ -5,6 +5,7 @@ import { getActivitySummary } from "@/api/activity";
 import { COMMAND_POLL_MS, getCommand, type CommandSummary, type DoneJob, type NeedsCard, type WorkingJob } from "@/api/command";
 import { listNotes, type Note } from "@/api/notes";
 import type { ProjectCard } from "@/api/projects";
+import { ApiError } from "@/api/client";
 import { getDigest, markFine, type Digest, type DigestLine } from "@/api/record";
 import type { Session } from "@/api/sessions";
 import { CaptureSheet } from "@/components/shell/CaptureSheet";
@@ -79,6 +80,8 @@ type Panel =
   | { kind: "waiting"; waiting: Waiting }
   | { kind: "digest" };
 
+type FineNote = "failed" | "conflict";
+
 type Run = { kind: "job"; job: WorkingJob } | { kind: "session"; session: Session };
 
 function Dot({ tone }: { tone: Tone }) {
@@ -131,8 +134,8 @@ export function PhoneHome() {
   const [openAgent, setOpenAgent] = useState<{ session: string; agent: string | null } | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [digest, setDigest] = useState<Digest | null>(null);
-  const [fineFailed, setFineFailed] = useState(false);
-  const marking = useRef(0);
+  const [fineNote, setFineNote] = useState<FineNote | null>(null);
+  const marks = useRef({ inflight: 0, version: 0, conflicted: false });
 
   const loadCommand = useCallback(() => {
     const askedAt = Date.now();
@@ -156,8 +159,9 @@ export function PhoneHome() {
     );
   }, []);
   const loadDigest = useCallback(() => {
+    const sentAt = marks.current.version;
     getDigest(DIGEST_DAYS).then(
-      (d) => marking.current === 0 && setDigest(d),
+      (d) => marks.current.inflight === 0 && marks.current.version === sentAt && setDigest(d),
       () => undefined
     );
   }, []);
@@ -197,20 +201,29 @@ export function PhoneHome() {
   const nothingNew = isNothingNew(brief, pending, unreviewed);
 
   const show = (next: Panel) => {
-    setFineFailed(false);
+    setFineNote(null);
     setPanel({ panel: next, open: true });
   };
   const fine = (line: DigestLine) => {
-    setFineFailed(false);
-    marking.current += 1;
+    const m = marks.current;
+    setFineNote(null);
+    m.inflight += 1;
+    m.version += 1;
     setDigest((d) => d && withFine(d, line.id));
     markFine(line.id)
-      .catch(() => {
+      .catch((err: unknown) => {
+        const conflict = err instanceof ApiError && (err.status === 409 || err.status === 404);
+        m.conflicted ||= conflict;
         setDigest((d) => d && withoutFine(d, line.id));
-        setFineFailed(true);
+        setFineNote(conflict ? "conflict" : "failed");
       })
       .finally(() => {
-        marking.current -= 1;
+        m.inflight -= 1;
+        m.version += 1;
+        if (m.inflight === 0 && m.conflicted) {
+          m.conflicted = false;
+          loadDigest();
+        }
       });
   };
   const close = () => setPanel((p) => p && { ...p, open: false });
@@ -290,11 +303,11 @@ export function PhoneHome() {
                   onClick={() => show({ kind: "stuck", stuck: brief.stuck, failed: brief.failedWithoutCard })}
                 />
               )}
-              {digest && digestLine && (
+              {digest && digest.unreviewed > 0 && (
                 <ListRow
                   leading={<Dot tone={briefTone(digest.lines)} />}
-                  title={briefTitle(digest.lines)}
-                  description={<OneLine>{lineTitle(digestLine)}</OneLine>}
+                  title={digestLine ? briefTitle(digest.lines) : `${digest.unreviewed} to review`}
+                  description={digestLine && <OneLine>{lineTitle(digestLine)}</OneLine>}
                   meta="To review"
                   onClick={() => show({ kind: "digest" })}
                 />
@@ -459,7 +472,7 @@ export function PhoneHome() {
           </ListSection>
         )}
         {shown?.kind === "waiting" && <WaitingList waiting={shown.waiting} onLeave={leave} />}
-        {shown?.kind === "digest" && digest && <DigestList lines={digest.lines} failed={fineFailed} onFine={fine} />}
+        {shown?.kind === "digest" && digest && <DigestList lines={digest.lines} note={fineNote} onFine={fine} />}
       </DetailPanel>
 
       <JobSheet jobId={openJob} onClose={() => setOpenJob(null)} onChanged={loadCommand} onOpenJob={setOpenJob} />
@@ -562,7 +575,7 @@ function WaitingList({ waiting, onLeave }: { waiting: Waiting; onLeave: (then: (
   );
 }
 
-function DigestList({ lines, failed, onFine }: { lines: DigestLine[]; failed: boolean; onFine: (line: DigestLine) => void }) {
+function DigestList({ lines, note, onFine }: { lines: DigestLine[]; note: FineNote | null; onFine: (line: DigestLine) => void }) {
   const groups = groupLines(lines);
   const sections: [string, DigestLine[]][] = [
     ["Failed", groups.failed],
@@ -571,9 +584,14 @@ function DigestList({ lines, failed, onFine }: { lines: DigestLine[]; failed: bo
   ];
   return (
     <>
-      {failed && (
+      {note === "failed" && (
         <Notice tone="warn" lead="Couldn't mark that as fine." role="alert">
           Sazed didn't answer. The line is unmarked again.
+        </Notice>
+      )}
+      {note === "conflict" && (
+        <Notice tone="warn" lead="That line changed." role="alert">
+          It was marked or removed elsewhere. The list is reloaded.
         </Notice>
       )}
       {sections.map(
@@ -601,7 +619,7 @@ function DigestList({ lines, failed, onFine }: { lines: DigestLine[]; failed: bo
                           Fine
                         </Button>
                       ) : line.verdict === "fine" ? (
-                        <span className="flex items-center gap-1 text-meta text-muted">
+                        <span role="status" className="flex items-center gap-1 text-meta text-muted">
                           <Check aria-hidden="true" className="size-3.5" />
                           Fine
                         </span>
