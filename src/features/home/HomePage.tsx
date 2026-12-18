@@ -242,7 +242,7 @@ function DesktopHome() {
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto @[1180px]:flex-row @[1180px]:overflow-visible">
           <section aria-label="Selected item" className="min-w-0 flex-none @[1180px]:flex-1 @[1180px]:overflow-y-auto">
-            <div className="max-w-[680px] px-8 [&>div:first-child:not(:empty)]:pt-6">
+            <div className="max-w-[680px] px-8 [&>div:not(:empty)]:pt-6">
               <HeldActions layout="desktop" />
             </div>
             <HomeDetail

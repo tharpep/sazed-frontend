@@ -33,11 +33,11 @@ function dateLabel(d: Date) {
 }
 
 /** The phone's and narrow page's one Today line, under the counts. */
-export function TodayLine({ today, className }: { today: Today; className?: string }) {
+export function TodayLine({ today }: { today: Today }) {
   const entries = today.entries ?? [];
   if (entries.length === 0 && !today.note) return null;
   return (
-    <p aria-label="Today" className={cn("text-meta text-ink-2", className)}>
+    <p aria-label="Today" className="text-meta text-ink-2">
       {entries.map((e, i) => (
         <span key={i}>
           {i > 0 && <span className="text-muted"> · </span>}

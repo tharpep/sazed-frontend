@@ -3,8 +3,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { ApiError } from "@/api/client";
 import { getSession, type SessionDetail } from "@/api/sessions";
 
-// One cache and one throttle for every reader of GET /sessions/{id} (Home's rows, the steps
-// sheet, the card sheet's Now), so a sheet open over Home never doubles the requests for an id.
+// One cache and one throttle for every reader of GET /sessions/{id} (the steps sheet and the
+// card sheet's Now), so a sheet open over Home never doubles the requests for an id.
 const EVERY_MS = 10_000;
 
 export interface DetailState {
