@@ -155,7 +155,7 @@ export function PhoneHome() {
   const folded = foldAsks(brief?.asks ?? [], asksOpen);
   const unreviewed = digest?.unreviewed ?? 0;
   const digestLine = digest ? briefLine(digest.lines) : null;
-  const nothingNew = isNothingNew(brief, confirmations, held, unreviewed);
+  const nothingNew = isNothingNew(brief, confirmations, unreviewed);
 
   const show = (next: Panel) => {
     setFineNote(null);

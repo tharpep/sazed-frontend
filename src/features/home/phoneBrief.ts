@@ -18,10 +18,10 @@ export function askTotal(brief: Pick<Brief, "askCount">, confirmations: number, 
   return brief.askCount + confirmations + held;
 }
 
-export function nothingNew(brief: Brief | null, confirmations: number, held: number, unreviewed: number): boolean {
+export function nothingNew(brief: Brief | null, confirmations: number, unreviewed: number): boolean {
   return (
     brief !== null &&
-    askTotal(brief, confirmations, held) === 0 &&
+    askTotal(brief, confirmations, 0) === 0 &&
     stuckCount(brief) === 0 &&
     brief.shipped.length === 0 &&
     brief.waitingCount === 0 &&

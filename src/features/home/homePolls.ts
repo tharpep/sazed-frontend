@@ -91,8 +91,8 @@ export function useHomeFeed(): HomeFeed {
   const loadPending = useCallback(() => {
     getActivitySummary().then(
       (s) => {
-        setConfirmations(s.now.confirmations_pending);
-        setHeldPending(s.now.held_pending);
+        setConfirmations(s.now.confirmations_pending ?? 0);
+        setHeldPending(s.now.held_pending ?? 0);
       },
       () => undefined
     );
