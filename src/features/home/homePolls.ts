@@ -52,10 +52,16 @@ export function useBoardCards(): [ProjectCard[] | null, () => void, number | nul
   return [board?.cards ?? null, fetchCards, board?.askedAt ?? null];
 }
 
+export function useHeldCount(summaryHeld: number): [number, (listed: number | null) => void] {
+  const [listed, setListed] = useState<number | null>(null);
+  return [listed ?? summaryHeld, setListed];
+}
+
 export interface HomeFeed {
   command: CommandSummary | null;
   commandError: boolean;
-  pending: number;
+  confirmations: number;
+  heldPending: number;
   notes: Note[] | null;
   boardCards: ProjectCard[] | null;
   sinceEpochMs: number;
@@ -67,7 +73,8 @@ export interface HomeFeed {
 export function useHomeFeed(): HomeFeed {
   const [loaded, setLoaded] = useState<{ command: CommandSummary; askedAt: number } | null>(null);
   const [commandError, setCommandError] = useState(false);
-  const [pending, setPending] = useState(0);
+  const [confirmations, setConfirmations] = useState(0);
+  const [heldPending, setHeldPending] = useState(0);
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [boardCards, fetchBoardCards, cardsAskedAt] = useBoardCards();
   const { sinceEpochMs, marked } = useLastLooked(shownAt(loaded?.askedAt ?? null, cardsAskedAt));
@@ -83,7 +90,10 @@ export function useHomeFeed(): HomeFeed {
   }, []);
   const loadPending = useCallback(() => {
     getActivitySummary().then(
-      (s) => setPending(s.now.approvals_pending),
+      (s) => {
+        setConfirmations(s.now.confirmations_pending);
+        setHeldPending(s.now.held_pending);
+      },
       () => undefined
     );
   }, []);
@@ -102,5 +112,5 @@ export function useHomeFeed(): HomeFeed {
   useVisiblePoll(loadPending, SIDE_POLL_MS);
   useVisiblePoll(loadNotes, SIDE_POLL_MS);
 
-  return { command: loaded?.command ?? null, commandError, pending, notes, boardCards, sinceEpochMs, marked, loadCommand, refreshAll };
+  return { command: loaded?.command ?? null, commandError, confirmations, heldPending, notes, boardCards, sinceEpochMs, marked, loadCommand, refreshAll };
 }

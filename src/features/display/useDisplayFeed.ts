@@ -100,7 +100,7 @@ export function useDisplayFeed(): DisplayFeed {
     tasksDue,
     mail,
     waiting,
-    approvals: summary?.now.approvals_pending ?? 0,
+    approvals: summary ? summary.now.confirmations_pending + summary.now.held_pending : 0,
     services:
       services
         ?.filter((s) => s.lifecycle !== "planned")

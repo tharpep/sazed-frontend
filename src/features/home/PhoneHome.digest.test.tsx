@@ -103,7 +103,7 @@ function route(path: string, options?: RequestInit): Promise<unknown> {
     return Promise.resolve({ needs: [], working: [], done: { succeeded: 0, failed: 0, latest: [], window_hours: 24 }, sessions: [] });
   }
   if (path === "/board") return Promise.resolve({ cards: [] });
-  if (path === "/activity/summary") return Promise.resolve({ now: { approvals_pending: 0 } });
+  if (path === "/activity/summary") return Promise.resolve({ now: { confirmations_pending: 0, held_pending: 0, approvals_pending: 0 } });
   if (path.startsWith("/approvals")) return Promise.resolve({ approvals: [] });
   return Promise.reject(new Error(`unmocked ${path}`));
 }

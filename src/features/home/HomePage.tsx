@@ -26,7 +26,7 @@ import { HomeDetail } from "./HomeDetail";
 import { focusRow, HomeList, type ListStatus } from "./HomeList";
 import { LinkRows, NotesBox, ProjectsBox, TodayBox } from "./HomeSide";
 import { askFromHome, goTo, openSystem } from "./homeNav";
-import { useHomeFeed, useToday } from "./homePolls";
+import { useHeldCount, useHomeFeed, useToday } from "./homePolls";
 import { PhoneHome } from "./PhoneHome";
 import { askTotal } from "./phoneBrief";
 import { StaleBanner } from "./SessionHealth";
@@ -79,9 +79,10 @@ function DesktopHome() {
   const isStreaming = useChatStore((s) => s.isStreaming);
   const stopReply = useChatStore((s) => s.stop);
   const { fold } = useHomeFolds();
-  const { command, commandError, pending, notes, boardCards, sinceEpochMs, marked, loadCommand, refreshAll: refreshFeed } = useHomeFeed();
+  const { command, commandError, confirmations, heldPending, notes, boardCards, sinceEpochMs, marked, loadCommand, refreshAll: refreshFeed } = useHomeFeed();
   const [side, setSide] = useState<Side>(NO_SIDE);
   const today = useToday();
+  const [held, setListedHeld] = useHeldCount(heldPending);
   const [selected, setSelected] = useState<string | null>(null);
   const [shippedOpen, setShippedOpen] = useState(false);
   const [plansOpen, setPlansOpen] = useState(false);
@@ -149,9 +150,9 @@ function DesktopHome() {
   const sections = useMemo(
     () =>
       command && brief
-        ? buildSections({ command, brief, approvalsPending: pending, backlog: side.backlog, shippedOpen, plansOpen })
+        ? buildSections({ command, brief, confirmationsPending: confirmations, heldPending: held, backlog: side.backlog, shippedOpen, plansOpen })
         : [],
-    [command, brief, pending, side.backlog, shippedOpen, plansOpen]
+    [command, brief, confirmations, held, side.backlog, shippedOpen, plansOpen]
   );
   const resolved = resolveKey(sections, selected);
   if (resolved !== selected) setSelected(resolved);
@@ -176,7 +177,7 @@ function DesktopHome() {
   const counts =
     command && brief
       ? desktopCounts(
-          askTotal(brief, pending),
+          askTotal(brief, confirmations, held),
           sections.find((s) => s.id === "running")?.rows.length ?? 0,
           side.backlog ? readyCount(side.backlog) : null
         )
@@ -243,7 +244,7 @@ function DesktopHome() {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto @[1180px]:flex-row @[1180px]:overflow-visible">
           <section aria-label="Selected item" className="min-w-0 flex-none @[1180px]:flex-1 @[1180px]:overflow-y-auto">
             <div className="max-w-[680px] px-8 [&>div:not(:empty)]:pt-6">
-              <HeldActions layout="desktop" />
+              <HeldActions layout="desktop" onCount={setListedHeld} />
             </div>
             <HomeDetail
               row={row}

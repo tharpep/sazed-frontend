@@ -62,7 +62,8 @@ function command(over: Partial<CommandSummary> = {}): CommandSummary {
 
 interface Opts {
   cards?: ProjectCard[];
-  approvalsPending?: number;
+  confirmationsPending?: number;
+  heldPending?: number;
   backlog?: BacklogItem[] | null;
   shippedOpen?: boolean;
   plansOpen?: boolean;
@@ -70,9 +71,9 @@ interface Opts {
 
 function sectionsFor(
   cmd: CommandSummary,
-  { cards = [], approvalsPending = 0, backlog = null, shippedOpen = false, plansOpen = false }: Opts = {},
+  { cards = [], confirmationsPending = 0, heldPending = 0, backlog = null, shippedOpen = false, plansOpen = false }: Opts = {},
 ): Section[] {
-  return buildSections({ command: cmd, brief: buildBrief(cmd, cards, SINCE), approvalsPending, backlog, shippedOpen, plansOpen });
+  return buildSections({ command: cmd, brief: buildBrief(cmd, cards, SINCE), confirmationsPending, heldPending, backlog, shippedOpen, plansOpen });
 }
 
 const ids = (sections: Section[]): SectionId[] => sections.map((s) => s.id);
@@ -88,7 +89,7 @@ const everything = (): { cmd: CommandSummary; opts: Opts } => ({
     ready_to_start: 2,
     done: { succeeded: 1, failed: 1, latest: [doneJob("ok1"), doneJob("bad1", "failed")], window_hours: 24 },
   }),
-  opts: { cards: [shipped("ship1")], approvalsPending: 1, backlog: [item("r1", 1)] },
+  opts: { cards: [shipped("ship1")], confirmationsPending: 1, backlog: [item("r1", 1)] },
 });
 
 describe("buildSections order", () => {
@@ -161,18 +162,33 @@ describe("empty sections", () => {
 describe("the confirmations row", () => {
   it("is present only when approvals are pending", () => {
     const cmd = command({ needs: [asking("a1")] });
-    expect(byId(sectionsFor(cmd, { approvalsPending: 0 }), "asks")?.extras).toEqual([]);
-    const pending = byId(sectionsFor(cmd, { approvalsPending: 3 }), "asks");
+    expect(byId(sectionsFor(cmd, { confirmationsPending: 0 }), "asks")?.extras).toEqual([]);
+    const pending = byId(sectionsFor(cmd, { confirmationsPending: 3 }), "asks");
     expect(pending?.extras).toEqual([{ key: "extra:confirmations", kind: "confirmations", count: 3 }]);
   });
 
   it("counts asks and confirmations together, and keeps Asks you when only confirmations wait", () => {
-    const sections = sectionsFor(command({ needs: [asking("a1")] }), { approvalsPending: 2 });
+    const sections = sectionsFor(command({ needs: [asking("a1")] }), { confirmationsPending: 2 });
     expect(byId(sections, "asks")?.count).toBe(3);
-    const only = sectionsFor(command(), { approvalsPending: 2 });
+    const only = sectionsFor(command(), { confirmationsPending: 2 });
     expect(ids(only)).toEqual(["asks"]);
     expect(only[0].rows).toEqual([]);
     expect(only[0].count).toBe(2);
+  });
+
+  it("counts a held action once in Asks you and draws no confirmations row for it", () => {
+    const cmd = command({ needs: [asking("a1")] });
+    const without = byId(sectionsFor(cmd), "asks");
+    const held = byId(sectionsFor(cmd, { heldPending: 1 }), "asks");
+    expect(held?.count).toBe((without?.count ?? 0) + 1);
+    expect(held?.extras).toEqual([]);
+  });
+
+  it("counts held actions beside confirmations, with the row showing the confirmations alone", () => {
+    const sections = sectionsFor(command({ needs: [asking("a1")] }), { confirmationsPending: 2, heldPending: 3 });
+    const asks = byId(sections, "asks");
+    expect(asks?.count).toBe(6);
+    expect(asks?.extras).toEqual([{ key: "extra:confirmations", kind: "confirmations", count: 2 }]);
   });
 });
 
@@ -360,7 +376,7 @@ describe("nothingNew", () => {
 
   it.each<[string, CommandSummary, Opts]>([
     ["an ask", command({ needs: [asking("a1")] }), {}],
-    ["a confirmation", command(), { approvalsPending: 1 }],
+    ["a confirmation", command(), { confirmationsPending: 1 }],
     ["a stuck card", command({ needs: [stuckCard("st1")] }), {}],
     ["a shipped card", command(), { cards: [shipped("sh1")] }],
     ["a card ready to merge", command({ needs: [mergeCard("m1")] }), {}],
@@ -382,7 +398,7 @@ describe("selection", () => {
   });
 
   it("skips a leading section that holds only link rows", () => {
-    const linkOnly = sectionsFor(command({ working: [working("j1")] }), { approvalsPending: 2 });
+    const linkOnly = sectionsFor(command({ working: [working("j1")] }), { confirmationsPending: 2 });
     expect(ids(linkOnly)).toEqual(["asks", "running"]);
     expect(resolveKey(linkOnly, null)).toBe("job:j1");
   });
@@ -466,7 +482,7 @@ describe("row keys", () => {
     });
     const sections = sectionsFor(cmd, {
       cards: [shipped("x")],
-      approvalsPending: 1,
+      confirmationsPending: 1,
       backlog: [item("x", 1), item("r2", 2), item("r3", 3), item("r4", 4)],
     });
     const all = [...rowsOf(sections).map((r) => r.key), ...sections.flatMap((s) => s.extras.map((e) => e.key))];

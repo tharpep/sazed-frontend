@@ -49,12 +49,18 @@ function sessionAsk(question: string): Ask {
 
 describe("askTotal", () => {
   it.each([
-    [0, 0, 0],
-    [3, 0, 3],
-    [0, 2, 2],
-    [2, 5, 7],
-  ])("adds %i asks to %i pending confirmations: %i", (askCount, pending, total) => {
-    expect(askTotal({ askCount }, pending)).toBe(total);
+    [0, 0, 0, 0],
+    [3, 0, 0, 3],
+    [0, 2, 0, 2],
+    [0, 0, 1, 1],
+    [2, 5, 0, 7],
+    [2, 3, 4, 9],
+  ])("adds %i asks, %i confirmations and %i held actions: %i", (askCount, confirmations, held, total) => {
+    expect(askTotal({ askCount }, confirmations, held)).toBe(total);
+  });
+
+  it("counts one held action once, with no confirmations", () => {
+    expect(askTotal({ askCount: 2 }, 0, 1)).toBe(askTotal({ askCount: 2 }, 0, 0) + 1);
   });
 });
 
@@ -299,13 +305,13 @@ describe("badgeCount", () => {
     );
     const done = [{ id: "d", title: "d", stage: "done", done_at: "2026-12-08T11:00:00Z" } as ProjectCard];
     for (const since of [0, Date.parse("2026-12-08T10:30:00Z"), Date.now()]) {
-      expect(badgeCount(c, 2)).toBe(askTotal(buildBrief(c, done, since), 2));
+      expect(badgeCount(c, 2, 1)).toBe(askTotal(buildBrief(c, done, since), 2, 1));
     }
-    expect(badgeCount(c, 2)).toBe(5);
+    expect(badgeCount(c, 2, 1)).toBe(6);
   });
 
   it("leaves stuck jobs off the badge", () => {
-    expect(badgeCount(command([ask("f", { job_status: "failed" }), ask("p", { job_status: "paused" })]), 0)).toBe(0);
+    expect(badgeCount(command([ask("f", { job_status: "failed" }), ask("p", { job_status: "paused" })]), 0, 0)).toBe(0);
   });
 });
 
@@ -324,16 +330,20 @@ describe("shownAt", () => {
 describe("nothingNew", () => {
   const quiet = buildBrief({ needs: [], working: [], done: { succeeded: 0, failed: 0, latest: [], window_hours: 24 }, sessions: [] }, [], 0);
 
-  it("is true only when the brief, the confirmations and the digest all have nothing", () => {
-    expect(nothingNew(quiet, 0, 0)).toBe(true);
+  it("is true only when the brief, the confirmations, the held actions and the digest all have nothing", () => {
+    expect(nothingNew(quiet, 0, 0, 0)).toBe(true);
   });
 
   it("is false while the digest has an unreviewed line", () => {
-    expect(nothingNew(quiet, 0, 1)).toBe(false);
+    expect(nothingNew(quiet, 0, 0, 1)).toBe(false);
   });
 
   it("is false while a confirmation waits, and before the brief loads", () => {
-    expect(nothingNew(quiet, 1, 0)).toBe(false);
-    expect(nothingNew(null, 0, 0)).toBe(false);
+    expect(nothingNew(quiet, 1, 0, 0)).toBe(false);
+    expect(nothingNew(null, 0, 0, 0)).toBe(false);
+  });
+
+  it("is false while a held action waits", () => {
+    expect(nothingNew(quiet, 0, 1, 0)).toBe(false);
   });
 });

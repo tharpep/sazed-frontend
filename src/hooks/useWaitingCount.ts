@@ -13,8 +13,8 @@ export function useWaitingCount(): number {
     const tick = async () => {
       const [summary, command] = await Promise.allSettled([getActivitySummary(), getCommand()]);
       if (command.status !== "fulfilled") return;
-      const pending = summary.status === "fulfilled" ? summary.value.now.approvals_pending : 0;
-      setCount(badgeCount(command.value, pending));
+      const now = summary.status === "fulfilled" ? summary.value.now : null;
+      setCount(badgeCount(command.value, now?.confirmations_pending ?? 0, now?.held_pending ?? 0));
     };
     tick();
     const id = setInterval(() => !document.hidden && tick(), POLL_MS);
