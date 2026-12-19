@@ -97,9 +97,10 @@ export function buildSections({ command, brief, approvalsPending, backlog, shipp
     ...steadySessions(command.sessions ?? []).map(sessionRow),
   ];
   const ready = topReady(backlog ?? []).map((item) => row({ kind: "ready", item }, `ready:${item.id}`, "neutral", "Ready"));
+  const listed = new Set([...command.needs.map((c) => c.job_id), ...brief.failedWithoutCard.map((j) => j.job_id)]);
   const done = command.done.latest
-    .filter((job) => job.status === "succeeded")
-    .map((job) => row({ kind: "done", job }, `done:${job.job_id}`, "ok", "Done"));
+    .filter((job) => !listed.has(job.job_id))
+    .map((job) => (job.status === "succeeded" ? row({ kind: "done", job }, `done:${job.job_id}`, "ok", "Done") : failedRow(job)));
 
   const shippedShown = shippedOpen ? shipped : shipped.slice(0, SHIPPED_SHOWN);
   const readyMore = backlog ? readyCount(backlog) - ready.length : 0;

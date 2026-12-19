@@ -131,12 +131,21 @@ describe("empty sections", () => {
       needs: [needs("c1", { job_id: "bad1", job_status: "failed" })],
       done: { succeeded: 0, failed: 1, latest: [doneJob("bad1", "failed")], window_hours: 24 },
     });
-    expect(keys(byId(sectionsFor(cmd), "stuck"))).toEqual(["stuck:c1"]);
+    const sections = sectionsFor(cmd);
+    expect(keys(byId(sections, "stuck"))).toEqual(["stuck:c1"]);
+    expect(ids(sections)).not.toContain("done");
   });
 
-  it("leaves a failed job from before the marker out", () => {
+  it("moves a failed job from before the marker to Done instead of Failed or stuck", () => {
     const cmd = command({ done: { succeeded: 0, failed: 1, latest: [doneJob("old", "failed", "2026-12-05T07:00:00Z")], window_hours: 24 } });
-    expect(sectionsFor(cmd)).toEqual([]);
+    const sections = sectionsFor(cmd);
+    expect(ids(sections)).toEqual(["done"]);
+    expect(byId(sections, "done")?.rows.map((r) => [r.key, r.tone, r.state])).toEqual([["failed:old", "err", "Failed"]]);
+  });
+
+  it("shows a failed job after the marker once, under Failed or stuck", () => {
+    const cmd = command({ done: { succeeded: 0, failed: 1, latest: [doneJob("bad1", "failed")], window_hours: 24 } });
+    expect(ids(sectionsFor(cmd))).toEqual(["stuck"]);
   });
 });
 
@@ -287,9 +296,11 @@ describe("Ready and Done", () => {
     expect(ready.extras).toEqual([]);
   });
 
-  it("lists succeeded jobs only", () => {
-    const cmd = command({ done: { succeeded: 2, failed: 1, latest: [doneJob("ok1"), doneJob("bad1", "failed", "2026-12-05T07:00:00Z"), doneJob("ok2")], window_hours: 24 } });
-    expect(keys(byId(sectionsFor(cmd), "done"))).toEqual(["done:ok1", "done:ok2"]);
+  it("keeps the day's failed jobs beside succeeded ones, in the command's order", () => {
+    const cmd = command({ done: { succeeded: 2, failed: 1, latest: [doneJob("ok1"), doneJob("bad1", "timed_out", "2026-12-05T07:00:00Z"), doneJob("ok2")], window_hours: 24 } });
+    const done = byId(sectionsFor(cmd), "done");
+    expect(keys(done)).toEqual(["done:ok1", "failed:bad1", "done:ok2"]);
+    expect(done?.rows[1].state).toBe("Timed out");
   });
 });
 
