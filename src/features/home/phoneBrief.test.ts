@@ -15,6 +15,7 @@ import {
   countsLine,
   failedWord,
   foldAsks,
+  nothingNew,
   nothingNewLine,
   prLink,
   shippedTitle,
@@ -317,5 +318,22 @@ describe("shownAt", () => {
     [300, 200, 200],
   ])("command %s and board %s show data from %s", (command, cards, expected) => {
     expect(shownAt(command, cards)).toBe(expected);
+  });
+});
+
+describe("nothingNew", () => {
+  const quiet = buildBrief({ needs: [], working: [], done: { succeeded: 0, failed: 0, latest: [], window_hours: 24 }, sessions: [] }, [], 0);
+
+  it("is true only when the brief, the confirmations and the digest all have nothing", () => {
+    expect(nothingNew(quiet, 0, 0)).toBe(true);
+  });
+
+  it("is false while the digest has an unreviewed line", () => {
+    expect(nothingNew(quiet, 0, 1)).toBe(false);
+  });
+
+  it("is false while a confirmation waits, and before the brief loads", () => {
+    expect(nothingNew(quiet, 1, 0)).toBe(false);
+    expect(nothingNew(null, 0, 0)).toBe(false);
   });
 });
