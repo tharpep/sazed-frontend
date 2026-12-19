@@ -1,15 +1,22 @@
 import { useCallback, useRef, useState } from "react";
 
+import { getActivitySummary } from "@/api/activity";
 import { getBoard } from "@/api/board";
+import { COMMAND_POLL_MS, getCommand, type CommandSummary } from "@/api/command";
 import { fetchCalendarToday, fetchTasksDueToday } from "@/api/display";
+import { listNotes, type Note } from "@/api/notes";
 import type { ProjectCard } from "@/api/projects";
 import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 
+import { shownAt } from "./phoneBrief";
 import { NO_TODAY, nextToday, type Today } from "./summary";
+import { useLastLooked } from "./useLastLooked";
 
 const TODAY_POLL_MS = 5 * 60_000;
 const SHIPPED_EVERY_MS = 5 * 60_000;
 const SHIPPED_CHECK_MS = 60_000;
+const SIDE_POLL_MS = 60_000;
+const NOTES_SHOWN = 3;
 
 export function useToday(): Today {
   const [today, setToday] = useState<Today>(NO_TODAY);
@@ -43,4 +50,57 @@ export function useBoardCards(): [ProjectCard[] | null, () => void, number | nul
   }, [fetchCards]);
   useVisiblePoll(checkCards, SHIPPED_CHECK_MS);
   return [board?.cards ?? null, fetchCards, board?.askedAt ?? null];
+}
+
+export interface HomeFeed {
+  command: CommandSummary | null;
+  commandError: boolean;
+  pending: number;
+  notes: Note[] | null;
+  boardCards: ProjectCard[] | null;
+  sinceEpochMs: number;
+  marked: boolean;
+  loadCommand: () => Promise<void>;
+  refreshAll: () => void;
+}
+
+export function useHomeFeed(): HomeFeed {
+  const [loaded, setLoaded] = useState<{ command: CommandSummary; askedAt: number } | null>(null);
+  const [commandError, setCommandError] = useState(false);
+  const [pending, setPending] = useState(0);
+  const [notes, setNotes] = useState<Note[] | null>(null);
+  const [boardCards, fetchBoardCards, cardsAskedAt] = useBoardCards();
+  const { sinceEpochMs, marked } = useLastLooked(shownAt(loaded?.askedAt ?? null, cardsAskedAt));
+
+  const loadCommand = useCallback(() => {
+    const askedAt = Date.now();
+    return getCommand()
+      .then((c) => {
+        setLoaded((prev) => (prev && prev.askedAt > askedAt ? prev : { command: c, askedAt }));
+        setCommandError(false);
+      })
+      .catch(() => setCommandError(true));
+  }, []);
+  const loadPending = useCallback(() => {
+    getActivitySummary().then(
+      (s) => setPending(s.now.approvals_pending),
+      () => undefined
+    );
+  }, []);
+  const loadNotes = useCallback(() => {
+    listNotes({ limit: NOTES_SHOWN }).then(
+      (r) => setNotes(r.notes),
+      () => undefined
+    );
+  }, []);
+  const refreshAll = useCallback(() => {
+    loadCommand();
+    fetchBoardCards();
+  }, [loadCommand, fetchBoardCards]);
+
+  useVisiblePoll(loadCommand, COMMAND_POLL_MS);
+  useVisiblePoll(loadPending, SIDE_POLL_MS);
+  useVisiblePoll(loadNotes, SIDE_POLL_MS);
+
+  return { command: loaded?.command ?? null, commandError, pending, notes, boardCards, sinceEpochMs, marked, loadCommand, refreshAll };
 }

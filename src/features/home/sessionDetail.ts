@@ -1,10 +1,10 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { ApiError } from "@/api/client";
-import { getSession, type Session, type SessionDetail } from "@/api/sessions";
+import { getSession, type SessionDetail } from "@/api/sessions";
 
-// One cache and one throttle for every reader of GET /sessions/{id} (Home's rows, the steps
-// sheet, the card sheet's Now), so a sheet open over Home never doubles the requests for an id.
+// One cache and one throttle for every reader of GET /sessions/{id} (the steps sheet and the
+// card sheet's Now), so a sheet open over Home never doubles the requests for an id.
 const EVERY_MS = 10_000;
 
 export interface DetailState {
@@ -78,44 +78,9 @@ export function useSessionDetail(id: string | null): DetailState {
   const state = useSyncExternalStore(subscribe, () => read(id));
   useEffect(() => {
     if (!id) return;
-    watched.set(id, (watched.get(id) ?? 0) + 1);
     loadSessionDetail(id);
     const timer = setInterval(() => !document.hidden && loadSessionDetail(id), EVERY_MS);
-    return () => {
-      clearInterval(timer);
-      const n = (watched.get(id) ?? 1) - 1;
-      if (n > 0) watched.set(id, n);
-      else watched.delete(id);
-    };
+    return () => clearInterval(timer);
   }, [id]);
   return state;
-}
-
-const watched = new Map<string, number>();
-
-/** Forgets every session that is neither live nor open in a sheet, so the cache stays the size of
- * the live list. */
-export function pruneSessionDetails(liveIds: ReadonlySet<string>) {
-  for (const id of [...cache.keys()]) {
-    if (liveIds.has(id) || watched.has(id)) continue;
-    cache.delete(id);
-    snapshots.delete(id);
-  }
-}
-
-/** Home's agent rows: only running sessions can have agents worth a row, so only they are fetched,
- * and again only once Sazed has heard from them since. Driven by the command poll. */
-export function useRunningDetails(sessions: readonly Session[] | undefined): Record<string, SessionDetail> {
-  useSyncExternalStore(subscribe, () => version);
-  useEffect(() => {
-    if (!sessions) return;
-    pruneSessionDetails(new Set(sessions.map((s) => s.session_id)));
-    for (const s of sessions) if (s.status === "running") loadSessionDetail(s.session_id, s.last_heard_at);
-  }, [sessions]);
-  const out: Record<string, SessionDetail> = {};
-  for (const s of sessions ?? []) {
-    const d = snapshots.get(s.session_id)?.detail;
-    if (d) out[s.session_id] = d;
-  }
-  return out;
 }

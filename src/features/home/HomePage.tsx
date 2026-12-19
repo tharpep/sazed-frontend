@@ -1,48 +1,36 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { listActivity, type ActivityEvent } from "@/api/activity";
 import { getAutomation, listAutomations } from "@/api/automations";
 import { listBacklog, type BacklogItem } from "@/api/backlog";
-import { COMMAND_POLL_MS, getCommand, type CommandSummary } from "@/api/command";
 import { fetchServices, fetchStorage, type Service } from "@/api/homelab";
 import { listProjects, type Project } from "@/api/projects";
 import type { Session } from "@/api/sessions";
+import { CaptureSheet } from "@/components/shell/CaptureSheet";
 import { Button } from "@/components/ui/button";
 import { CardSheet, openCardSheet } from "@/features/backlog/CardSheet";
 import { JobSheet } from "@/features/jobs/JobSheet";
 import { gib, statusOf } from "@/features/homelab/format";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useVisiblePoll } from "@/hooks/useVisiblePoll";
-import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/chatStore";
 import { useUiStore } from "@/store/uiStore";
 
 import { AgentStepsSheet } from "./AgentSteps";
 import { AskField } from "./AskField";
-import { Done } from "./Done";
-import { type FoldId, useHomeFolds } from "./folds";
+import { buildBrief } from "./brief";
+import { buildSections, desktopCounts, resolveKey, selectedRow } from "./desktopList";
+import { useHomeFolds } from "./folds";
 import { HeldActions } from "./HeldActions";
-import { LinkRows, ProjectsBox, ShippedBox, TodayBox, TodayLine } from "./HomeSide";
+import { HomeDetail } from "./HomeDetail";
+import { focusRow, HomeList, type ListStatus } from "./HomeList";
+import { LinkRows, NotesBox, ProjectsBox, TodayBox } from "./HomeSide";
 import { askFromHome, goTo, openSystem } from "./homeNav";
-import { useBoardCards, useToday } from "./homePolls";
-import { NeedsYou, PLAN_ROWS } from "./NeedsYou";
+import { useHomeFeed, useToday } from "./homePolls";
 import { PhoneHome } from "./PhoneHome";
-import { Ready } from "./Ready";
-import { Running } from "./Running";
-import { QuietLine, StaleBanner } from "./SessionHealth";
-import { questionCount } from "./sessions";
-import { shippedDays } from "./shipped";
-import { useHeartbeats } from "./useHeartbeats";
-import { useRunningDetails } from "./sessionDetail";
-import {
-  failedStep,
-  latestFailure,
-  nextRun,
-  projectsByRank,
-  readyCount,
-  runSentence,
-  topReady,
-} from "./summary";
+import { askTotal } from "./phoneBrief";
+import { StaleBanner } from "./SessionHealth";
+import { failedStep, latestFailure, nextRun, projectsByRank, readyCount, runSentence } from "./summary";
 
 const NAME = "Pryce";
 const SIDE_POLL_MS = 30_000;
@@ -90,25 +78,18 @@ function DesktopHome() {
   const togglePrivate = useUiStore((s) => s.togglePrivate);
   const isStreaming = useChatStore((s) => s.isStreaming);
   const stopReply = useChatStore((s) => s.stop);
-  const { folds, fold, setAll } = useHomeFolds();
-  const [command, setCommand] = useState<CommandSummary | null>(null);
-  const [commandError, setCommandError] = useState(false);
+  const { fold } = useHomeFolds();
+  const { command, commandError, pending, notes, boardCards, sinceEpochMs, marked, loadCommand, refreshAll: refreshFeed } = useHomeFeed();
   const [side, setSide] = useState<Side>(NO_SIDE);
-  const [shipped, fetchShipped] = useBoardCards();
   const today = useToday();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [shippedOpen, setShippedOpen] = useState(false);
+  const [plansOpen, setPlansOpen] = useState(false);
   const [openJob, setOpenJob] = useState<string | null>(null);
   const [openAgent, setOpenAgent] = useState<{ session: string; agent: string | null } | null>(null);
+  const [captureOpen, setCaptureOpen] = useState(false);
   const sideSeq = useRef(0);
   const failedRun = useRef<{ run: string; step: string | null } | null>(null);
-
-  const loadCommand = useCallback(() => {
-    getCommand()
-      .then((c) => {
-        setCommand(c);
-        setCommandError(false);
-      })
-      .catch(() => setCommandError(true));
-  }, []);
 
   const loadSide = useCallback(async () => {
     const seq = ++sideSeq.current;
@@ -124,14 +105,12 @@ function DesktopHome() {
     const failure = latestFailure(autos);
     let step: string | null = null;
     if (failure) {
-      // One detail fetch per failed run: the failure stays in the line for a day of 30 s polls.
       const run = `${failure.id}@${failure.last_run_at}`;
       if (failedRun.current?.run !== run) {
         failedRun.current = { run, step: await getAutomation(failure.id).then(failedStep, () => null) };
       }
       step = failedRun.current.step;
     }
-    // A slow poll that finishes after a newer one must not put older data back.
     if (seq !== sideSeq.current) return;
     setSide({
       services: services.status === "fulfilled" ? services.value.services : null,
@@ -146,12 +125,10 @@ function DesktopHome() {
   }, []);
 
   const refreshAll = useCallback(() => {
-    loadCommand();
+    refreshFeed();
     loadSide();
-    fetchShipped();
-  }, [loadCommand, loadSide, fetchShipped]);
+  }, [refreshFeed, loadSide]);
 
-  useVisiblePoll(loadCommand, COMMAND_POLL_MS);
   useVisiblePoll(loadSide, SIDE_POLL_MS);
 
   const checked = (side.services ?? []).filter((s) => (privateRevealed || !s.private) && s.lifecycle !== "planned");
@@ -163,33 +140,49 @@ function DesktopHome() {
     .filter(Boolean)
     .join(" · ");
 
-  const needs = command?.needs ?? null;
-  const working = command?.working ?? null;
-  const heard = useHeartbeats(working);
-  const done = command?.done ?? null;
   const sessions = command?.sessions;
   const health = command?.session_health;
-  const details = useRunningDetails(sessions);
-  const asked = questionCount(sessions);
-  const runningCount = (working?.length ?? 0) + (sessions?.length ?? 0);
-  // Only a Sazed that reports sessions can say nothing runs anywhere; an older one keeps today's groups.
-  const plansWaiting = command?.plans_to_approve?.length ?? 0;
-  const readyWaiting = command?.ready_to_start ?? 0;
-  const quiet = !!command && !!health && needs!.length === 0 && plansWaiting === 0 && readyWaiting === 0 && runningCount === 0;
-  // The same rule as the Needs you group: its cards, session questions and the plan rows it shows.
-  const needYou = (needs?.length ?? 0) + asked + Math.min(plansWaiting, PLAN_ROWS);
-  // A session with a card opens the card, which holds its agents; one with none opens its own steps.
+  const brief = useMemo(
+    () => (command ? buildBrief(command, boardCards ?? [], sinceEpochMs) : null),
+    [command, boardCards, sinceEpochMs]
+  );
+  const sections = useMemo(
+    () =>
+      command && brief
+        ? buildSections({ command, brief, approvalsPending: pending, backlog: side.backlog, shippedOpen, plansOpen })
+        : [],
+    [command, brief, pending, side.backlog, shippedOpen, plansOpen]
+  );
+  const resolved = resolveKey(sections, selected);
+  if (resolved !== selected) setSelected(resolved);
+  const row = selectedRow(sections, selected);
+  const status: ListStatus = command ? "loaded" : commandError ? "error" : "loading";
+  const [landed, setLanded] = useState(0);
+  const refocus = useRef(false);
+  const changed = useCallback(() => {
+    refocus.current = true;
+    void loadCommand().finally(() => setLanded((n) => n + 1));
+  }, [loadCommand]);
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    const active = document.activeElement;
+    if ((!active || active === document.body) && selected) focusRow(selected);
+  }, [landed, selected]);
+  const sheetCards = useMemo(
+    () => [...(command?.plans_to_approve ?? []), ...(boardCards ?? [])],
+    [command?.plans_to_approve, boardCards]
+  );
+  const counts =
+    command && brief
+      ? desktopCounts(
+          askTotal(brief, pending),
+          sections.find((s) => s.id === "running")?.rows.length ?? 0,
+          side.backlog ? readyCount(side.backlog) : null
+        )
+      : null;
   const openSession = (s: Session) =>
     s.card ? openCardSheet({ id: s.card.id, kind: "item", job_id: null }) : setOpenAgent({ session: s.session_id, agent: null });
-  const ready = side.backlog ? readyCount(side.backlog) : null;
-  const sheetCards = useMemo(
-    () => [...(command?.plans_to_approve ?? []), ...(shipped ?? [])],
-    [command?.plans_to_approve, shipped]
-  );
-  const shippedTotal = useMemo(
-    () => (shipped ? shippedDays(shipped).reduce((n, d) => n + d.cards.length, 0) : 0),
-    [shipped]
-  );
 
   const links = [
     { key: "homelab", label: "Homelab", text: homelab, alert: down > 0, onClick: () => openSystem("homelab") },
@@ -217,116 +210,62 @@ function DesktopHome() {
       : []),
   ];
 
-  // Collapse all and Expand all act on the sections drawn as folds; an empty one keeps its stored state.
-  const shown: FoldId[] = (
-    [
-      ["needs", !quiet && needYou > 0],
-      ["running", !quiet && runningCount > 0],
-      ["ready", (ready ?? 0) > 0],
-      ["done", !!done && done.succeeded + done.failed > 0],
-      ["projects", (side.projects?.length ?? 0) > 0],
-      ["shipped", shippedTotal > 0],
-      ["elsewhere", links.length > 0],
-    ] as const
-  )
-    .filter(([, on]) => on)
-    .map(([id]) => id);
-  const anyOpen = shown.some((id) => folds[id]);
-
   return (
-    <div className="@container min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-[1240px] px-4 pt-5 pb-6 sm:px-7 sm:pt-7">
-        <h1 className="font-display text-[26px] leading-8 font-normal tracking-[-0.01em] text-ink sm:text-[30px] sm:leading-9">
+    <div className="@container flex min-h-0 flex-1 flex-col overflow-hidden">
+      <header className="flex flex-none items-center gap-x-4 gap-y-2 border-b border-line py-3 pr-[19rem] pl-6 @max-[760px]:flex-wrap">
+        <h1 className="flex-none font-display text-heading font-normal tracking-[-0.01em] text-ink">
           Good {getPeriod()},{" "}
-          <button type="button" onClick={togglePrivate} className="-my-1.5 cursor-text py-1.5 font-display">
+          <Button
+            variant="ghost"
+            onClick={togglePrivate}
+            className="-my-1.5 h-auto cursor-text rounded-none px-0 py-1.5 font-display text-heading font-normal tracking-[-0.01em] hover:bg-transparent"
+          >
             {NAME}
-          </button>
+          </Button>
         </h1>
-        <div className="mt-0.5 mb-2 flex items-center gap-2">
-          <p className="min-w-0 flex-1 text-body text-muted">
-            {command ? (
-              <>
-                {/* Each count stays whole when the line wraps beside Collapse all. */}
-                <b className={cn("font-medium whitespace-nowrap", needYou ? "text-warn" : "text-ink")}>
-                  {needYou} {needYou === 1 ? "needs" : "need"} you
-                </b>
-                {" · "}
-                <b className="font-medium whitespace-nowrap text-ink">{runningCount} running</b>
-                {ready != null && (
-                  <>
-                    {" · "}
-                    <span className="whitespace-nowrap">{ready} ready</span>
-                  </>
-                )}
-                {" · "}
-                <span className="whitespace-nowrap">{done!.succeeded + done!.failed} done</span>
-              </>
-            ) : commandError ? (
-              "Couldn't reach Sazed's board."
-            ) : (
-              "Loading…"
-            )}
-          </p>
-          {shown.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-mr-2 h-11 shrink-0 px-2 font-normal text-muted desk:h-7"
-              onClick={() => setAll(shown, !anyOpen)}
-            >
-              {anyOpen ? "Collapse all" : "Expand all"}
-            </Button>
-          )}
+        {counts && <p className="min-w-0 shrink-[20] truncate font-mono text-meta text-muted @max-[760px]:hidden">{counts}</p>}
+        <div className="ml-auto w-[460px] min-w-0 shrink @max-[760px]:flex-1 @max-[760px]:basis-40">
+          <AskField onSend={askFromHome} isStreaming={isStreaming} onStop={stopReply} />
         </div>
-        <TodayLine today={today} className="@min-[860px]:hidden" />
-
-        <div className="mt-5 grid items-start gap-7 @min-[860px]:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="flex min-w-0 flex-col gap-4">
-            <HeldActions layout="desktop" />
-            {quiet && health && <QuietLine health={health} />}
-            {health && <StaleBanner health={health} cards={shipped} projects={side.projects} />}
-            {!quiet && (
-              <>
-                <NeedsYou
-                  cards={needs}
-                  onOpenJob={setOpenJob}
-                  onChanged={loadCommand}
-                  onRuns={asked}
-                  plans={command?.plans_to_approve}
-                  readyToStart={command?.ready_to_start}
-                  fold={fold("needs")}
-                />
-                <Running
-                  jobs={working}
-                  heard={heard}
-                  sessions={sessions}
-                  details={details}
-                  onOpenSession={openSession}
-                  onOpenAgent={(s, a) => setOpenAgent({ session: s.session_id, agent: a.agent_id })}
-                  onOpenJob={setOpenJob}
-                  onChanged={loadCommand}
-                  fold={fold("running")}
-                />
-              </>
-            )}
-            <Ready top={side.backlog ? topReady(side.backlog) : []} total={ready} fold={fold("ready")} />
-            <Done done={done} onOpenJob={setOpenJob} fold={fold("done")} />
-            <AskField onSend={askFromHome} isStreaming={isStreaming} onStop={stopReply} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-4">
-            <TodayBox today={today} className="hidden @min-[860px]:block" />
+      </header>
+      <div className="flex min-h-0 flex-1">
+        <HomeList
+          status={status}
+          sections={sections}
+          selected={selected}
+          projectOf={side.projectOf}
+          sinceEpochMs={sinceEpochMs}
+          marked={marked}
+          onSelect={setSelected}
+          onShowAllShipped={() => setShippedOpen(true)}
+          onShowAllPlans={() => setPlansOpen(true)}
+        />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto @[1180px]:flex-row @[1180px]:overflow-visible">
+          <section aria-label="Selected item" className="min-w-0 flex-none @[1180px]:flex-1 @[1180px]:overflow-y-auto">
+            <div className="max-w-[680px] px-8 [&>div:not(:empty)]:pt-6">
+              <HeldActions layout="desktop" />
+            </div>
+            <HomeDetail
+              row={row}
+              projectOf={side.projectOf}
+              onChanged={changed}
+              onOpenJob={setOpenJob}
+              onOpenSession={openSession}
+            />
+          </section>
+          <aside className="flex w-full max-w-[680px] flex-none flex-col gap-3 border-t border-line px-8 py-3 *:flex-none @[1180px]:px-3 @[1180px]:w-[300px] @[1180px]:max-w-none @[1180px]:overflow-y-auto @[1180px]:border-t-0 @[1180px]:border-l">
+            {health && <StaleBanner health={health} cards={boardCards} projects={side.projects} />}
+            <TodayBox today={today} />
+            <NotesBox notes={notes} onNew={() => setCaptureOpen(true)} />
             <ProjectsBox projects={side.projects} fold={fold("projects")} />
-            <ShippedBox cards={shipped} projectOf={side.projectOf} fold={fold("shipped")} />
             <LinkRows label="Elsewhere" rows={links} fold={fold("elsewhere")} />
-          </div>
+          </aside>
         </div>
       </div>
       <JobSheet jobId={openJob} onClose={() => setOpenJob(null)} onChanged={loadCommand} onOpenJob={setOpenJob} />
       <CardSheet view="home:home" cards={sheetCards} sessions={sessions} onChanged={refreshAll} />
-      <AgentStepsSheet
-        open={openAgent}
-        onClose={() => setOpenAgent(null)}
-      />
+      <AgentStepsSheet open={openAgent} onClose={() => setOpenAgent(null)} />
+      <CaptureSheet open={captureOpen} onOpenChange={setCaptureOpen} />
     </div>
   );
 }
