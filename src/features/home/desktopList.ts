@@ -55,7 +55,8 @@ export interface Section {
 export interface ListInput {
   command: CommandSummary;
   brief: Brief;
-  approvalsPending: number;
+  confirmationsPending: number;
+  heldPending: number;
   backlog: BacklogItem[] | null;
   shippedOpen: boolean;
   plansOpen: boolean;
@@ -82,7 +83,7 @@ function sessionRow(session: Session): Row {
   return row({ kind: "session", session }, `session:${session.session_id}`, "accent", sessionState(session));
 }
 
-export function buildSections({ command, brief, approvalsPending, backlog, shippedOpen, plansOpen }: ListInput): Section[] {
+export function buildSections({ command, brief, confirmationsPending, heldPending, backlog, shippedOpen, plansOpen }: ListInput): Section[] {
   const asks: Row[] = brief.asks.map((ask) => row({ kind: "ask", ask }, `ask:${ask.id}`, "warn", "Asks you"));
   const stuck = [...brief.stuck.map(stuckRow), ...brief.failedWithoutCard.map(failedRow)];
   const shipped = brief.shipped.map((card) => row({ kind: "shipped", card }, `shipped:${card.id}`, "ok", "Shipped"));
@@ -112,9 +113,9 @@ export function buildSections({ command, brief, approvalsPending, backlog, shipp
     {
       id: "asks",
       title: "Asks you",
-      count: askTotal(brief, approvalsPending),
+      count: askTotal(brief, confirmationsPending, heldPending),
       rows: asks,
-      extras: extra("confirmations", approvalsPending),
+      extras: extra("confirmations", confirmationsPending),
     },
     { id: "stuck", title: "Failed or stuck", count: stuckCount(brief), rows: stuck, extras: [] },
     {

@@ -75,7 +75,7 @@ export function nextUp(feed: DisplayFeed, now: Date, limit: number): Item[] {
     alerts.push({
       key: "approvals",
       when: "Approve",
-      title: feed.approvals === 1 ? "An automation run to approve" : `${feed.approvals} automation runs to approve`,
+      title: feed.approvals === 1 ? "1 to approve" : `${feed.approvals} to approve`,
       tone: "attention",
     });
   }

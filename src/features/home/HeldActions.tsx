@@ -426,12 +426,24 @@ function HeldPanel({
 }
 
 /** Held actions waiting on Pryce, with Approve and Deny. Draws nothing when none are held. */
-export function HeldActions({ layout }: { layout: "phone" | "desktop" }) {
+export function HeldActions({
+  layout,
+  onCount,
+}: {
+  layout: "phone" | "desktop";
+  onCount?: (count: number | null) => void;
+}) {
   const rootRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLDivElement>(null);
   const held = useHeldActions(rootRef, noteRef);
   const [shown, setShown] = useState<{ row: HeldApproval; open: boolean } | null>(null);
   const { rows, notices } = held;
+  const count = rows?.length ?? null;
+
+  useEffect(() => {
+    onCount?.(count);
+    return () => onCount?.(null);
+  }, [count, onCount]);
 
   useLayoutEffect(() => {
     if (shown?.open && rows && !rows.some((r) => r.id === shown.row.id)) setShown({ ...shown, open: false });

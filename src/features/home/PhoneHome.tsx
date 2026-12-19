@@ -36,7 +36,7 @@ import {
   withoutFine,
 } from "./digest";
 import { goTo, openDispatch } from "./homeNav";
-import { useHomeFeed, useToday } from "./homePolls";
+import { useHeldCount, useHomeFeed, useToday } from "./homePolls";
 import { dispatchPlan } from "./NeedsYou";
 import {
   ASK_NOTE,
@@ -110,8 +110,9 @@ function Head({ title, count, note, action }: { title: string; count?: number; n
 }
 
 export function PhoneHome() {
-  const { command, commandError, pending, notes, boardCards, sinceEpochMs, marked, loadCommand, refreshAll } = useHomeFeed();
+  const { command, commandError, confirmations, heldPending, notes, boardCards, sinceEpochMs, marked, loadCommand, refreshAll } = useHomeFeed();
   const today = useToday();
+  const [held, setListedHeld] = useHeldCount(heldPending);
   const [asksOpen, setAsksOpen] = useState(false);
   const [allRuns, setAllRuns] = useState(false);
   const [panel, setPanel] = useState<{ panel: Panel; open: boolean } | null>(null);
@@ -149,12 +150,12 @@ export function PhoneHome() {
   );
 
   const now = Date.now();
-  const asking = brief ? askTotal(brief, pending) : 0;
+  const asking = brief ? askTotal(brief, confirmations, held) : 0;
   const stuck = brief ? stuckCount(brief) : 0;
   const folded = foldAsks(brief?.asks ?? [], asksOpen);
   const unreviewed = digest?.unreviewed ?? 0;
   const digestLine = digest ? briefLine(digest.lines) : null;
-  const nothingNew = isNothingNew(brief, pending, unreviewed);
+  const nothingNew = isNothingNew(brief, confirmations, unreviewed);
 
   const show = (next: Panel) => {
     setFineNote(null);
@@ -215,7 +216,7 @@ export function PhoneHome() {
           {command ? countsLine(runs.length, asking) : commandError ? "Couldn't reach Sazed's board." : "Loading…"}
         </p>
 
-        <HeldActions layout="phone" />
+        <HeldActions layout="phone" onCount={setListedHeld} />
 
         <section className="flex flex-col gap-1">
           <Head title="Since you last looked" note={sinceNote(sinceEpochMs, marked, now)} />
@@ -243,10 +244,10 @@ export function PhoneHome() {
                 />
               ))}
               {folded.hidden > 0 && <ListMore count={folded.hidden} onClick={() => setAsksOpen(true)} />}
-              {pending > 0 && (
+              {confirmations > 0 && (
                 <ListRow
                   leading={<Dot tone="warn" />}
-                  title={confirmationsTitle(pending)}
+                  title={confirmationsTitle(confirmations)}
                   description="Answer them in the conversation."
                   onClick={() => void openMainConversation()}
                 />

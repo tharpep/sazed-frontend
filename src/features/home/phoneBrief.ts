@@ -14,14 +14,14 @@ export const ASKS_SHOWN = 2;
 export type AskSheet = "answer" | "plan" | "approve" | "job" | "session";
 export type StuckTarget = "job" | "plan" | "card";
 
-export function askTotal(brief: Pick<Brief, "askCount">, approvalsPending: number): number {
-  return brief.askCount + approvalsPending;
+export function askTotal(brief: Pick<Brief, "askCount">, confirmations: number, held: number): number {
+  return brief.askCount + confirmations + held;
 }
 
-export function nothingNew(brief: Brief | null, approvalsPending: number, unreviewed: number): boolean {
+export function nothingNew(brief: Brief | null, confirmations: number, unreviewed: number): boolean {
   return (
     brief !== null &&
-    askTotal(brief, approvalsPending) === 0 &&
+    askTotal(brief, confirmations, 0) === 0 &&
     stuckCount(brief) === 0 &&
     brief.shipped.length === 0 &&
     brief.waitingCount === 0 &&
@@ -29,8 +29,8 @@ export function nothingNew(brief: Brief | null, approvalsPending: number, unrevi
   );
 }
 
-export function badgeCount(command: CommandSummary, approvalsPending: number): number {
-  return askTotal(buildBrief(command, [], 0), approvalsPending);
+export function badgeCount(command: CommandSummary, confirmations: number, held: number): number {
+  return askTotal(buildBrief(command, [], 0), confirmations, held);
 }
 
 export function shownAt(commandAskedAt: number | null, cardsAskedAt: number | null): number | null {

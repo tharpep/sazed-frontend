@@ -60,6 +60,8 @@ export interface ActivitySummary {
     jobs_waiting: number;
     runs_running: number;
     approvals_pending: number;
+    confirmations_pending: number;
+    held_pending: number;
   };
 }
 

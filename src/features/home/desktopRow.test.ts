@@ -127,7 +127,7 @@ function command(over: Partial<CommandSummary> = {}): CommandSummary {
 
 function rowFor(cmd: CommandSummary, key: string, opts: { cards?: ProjectCard[]; backlog?: BacklogItem[] } = {}): Row {
   const brief = buildBrief(cmd, opts.cards ?? [], SINCE);
-  const sections = buildSections({ command: cmd, brief, approvalsPending: 0, backlog: opts.backlog ?? null, shippedOpen: false, plansOpen: false });
+  const sections = buildSections({ command: cmd, brief, confirmationsPending: 0, heldPending: 0, backlog: opts.backlog ?? null, shippedOpen: false, plansOpen: false });
   const found = rowsOf(sections).find((r) => r.key === key);
   if (!found) throw new Error(`no row ${key}`);
   return found;
@@ -148,7 +148,7 @@ describe("row tone", () => {
       done: { succeeded: 1, failed: 1, latest: [doneJob("ok1"), doneJob("bad1", "failed")], window_hours: 24 },
     });
     const brief = buildBrief(cmd, [projectCard("sh1")], SINCE);
-    const rows = rowsOf(buildSections({ command: cmd, brief, approvalsPending: 0, backlog: [readyItem()], shippedOpen: false, plansOpen: false }));
+    const rows = rowsOf(buildSections({ command: cmd, brief, confirmationsPending: 0, heldPending: 0, backlog: [readyItem()], shippedOpen: false, plansOpen: false }));
     const toneOf = Object.fromEntries(rows.map((r) => [r.kind, r.tone])) as Record<RowKind, string>;
     expect(toneOf).toEqual({
       ask: "warn",
