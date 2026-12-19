@@ -143,6 +143,15 @@ describe("empty sections", () => {
     expect(byId(sections, "done")?.rows.map((r) => [r.key, r.tone, r.state])).toEqual([["failed:old", "err", "Failed"]]);
   });
 
+  it("leaves a succeeded job out of Done while its card waits or has shipped", () => {
+    const cmd = command({
+      needs: [needs("m1", { job_id: "ok1" })],
+      done: { succeeded: 3, failed: 0, latest: [doneJob("ok1"), doneJob("ok2"), doneJob("ok3")], window_hours: 24 },
+    });
+    const sections = sectionsFor(cmd, { cards: [{ ...shipped("s1"), job_id: "ok2" }] });
+    expect(keys(byId(sections, "done"))).toEqual(["done:ok3"]);
+  });
+
   it("shows a failed job after the marker once, under Failed or stuck", () => {
     const cmd = command({ done: { succeeded: 0, failed: 1, latest: [doneJob("bad1", "failed")], window_hours: 24 } });
     expect(ids(sectionsFor(cmd))).toEqual(["stuck"]);
