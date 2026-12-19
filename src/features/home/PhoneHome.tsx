@@ -8,7 +8,7 @@ import { getDigest, markFine, type Digest, type DigestLine } from "@/api/record"
 import type { Session } from "@/api/sessions";
 import { CaptureSheet } from "@/components/shell/CaptureSheet";
 import { DetailPanel } from "@/components/shell/DetailPanel";
-import { ListMore, ListRow, ListSection, Note as Notice, SectionHead } from "@/components/system";
+import { ListMore, ListRow, ListSection, Note, SectionHead } from "@/components/system";
 import { toneDot, type Tone } from "@/components/system/tone";
 import { Button } from "@/components/ui/button";
 import { CardSheet, openCardSheet } from "@/features/backlog/CardSheet";
@@ -63,7 +63,7 @@ import { clock } from "./steps";
 import { ago } from "./summary";
 
 const RUNS_SHOWN = 3;
-const SIDE_POLL_MS = 60_000;
+const DIGEST_POLL_MS = 60_000;
 const DIGEST_DAYS = 2;
 const TAP = "h-11 desk:h-7";
 const DIGEST_TITLE = "Sazed on its own";
@@ -76,7 +76,7 @@ type Panel =
   | { kind: "waiting"; waiting: Waiting }
   | { kind: "digest" };
 
-type FineNote = "failed" | "conflict";
+type FineNote = "failed" | "running" | "gone";
 
 type Run = { kind: "job"; job: WorkingJob } | { kind: "session"; session: Session };
 
@@ -129,7 +129,7 @@ export function PhoneHome() {
       () => undefined
     );
   }, []);
-  useVisiblePoll(loadDigest, SIDE_POLL_MS);
+  useVisiblePoll(loadDigest, DIGEST_POLL_MS);
 
   const brief = useMemo(
     () => (command ? buildBrief(command, boardCards ?? [], sinceEpochMs) : null),
@@ -168,10 +168,11 @@ export function PhoneHome() {
     setDigest((d) => d && withFine(d, line.id));
     markFine(line.id)
       .catch((err: unknown) => {
-        const conflict = err instanceof ApiError && (err.status === 409 || err.status === 404);
+        const status = err instanceof ApiError ? err.status : null;
+        const conflict = status === 409 || status === 404;
         m.conflicted ||= conflict;
         setDigest((d) => d && withoutFine(d, line.id));
-        setFineNote(conflict ? "conflict" : "failed");
+        setFineNote(status === 409 ? "running" : status === 404 ? "gone" : "failed");
       })
       .finally(() => {
         m.inflight -= 1;
@@ -541,14 +542,19 @@ function DigestList({ lines, note, onFine }: { lines: DigestLine[]; note: FineNo
   return (
     <>
       {note === "failed" && (
-        <Notice tone="warn" lead="Couldn't mark that as fine." role="alert">
+        <Note tone="warn" lead="Couldn't mark that as fine." role="alert">
           Sazed didn't answer. The line is unmarked again.
-        </Notice>
+        </Note>
       )}
-      {note === "conflict" && (
-        <Notice tone="warn" lead="That line changed." role="alert">
-          It was marked or removed elsewhere. The list is reloaded.
-        </Notice>
+      {note === "running" && (
+        <Note tone="warn" lead="Sazed is still running it." role="alert">
+          Mark it once the run finishes. The list is reloaded.
+        </Note>
+      )}
+      {note === "gone" && (
+        <Note tone="warn" lead="That line is gone." role="alert">
+          It was removed from the record. The list is reloaded.
+        </Note>
       )}
       {sections.map(
         ([title, rows]) =>
@@ -562,7 +568,7 @@ function DigestList({ lines, note, onFine }: { lines: DigestLine[]; note: FineNo
                     leading={<Dot tone={lineTone(line)} />}
                     title={lineName}
                     description={lineDescription(line)}
-                    meta={`${ago(line.at)} ago`}
+                    meta={ago(line.at)}
                     action={
                       canMarkFine(line) ? (
                         <Button

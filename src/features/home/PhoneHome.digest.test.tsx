@@ -313,7 +313,10 @@ describe("PhoneHome digest polling", () => {
 });
 
 describe("PhoneHome digest conflicts", () => {
-  it.each([409, 404])("says the line changed and reloads the digest once after a %i", async (status) => {
+  it.each([
+    [409, "Sazed is still running it."],
+    [404, "That line is gone."],
+  ])("says why and reloads the digest once after a %i", async (status, lead) => {
     await openPanel();
     press(fineButton()!);
     const before = digestGets();
@@ -322,7 +325,7 @@ describe("PhoneHome digest conflicts", () => {
     await failFine(FILED_PATH, new ApiError(`HTTP ${status}`, status));
 
     const warning = text(alert());
-    expect(warning).toContain("That line changed.");
+    expect(warning).toContain(lead);
     expect(warning).not.toContain("didn't answer");
     expect(digestGets()).toBe(before + 1);
     expect(fineButton()).toBeNull();
