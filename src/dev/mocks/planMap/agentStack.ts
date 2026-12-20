@@ -1,4 +1,6 @@
-import { itemId, resolveMap, type DraftStop, type MapCard, type MockPlan } from "./model";
+import type { MapCard } from "@/api/plans";
+
+import { itemId, serveMap, type DraftStop, type MockPlan } from "./model";
 
 let seq = 0;
 function card(stage: MapCard["stage"], title: string): MapCard {
@@ -223,5 +225,5 @@ export const agentStackPlan: MockPlan = {
   version: 7,
   updated: "map updated yesterday",
   sections: {},
-  map: resolveMap(lanes, stops, edges),
+  map: serveMap(lanes, stops, edges),
 };

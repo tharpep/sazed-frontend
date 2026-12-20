@@ -5,6 +5,7 @@ import { getPlan, listPlanVersions, type Plan, type PlanSection, type PlanVersio
 import type { ProjectCard } from "@/api/projects";
 import { Reader } from "@/components/shell/Reader";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { PlanMap } from "./map/PlanMap";
 import { Author, PlanMarkdown, PlanStatePill, STAGE_DOT, ago, stripId } from "./planParts";
 
 function CardRow({ card, changed }: { card: ProjectCard; changed?: boolean }) {
@@ -218,6 +219,16 @@ export function PlanView({ slug, version, onBack, onView, onCompare }: PlanViewP
           </div>
         )}
         {error && <p className="text-meta text-err">{error}</p>}
+        {plan.map && (
+          <PlanMap
+            map={plan.map}
+            sectionTitle={(id) => {
+              const found = plan.sections.find((s) => s.id === id);
+              return found && stripId(found.title);
+            }}
+            onOpenSection={(id) => document.getElementById(`section-${id}`)?.scrollIntoView({ block: "start" })}
+          />
+        )}
         <article className="flex min-w-0 flex-col gap-5 rounded-lg border border-line bg-surface p-4 md:p-5">
           {plan.preamble && <PlanMarkdown>{plan.preamble}</PlanMarkdown>}
           {plan.sections.map((s) => (

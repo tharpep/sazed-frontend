@@ -1,4 +1,7 @@
-import { itemId, resolveMap, type DraftStop, type MapCard, type MapEdge, type MockPlan, type StopStatus } from "./model";
+import type { MapCard, MapEdge } from "@/api/plans";
+import type { StopStatus } from "@/features/plans/map/model";
+
+import { itemId, serveMap, type DraftStop, type MockPlan } from "./model";
 
 const LONG = "Supercalifragilisticexpialidocious-configuration-reconciliation";
 const STATUSES: StopStatus[] = ["done", "in_flight", "needs_me", "blocked", "next", "planned", "dropped"];
@@ -70,5 +73,5 @@ export const worstPlan: MockPlan = {
     ...Object.fromEntries(Array.from({ length: 80 }, (_, n) => [`part-${n + 1}`, { title: `Part ${n + 1}`, text: `What stop ${n + 1} delivers.` }])),
     "part-12": { title: "Part 12", text: `This section mentions ${LONG} and a table:\n\n| a | b |\n|---|---|\n| 1 | 2 |` },
   },
-  map: resolveMap(lanes, stops, edges),
+  map: serveMap(lanes, stops, edges),
 };

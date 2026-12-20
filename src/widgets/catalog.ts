@@ -5,6 +5,7 @@ import * as z from "zod";
 import type { CalendarEvent, EmailMessage, Task, UpcomingPayment } from "../api/display";
 import type { CardPr, NeedsYouItem, NeedsYouView, PullRequestView } from "../api/command";
 import type { DispatchCardTask, DispatchRunView } from "../api/dispatch";
+import type { ResolvedMap } from "../api/plans";
 import type { Project, ProjectTier } from "../api/projects";
 import { CalendarWidget } from "./CalendarWidget";
 import { ConfirmCard } from "./ConfirmCard";
@@ -17,6 +18,7 @@ import { InfoCard } from "./InfoCard";
 import { JobWidget } from "./JobWidget";
 import { JobsWidget } from "./JobsWidget";
 import { NeedsYouWidget } from "./NeedsYouWidget";
+import { PlanMapWidget } from "./PlanMapWidget";
 import { PullRequestWidget } from "./PullRequestWidget";
 import { ProjectsCard } from "./ProjectsWidget";
 import { ProjectWidget } from "./ProjectWidget";
@@ -382,6 +384,32 @@ const pullRequestView = projectCard
     open_url: z.string().nullish().describe("The card in the console, https, as ?open=backlog:<id>"),
   });
 
+const mapCardStage = z.enum(["inbox", "next", "doing", "needs_me", "done", "dismissed", "stale", "parked"]);
+
+const resolvedMap = z.object({
+  lanes: z.array(z.object({ id: z.string(), name: z.string(), sub: z.string().optional() })),
+  stops: z.array(
+    z.object({
+      id: z.string(),
+      lane: z.string().describe("The id of the lane the stop sits in"),
+      title: z.string(),
+      sub: z.string().optional(),
+      note: z.string().optional(),
+      links: z.array(z.string()).optional().describe("item:<uuid> or section:<id>"),
+      status: workstreamStatus.optional().describe("Set by hand; the board decides it when the stop links a card"),
+      resolved: z.object({
+        status: workstreamStatus,
+        progress: z.object({ done: z.number(), total: z.number() }),
+        by_hand: z.boolean(),
+        cards: z.array(z.object({ id: z.string(), title: z.string(), stage: mapCardStage })),
+        note: z.string().optional(),
+      }),
+    })
+  ),
+  edges: z.array(z.object({ from: z.string(), to: z.string(), label: z.string().optional() })),
+  problems: z.array(z.object({ stop: z.string(), link: z.string() })).describe("Links that point at nothing"),
+});
+
 // Compile-time drift check: each schema must match its API type exactly, both ways.
 type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 true satisfies Same<z.infer<typeof calendarEvent>, CalendarEvent>;
@@ -395,6 +423,7 @@ true satisfies Same<z.infer<typeof cardPr>, CardPr>;
 true satisfies Same<z.infer<typeof dispatchCardTask>, DispatchCardTask>;
 true satisfies Same<z.infer<typeof dispatchRunView>, DispatchRunView>;
 true satisfies Same<z.infer<typeof pullRequestView>, PullRequestView>;
+true satisfies Same<z.infer<typeof resolvedMap>, ResolvedMap>;
 
 export interface WidgetDef {
   // Erased here because the catalog is heterogeneous; widget() has already checked the pair.
@@ -592,6 +621,21 @@ export const WIDGET_CATALOG = {
     describe: (p) => (p.pr ? `PR ${p.pr.repo}#${p.pr.number}: ${p.pr.state}` : `Card ${p.title}: no PR`),
     ownership: "agent",
     description: "One board card's pull request: the merge verdict, its checks, size and review; the card itself when it has no PR.",
+  }),
+  PlanMapWidget: widget({
+    component: PlanMapWidget,
+    props: z.object({
+      slug: z.string(),
+      version: z.number().describe("The plan version the map was read at"),
+      title: z.string().nullish().describe("The plan's title; the slug when absent"),
+      map: resolvedMap.describe("A plan's map as plan_map returns it, with each stop resolved from the board"),
+    }),
+    describe: (p) => {
+      const needs = p.map.stops.filter((s) => s.resolved.status === "needs_me").length;
+      return `Plan map ${p.title ?? p.slug}: ${p.map.stops.length} stops${needs ? `, ${needs} need you` : ""}`;
+    },
+    ownership: "agent",
+    description: "One plan's map: a row of numbered squares per lane, each stop's status from the board, the lane's current stop named, and how many need the user.",
   }),
   DispatchRunWidget: widget({
     component: DispatchRunWidget,

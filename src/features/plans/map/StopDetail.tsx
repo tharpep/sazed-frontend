@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import type { MapCard } from "@/api/plans";
 import { DetailPanel } from "@/components/shell/DetailPanel";
-import { Facts, Fold, ListRow, ListSection, Note, StatusPill, type Tone } from "@/components/system";
+import { Facts, ListRow, ListSection, Note, StatusPill, type Tone } from "@/components/system";
 import { Button } from "@/components/ui/button";
-import { PlanMarkdown, STAGE_DOT } from "@/features/plans/planParts";
+import { STAGE_DOT } from "@/features/plans/planParts";
 import { cn } from "@/lib/utils";
 
-import { progressText, STATUS_WORD, waitingStops, type MapCard, type MapStop, type MockPlan, type StopStatus } from "./model";
+import { progressText, STATUS_WORD, stopOrder, stopsIn, type StopStatus, type ViewMap, type ViewStop } from "./model";
 import { ProgressLine, StationMarker } from "./Station";
 
 const TONE: Record<StopStatus, Tone> = {
@@ -55,7 +56,13 @@ function CardList({ cards }: { cards: MapCard[] }) {
   );
 }
 
-function Edges({ title, rows, onOpen }: { title: string; rows: { stop: MapStop; label?: string; lane: string }[]; onOpen: (id: string) => void }) {
+interface EdgeRow {
+  stop: ViewStop;
+  label?: string;
+  lane: string;
+}
+
+function Edges({ title, rows, onOpen }: { title: string; rows: EdgeRow[]; onOpen: (id: string) => void }) {
   if (!rows.length) return null;
   return (
     <ListSection title={title}>
@@ -63,7 +70,7 @@ function Edges({ title, rows, onOpen }: { title: string; rows: { stop: MapStop; 
         <ListRow
           key={stop.id}
           wrap
-          leading={<StationMarker stop={stop} number={0} className="size-4 [&_svg]:size-2.5" />}
+          leading={<StationMarker stop={stop} className="size-4 [&_svg]:size-2.5" />}
           title={stop.title}
           description={[lane, label].filter(Boolean).join(" · ")}
           meta={STATUS_WORD[stop.resolved.status]}
@@ -74,19 +81,19 @@ function Edges({ title, rows, onOpen }: { title: string; rows: { stop: MapStop; 
   );
 }
 
-function WaitingStepper({ waiting, at, onOpen }: { waiting: MapStop[]; at: number; onOpen: (id: string) => void }) {
-  const prev = waiting[at - 1];
-  const next = waiting[at + 1];
+function StopStepper({ order, at, onOpen }: { order: ViewStop[]; at: number; onOpen: (id: string) => void }) {
+  const prev = order[at - 1];
+  const next = order[at + 1];
   return (
     <div className="flex w-full items-center gap-2">
-      <Button variant="outline" disabled={!prev} onClick={() => prev && onOpen(prev.id)} aria-label="Previous stop that needs you">
+      <Button variant="outline" disabled={!prev} onClick={() => prev && onOpen(prev.id)} aria-label="Previous stop">
         <ChevronLeft data-icon="inline-start" aria-hidden="true" />
         Previous
       </Button>
       <span className="flex-1 text-center text-meta text-ink-2 tabular-nums">
-        Needs you · {at + 1} of {waiting.length}
+        Stop {at + 1} of {order.length}
       </span>
-      <Button variant="outline" disabled={!next} onClick={() => next && onOpen(next.id)} aria-label="Next stop that needs you">
+      <Button variant="outline" disabled={!next} onClick={() => next && onOpen(next.id)} aria-label="Next stop">
         Next
         <ChevronRight data-icon="inline-end" aria-hidden="true" />
       </Button>
@@ -94,28 +101,34 @@ function WaitingStepper({ waiting, at, onOpen }: { waiting: MapStop[]; at: numbe
   );
 }
 
-export function StopDetail({ plan, stopId, onOpen, onClose }: { plan: MockPlan; stopId: string | null; onOpen: (id: string) => void; onClose: () => void }) {
-  const map = plan.map;
-  const stop = map?.stops.find((s) => s.id === stopId) ?? null;
-  const laneName = (id: string) => map?.lanes.find((l) => l.id === id)?.name ?? id;
-  const byId = (id: string) => map?.stops.find((s) => s.id === id);
-  const inLane = stop ? (map?.stops.filter((s) => s.lane === stop.lane) ?? []) : [];
+interface StopDetailProps {
+  map: ViewMap;
+  stopId: string | null;
+  sectionTitle: (id: string) => string | undefined;
+  onOpenSection: (id: string) => void;
+  onOpen: (id: string) => void;
+  onClose: () => void;
+}
 
-  const leadsTo = stop
-    ? (map?.edges ?? []).filter((e) => e.from === stop.id).flatMap((e) => {
-        const to = byId(e.to);
-        return to ? [{ stop: to, label: e.label, lane: laneName(to.lane) }] : [];
-      })
-    : [];
-  const fedBy = stop
-    ? (map?.edges ?? []).filter((e) => e.to === stop.id).flatMap((e) => {
-        const from = byId(e.from);
-        return from ? [{ stop: from, label: e.label, lane: laneName(from.lane) }] : [];
-      })
-    : [];
-  const waiting = map ? waitingStops(map) : [];
-  const at = stop ? waiting.indexOf(stop) : -1;
-  const sections = (stop?.links ?? []).filter((l) => l.startsWith("section:") && !stop?.view.broken.includes(l));
+export function StopDetail({ map, stopId, sectionTitle, onOpenSection, onOpen, onClose }: StopDetailProps) {
+  const stop = map.stops.find((s) => s.id === stopId) ?? null;
+  const laneName = (id: string) => map.lanes.find((l) => l.id === id)?.name ?? id;
+  const byId = (id: string) => map.stops.find((s) => s.id === id);
+  const inLane = stop ? stopsIn(map, stop.lane) : [];
+  const order = stopOrder(map);
+
+  const edgeRows = (end: "from" | "to"): EdgeRow[] => {
+    if (!stop) return [];
+    const other = end === "from" ? "to" : "from";
+    return map.edges
+      .filter((e) => e[end] === stop.id)
+      .flatMap((e) => {
+        const linked = byId(e[other]);
+        return linked ? [{ stop: linked, label: e.label, lane: laneName(linked.lane) }] : [];
+      });
+  };
+
+  const sections = (stop?.links ?? []).filter((l) => l.startsWith("section:") && !stop?.view.broken.includes(l)).map((l) => l.slice("section:".length));
 
   return (
     <DetailPanel
@@ -123,7 +136,7 @@ export function StopDetail({ plan, stopId, onOpen, onClose }: { plan: MockPlan; 
       onClose={onClose}
       title={stop?.title ?? ""}
       description={stop ? `${laneName(stop.lane)} · stop ${inLane.indexOf(stop) + 1} of ${inLane.length}` : undefined}
-      footer={at >= 0 && <WaitingStepper waiting={waiting} at={at} onOpen={onOpen} />}
+      footer={stop && <StopStepper order={order} at={order.indexOf(stop)} onOpen={onOpen} />}
     >
       {stop && (
         <div className="flex flex-col gap-4">
@@ -167,19 +180,24 @@ export function StopDetail({ plan, stopId, onOpen, onClose }: { plan: MockPlan; 
 
           {stop.resolved.cards.length > 0 && <CardList cards={stop.resolved.cards} />}
 
-          {sections.map((l) => {
-            const id = l.slice("section:".length);
-            const section = plan.sections[id];
-            if (!section) return null;
-            return (
-              <Fold key={l} title={section.title} summary={`#${id}`} defaultOpen>
-                <PlanMarkdown>{section.text}</PlanMarkdown>
-              </Fold>
-            );
-          })}
+          {sections.length > 0 && (
+            <ListSection title="Plan sections">
+              {sections.map((id) => (
+                <ListRow
+                  key={id}
+                  wrap
+                  flush
+                  title={sectionTitle(id) ?? `#${id}`}
+                  description="Go to this section"
+                  meta={<span className="font-mono">#{id}</span>}
+                  onClick={() => onOpenSection(id)}
+                />
+              ))}
+            </ListSection>
+          )}
 
-          <Edges title="Leads to" rows={leadsTo} onOpen={onOpen} />
-          <Edges title="Fed by" rows={fedBy} onOpen={onOpen} />
+          <Edges title="Leads to" rows={edgeRows("from")} onOpen={onOpen} />
+          <Edges title="Fed by" rows={edgeRows("to")} onOpen={onOpen} />
         </div>
       )}
     </DetailPanel>

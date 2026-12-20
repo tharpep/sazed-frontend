@@ -1,5 +1,5 @@
 import { apiFetch } from "./client";
-import type { ProjectCard } from "./projects";
+import type { CardStage, ProjectCard, WorkstreamStatus } from "./projects";
 
 export type PlanState = "draft" | "active" | "done" | "superseded";
 
@@ -33,12 +33,70 @@ export interface PlanSection {
   cards: PlanSectionCard[];
 }
 
+export type MapCardStage = CardStage | "dismissed" | "stale" | "parked";
+
+export interface MapCard {
+  id: string;
+  title: string;
+  stage: MapCardStage;
+}
+
+export interface MapLane {
+  id: string;
+  name: string;
+  sub?: string;
+}
+
+export interface MapEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+export interface MapResolved {
+  status: WorkstreamStatus;
+  progress: { done: number; total: number };
+  by_hand: boolean;
+  cards: MapCard[];
+  note?: string;
+}
+
+export interface MapStop {
+  id: string;
+  lane: string;
+  title: string;
+  sub?: string;
+  note?: string;
+  links?: string[];
+  status?: WorkstreamStatus;
+  resolved: MapResolved;
+}
+
+export interface MapProblem {
+  stop: string;
+  link: string;
+}
+
+export interface ResolvedMap {
+  lanes: MapLane[];
+  stops: MapStop[];
+  edges: MapEdge[];
+  problems: MapProblem[];
+}
+
+export interface PlanMapAt {
+  slug: string;
+  version: number;
+  map: ResolvedMap | null;
+}
+
 export interface Plan extends PlanSummary {
   shown_version: number;
   body: string;
   preamble: string;
   sections: PlanSection[];
   unlinked_cards: ProjectCard[];
+  map: ResolvedMap | null;
 }
 
 export interface PlanVersion {
@@ -92,6 +150,11 @@ export function getPlan(slug: string, version?: number | null): Promise<Plan> {
     async () => (await apiFetch(`/board/plans/${encodeURIComponent(slug)}${qs}`)) as Plan,
     async () => (await mock()).mockPlan(slug, version ?? null)
   );
+}
+
+export async function getPlanMap(slug: string, version?: number | null): Promise<PlanMapAt> {
+  const qs = version ? `?version=${version}` : "";
+  return (await apiFetch(`/board/plans/${encodeURIComponent(slug)}/map${qs}`)) as PlanMapAt;
 }
 
 export function listPlanVersions(slug: string): Promise<PlanVersion[]> {
