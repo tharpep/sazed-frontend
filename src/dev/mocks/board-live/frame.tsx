@@ -2,34 +2,51 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { Segmented } from "@/components/system";
-import { DesktopChrome, PHONE, PhoneChrome, PhoneTitle, WORK_TABS } from "../work-fit/frame";
+import { DesktopChrome, PHONE, PhoneChrome, PhoneTitle, type ViewTab } from "../work-fit/frame";
+import { NEEDS_MODES, type NeedsMode } from "./data";
 import { BoardPanel, LiveStatus } from "./parts";
 import { useLiveBoard } from "./sim";
 
 const noop = () => undefined;
 
-export const BESIDE = { width: 420 };
+export const BESIDE_WIDTHS = [420, 560] as const;
 export const FULL = { width: 1440, height: 900 };
+
+const NOW_TABS: ViewTab<"now" | "board" | "projects" | "plans">[] = [
+  { value: "now", label: "Now" },
+  { value: "board", label: "Board", inert: true },
+  { value: "projects", label: "Projects", inert: true },
+  { value: "plans", label: "Plans", inert: true },
+];
+
+const NEEDS_LABEL: Record<NeedsMode, string> = {
+  none: "None",
+  quiet: "Quiet only",
+  blocking: "Blocking",
+  both: "Both",
+  three: "Three blocking",
+};
 
 type Frame = "phone" | "desktop";
 type Width = "beside" | "full";
 
-function useWaiting() {
+function useNeeds(): NeedsMode {
   const [search] = useSearchParams();
-  return search.get("waiting") !== "none";
+  const value = search.get("needs");
+  return NEEDS_MODES.find((m) => m === value) ?? "both";
 }
 
 export function PhoneBoard() {
-  const live = useLiveBoard({ waiting: useWaiting() });
+  const live = useLiveBoard({ needs: useNeeds() });
   return (
     <PhoneChrome
       header={
-        <PhoneTitle title="Board">
+        <PhoneTitle title="Work">
           <LiveStatus agoS={live.agoS} />
         </PhoneTitle>
       }
-      tabs={WORK_TABS}
-      view="board"
+      tabs={NOW_TABS}
+      view="now"
       onView={noop}
     >
       <BoardPanel live={live} size="narrow" />
@@ -37,13 +54,12 @@ export function PhoneBoard() {
   );
 }
 
-/** The panel alone in a column, as it runs beside a Claude window. */
 export function BesideBoard() {
-  const live = useLiveBoard({ waiting: useWaiting() });
+  const live = useLiveBoard({ needs: useNeeds() });
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg text-ink">
       <header className="flex h-(--title-h) flex-none items-center justify-between gap-3 border-b border-line px-4">
-        <h1 className="text-title font-semibold text-ink">Board</h1>
+        <h1 className="text-title font-semibold text-ink">Now</h1>
         <LiveStatus agoS={live.agoS} />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -54,15 +70,14 @@ export function BesideBoard() {
 }
 
 export function FullBoard() {
-  const live = useLiveBoard({ waiting: useWaiting() });
+  const live = useLiveBoard({ needs: useNeeds() });
   return (
-    <div className="h-dvh overflow-hidden">
-      <DesktopChrome tabs={WORK_TABS} view="board" onView={noop}>
-        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-          <div className="flex flex-none items-center justify-between gap-3 px-8 pt-4">
-            <h2 className="text-title font-semibold text-ink">Board</h2>
-            <LiveStatus agoS={live.agoS} />
-          </div>
+    <div className="relative h-dvh overflow-hidden">
+      <span className="absolute top-[21px] right-[330px] z-10">
+        <LiveStatus agoS={live.agoS} />
+      </span>
+      <DesktopChrome tabs={NOW_TABS} view="now" onView={noop}>
+        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto pt-3">
           <BoardPanel live={live} size="wide" />
         </div>
       </DesktopChrome>
@@ -70,7 +85,6 @@ export function FullBoard() {
   );
 }
 
-/** Shrinks a fixed-size frame to the room it has, and says by how much. */
 function Fit({ width, height, children }: { width: number; height: number; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<{ w: number; h: number } | null>(null);
@@ -98,16 +112,15 @@ export function FrameMock() {
   const [search, setSearch] = useSearchParams();
   const frame: Frame = search.get("fit") === "desktop" ? "desktop" : "phone";
   const width: Width = search.get("width") === "full" ? "full" : "beside";
-  const waiting = search.get("waiting") !== "none";
+  const needs = useNeeds();
   const set = (key: string, value: string) => {
     const next = new URLSearchParams(search);
     next.set(key, value);
     setSearch(next, { replace: true });
   };
   const src = (view?: Width) => {
-    const params = new URLSearchParams({ bare: "" });
+    const params = new URLSearchParams({ bare: "", needs });
     if (view) params.set("view", view);
-    if (!waiting) params.set("waiting", "none");
     return `/dev/mocks/board-live/a?${params}`;
   };
 
@@ -116,11 +129,11 @@ export function FrameMock() {
       <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2 md:px-6">
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body font-medium text-ink">
-            A, Live panel: <span className="font-normal text-ink-2">what is running, where projects stand, the maps one tap away.</span>
+            A, Live panel: <span className="font-normal text-ink-2">Work&apos;s first view, Now.</span>
           </span>
-          <span className="truncate text-caption text-muted">Simulated data. Borrows: Linear's project rings, Home's strip for what needs you, Vercel's activity sparklines.</span>
+          <span className="truncate text-caption text-muted">Simulated data. Borrows: Linear&apos;s project rings, Home&apos;s strip for what needs you, Vercel&apos;s activity sparklines.</span>
         </div>
-        <Segmented label="Needs you" value={waiting ? "one" : "none"} onChange={(v) => set("waiting", v === "none" ? "none" : "one")} options={[{ value: "one", label: "One waiting" }, { value: "none", label: "None" }]} />
+        <Segmented label="Needs you" value={needs} onChange={(v) => set("needs", v)} options={NEEDS_MODES.map((m) => ({ value: m, label: NEEDS_LABEL[m] }))} />
         {frame === "desktop" && (
           <Segmented label="Width" value={width} onChange={(v) => set("width", v)} options={[{ value: "beside", label: "Beside Claude" }, { value: "full", label: "Full desktop" }]} />
         )}
@@ -129,15 +142,22 @@ export function FrameMock() {
       <div className="min-h-0 flex-1 overflow-auto bg-sidebar p-4">
         {frame === "phone" ? (
           <div className="flex justify-center">
-            <iframe title="Board panel on a phone" src={src()} style={{ width: PHONE.width, height: PHONE.height }} className={`${FRAME_CLASS} flex-none`} />
+            <iframe title="Now on a phone" src={src()} style={{ width: PHONE.width, height: PHONE.height }} className={`${FRAME_CLASS} flex-none`} />
           </div>
         ) : width === "beside" ? (
-          <div className="flex h-full justify-center">
-            <iframe title="Board panel beside Claude" src={src("beside")} style={{ width: BESIDE.width }} className={`${FRAME_CLASS} h-full max-h-[900px] flex-none`} />
+          <div className="flex h-full justify-center gap-6">
+            {BESIDE_WIDTHS.map((w) => (
+              <div key={w} className="flex h-full max-h-[900px] flex-none flex-col items-center gap-1.5">
+                <iframe title={`Now beside Claude, ${w} wide`} src={src("beside")} style={{ width: w }} className={`${FRAME_CLASS} min-h-0 flex-1`} />
+                <span className="h-4 text-caption text-muted">
+                  <span className="font-mono">/glance</span> · {w} px, a bare page with no console chrome
+                </span>
+              </div>
+            ))}
           </div>
         ) : (
           <Fit width={FULL.width} height={FULL.height}>
-            <iframe title="Board panel on a full desktop" src={src("full")} style={{ width: FULL.width, height: FULL.height }} className={FRAME_CLASS} />
+            <iframe title="Now on a full desktop" src={src("full")} style={{ width: FULL.width, height: FULL.height }} className={FRAME_CLASS} />
           </Fit>
         )}
       </div>

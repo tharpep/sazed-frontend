@@ -1,33 +1,38 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import type { DoneJob } from "@/api/command";
 import {
-  ASKING,
   BUCKET_S,
+  DONE,
+  PAUSED_SESSIONS,
   PULSE_BUCKETS,
+  RECENT_SHOWN,
   SOURCES,
   START_MS,
-  askingFor,
+  needsFor,
   pulse,
   sourceId,
   toUnit,
-  type ActivityEvent,
+  type Blocking,
+  type GetSessionStepEvent,
+  type GuessedNotBlocking,
+  type NeedsMode,
   type Unit,
 } from "./data";
 
-/** Simulated seconds per real second: one 25-second bucket passes every 1.25 s, so the pulses visibly move. */
-export const SIM_SPEED = 20;
-const TICK_MS = (BUCKET_S * 1000) / SIM_SPEED;
+export const SIM_SPEED = 5;
+const TICK_MS = 200;
+const STEP_S = (SIM_SPEED * TICK_MS) / 1000;
 const START_S = Math.floor(START_MS / 1000);
+const MAX_AGE_S = PULSE_BUCKETS * BUCKET_S + BUCKET_S;
 
-/** Mean events per bucket for each unit. Zero is a stalled unit. Fixture only: the real feed supplies the events. */
-const RATE: Record<string, number> = { "s-4f2a": 6.5, "s-91c0": 5, "j-35": 1.2, "a-vault": 3.5, "a-backup": 0 };
-/** How long the stalled unit had been silent when the page opened. */
-const STALLED_FOR_S: Record<string, number> = { "a-backup": 22 * 60 };
+const RATE_PER_BUCKET: Record<string, number> = { "s-4f2a": 6.5, "s-91c0": 0, "dispatch-p31": 2, "job-Research: sandbox options": 2.2 };
+const SILENT_AT_START_S: Record<string, number> = { "s-91c0": 22 * 60 };
 
 interface Sim {
   nowS: number;
   seed: number;
-  events: Record<string, ActivityEvent[]>;
+  events: Record<string, GetSessionStepEvent[]>;
 }
 
 function advance(sim: Sim): Sim {
@@ -38,46 +43,58 @@ function advance(sim: Sim): Sim {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const nowS = sim.nowS + BUCKET_S;
+  const nowS = sim.nowS + STEP_S;
   const events: Sim["events"] = {};
-  SOURCES.forEach((source, i) => {
+  for (const source of SOURCES) {
+    if (source.kind === "automation") continue;
     const id = sourceId(source);
-    const wave = 0.7 + 0.5 * Math.sin(nowS / (80 + i * 23) + i * 1.7);
-    const mean = RATE[id] * wave;
-    const count = Math.max(0, Math.round(mean + (rnd() - 0.5) * mean));
-    const fresh = Array.from({ length: count }, () => ({ ts: nowS - rnd() * BUCKET_S, kind: "tool" }));
-    events[id] = [...(sim.events[id] ?? []), ...fresh].filter((e) => nowS - e.ts < PULSE_BUCKETS * BUCKET_S);
-  });
+    const wave = 0.85 + 0.3 * Math.sin(nowS / 90 + id.length);
+    const mean = ((RATE_PER_BUCKET[id] ?? 0) * wave * STEP_S) / BUCKET_S;
+    const count = Math.floor(mean) + (rnd() < mean - Math.floor(mean) ? 1 : 0);
+    const fresh = Array.from({ length: count }, () => ({ ts: nowS - rnd() * STEP_S, kind: "tool" }));
+    events[id] = [...(sim.events[id] ?? []), ...fresh].filter((e) => nowS - e.ts < MAX_AGE_S);
+  }
   return { nowS, seed, events };
 }
 
 function warm(): Sim {
-  let sim: Sim = { nowS: START_S - (PULSE_BUCKETS + 1) * BUCKET_S, seed: 7, events: {} };
-  for (let i = 0; i <= PULSE_BUCKETS; i++) sim = advance(sim);
+  let sim: Sim = { nowS: START_S - MAX_AGE_S, seed: 7, events: {} };
+  while (sim.nowS < START_S) sim = advance(sim);
   return sim;
 }
 
-export interface NeedsYou {
-  text: string;
-  source: string;
-  waitedS: number;
+export interface RecentDone {
+  rows: DoneJob[];
+  moreToday: number;
 }
 
 export interface LiveBoard {
   units: Unit[];
-  needs: NeedsYou | null;
-  /** Seconds since the last event, ticking every second. A fixture cycle: the real figure comes from the event feed. */
+  blocking: Blocking[];
+  notBlocking: GuessedNotBlocking | null;
+  paused: number;
+  recent: RecentDone;
   agoS: number;
   nowMs: number;
 }
 
-export function useLiveBoard({ waiting }: { waiting: boolean }): LiveBoard {
+const newestEventTs = (sim: Sim) => Math.max(0, ...Object.values(sim.events).map((list) => list[list.length - 1]?.ts ?? 0));
+
+export function useLiveBoard({ needs }: { needs: NeedsMode }): LiveBoard {
   const [sim, setSim] = useState(warm);
+  const latest = useRef(sim);
   const [secs, setSecs] = useState(0);
+  const [agoS, setAgoS] = useState(() => Math.floor(latest.current.nowS - newestEventTs(latest.current)));
 
   useEffect(() => {
-    const bucket = setInterval(() => setSim(advance), TICK_MS);
-    const second = setInterval(() => setSecs((s) => s + 1), 1000);
+    const bucket = setInterval(() => {
+      latest.current = advance(latest.current);
+      setSim(latest.current);
+    }, TICK_MS);
+    const second = setInterval(() => {
+      setSecs((s) => s + 1);
+      setAgoS(Math.max(0, Math.floor(latest.current.nowS - newestEventTs(latest.current))));
+    }, 1000);
     return () => {
       clearInterval(bucket);
       clearInterval(second);
@@ -87,10 +104,21 @@ export function useLiveBoard({ waiting }: { waiting: boolean }): LiveBoard {
   const nowMs = START_MS + secs * 1000;
   const units = SOURCES.map((source) => {
     const id = sourceId(source);
-    const stalled = STALLED_FOR_S[id];
-    return toUnit(source, nowMs, pulse(sim.events[id] ?? [], sim.nowS), stalled === undefined ? null : stalled + secs);
+    if (source.kind === "automation") return toUnit(source, nowMs, null, null);
+    const list = sim.events[id] ?? [];
+    const newest = list[list.length - 1]?.ts;
+    const silentS = newest === undefined ? (SILENT_AT_START_S[id] ?? MAX_AGE_S) + secs : sim.nowS - newest;
+    return toUnit(source, nowMs, pulse(sim.events[id] ?? [], sim.nowS), silentS);
   });
-  const asked = waiting ? askingFor(ASKING, nowMs) : null;
-  const needs = asked ? { text: asked.text, source: "Claude session", waitedS: asked.waitedS } : null;
-  return { units, needs, agoS: (secs + 2) % 6, nowMs };
+  const { blocking, notBlocking } = needsFor(needs, nowMs);
+  const finished = DONE.succeeded + DONE.failed;
+  return {
+    units,
+    blocking,
+    notBlocking,
+    paused: PAUSED_SESSIONS.length,
+    recent: { rows: DONE.latest.slice(0, RECENT_SHOWN), moreToday: finished - RECENT_SHOWN },
+    agoS,
+    nowMs,
+  };
 }
