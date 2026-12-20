@@ -21,7 +21,9 @@ const PAYLOAD: LivePayload = {
   degraded: ["held"],
 };
 
-beforeEach(() => vi.mocked(apiFetch).mockReset());
+beforeEach(() => {
+  vi.mocked(apiFetch).mockReset();
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe("getLive", () => {
