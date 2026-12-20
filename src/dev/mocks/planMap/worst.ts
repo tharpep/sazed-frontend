@@ -35,7 +35,7 @@ const stops: DraftStop[] = Array.from({ length: 80 }, (_, n) => {
     id: `stop-${n + 1}`,
     lane,
     title,
-    sub: n % 3 === 0 ? "an eighty character stop line that says where this stop stands right now, in ful" : `line ${n + 1}`,
+    sub: n % 3 === 0 ? "a stop line at the eighty character limit, saying where this stop stands today" : `line ${n + 1}`,
     note: n % 9 === 0 ? `${LONG} ${"This note runs to the three hundred character limit so the detail panel has to wrap a long paragraph. ".repeat(2)}`.slice(0, 300) : undefined,
   };
   if (byHand) return { ...stop, status: STATUSES[kind] };

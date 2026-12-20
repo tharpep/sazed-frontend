@@ -82,7 +82,7 @@ export function PlanMapCard({ plan }: { plan: MockPlan }) {
             <section className="flex flex-col gap-2">
               <h2 className="text-meta text-muted">In Sazed chat, console theme: tap a square for the stop</h2>
               <div className="flex w-full max-w-[720px] flex-col gap-3">
-                <p className="text-body text-ink">Here's where {plan.title} stands.</p>
+                <p className="text-body text-ink">Here's where the plan stands: {plan.title}.</p>
                 <MapCardView plan={plan} onOpen={setSelected} />
               </div>
             </section>
