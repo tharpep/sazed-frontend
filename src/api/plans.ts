@@ -84,12 +84,6 @@ export interface ResolvedMap {
   problems: MapProblem[];
 }
 
-export interface PlanMapAt {
-  slug: string;
-  version: number;
-  map: ResolvedMap | null;
-}
-
 export interface Plan extends PlanSummary {
   shown_version: number;
   body: string;
@@ -150,11 +144,6 @@ export function getPlan(slug: string, version?: number | null): Promise<Plan> {
     async () => (await apiFetch(`/board/plans/${encodeURIComponent(slug)}${qs}`)) as Plan,
     async () => (await mock()).mockPlan(slug, version ?? null)
   );
-}
-
-export async function getPlanMap(slug: string, version?: number | null): Promise<PlanMapAt> {
-  const qs = version ? `?version=${version}` : "";
-  return (await apiFetch(`/board/plans/${encodeURIComponent(slug)}/map${qs}`)) as PlanMapAt;
 }
 
 export function listPlanVersions(slug: string): Promise<PlanVersion[]> {
