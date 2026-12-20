@@ -66,6 +66,7 @@ describe("parseDeepLink: hub aliases", () => {
     ["?page=system", { hub: "system" }],
     ["?page=library", { hub: "library" }],
     ["?page=apps.apps", { hub: "apps", view: "apps" }],
+    ["?page=work.now", { hub: "work", view: "now" }],
     ["?page=work.board", { hub: "work", view: "board" }],
     ["?page=system.integrations", { hub: "system", view: "integrations" }],
     ["?page=agents.mcp", { hub: "agents", view: "mcp" }],
@@ -78,7 +79,7 @@ describe("parseDeepLink: hub aliases", () => {
 });
 
 describe("parseDeepLink: fallbacks", () => {
-  it.each(["?page=nope", "?page=gateway", "?page=settings", "?page=work.nope", "?page=work.board.extra", "?page=.board", "?page=constructor", "?page=toString"])(
+  it.each(["?page=nope", "?page=gateway", "?page=settings", "?page=work.nope", "?page=work.board.extra", "?page=work.now.extra", "?page=.board", "?page=constructor", "?page=toString"])(
     "%s falls back to Home",
     (search) => {
       expect(parseDeepLink(search)).toEqual({ hub: "home" });

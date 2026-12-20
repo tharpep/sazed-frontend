@@ -180,6 +180,6 @@ describe("retap", () => {
     const s = useNavStore.getState;
     s().go("work", "plans");
     s().retap("work");
-    expect(s().view.work).toBe("projects");
+    expect(s().view.work).toBe("now");
   });
 });
