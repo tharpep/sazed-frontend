@@ -24,22 +24,16 @@ function MapBody({ plan, selected, onOpen }: { plan: MockPlan; selected: string 
   const map = plan.map!;
   const waiting = waitingStops(map);
   const firstNeeds = waiting[0];
-  const asks = map.stops.filter((s) => s.ask);
   const broken = map.problems[0];
 
   return (
     <section aria-label="Map" className="flex flex-col gap-3">
       <p className="text-meta text-ink-2">{countsLine(map.stops)}</p>
-      {(firstNeeds || asks.length > 0 || broken) && (
+      {(firstNeeds || broken) && (
         <div className="flex flex-wrap gap-2">
           {firstNeeds && (
             <Chip tone="warn" onClick={() => onOpen(firstNeeds.id)}>
               {needYou(waiting.length)}
-            </Chip>
-          )}
-          {asks.length > 0 && (
-            <Chip onClick={() => onOpen(asks[0].id)}>
-              {asks.length} open {asks.length === 1 ? "question" : "questions"}
             </Chip>
           )}
           {broken && <Chip onClick={() => onOpen(broken.stop)}>{map.problems.length} {map.problems.length === 1 ? "link" : "links"} to fix</Chip>}

@@ -23,9 +23,9 @@ const MARK: Record<StopStatus, StepMark> = {
 const PER_LANE = 12;
 
 function Square({ stop, n, onOpen }: { stop: MapStop; n: number; onOpen?: (id: string) => void }) {
-  const title = `${stop.title}: ${STATUS_WORD[stop.resolved.status]}${stop.resolved.byHand ? ", set by hand" : ""}`;
+  const title = `${stop.title}: ${STATUS_WORD[stop.resolved.status]}${stop.resolved.by_hand ? ", set by hand" : ""}`;
   const square = (
-    <span className={stop.resolved.current ? "rounded-md outline-[1.5px] outline-offset-1 outline-card-ink" : undefined}>
+    <span className={stop.view.current ? "rounded-md outline-[1.5px] outline-offset-1 outline-card-ink" : undefined}>
       <StepSquare mark={MARK[stop.resolved.status]} label={String(n)} title={title} />
     </span>
   );
@@ -48,7 +48,7 @@ function MapCardView({ plan, onOpen }: { plan: MockPlan; onOpen?: (id: string) =
       <div className="flex flex-col gap-2.5">
         {map.lanes.map((lane) => {
           const stops = map.stops.filter((s) => s.lane === lane.id);
-          const now = stops.find((s) => s.resolved.current);
+          const now = stops.find((s) => s.view.current);
           const shown = stops.slice(0, PER_LANE);
           return (
             <div key={lane.id} className="flex min-w-0 flex-col gap-1">

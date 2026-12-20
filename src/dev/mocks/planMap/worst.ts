@@ -17,14 +17,12 @@ function cardsFor(kind: number, n: number): MapCard[] {
     3: ["next", "next"],
     4: ["next"],
     5: ["inbox"],
-    6: ["dropped", "dropped"],
+    6: ["dismissed", "stale"],
   };
   return stage[kind].map((s, j) => ({
-    id: `${n.toString(16).padStart(4, "0")}${j}ccc`,
+    id: `item:${n.toString(16).padStart(4, "0")}${j}ccc`,
     title: j === 0 && n % 5 === 0 ? `Card with an unbroken ${LONG}${LONG}` : `Card ${j + 1} behind stop ${n}`,
     stage: s,
-    ready: kind === 4,
-    pr: s === "done" ? `sazed#${300 + n}` : undefined,
   }));
 }
 
@@ -45,23 +43,16 @@ const stops: DraftStop[] = Array.from({ length: 80 }, (_, n) => {
     ...stop,
     links: [`section:part-${n + 1}`],
     cards: kind === 3 && n % 2 === 0 ? [] : cardsFor(kind, n),
-    blocked: kind === 3,
   };
 });
 
 stops[11] = {
   ...stops[11],
   links: ["section:part-12", "section:removed-in-v9"],
-  dangling: ["section:removed-in-v9"],
+  broken: ["section:removed-in-v9"],
   cards: cardsFor(1, 11),
 };
-stops[22] = {
-  ...stops[22],
-  ask: {
-    question: `Which ${LONG} strategy should the worker use when two plans claim the same branch?`,
-    options: ["Keep the first plan's branch", "Rename the second", "Ask in the console every time it happens", LONG],
-  },
-};
+stops[22] = { ...stops[22], links: ["item:ffffffff-dead-0000-0000-000000000000"], cards: [], broken: ["item:ffffffff-dead-0000-0000-000000000000"] };
 
 const edges: MapEdge[] = Array.from({ length: 60 }, (_, i) => ({
   from: `stop-${i + 1}`,

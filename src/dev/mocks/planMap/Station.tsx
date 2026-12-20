@@ -1,4 +1,4 @@
-import { Ban, Check, Hand, MessageCircleQuestion, Minus, PenLine } from "lucide-react";
+import { Ban, Check, Hand, Minus, PenLine } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
@@ -32,14 +32,14 @@ const HOLLOW: Record<StopStatus, string> = {
 };
 
 function Glyph({ stop }: { stop: MapStop }) {
-  const { status, progress, byHand } = stop.resolved;
+  const { status, progress, by_hand } = stop.resolved;
   if (status === "done") return <Check className="size-3" strokeWidth={3} />;
   if (status === "needs_me") return <Hand className="size-3" strokeWidth={2.5} />;
   if (status === "blocked") return <Ban className="size-3" strokeWidth={2.5} />;
   if (status === "dropped") return <Minus className="size-3" strokeWidth={2.5} />;
   if (status === "next") return <i className="size-1.5 rounded-full bg-current" />;
   if (status === "in_flight") {
-    const share = !byHand && progress.total ? (progress.done + progress.going * 0.5) / progress.total : 0.5;
+    const share = !by_hand && progress.total ? (progress.done + stop.view.going * 0.5) / progress.total : 0.5;
     return (
       <i
         className="size-3 rounded-full"
@@ -60,7 +60,7 @@ function asStep(stop: MapStop): Workstream {
     state: "open",
     status,
     depends_on: [],
-    progress: { done: progress.done, in_flight: progress.going, needs_me: 0, next: 0, total: progress.total },
+    progress: { done: progress.done, in_flight: stop.view.going, needs_me: 0, next: 0, total: progress.total },
     bar: { done: 0, in_flight: 0, needs_me: 0, next: 0 },
   };
 }
@@ -72,7 +72,8 @@ export function useMarkerStyle(): "icon" | "square" {
 
 export function StationMarker({ stop, number, className }: { stop: MapStop; number: number; className?: string }) {
   const style = useMarkerStyle();
-  const { status, byHand, current } = stop.resolved;
+  const { status, by_hand: byHand } = stop.resolved;
+  const { current } = stop.view;
   if (style === "square") {
     return (
       <StepSquare
@@ -99,8 +100,9 @@ export function StationMarker({ stop, number, className }: { stop: MapStop; numb
 }
 
 export function ProgressLine({ stop }: { stop: MapStop }) {
-  const { done, going, total } = stop.resolved.progress;
-  if (stop.resolved.byHand || !total) return null;
+  const { done, total } = stop.resolved.progress;
+  const { going } = stop.view;
+  if (stop.resolved.by_hand || !total) return null;
   return (
     <span aria-hidden="true" className="flex h-[3px] w-full overflow-hidden rounded-full bg-line">
       <i className="block h-full bg-ok" style={{ width: `${(done / total) * 100}%` }} />
@@ -110,22 +112,16 @@ export function ProgressLine({ stop }: { stop: MapStop }) {
 }
 
 function StopFacts({ stop }: { stop: MapStop }) {
-  const text = progressText(stop.resolved);
+  const text = progressText(stop);
   return (
     <>
       <ProgressLine stop={stop} />
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-muted">
         {text && <span className="font-mono tabular-nums">{text}</span>}
-        {stop.resolved.byHand && (
+        {stop.resolved.by_hand && (
           <span className="inline-flex items-center gap-1">
             <PenLine className="size-3" aria-hidden="true" />
             set by hand
-          </span>
-        )}
-        {stop.ask && (
-          <span className="inline-flex items-center gap-1 text-warn">
-            <MessageCircleQuestion className="size-3" aria-hidden="true" />
-            question
           </span>
         )}
       </span>
@@ -150,14 +146,14 @@ function Tags({ stop }: { stop: MapStop }) {
   return (
     <>
       {stop.resolved.status === "needs_me" && <NeedsTag />}
-      {stop.resolved.current && <NowTag />}
+      {stop.view.current && <NowTag />}
     </>
   );
 }
 
 function label(stop: MapStop): string {
   const r = stop.resolved;
-  return [stop.title, STATUS_WORD[r.status], progressText(r), r.byHand && "set by hand", r.current && "now"]
+  return [stop.title, STATUS_WORD[r.status], progressText(stop), r.by_hand && "set by hand", stop.view.current && "now"]
     .filter(Boolean)
     .join(", ");
 }
@@ -253,7 +249,8 @@ function keyStop(status: StopStatus, byHand = false, current = false): MapStop {
     id: `key-${status}`,
     lane: "",
     title: STATUS_WORD[status],
-    resolved: { status, progress: { done: 1, going: 0, total: 2 }, current, byHand, noCards: false },
+    resolved: { status, progress: { done: 1, total: 2 }, by_hand: byHand, cards: [] },
+    view: { current, going: 0, broken: [] },
   };
 }
 

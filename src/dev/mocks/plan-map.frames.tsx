@@ -1,4 +1,4 @@
-const VARIANTS = ["forward", "agent-stack", "worst", "empty", "card"];
+const VARIANTS = ["forward", "p29", "agent-stack", "worst", "empty", "card"];
 
 const FRAMES = [
   { name: "Phone", width: 390, height: 780 },

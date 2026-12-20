@@ -1,7 +1,8 @@
 import { resolveMap, type DraftStop, type MapCard, type MockPlan } from "./model";
 
-const done = (id: string, title: string, pr?: string): MapCard => ({ id, title, stage: "done", pr });
-const next = (id: string, title: string, ready = true): MapCard => ({ id, title, stage: "next", ready });
+const card = (stage: MapCard["stage"]) => (id: string, title: string): MapCard => ({ id: `item:${id}`, title, stage });
+const done = card("done");
+const next = card("next");
 
 const lanes = [
   { id: "here", name: "This session", sub: "board, delegation, plumbing" },
@@ -16,12 +17,12 @@ const stops: DraftStop[] = [
     lane: "here",
     title: "1. Cards stay true",
     sub: "all merged; branch gap open; done is your call",
-    links: ["plan:p28-cards-stay-true", "section:step-1"],
+    links: ["section:step-1"],
     cards: [
-      done("524346d4", "Cut suggested_branch slugs to three words", "sazed#254"),
-      done("5d31685e", "branch-gate asks for the card on a feature branch", "ai-context#97"),
-      done("a754edaa", "board-upkeep rule and a Resuming list", "ai-context#98"),
-      { id: "00e55a28", title: "Drill gap: a fresh session finds the slice from the board alone", stage: "needs_me", next: "Done is your call" },
+      done("524346d4", "Cut suggested_branch slugs to three words"),
+      done("5d31685e", "branch-gate asks for the card on a feature branch"),
+      done("a754edaa", "board-upkeep rule and a Resuming list"),
+      card("needs_me")("00e55a28", "Drill gap: a fresh session finds the slice from the board alone"),
     ],
   },
   {
@@ -29,15 +30,15 @@ const stops: DraftStop[] = [
     lane: "here",
     title: "2. Active / Parked",
     sub: "slices 1, 2, 4, 6 live; 3, 5, 7 left",
-    links: ["plan:p29-active-parked", "section:step-2"],
+    links: ["section:step-2"],
     cards: [
-      done("9a05a113", "Tier computed in the board rollup", "sazed#256"),
-      done("e6009033", "ready on Next cards", "sazed#257"),
-      done("498482ac", "Console filter: Active and Parked", "sazed-frontend#144"),
-      done("a5d859cf", "Rule that shrinks Next", "ai-context#99"),
-      { id: "b0540d80", title: "also_affects on cards", stage: "doing", next: "PR open" },
+      done("9a05a113", "Tier computed in the board rollup"),
+      done("e6009033", "ready on Next cards"),
+      done("498482ac", "Console filter: Active and Parked"),
+      done("a5d859cf", "Rule that shrinks Next"),
+      card("doing")("b0540d80", "also_affects on cards"),
       next("bb65d843", "Gateway reads the tier"),
-      next("40d3a89b", "Merge duplicate cards", false),
+      next("40d3a89b", "Merge duplicate cards"),
     ],
   },
   {
@@ -54,9 +55,9 @@ const stops: DraftStop[] = [
     sub: "KB fixes merged; deletions need your word",
     links: ["section:step-5"],
     cards: [
-      done("5fa55997", "knowledge-base: current model id", "knowledge-base#32"),
-      done("c2d1f94b", "knowledge-base: migration advisory lock", "knowledge-base#33"),
-      { id: "6e1d02aa", title: "Delete dead deploy files and stale clones", stage: "needs_me", next: "Waits on your word" },
+      done("5fa55997", "knowledge-base: current model id"),
+      done("c2d1f94b", "knowledge-base: migration advisory lock"),
+      card("needs_me")("6e1d02aa", "Delete dead deploy files and stale clones"),
     ],
   },
   {
@@ -65,7 +66,6 @@ const stops: DraftStop[] = [
     title: "6. OpenTelemetry traces",
     sub: "approved; backend to pick",
     links: ["section:step-6"],
-    ask: { question: "Where are traces stored and viewed? It must run on the homelab.", options: ["Grafana Tempo", "Jaeger", "SigNoz"] },
   },
   {
     id: "shared-pkg",
@@ -73,25 +73,20 @@ const stops: DraftStop[] = [
     title: "7. Shared package, templates",
     sub: "at the next new service",
     status: "planned",
-    ask: { question: "Poetry or uv for the template?", options: ["Poetry", "uv"] },
   },
   {
     id: "gemini",
     lane: "side",
     title: "3. Gemini delegate",
     sub: "probes done; S1 merged; S2 to S5 left",
-    links: ["plan:p30-gemini-delegate", "section:step-3"],
+    links: ["section:step-3"],
     note: "A second question waits behind this one: whether agy honors allow rules at all at its request-review level. S5 probes it before research gets a read rule.",
-    ask: {
-      question: "Does the settings file also refuse agy's other state-changing tools, and does --settings override its own settings.json?",
-      options: ["Probe in S2", "Skip, trust the docs"],
-    },
     cards: [
-      done("7e6f4299", "S1: the run folder contract", "ai-context#100"),
-      { id: "bb54562f", title: "S2: second opinion wrapper", stage: "doing", next: "Session running" },
+      done("7e6f4299", "S1: the run folder contract"),
+      card("doing")("bb54562f", "S2: second opinion wrapper"),
       next("21a7eb3a", "S3: agent and gate"),
-      next("4c1f8f91", "S4: resume", false),
-      next("ee63f3cf", "S5: research", false),
+      next("4c1f8f91", "S4: resume"),
+      next("ee63f3cf", "S5: research"),
       next("aec35f3e", "Worker adapter misreads denials"),
     ],
   },
@@ -101,14 +96,13 @@ const stops: DraftStop[] = [
     title: "Research A/B",
     sub: "Sonnet vs Gemini, judged blind",
     status: "in_flight",
-    ask: { question: "Does Gemini research match Sonnet research on accuracy and sources?", options: ["Wait for the A/B"] },
   },
   {
     id: "p31",
     lane: "side",
     title: "Design maps (p31)",
-    sub: "approved; S1 screenshots and mockups",
-    links: ["plan:p31-design-maps"],
+    sub: "S2 and S4 live; S1 mockups in review",
+    links: ["item:79b9a354"],
     cards: [next("79b9a354", "Design maps: lanes of stops on each plan")],
   },
   {
@@ -116,12 +110,12 @@ const stops: DraftStop[] = [
     lane: "other",
     title: "p27 choke point",
     sub: "slice 4 ready to merge",
-    links: ["plan:p27-choke-point"],
+    links: ["item:c0209fa4", "item:71b2e0c3", "item:8d44a1f0", "item:f2a9c611"],
     cards: [
-      done("c0209fa4", "Slice 1: one door for writes", "sazed#249"),
-      done("71b2e0c3", "Slice 2: the change record", "sazed#251"),
-      done("8d44a1f0", "Slice 3: notes filer through the check", "sazed#253"),
-      { id: "f2a9c611", title: "Slice 4: homelab restarts through the check", stage: "needs_me", next: "Ready to merge", pr: "sazed#258" },
+      done("c0209fa4", "Slice 1: one door for writes"),
+      done("71b2e0c3", "Slice 2: the change record"),
+      done("8d44a1f0", "Slice 3: notes filer through the check"),
+      card("needs_me")("f2a9c611", "Slice 4: homelab restarts through the check"),
     ],
   },
   { id: "undo", lane: "other", title: "Undo on notes filing", sub: "v7 step 2", status: "planned" },

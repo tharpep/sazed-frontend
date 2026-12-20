@@ -3,7 +3,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { DetailPanel } from "@/components/shell/DetailPanel";
 import { Facts, Fold, ListRow, ListSection, Note, StatusPill, type Tone } from "@/components/system";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PlanMarkdown, STAGE_DOT } from "@/features/plans/planParts";
 import { cn } from "@/lib/utils";
@@ -27,8 +26,11 @@ const STAGE_WORD: Record<MapCard["stage"], string> = {
   doing: "In flight",
   needs_me: "Needs you",
   done: "Done",
-  dropped: "Dismissed",
+  dismissed: "Dismissed",
+  stale: "Stale",
 };
+
+const isDropped = (c: MapCard) => c.stage === "dismissed" || c.stage === "stale";
 
 function CardList({ cards }: { cards: MapCard[] }) {
   return (
@@ -40,12 +42,12 @@ function CardList({ cards }: { cards: MapCard[] }) {
           leading={
             <span
               aria-hidden="true"
-              className={cn("block size-1.5 rounded-full", c.stage === "dropped" ? "bg-line" : STAGE_DOT[c.stage])}
+              className={cn("block size-1.5 rounded-full", isDropped(c) ? "bg-line" : STAGE_DOT[c.stage as keyof typeof STAGE_DOT])}
             />
           }
-          title={<span className={cn(c.stage === "dropped" && "text-muted line-through")}>{c.title}</span>}
-          description={c.next ?? (c.stage === "next" && c.ready ? "Ready to start" : STAGE_WORD[c.stage])}
-          meta={c.pr ?? <span className="font-mono">{c.id.slice(0, 8)}</span>}
+          title={<span className={cn(isDropped(c) && "text-muted line-through")}>{c.title}</span>}
+          description={STAGE_WORD[c.stage]}
+          meta={<span className="font-mono">{c.id.replace(/^item:/, "").slice(0, 8)}</span>}
         />
       ))}
     </ListSection>
@@ -112,7 +114,7 @@ export function StopDetail({ plan, stopId, onOpen, onClose }: { plan: MockPlan; 
     : [];
   const waiting = map ? waitingStops(map) : [];
   const at = stop ? waiting.indexOf(stop) : -1;
-  const sections = (stop?.links ?? []).filter((l) => l.startsWith("section:") && !stop?.dangling?.includes(l));
+  const sections = (stop?.links ?? []).filter((l) => l.startsWith("section:") && !stop?.view.broken.includes(l));
 
   return (
     <DetailPanel
@@ -127,27 +129,13 @@ export function StopDetail({ plan, stopId, onOpen, onClose }: { plan: MockPlan; 
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill tone={TONE[stop.resolved.status]}>{STATUS_WORD[stop.resolved.status]}</StatusPill>
-              {stop.resolved.current && <span className="text-caption text-ink">Now in this lane</span>}
+              {stop.view.current && <span className="text-caption text-ink">Now in this lane</span>}
             </div>
             <ProgressLine stop={stop} />
             {stop.sub && <p className="text-meta text-ink-2 [overflow-wrap:anywhere]">{stop.sub}</p>}
           </div>
 
-          {stop.ask && (
-            <Note tone="warn" lead="Open question.">
-              <span className="text-ink [overflow-wrap:anywhere]">{stop.ask.question}</span>
-              <span className="mt-2 flex flex-wrap gap-1.5">
-                {stop.ask.options.map((o) => (
-                  <Badge key={o} variant="tag" className="h-auto min-h-6 whitespace-normal">
-                    {o}
-                  </Badge>
-                ))}
-              </span>
-              <span className="mt-1.5 block text-caption text-muted">Answer it in a session.</span>
-            </Note>
-          )}
-
-          {stop.dangling?.map((l) => (
+          {stop.view.broken.map((l) => (
             <Note key={l} tone="err" lead="Broken link.">
               <span className="font-mono">{l}</span> points at nothing, so the status leaves it out.
             </Note>
@@ -155,15 +143,15 @@ export function StopDetail({ plan, stopId, onOpen, onClose }: { plan: MockPlan; 
 
           <Facts
             rows={[
-              ["Status from", stop.resolved.byHand ? "Set by hand: no card, step or plan linked" : "The board"],
-              ...(progressText(stop.resolved) ? ([["Progress", progressText(stop.resolved)]] as [string, string][]) : []),
+              ["Status from", stop.resolved.by_hand ? (stop.links?.length ? "Set by hand until a card lands on its sections" : "Set by hand: no card or section linked") : "The board"],
+              ...(progressText(stop) ? ([["Progress", progressText(stop)]] as [string, string][]) : []),
               ...(stop.links?.length
                 ? ([
                     [
                       "Links",
                       <span key="l" className="flex flex-col font-mono text-caption [overflow-wrap:anywhere]">
                         {stop.links.map((l) => (
-                          <span key={l} className={cn(stop.dangling?.includes(l) && "text-err line-through")}>
+                          <span key={l} className={cn(stop.view.broken.includes(l) && "text-err line-through")}>
                             {l}
                           </span>
                         ))}
@@ -176,14 +164,15 @@ export function StopDetail({ plan, stopId, onOpen, onClose }: { plan: MockPlan; 
 
           {stop.note && <p className="text-body text-ink-2 [overflow-wrap:anywhere]">{stop.note}</p>}
 
-          {stop.cards && stop.cards.length > 0 && <CardList cards={stop.cards} />}
+          {stop.resolved.cards.length > 0 && <CardList cards={stop.resolved.cards} />}
 
           {sections.map((l) => {
             const id = l.slice("section:".length);
             const section = plan.sections[id];
+            if (!section) return null;
             return (
-              <Fold key={l} title={section?.title ?? "Plan section"} summary={`#${id}`} defaultOpen>
-                {section?.text ? <PlanMarkdown>{section.text}</PlanMarkdown> : <p className="text-meta text-muted">This section has no text yet.</p>}
+              <Fold key={l} title={section.title} summary={`#${id}`} defaultOpen>
+                <PlanMarkdown>{section.text}</PlanMarkdown>
               </Fold>
             );
           })}
