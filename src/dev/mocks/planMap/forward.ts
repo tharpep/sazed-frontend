@@ -1,4 +1,6 @@
-import { itemId, resolveMap, type DraftStop, type MapCard, type MockPlan } from "./model";
+import type { MapCard } from "@/api/plans";
+
+import { itemId, serveMap, type DraftStop, type MockPlan } from "./model";
 
 const card = (stage: MapCard["stage"]) => (id: string, title: string): MapCard => ({ id: itemId(id), title, stage });
 const done = card("done");
@@ -162,5 +164,5 @@ export const forwardPlan: MockPlan = {
       text: "The OpenTelemetry SDK with FastAPI, httpx and asyncpg instrumentation in sazed, api-gateway and knowledge-base, so one request is one trace across services. Builds on the request ids from step 4.\n\n**Done when:** a chat turn that calls the gateway and the knowledge base shows as one trace.",
     },
   },
-  map: resolveMap(lanes, stops, edges),
+  map: serveMap(lanes, stops, edges),
 };

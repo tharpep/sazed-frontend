@@ -1,4 +1,6 @@
-import { resolveMap, type DraftStop, type MapCard, type MockPlan } from "./model";
+import type { MapCard } from "@/api/plans";
+
+import { serveMap, type DraftStop, type MockPlan } from "./model";
 
 const stop = (n: number, title: string, card: MapCard, sub?: string): DraftStop => ({
   id: `s${n}`,
@@ -44,5 +46,5 @@ export const p29Plan: MockPlan = {
   version: 3,
   updated: "map patched today · text saved 10 days ago",
   sections: Object.fromEntries(stops.map((s, i) => [s.id, { title: s.title, text: SECTION_TEXT[`s${i + 1}`] }])),
-  map: resolveMap(lanes, stops, edges),
+  map: serveMap(lanes, stops, edges),
 };

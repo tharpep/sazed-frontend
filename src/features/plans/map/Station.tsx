@@ -1,37 +1,14 @@
 import { Ban, Check, Hand, Minus, PenLine } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
-import type { Workstream } from "@/api/projects";
 import { cn } from "@/lib/utils";
-import { StepSquare } from "@/widgets/stepTrack";
 
-import { progressText, STATUS_WORD, type MapStop, type StopStatus } from "./model";
+import { markerClass } from "./markerStyle";
+import { progressText, STATUS_WORD, type ViewStop } from "./model";
 
-const HATCH = "bg-[repeating-linear-gradient(135deg,color-mix(in_oklch,var(--color-err)_24%,transparent)_0_4px,transparent_4px_8px)]";
 const CURRENT = "outline-[1.5px] outline-offset-2 outline-ink";
 
-const FILLED: Record<StopStatus, string> = {
-  done: "border-ok bg-ok text-surface",
-  in_flight: "border-[1.5px] border-primary bg-surface text-primary",
-  needs_me: "border-warn bg-warn text-surface",
-  blocked: cn("border-err/60 text-err", HATCH),
-  next: "border-[1.5px] border-ink-2 bg-surface text-ink-2",
-  planned: "border-line bg-surface text-muted",
-  dropped: "border-dashed border-line bg-surface text-muted opacity-60",
-};
-
-const HOLLOW: Record<StopStatus, string> = {
-  done: "border-ok text-ok",
-  in_flight: "border-primary text-primary",
-  needs_me: "border-warn text-warn",
-  blocked: "border-err text-err",
-  next: "border-ink-2 text-ink-2",
-  planned: "border-muted text-muted",
-  dropped: "border-line text-muted opacity-60",
-};
-
-function Glyph({ stop }: { stop: MapStop }) {
+function Glyph({ stop }: { stop: ViewStop }) {
   const { status, progress, by_hand } = stop.resolved;
   if (status === "done") return <Check className="size-3" strokeWidth={3} />;
   if (status === "needs_me") return <Hand className="size-3" strokeWidth={2.5} />;
@@ -50,47 +27,15 @@ function Glyph({ stop }: { stop: MapStop }) {
   return null;
 }
 
-function asStep(stop: MapStop): Workstream {
-  const { status, progress } = stop.resolved;
-  return {
-    id: stop.id,
-    title: stop.title,
-    summary: stop.sub ?? "",
-    position: 0,
-    state: "open",
-    status,
-    depends_on: [],
-    progress: { done: progress.done, in_flight: stop.view.going, needs_me: 0, next: 0, total: progress.total },
-    bar: { done: 0, in_flight: 0, needs_me: 0, next: 0 },
-  };
-}
-
-export function useMarkerStyle(): "icon" | "square" {
-  const [search] = useSearchParams();
-  return search.get("marker") === "square" ? "square" : "icon";
-}
-
-export function StationMarker({ stop, number, className }: { stop: MapStop; number: number; className?: string }) {
-  const style = useMarkerStyle();
+export function StationMarker({ stop, className }: { stop: ViewStop; className?: string }) {
   const { status, by_hand: byHand } = stop.resolved;
-  const { current } = stop.view;
-  if (style === "square") {
-    return (
-      <StepSquare
-        step={asStep(stop)}
-        number={number}
-        current={current}
-        className={cn("size-[22px] shrink-0", byHand && "border-dashed bg-surface", className)}
-      />
-    );
-  }
   return (
     <span
       aria-hidden="true"
       className={cn(
         "relative grid size-[22px] shrink-0 place-items-center rounded-full border",
-        byHand ? cn("border-[1.5px] border-dashed bg-surface", HOLLOW[status]) : FILLED[status],
-        current && CURRENT,
+        markerClass(status, byHand),
+        stop.view.current && CURRENT,
         className
       )}
     >
@@ -99,7 +44,7 @@ export function StationMarker({ stop, number, className }: { stop: MapStop; numb
   );
 }
 
-export function ProgressLine({ stop }: { stop: MapStop }) {
+export function ProgressLine({ stop }: { stop: ViewStop }) {
   const { done, total } = stop.resolved.progress;
   const { going } = stop.view;
   if (stop.resolved.by_hand || !total) return null;
@@ -111,7 +56,7 @@ export function ProgressLine({ stop }: { stop: MapStop }) {
   );
 }
 
-function StopFacts({ stop }: { stop: MapStop }) {
+function StopFacts({ stop }: { stop: ViewStop }) {
   const text = progressText(stop);
   return (
     <>
@@ -129,29 +74,21 @@ function StopFacts({ stop }: { stop: MapStop }) {
   );
 }
 
-function NowTag() {
-  return <span className="rounded-sm bg-raised px-1 text-caption font-medium text-ink">Now</span>;
-}
-
-function NeedsTag() {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-sm bg-warn/15 px-1 text-caption font-medium text-warn">
-      <Hand className="size-3" aria-hidden="true" />
-      Needs you
-    </span>
-  );
-}
-
-function Tags({ stop }: { stop: MapStop }) {
+function Tags({ stop }: { stop: ViewStop }) {
   return (
     <>
-      {stop.resolved.status === "needs_me" && <NeedsTag />}
-      {stop.view.current && <NowTag />}
+      {stop.resolved.status === "needs_me" && (
+        <span className="inline-flex items-center gap-1 rounded-sm bg-warn/15 px-1 text-caption font-medium text-warn">
+          <Hand className="size-3" aria-hidden="true" />
+          Needs you
+        </span>
+      )}
+      {stop.view.current && <span className="rounded-sm bg-raised px-1 text-caption font-medium text-ink">Now</span>}
     </>
   );
 }
 
-function label(stop: MapStop): string {
+function label(stop: ViewStop): string {
   const r = stop.resolved;
   return [stop.title, STATUS_WORD[r.status], progressText(stop), r.by_hand && "set by hand", stop.view.current && "now"]
     .filter(Boolean)
@@ -159,7 +96,7 @@ function label(stop: MapStop): string {
 }
 
 interface LineProps {
-  stops: MapStop[];
+  stops: ViewStop[];
   selected: string | null;
   onOpen: (id: string) => void;
 }
@@ -188,7 +125,7 @@ export function StationRow({ stops, selected, onOpen }: LineProps) {
             )}
           >
             <span className="flex items-center gap-2">
-              <StationMarker stop={stop} number={i + 1} className="bg-clip-padding" />
+              <StationMarker stop={stop} className="bg-clip-padding" />
               <Tags stop={stop} />
             </span>
             <span className="line-clamp-2 text-body font-medium text-ink [overflow-wrap:anywhere]">{stop.title}</span>
@@ -224,7 +161,7 @@ export function StationColumn({ stops, selected, onOpen }: LineProps) {
               selected === stop.id && "bg-raised"
             )}
           >
-            <StationMarker stop={stop} number={i + 1} />
+            <StationMarker stop={stop} />
             <span className="flex min-w-0 flex-col gap-1">
               <span className="flex items-start justify-between gap-2">
                 <span className="text-body font-medium text-ink [overflow-wrap:anywhere]">{stop.title}</span>
@@ -239,38 +176,5 @@ export function StationColumn({ stops, selected, onOpen }: LineProps) {
         </li>
       ))}
     </ol>
-  );
-}
-
-const KEY: StopStatus[] = ["done", "in_flight", "needs_me", "blocked", "next", "planned", "dropped"];
-
-function keyStop(status: StopStatus, byHand = false, current = false): MapStop {
-  return {
-    id: `key-${status}`,
-    lane: "",
-    title: STATUS_WORD[status],
-    resolved: { status, progress: { done: 1, total: 2 }, by_hand: byHand, cards: [] },
-    view: { current, going: 0, broken: [] },
-  };
-}
-
-export function MapKey() {
-  return (
-    <ul aria-label="Key" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-muted">
-      {KEY.map((s, i) => (
-        <li key={s} className="inline-flex items-center gap-1.5">
-          <StationMarker stop={keyStop(s)} number={i + 1} className="size-4 [&_svg]:size-2.5" />
-          {STATUS_WORD[s]}
-        </li>
-      ))}
-      <li className="inline-flex items-center gap-1.5">
-        <StationMarker stop={keyStop("done", true)} number={1} className="size-4 [&_svg]:size-2.5" />
-        Dashed: set by hand
-      </li>
-      <li className="inline-flex items-center gap-1.5">
-        <StationMarker stop={keyStop("next", false, true)} number={1} className="size-4" />
-        Ringed: now
-      </li>
-    </ul>
   );
 }

@@ -43,6 +43,7 @@ const STRIP_FILL: Record<StepMark, string> = {
   flight: "bg-card-info-fill",
   landing: "bg-card-ok-fill",
   planned: "bg-card-track",
+  dropped: "bg-card-track",
   other: "bg-card-ink-3/55",
 };
 
