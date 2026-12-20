@@ -28,6 +28,7 @@ const STAGE_WORD: Record<MapCard["stage"], string> = {
   done: "Done",
   dismissed: "Dismissed",
   stale: "Stale",
+  parked: "Parked",
 };
 
 const isDropped = (c: MapCard) => c.stage === "dismissed" || c.stage === "stale";
@@ -42,7 +43,7 @@ function CardList({ cards }: { cards: MapCard[] }) {
           leading={
             <span
               aria-hidden="true"
-              className={cn("block size-1.5 rounded-full", isDropped(c) ? "bg-line" : STAGE_DOT[c.stage as keyof typeof STAGE_DOT])}
+              className={cn("block size-1.5 rounded-full", c.stage in STAGE_DOT ? STAGE_DOT[c.stage as keyof typeof STAGE_DOT] : "bg-line")}
             />
           }
           title={<span className={cn(isDropped(c) && "text-muted line-through")}>{c.title}</span>}

@@ -1,9 +1,9 @@
-import { resolveMap, type DraftStop, type MapCard, type MockPlan } from "./model";
+import { itemId, resolveMap, type DraftStop, type MapCard, type MockPlan } from "./model";
 
 let seq = 0;
 function card(stage: MapCard["stage"], title: string): MapCard {
   seq += 1;
-  return { id: `item:a${seq.toString(16).padStart(7, "0")}`, title, stage };
+  return { id: itemId(`a${seq.toString(16).padStart(7, "0")}`), title, stage };
 }
 
 const lanes = [
@@ -174,6 +174,7 @@ const drafts: DraftStop[] = [
     cards: [
       card("next", "Worker process group watchdog"),
       card("next", "Watchdog as code rules: loop detection"),
+      card("parked", "Kill switch on the console"),
     ],
   },
   {

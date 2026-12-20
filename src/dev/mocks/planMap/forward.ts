@@ -1,6 +1,6 @@
-import { resolveMap, type DraftStop, type MapCard, type MockPlan } from "./model";
+import { itemId, resolveMap, type DraftStop, type MapCard, type MockPlan } from "./model";
 
-const card = (stage: MapCard["stage"]) => (id: string, title: string): MapCard => ({ id: `item:${id}`, title, stage });
+const card = (stage: MapCard["stage"]) => (id: string, title: string): MapCard => ({ id: itemId(id), title, stage });
 const done = card("done");
 const next = card("next");
 
@@ -102,7 +102,7 @@ const stops: DraftStop[] = [
     lane: "side",
     title: "Design maps (p31)",
     sub: "S2 and S4 live; S1 mockups in review",
-    links: ["item:79b9a354"],
+    links: [itemId("79b9a354")],
     cards: [next("79b9a354", "Design maps: lanes of stops on each plan")],
   },
   {
@@ -110,7 +110,7 @@ const stops: DraftStop[] = [
     lane: "other",
     title: "p27 choke point",
     sub: "slice 4 ready to merge",
-    links: ["item:c0209fa4", "item:71b2e0c3", "item:8d44a1f0", "item:f2a9c611"],
+    links: ["c0209fa4", "71b2e0c3", "8d44a1f0", "f2a9c611"].map(itemId),
     cards: [
       done("c0209fa4", "Slice 1: one door for writes"),
       done("71b2e0c3", "Slice 2: the change record"),

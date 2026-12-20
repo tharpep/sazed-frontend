@@ -3,7 +3,7 @@ import type { CardStage, WorkstreamStatus } from "@/api/projects";
 
 export type StopStatus = WorkstreamStatus;
 
-export type MapCardStage = CardStage | "dismissed" | "stale";
+export type MapCardStage = CardStage | "dismissed" | "stale" | "parked";
 
 export interface MapCard {
   id: string;
@@ -76,6 +76,10 @@ export interface MockPlan {
   updated: string;
   sections: Record<string, { title: string; text: string }>;
   map: PlanMap | null;
+}
+
+export function itemId(short: string): string {
+  return `item:${short.padEnd(8, "0")}-0000-4000-8000-000000000000`;
 }
 
 export interface DraftStop extends Omit<ApiStop, "resolved"> {

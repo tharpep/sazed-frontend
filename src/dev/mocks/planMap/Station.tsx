@@ -268,7 +268,7 @@ export function MapKey() {
         Dashed: set by hand
       </li>
       <li className="inline-flex items-center gap-1.5">
-        <StationMarker stop={keyStop("planned", false, true)} number={1} className="size-4" />
+        <StationMarker stop={keyStop("next", false, true)} number={1} className="size-4" />
         Ringed: now
       </li>
     </ul>
