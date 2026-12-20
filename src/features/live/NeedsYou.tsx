@@ -1,0 +1,139 @@
+import { Fragment } from "react";
+import { Hand, Map as MapIcon, MessageSquare, Server, ShieldQuestionMark, Workflow } from "lucide-react";
+
+import type { LiveNeed, LiveNeedKind } from "@/api/live";
+import { Button } from "@/components/ui/button";
+import { useNavStore } from "@/store/navStore";
+
+import { plural, secondsBetween, span } from "./format";
+
+const ICON: Record<LiveNeedKind, typeof Hand> = {
+  question: Hand,
+  held: ShieldQuestionMark,
+  job: Hand,
+  card: Server,
+  dispatch: Workflow,
+  plan: MapIcon,
+  confirmations: MessageSquare,
+};
+
+const ROW = "flex w-full items-center gap-3 px-3 py-2.5 text-left";
+
+const nav = () => useNavStore.getState();
+
+function opener(need: LiveNeed): (() => void) | null {
+  const cardId = need.ref.card_id;
+  if (need.kind === "card" && cardId) return () => nav().openItem({ kind: "backlog", id: cardId });
+  if (need.kind === "plan") return () => nav().go("work", "plans");
+  return null;
+}
+
+function RowBody({ need, nowMs }: { need: LiveNeed; nowMs: number }) {
+  const Icon = ICON[need.kind];
+  return (
+    <>
+      <Icon aria-hidden="true" className="size-5 flex-none text-warn" />
+      <span className="flex min-w-0 flex-1 flex-col items-start">
+        <span className="max-w-full truncate text-body font-medium text-ink">{need.title}</span>
+        <span className="max-w-full truncate text-meta font-normal text-ink-2">
+          {need.source}
+          {need.since && (
+            <>
+              {" · waiting "}
+              <span className="font-mono">{span(secondsBetween(need.since, nowMs))}</span>
+            </>
+          )}
+        </span>
+      </span>
+    </>
+  );
+}
+
+function BlockingRow({ need, nowMs }: { need: LiveNeed; nowMs: number }) {
+  const open = opener(need);
+  if (!open) {
+    return (
+      <div className={ROW}>
+        <RowBody need={need} nowMs={nowMs} />
+      </div>
+    );
+  }
+  return (
+    <Button
+      variant="ghost"
+      onClick={open}
+      className={`${ROW} h-auto justify-start rounded-none font-normal whitespace-normal text-ink hover:bg-warn/15 phone:min-h-11`}
+    >
+      <RowBody need={need} nowMs={nowMs} />
+    </Button>
+  );
+}
+
+interface Part {
+  key: string;
+  label: string;
+  open: () => void;
+}
+
+function confirmationCount(need: LiveNeed): number {
+  const n = Number.parseInt(need.title, 10);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+}
+
+function lineParts(waiting: LiveNeed[]): Part[] {
+  const plans = waiting.filter((n) => n.kind === "plan");
+  const ready = waiting.filter((n) => n.kind === "card");
+  const confirmations = waiting.filter((n) => n.kind === "confirmations").reduce((sum, n) => sum + confirmationCount(n), 0);
+  const parts: Part[] = [];
+  if (plans.length > 0)
+    parts.push({ key: "plans", label: `${plural(plans.length, "plan", "plans")} to approve`, open: () => nav().go("work", "plans") });
+  if (ready.length > 0) {
+    const only = ready.length === 1 ? ready[0].ref.card_id : null;
+    parts.push({
+      key: "ready",
+      label: `${ready.length} ready to merge`,
+      open: () => (only ? nav().openItem({ kind: "backlog", id: only }) : nav().go("work", "board")),
+    });
+  }
+  if (confirmations > 0)
+    parts.push({
+      key: "confirmations",
+      label: plural(confirmations, "confirmation", "confirmations"),
+      open: () => nav().go("chat", "conversation"),
+    });
+  return parts;
+}
+
+function WaitingLine({ parts }: { parts: Part[] }) {
+  return (
+    <div className="flex flex-wrap items-center px-0.5 text-meta text-muted">
+      {parts.map((part, i) => (
+        <Fragment key={part.key}>
+          {i > 0 && <span aria-hidden="true">·</span>}
+          <Button variant="ghost" onClick={part.open} className="h-auto min-h-9 px-1.5 text-meta font-normal text-ink-2 phone:min-h-10">
+            {part.label}
+          </Button>
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+export function NeedsYou({ needs, nowMs }: { needs: LiveNeed[]; nowMs: number }) {
+  const blocking = needs.filter((n) => n.blocking);
+  const waiting = needs.filter((n) => !n.blocking);
+  const parts = lineParts(waiting);
+  if (blocking.length === 0 && parts.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      {blocking.length > 0 && (
+        <div className="flex flex-col divide-y divide-warn/25 overflow-hidden rounded-lg border border-warn/40 bg-warn/10">
+          {blocking.map((need, i) => (
+            <BlockingRow key={i} need={need} nowMs={nowMs} />
+          ))}
+        </div>
+      )}
+      {parts.length > 0 && <WaitingLine parts={parts} />}
+    </div>
+  );
+}

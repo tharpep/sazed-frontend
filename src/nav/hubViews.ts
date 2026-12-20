@@ -23,8 +23,9 @@ export const HUB_VIEWS = [
     id: "work",
     label: "Work",
     views: [
-      { id: "projects", label: "Projects" },
+      { id: "now", label: "Now" },
       { id: "board", label: "Board" },
+      { id: "projects", label: "Projects" },
       { id: "plans", label: "Plans" },
     ],
   },
