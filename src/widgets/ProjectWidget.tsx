@@ -58,7 +58,7 @@ const MARK: Record<WorkstreamStatus, StepMark> = {
   blocked: "blocked",
   next: "other",
   planned: "planned",
-  dropped: "planned",
+  dropped: "dropped",
 };
 
 const STATE: Partial<Record<WorkstreamStatus, { word: string; className: string }>> = {

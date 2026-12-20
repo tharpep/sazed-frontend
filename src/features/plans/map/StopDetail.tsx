@@ -86,14 +86,14 @@ function StopStepper({ order, at, onOpen }: { order: ViewStop[]; at: number; onO
   const next = order[at + 1];
   return (
     <div className="flex w-full items-center gap-2">
-      <Button variant="outline" disabled={!prev} onClick={() => prev && onOpen(prev.id)} aria-label="Previous stop">
+      <Button variant="outline" disabled={!prev} className="min-h-11 desk:min-h-0" onClick={() => prev && onOpen(prev.id)} aria-label="Previous stop">
         <ChevronLeft data-icon="inline-start" aria-hidden="true" />
         Previous
       </Button>
       <span className="flex-1 text-center text-meta text-ink-2 tabular-nums">
         Stop {at + 1} of {order.length}
       </span>
-      <Button variant="outline" disabled={!next} onClick={() => next && onOpen(next.id)} aria-label="Next stop">
+      <Button variant="outline" disabled={!next} className="min-h-11 desk:min-h-0" onClick={() => next && onOpen(next.id)} aria-label="Next stop">
         Next
         <ChevronRight data-icon="inline-end" aria-hidden="true" />
       </Button>
