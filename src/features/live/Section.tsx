@@ -5,7 +5,7 @@ import { SectionHead } from "@/components/system";
 interface SectionProps {
   title: string;
   count?: number;
-  aside?: string;
+  aside?: ReactNode;
   children: ReactNode;
 }
 

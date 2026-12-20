@@ -2,12 +2,13 @@ import { Map as MapIcon } from "lucide-react";
 
 import type { LiveMap } from "@/api/live";
 import { ListRow, ListSection } from "@/components/system";
-import { useNavStore } from "@/store/navStore";
 
 import { ago } from "./format";
+import { useLiveNav } from "./liveNav";
 import { Section } from "./Section";
 
 export function Maps({ maps, nowMs }: { maps: LiveMap[]; nowMs: number }) {
+  const nav = useLiveNav();
   if (maps.length === 0) return null;
   return (
     <Section title="Maps" aside="from active plans">
@@ -18,7 +19,7 @@ export function Maps({ maps, nowMs }: { maps: LiveMap[]; nowMs: number }) {
             leading={<MapIcon aria-hidden="true" className="text-ink-2" />}
             title={map.title}
             meta={map.updated_at ? `saved ${ago(map.updated_at, nowMs)}` : undefined}
-            onClick={() => useNavStore.getState().openItem({ kind: "plan", id: map.slug })}
+            onClick={() => nav.openItem({ kind: "plan", id: map.slug })}
           />
         ))}
       </ListSection>

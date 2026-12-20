@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
+
 import { StatusPill } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import type { LivePayload } from "@/api/live";
 
 import { Maps } from "./Maps";
-import { NeedsYou } from "./NeedsYou";
+import { NeedsYou, showsNeeds } from "./NeedsYou";
 import { Projects } from "./Projects";
 import { Recent } from "./Recent";
 import { Running } from "./Running";
@@ -43,9 +45,9 @@ function Unreachable({ retry }: { retry: () => void }) {
   );
 }
 
-function Columns({ payload, nowMs, size }: { payload: LivePayload; nowMs: number; size: PanelSize }) {
+function Columns({ payload, nowMs, size, pill }: { payload: LivePayload; nowMs: number; size: PanelSize; pill: ReactNode }) {
   const sinceReceipt = Math.max(0, Math.floor((nowMs - Date.parse(payload.now)) / 1000));
-  const running = <Running units={payload.running} paused={payload.paused_sessions} size={size} sinceReceipt={sinceReceipt} />;
+  const running = <Running units={payload.running} paused={payload.paused_sessions} size={size} sinceReceipt={sinceReceipt} pill={pill} />;
   const recent = <Recent rows={payload.recent} nowMs={nowMs} />;
   const projects = <Projects projects={payload.projects} size={size} />;
   const maps = <Maps maps={payload.maps} nowMs={nowMs} />;
@@ -79,6 +81,8 @@ export function LivePanel() {
   if (!payload) {
     return failed ? <Unreachable retry={retry} /> : <p className="px-4 py-4 text-meta text-muted desk:px-8">Loading…</p>;
   }
+  const pill = <LiveStatus payload={payload} nowMs={nowMs} failed={failed} />;
+  const needsRow = showsNeeds(payload.needs_you);
   return (
     <div className="h-full min-h-0 overflow-y-auto bg-bg">
       <div
@@ -88,11 +92,8 @@ export function LivePanel() {
             : "flex flex-col gap-4 px-8 pt-3 pb-6"
         }
       >
-        <div className="flex justify-end">
-          <LiveStatus payload={payload} nowMs={nowMs} failed={failed} />
-        </div>
-        <NeedsYou needs={payload.needs_you} nowMs={nowMs} />
-        <Columns payload={payload} nowMs={nowMs} size={size} />
+        {needsRow && <NeedsYou needs={payload.needs_you} nowMs={nowMs} pill={pill} />}
+        <Columns payload={payload} nowMs={nowMs} size={size} pill={needsRow ? undefined : pill} />
       </div>
     </div>
   );

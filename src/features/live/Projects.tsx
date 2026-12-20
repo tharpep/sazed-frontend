@@ -1,8 +1,8 @@
 import type { LiveProject } from "@/api/live";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useNavStore } from "@/store/navStore";
 
+import { useLiveNav } from "./liveNav";
 import { Section } from "./Section";
 import type { PanelSize } from "./size";
 
@@ -62,10 +62,11 @@ function ProgressRing({ done, total, tone, size }: { done: number; total: number
 
 function ProjectTile({ project, size }: { project: LiveProject; size: PanelSize }) {
   const { step } = project;
+  const nav = useLiveNav();
   return (
     <Button
       variant="outline"
-      onClick={() => useNavStore.getState().openItem({ kind: "project", id: project.slug })}
+      onClick={() => nav.openItem({ kind: "project", id: project.slug })}
       className={cn(
         "relative h-auto min-w-0 justify-start gap-3 rounded-lg px-3 py-2.5 text-left whitespace-normal",
         project.state === "needs_you" && "border-warn/50",

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { CirclePause, Server, Terminal, Workflow, Zap } from "lucide-react";
 
 import type { LiveUnit, LiveUnitKind } from "@/api/live";
@@ -106,11 +107,12 @@ interface RunningProps {
   paused: number;
   size: PanelSize;
   sinceReceipt: number;
+  pill?: ReactNode;
 }
 
-export function Running({ units, paused, size, sinceReceipt }: RunningProps) {
+export function Running({ units, paused, size, sinceReceipt, pill }: RunningProps) {
   return (
-    <Section title="Running now" count={units.length} aside="last 5 min">
+    <Section title="Running now" count={units.length} aside={pill ?? "last 5 min"}>
       {units.length === 0 && <p className="px-0.5 text-meta text-ink-2">Nothing is running right now.</p>}
       {units.length > 0 && size === "wide" && (
         <div className="grid grid-cols-2 gap-3">
