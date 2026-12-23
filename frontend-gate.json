@@ -20,11 +20,11 @@
     },
     {
       "pattern": "^([a-zA-Z0-9:/_\\[\\]&>.=-]*:)?!?(text|fill|stroke|border(-[trblxyse])?)-muted(\\/[^\\s!]+)?!?$",
-      "message": "`muted` is a surface, as in shadcn. Use muted-foreground for grey text, lines and marks."
+      "message": "`muted` is a surface, as in shadcn. Use muted-foreground for grey text, lines and marks, or raised for a filled surface."
     },
     {
-      "pattern": "^([a-zA-Z0-9:/_\\[\\]&>.=-]*:)?!?(text|fill|stroke|border(-[trblxyse])?)-accent(\\/[^\\s!]+)?!?$",
-      "message": "`accent` is a surface, as in shadcn. Use warn for waiting and maintenance."
+      "pattern": "^([a-zA-Z0-9:/_\\[\\]&>.=-]*:)?!?(text|bg|fill|stroke|border(-[trblxyse])?)-accent(\\/[^\\s!]+)?!?$",
+      "message": "`accent` is the card colour, so a highlight in it does not show. Use raised for hover and focus, or warn for waiting and maintenance."
     }
   ]
 }

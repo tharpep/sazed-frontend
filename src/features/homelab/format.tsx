@@ -39,7 +39,7 @@ export const STATUS_LABEL: Record<StatusKind, string> = {
 };
 
 /** Healthy stays quiet (neutral); only problems carry color — down is the one red,
- * maintenance uses the gold status accent. */
+ * maintenance uses the gold `warn` colour. */
 export function StatusDot({ kind, className }: { kind: StatusKind; className?: string }) {
   return (
     <span
