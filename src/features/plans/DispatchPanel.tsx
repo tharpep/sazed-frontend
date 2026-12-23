@@ -24,23 +24,23 @@ export function DispatchPanel({ task }: { task: DispatchTask }) {
       </div>
       <p className="border-b border-line px-3.5 py-2.5 text-meta whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">{task.goal}</p>
       <dl className="grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-2.5 gap-y-1 border-b border-line px-3.5 py-2.5 text-caption">
-        <dt className="text-muted">Runs on</dt>
+        <dt className="text-muted-foreground">Runs on</dt>
         <dd className="min-w-0 [overflow-wrap:anywhere]">{[task.profile, task.model].filter(Boolean).join(" · ")}</dd>
-        <dt className="text-muted">Owns</dt>
+        <dt className="text-muted-foreground">Owns</dt>
         <dd className="font-mono [overflow-wrap:anywhere]">
           {task.owns.map((o) => (
             <div key={o}>{o}</div>
           ))}
         </dd>
-        <dt className="text-muted">After</dt>
+        <dt className="text-muted-foreground">After</dt>
         <dd className="min-w-0 [overflow-wrap:anywhere]">{task.depends_on.join(", ") || "nothing"}</dd>
-        <dt className="text-muted">Cost</dt>
+        <dt className="text-muted-foreground">Cost</dt>
         <dd>{dollars(costOf(task))}</dd>
       </dl>
       <Steps steps={task.steps ?? []} live={open} />
       <div className="px-3.5 py-2.5">
-        <h3 className="mb-2 text-caption text-muted">Rows</h3>
-        {rows.length === 0 && <p className="text-caption text-muted">No rows yet.</p>}
+        <h3 className="mb-2 text-caption text-muted-foreground">Rows</h3>
+        {rows.length === 0 && <p className="text-caption text-muted-foreground">No rows yet.</p>}
         {rows.map((r, i) => {
           const from = at(r);
           const to = i + 1 < rows.length ? at(rows[i + 1]) : end;
@@ -60,7 +60,7 @@ export function DispatchPanel({ task }: { task: DispatchTask }) {
                     }}
                   />
                 </span>
-                <span className="text-right text-muted">{live ? "now" : clock((to - from) / 1000)}</span>
+                <span className="text-right text-muted-foreground">{live ? "now" : clock((to - from) / 1000)}</span>
               </div>
               <p className="pt-0.5 pl-[4.5rem] text-caption text-ink-2 [overflow-wrap:anywhere]">{r.line}</p>
             </div>
@@ -78,7 +78,7 @@ function Steps({ steps, live }: { steps: DispatchStep[]; live: boolean }) {
   const now = useNow(live);
   const shown = steps.slice(-STEPS_SHOWN);
   if (shown.length === 0) {
-    return <p className="border-b border-line px-3.5 py-2.5 text-caption text-muted">No agent steps yet.</p>;
+    return <p className="border-b border-line px-3.5 py-2.5 text-caption text-muted-foreground">No agent steps yet.</p>;
   }
   const tail = shown[shown.length - 1];
   const end = live ? tail.ts + Math.max(0, (now - Date.parse(tail.received_at)) / 1000) : tail.ts;
@@ -86,7 +86,7 @@ function Steps({ steps, live }: { steps: DispatchStep[]; live: boolean }) {
   const span = Math.max(end - start, 1);
   return (
     <div className="border-b border-line px-3.5 py-2.5">
-      <h3 className="mb-2 text-caption text-muted">
+      <h3 className="mb-2 text-caption text-muted-foreground">
         Agent steps <span className="font-mono">{steps.filter((s) => s.kind === "tool").length} tools</span>
       </h3>
       <ol className="flex flex-col">
@@ -106,7 +106,7 @@ function Steps({ steps, live }: { steps: DispatchStep[]; live: boolean }) {
                   style={{ left: `${(100 * (s.ts - start)) / span}%`, width: `${Math.max(2, (100 * (to - s.ts)) / span)}%` }}
                 />
               </span>
-              <span className="text-right text-muted">{open ? "now" : clock(to - s.ts)}</span>
+              <span className="text-right text-muted-foreground">{open ? "now" : clock(to - s.ts)}</span>
             </li>
           );
         })}
@@ -127,11 +127,11 @@ function StepText({ step }: { step: DispatchStep }) {
   }
   if (step.kind === "result") {
     return (
-      <span className={cn("flex min-w-0 items-center gap-1.5 pl-5", step.error ? "text-err" : "text-muted")}>
+      <span className={cn("flex min-w-0 items-center gap-1.5 pl-5", step.error ? "text-err" : "text-muted-foreground")}>
         <span aria-hidden="true">{step.error ? "✕" : "✓"}</span>
         <span className="truncate">{step.text}</span>
       </span>
     );
   }
-  return <span className="truncate pl-5 font-sans text-muted italic">{step.text}</span>;
+  return <span className="truncate pl-5 font-sans text-muted-foreground italic">{step.text}</span>;
 }

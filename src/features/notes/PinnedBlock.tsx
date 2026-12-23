@@ -27,7 +27,7 @@ export function PinnedBlock({ notes, onOpen, onNewList }: Props) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <h2 className="text-meta text-muted">
+        <h2 className="text-meta text-muted-foreground">
           Pinned <span className="font-mono">{notes.length}</span>
         </h2>
         <Button variant="ghost" className="min-h-11 sm:min-h-0" onClick={onNewList}>

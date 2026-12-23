@@ -28,7 +28,7 @@ function ToolRow({ tool }: { tool: ToolBlock }) {
   const Icon = CATEGORY_ICON[tool.category];
   return (
     <div className="flex items-start gap-2 rounded-md px-2 py-1.5">
-      <Icon className="mt-0.5 size-3.5 shrink-0 text-muted" aria-hidden="true" />
+      <Icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <span className="text-sm text-ink">{tool.label}</span>
         {tool.status === "error" && tool.error && (
@@ -36,7 +36,7 @@ function ToolRow({ tool }: { tool: ToolBlock }) {
         )}
       </div>
       {tool.status === "pending" && (
-        <span className="mt-1 size-1.5 shrink-0 animate-pulse rounded-full bg-muted" />
+        <span className="mt-1 size-1.5 shrink-0 animate-pulse rounded-full bg-muted-foreground" />
       )}
       {tool.status === "success" && (
         <span className="mt-0.5 shrink-0 text-xs text-primary">done</span>
@@ -64,7 +64,7 @@ export function ToolCallCard({ tools }: { tools: ToolBlock[] }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-md py-1 text-xs text-muted transition-colors hover:text-ink"
+        className="flex items-center gap-1.5 rounded-md py-1 text-xs text-muted-foreground transition-colors hover:text-ink"
       >
         <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} aria-hidden="true" />
         {summary}

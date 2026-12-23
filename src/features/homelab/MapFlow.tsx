@@ -179,14 +179,14 @@ export function FlowMap({
       {homelabCols.length > 0 && (
         <>
           <rect x={2} y={frameTop} width={W - 4} height={frameBottom - frameTop} rx={14} fill="none" stroke="var(--color-border)" strokeWidth={0.75} strokeDasharray="4 4" />
-          <text x={12} y={frameTop + 15} fontSize={11} fill="var(--color-muted)">
+          <text x={12} y={frameTop + 15} fontSize={11} fill="var(--muted-foreground)">
             Homelab · tailnet only
           </text>
         </>
       )}
       {Object.entries(TIER_LABEL).map(([col, label]) =>
         tierTop[Number(col)] !== undefined ? (
-          <text key={col} x={12} y={tierTop[Number(col)] - 7} fontSize={11} fill="var(--color-muted)">
+          <text key={col} x={12} y={tierTop[Number(col)] - 7} fontSize={11} fill="var(--muted-foreground)">
             {label}
           </text>
         ) : null

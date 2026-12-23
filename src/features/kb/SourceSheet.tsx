@@ -122,7 +122,7 @@ export function SourceSheet({ fileId, source, onClose, onDeleted }: Props) {
       <section aria-label="Stored text" className="flex flex-col gap-1">
         <h3 className="text-sm font-medium text-ink">Stored text</h3>
         {error && <p className="text-sm text-destructive">{error}</p>}
-        {!error && content === null && <p className="text-sm text-muted">Loading…</p>}
+        {!error && content === null && <p className="text-sm text-muted-foreground">Loading…</p>}
         {/* The panel body is the one scroller, so long text wraps here instead of scrolling inside it. */}
         {content !== null && (
           <pre className="rounded-md border border-border bg-surface p-3 font-sans text-xs whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">

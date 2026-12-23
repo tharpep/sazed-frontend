@@ -23,7 +23,7 @@ function Row({ profile, onOpen }: { profile: Profile; onOpen: () => void }) {
       description={profile.description}
       detail={
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-mono text-caption text-muted">
+          <span className="font-mono text-caption text-muted-foreground">
             {profile.model} · {effort(profile.effort)} · {budget(profile.budget_usd)} · {timeout(profile.timeout_s)}
           </span>
           <Badge variant="tag" className="font-mono">
@@ -169,7 +169,7 @@ export function ProfilesPage() {
                 </ListSection>
               )
             ) : (
-              !error && <p className="text-meta text-muted">Loading…</p>
+              !error && <p className="text-meta text-muted-foreground">Loading…</p>
             )}
           </>
         )}

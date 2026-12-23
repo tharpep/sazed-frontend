@@ -320,7 +320,7 @@ export function ActivityPage() {
           <WaitingList jobs={waitingJobs} onOpen={setOpenJob} />
         ) : (
           <>
-            {!events && !error && <p className="text-meta text-muted">Loading activity…</p>}
+            {!events && !error && <p className="text-meta text-muted-foreground">Loading activity…</p>}
             {events &&
               events.length === 0 &&
               (filtered ? (
@@ -373,10 +373,10 @@ export function ActivityPage() {
 function RunIcon({ run, outcome }: { run: Run; outcome: string | null }) {
   if (run.head.kind === "automation" && outcome) {
     if (outcome.startsWith("Failed")) return <CircleX className="text-err" aria-hidden="true" />;
-    if (outcome.startsWith("Skipped")) return <CircleMinus className="text-muted" aria-hidden="true" />;
+    if (outcome.startsWith("Skipped")) return <CircleMinus className="text-muted-foreground" aria-hidden="true" />;
     if (outcome.startsWith("Sent") || outcome.startsWith("Done")) return <Check className="text-ok" aria-hidden="true" />;
   }
-  if (run.head.kind === "backlog") return <CirclePlus className="text-muted" aria-hidden="true" />;
+  if (run.head.kind === "backlog") return <CirclePlus className="text-muted-foreground" aria-hidden="true" />;
   const Icon = iconFor(run.head.kind);
   return <Icon className={statusTone(run.status)} aria-hidden="true" />;
 }
@@ -426,7 +426,7 @@ function RunRow({ run, expanded, step, onToggle, onOpenFlow }: RunRowProps) {
           {steps.map((st) => (
             <div key={st.label} className="flex items-baseline justify-between gap-3 py-1 text-meta text-ink-2">
               <span className="min-w-0 truncate">{st.label}</span>
-              <span className={cn("shrink-0 font-mono text-caption", st.tone === "err" ? "text-err" : "text-muted")}>
+              <span className={cn("shrink-0 font-mono text-caption", st.tone === "err" ? "text-err" : "text-muted-foreground")}>
                 {st.value}
               </span>
             </div>
@@ -443,7 +443,7 @@ function RunRow({ run, expanded, step, onToggle, onOpenFlow }: RunRowProps) {
 }
 
 function WaitingList({ jobs, onOpen }: { jobs: JobSummary[] | null; onOpen: (id: string) => void }) {
-  if (!jobs) return <p className="text-meta text-muted">Loading…</p>;
+  if (!jobs) return <p className="text-meta text-muted-foreground">Loading…</p>;
   if (jobs.length === 0) {
     return (
       <EmptyState title="Nothing is waiting on you">

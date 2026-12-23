@@ -63,7 +63,7 @@ export function DispatchRuns({ onOpen }: { onOpen: (plan: string) => void }) {
   }, [jobActive]);
 
   if (error) return <p className="text-meta text-err">Couldn't load dispatch runs: {error}</p>;
-  if (!plans) return <p className="text-meta text-muted">Loading…</p>;
+  if (!plans) return <p className="text-meta text-muted-foreground">Loading…</p>;
   if (plans.length === 0)
     return <EmptyState title="No dispatch runs">Runs show up here once a plan is submitted or dispatch posts its first task row.</EmptyState>;
   const groups = (["Running", "Failed", "Done"] as const).map((outcome) => [
@@ -90,7 +90,7 @@ export function DispatchRuns({ onOpen }: { onOpen: (plan: string) => void }) {
                     detail={
                       <>
                         {job && (
-                          <span className="mt-0.5 block text-caption text-muted">
+                          <span className="mt-0.5 block text-caption text-muted-foreground">
                             <span className={statusTone(job)}>{STATUS_LABEL[job] ?? job}</span> · {p.tasks_total}{" "}
                             {p.tasks_total === 1 ? "task" : "tasks"}
                           </span>
@@ -108,7 +108,7 @@ export function DispatchRuns({ onOpen }: { onOpen: (plan: string) => void }) {
                                 {landed}/{p.tasks_total} landed
                               </span>
                             </span>
-                            <span className="mt-0.5 block text-caption text-muted">{counts(p.states)}</span>
+                            <span className="mt-0.5 block text-caption text-muted-foreground">{counts(p.states)}</span>
                           </>
                         )}
                       </>

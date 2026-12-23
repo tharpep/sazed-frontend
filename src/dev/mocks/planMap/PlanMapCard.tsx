@@ -80,7 +80,7 @@ export function PlanMapCard({ plan }: { plan: MockPlan }) {
         <main className="min-w-0 flex-1 overflow-y-auto">
           <div className="flex flex-col gap-6 p-4">
             <section className="flex flex-col gap-2">
-              <h2 className="text-meta text-muted">In Sazed chat, console theme: tap a square for the stop</h2>
+              <h2 className="text-meta text-muted-foreground">In Sazed chat, console theme: tap a square for the stop</h2>
               <div className="flex w-full max-w-[720px] flex-col gap-3">
                 <p className="text-body text-ink">Here's where the plan stands: {plan.title}.</p>
                 <MapCardView plan={plan} onOpen={setSelected} />
@@ -88,7 +88,7 @@ export function PlanMapCard({ plan }: { plan: MockPlan }) {
             </section>
             {!isMobile && (
               <section className="flex flex-col gap-2">
-                <h2 className="text-meta text-muted">In an MCP Apps host at 320, 400 and 700: no stop detail</h2>
+                <h2 className="text-meta text-muted-foreground">In an MCP Apps host at 320, 400 and 700: no stop detail</h2>
                 <CardFixture>
                   <MapCardView plan={plan} />
                 </CardFixture>

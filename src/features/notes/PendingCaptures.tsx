@@ -15,7 +15,7 @@ export function PendingCaptures({ items }: { items: PendingCapture[] }) {
           )}
           {pending.images > 0 && (
             <p className="text-meta flex items-center gap-1.5 text-ink-2">
-              <ImageIcon className="size-4 shrink-0 text-muted" aria-hidden="true" />
+              <ImageIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               {pending.images === 1 ? "1 image" : `${pending.images} images`}
             </p>
           )}
@@ -30,7 +30,7 @@ export function PendingCaptures({ items }: { items: PendingCapture[] }) {
               </Button>
             </div>
           ) : (
-            <p className="text-caption text-muted">Sending…</p>
+            <p className="text-caption text-muted-foreground">Sending…</p>
           )}
         </article>
       ))}

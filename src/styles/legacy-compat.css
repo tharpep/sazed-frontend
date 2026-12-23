@@ -12,17 +12,16 @@
   --bg: var(--color-bg);
   --bg-outer: var(--color-bg);
   --success: var(--pastel-green);
-  --gold: var(--color-accent);
+  --gold: var(--color-warn);
   --bg-elevated: var(--color-surface);
   --bg-surface: var(--color-surface);
   --bg-hover: color-mix(in oklch, var(--color-surface), var(--color-ink) 6%);
   --bg-active: color-mix(in oklch, var(--color-surface), var(--color-ink) 10%);
   --text: var(--color-ink);
   --text-secondary: color-mix(in oklch, var(--color-ink), transparent 22%);
-  --text-tertiary: var(--color-muted);
-  --text-faint: color-mix(in oklch, var(--color-muted), transparent 30%);
+  --text-tertiary: var(--muted-foreground);
+  --text-faint: color-mix(in oklch, var(--muted-foreground), transparent 30%);
   --border-strong: color-mix(in oklab, var(--color-ink), transparent 80%);
-  --accent: var(--color-primary);
   --accent-hover: color-mix(in oklch, var(--color-primary), var(--color-ink) 15%);
   --accent-muted: color-mix(in oklch, var(--color-primary), var(--color-bg) 82%);
   --accent-soft: color-mix(in oklch, var(--color-primary), var(--color-bg) 88%);
@@ -32,13 +31,13 @@
   --pastel-red: oklch(0.55 0.18 27);
   --pastel-green: oklch(0.55 0.13 150);
   --pastel-blue: oklch(0.55 0.13 250);
-  --pastel-amber: var(--color-accent);
+  --pastel-amber: var(--color-warn);
   --pastel-purple: oklch(0.55 0.13 300);
   /* Tints mix in oklab: an oklch mix with the near-neutral bg would swing the hue toward 85. */
   --pastel-red-bg: color-mix(in oklab, var(--pastel-red), var(--color-bg) 88%);
   --pastel-green-bg: color-mix(in oklab, var(--pastel-green), var(--color-bg) 88%);
   --pastel-blue-bg: color-mix(in oklab, var(--pastel-blue), var(--color-bg) 88%);
-  --pastel-amber-bg: color-mix(in oklch, var(--color-accent), var(--color-bg) 85%);
+  --pastel-amber-bg: color-mix(in oklch, var(--color-warn), var(--color-bg) 85%);
   --pastel-purple-bg: color-mix(in oklab, var(--pastel-purple), var(--color-bg) 88%);
 }
 
@@ -47,7 +46,7 @@
   --pastel-red-bg: color-mix(in oklab, var(--pastel-red), var(--color-bg) 78%);
   --pastel-green-bg: color-mix(in oklab, var(--pastel-green), var(--color-bg) 78%);
   --pastel-blue-bg: color-mix(in oklab, var(--pastel-blue), var(--color-bg) 78%);
-  --pastel-amber-bg: color-mix(in oklch, var(--color-accent), var(--color-bg) 78%);
+  --pastel-amber-bg: color-mix(in oklch, var(--color-warn), var(--color-bg) 78%);
   --pastel-purple-bg: color-mix(in oklab, var(--pastel-purple), var(--color-bg) 78%);
 }
 

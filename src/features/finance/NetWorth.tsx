@@ -18,7 +18,7 @@ interface JoinLabelProps {
 
 function JoinLabel({ viewBox, text, row }: JoinLabelProps) {
   return (
-    <text x={(viewBox?.x ?? 0) + 4} y={(viewBox?.y ?? 0) + 10 + row * 14} className="fill-muted font-mono text-caption">
+    <text x={(viewBox?.x ?? 0) + 4} y={(viewBox?.y ?? 0) + 10 + row * 14} className="fill-muted-foreground font-mono text-caption">
       {text}
     </text>
   );
@@ -56,7 +56,7 @@ function SeriesArea({ data, wide }: { data: Series; wide: boolean }) {
           <ReferenceLine
             key={p.date}
             x={p.date}
-            stroke="var(--color-muted)"
+            stroke="var(--muted-foreground)"
             strokeDasharray="3 3"
             label={<JoinLabel text={p.joined ?? ""} row={row} />}
           />
@@ -87,7 +87,7 @@ export function NetWorth({ overview }: { overview: Overview }) {
 
   const heading = (
     <div className="flex flex-col gap-0.5">
-      <span className="text-meta text-muted">Net worth</span>
+      <span className="text-meta text-muted-foreground">Net worth</span>
       <Amount value={net} sign className="self-start text-heading font-medium text-ink" />
       <p className="text-meta text-ink-2">{netWorthLine(overview.accounts)}</p>
     </div>
@@ -107,7 +107,7 @@ export function NetWorth({ overview }: { overview: Overview }) {
           ) : (
             <Spark points={series} className="h-12 w-30" />
           )}
-          <span className="text-caption text-muted">{sinceAll ? `since ${sinceAll.date}` : "one figure"}</span>
+          <span className="text-caption text-muted-foreground">{sinceAll ? `since ${sinceAll.date}` : "one figure"}</span>
         </div>
       </div>
 
@@ -123,13 +123,13 @@ export function NetWorth({ overview }: { overview: Overview }) {
             <SeriesArea data={series} wide />
           </ChartContainer>
         ) : (
-          <div className="flex h-32 items-center gap-2.5 border-b border-line text-caption text-muted">
+          <div className="flex h-32 items-center gap-2.5 border-b border-line text-caption text-muted-foreground">
             <span className="size-2 shrink-0 rounded-full bg-ink" aria-hidden="true" />
             <span>{series.length === 0 ? "No figures yet" : `${series[0].date}: first figure`}</span>
           </div>
         )}
         {sinceAll && (
-          <p className="pt-1 text-caption text-muted">
+          <p className="pt-1 text-caption text-muted-foreground">
             {change >= 0 ? "Up" : "Down"} <Amount value={Math.abs(change)} className="text-caption" /> since {sinceAll.date}
           </p>
         )}

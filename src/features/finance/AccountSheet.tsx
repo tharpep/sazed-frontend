@@ -76,19 +76,19 @@ function Trail({ trail, currentId }: { trail: Snapshot[]; currentId: string | nu
           return (
             <li key={s.id} className="grid grid-cols-[10px_minmax(0,1fr)_auto] items-baseline gap-x-2.5 px-3 py-2">
               <span
-                className={cn("size-2 rounded-full", current ? "bg-ink" : "border border-muted")}
+                className={cn("size-2 rounded-full", current ? "bg-ink" : "border border-muted-foreground")}
                 role={current ? "img" : undefined}
                 aria-label={current ? "Current figure" : undefined}
               />
               <span className="flex min-w-0 flex-col">
                 <span className="text-body text-ink">
                   {SOURCE_LABEL[s.source_kind]}
-                  <span className="text-muted"> · {shortDate(s.as_of)}</span>
+                  <span className="text-muted-foreground"> · {shortDate(s.as_of)}</span>
                 </span>
-                {rejected && <span className="text-caption text-muted">Corrected</span>}
-                {s.note && <span className="truncate text-caption text-muted">{maskFigures(s.note)}</span>}
+                {rejected && <span className="text-caption text-muted-foreground">Corrected</span>}
+                {s.note && <span className="truncate text-caption text-muted-foreground">{maskFigures(s.note)}</span>}
               </span>
-              <Amount value={s.value} className={cn("text-body text-ink", rejected && "text-muted line-through")} />
+              <Amount value={s.value} className={cn("text-body text-ink", rejected && "text-muted-foreground line-through")} />
             </li>
           );
         })}
@@ -102,17 +102,17 @@ function Statement({ due, today }: { due: DueView; today: string }) {
     <section className="flex flex-col gap-1.5">
       <SectionHead title="Statement" />
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-meta">
-        <dt className="text-muted">Balance</dt>
+        <dt className="text-muted-foreground">Balance</dt>
         <dd className="text-ink">
           <Amount value={due.statement_balance} className="text-meta" />
-          <span className="text-muted"> · min </span>
+          <span className="text-muted-foreground"> · min </span>
           <Amount value={due.minimum_due} className="text-meta" />
         </dd>
-        <dt className="text-muted">Due</dt>
+        <dt className="text-muted-foreground">Due</dt>
         <dd className="text-ink">
           {shortDate(due.due_date)}, {inDays(daysBetween(today, due.due_date))}
         </dd>
-        <dt className="text-muted">Payment</dt>
+        <dt className="text-muted-foreground">Payment</dt>
         <dd className="text-ink">
           {due.scheduled_amount !== null ? (
             <>
@@ -140,7 +140,7 @@ function Pays({ detail, today }: { detail: AccountDetail; today: string }) {
           <li key={c.id} className="flex items-baseline gap-2 text-meta">
             <span className="min-w-0 flex-1 truncate text-ink">{c.name}</span>
             {c.next_date && (
-              <span className="font-mono text-caption text-muted">{inDaysShort(daysBetween(today, c.next_date))}</span>
+              <span className="font-mono text-caption text-muted-foreground">{inDaysShort(daysBetween(today, c.next_date))}</span>
             )}
             <Amount value={c.amount} approx={c.approx} none="amount not known" className="text-meta text-ink" />
           </li>
@@ -254,7 +254,7 @@ export function AccountSheet({ accountId, open, onOpenChange, reloadKey }: Accou
       ) : detail ? (
         <Body detail={detail} />
       ) : (
-        <p className="text-meta text-muted">Loading…</p>
+        <p className="text-meta text-muted-foreground">Loading…</p>
       )}
     </FinanceSheet>
   );

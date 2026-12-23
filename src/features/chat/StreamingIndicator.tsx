@@ -4,7 +4,7 @@ export function StreamingIndicator() {
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className="size-1.5 animate-pulse rounded-full bg-muted"
+          className="size-1.5 animate-pulse rounded-full bg-muted-foreground"
           style={{ animationDelay: `${i * 150}ms` }}
         />
       ))}

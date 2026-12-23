@@ -68,11 +68,11 @@ function Details({ project, onChanged }: { project: Project; onChanged: () => vo
   return (
     <section aria-label="Project details" className="flex flex-col gap-2.5 rounded-lg border border-line bg-surface p-3 md:p-4">
       <div className="grid gap-2.5 md:grid-cols-[minmax(0,1fr)_10rem]">
-        <label className="flex flex-col gap-1 text-caption text-muted">
+        <label className="flex flex-col gap-1 text-caption text-muted-foreground">
           Title
           <input value={title} onChange={(e) => setTitle(e.target.value)} className={field} />
         </label>
-        <label className="flex flex-col gap-1 text-caption text-muted">
+        <label className="flex flex-col gap-1 text-caption text-muted-foreground">
           State
           <select value={state} onChange={(e) => setState(e.target.value as ProjectState)} className={field}>
             {STATES.map((s) => (
@@ -83,11 +83,11 @@ function Details({ project, onChanged }: { project: Project; onChanged: () => vo
           </select>
         </label>
       </div>
-      <label className="flex flex-col gap-1 text-caption text-muted">
+      <label className="flex flex-col gap-1 text-caption text-muted-foreground">
         What it is
         <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={2} className="resize-y" />
       </label>
-      <label className="flex flex-col gap-1 text-caption text-muted">
+      <label className="flex flex-col gap-1 text-caption text-muted-foreground">
         Latest update
         <Textarea value={update} onChange={(e) => setUpdate(e.target.value)} rows={2} className="resize-y" />
       </label>
@@ -129,7 +129,7 @@ function FileFromBacklog({ step, unfiled, onChanged }: { step: Workstream; unfil
           </Button>
         </div>
       ))}
-      {query.trim() && matches.length === 0 && <p className="pl-1 text-caption text-muted">No unfiled item matches.</p>}
+      {query.trim() && matches.length === 0 && <p className="pl-1 text-caption text-muted-foreground">No unfiled item matches.</p>}
       {error && <p className="text-caption text-err">{error}</p>}
     </div>
   );
@@ -167,7 +167,7 @@ function StepEditor({ step, index, count, unfiled, onMove, onChanged, moving }: 
   return (
     <li className={cn("flex flex-col gap-2 px-3 py-3 md:px-4", closed && "bg-bg")}>
       <div className="flex items-center gap-2">
-        <span className="w-5 shrink-0 font-mono text-caption text-muted tabular-nums">{index + 1}</span>
+        <span className="w-5 shrink-0 font-mono text-caption text-muted-foreground tabular-nums">{index + 1}</span>
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -227,7 +227,7 @@ function StepEditor({ step, index, count, unfiled, onMove, onChanged, moving }: 
             {(step.cards ?? []).map((c) => (
               <li key={c.id} className="flex items-center gap-2 px-2.5 py-1.5 text-meta">
                 <span className={cn("min-w-0 flex-1 truncate", c.stage === "done" ? "text-ink-2" : "text-ink")}>{c.title}</span>
-                <span className="shrink-0 text-caption text-muted">{c.next}</span>
+                <span className="shrink-0 text-caption text-muted-foreground">{c.next}</span>
                 {c.kind === "item" && (
                   <Button
                     size="icon-xs"
@@ -339,7 +339,7 @@ export function ProjectEditor({ project, onChanged, onDone }: Props) {
       <Details project={project} onChanged={onChanged} />
       <section aria-label="Steps" className="flex flex-col gap-2">
         <h3 className="px-0.5 text-meta font-semibold text-ink">
-          Steps <span className="font-normal text-muted">{steps.length}</span>
+          Steps <span className="font-normal text-muted-foreground">{steps.length}</span>
         </h3>
         {moveError && <p className="text-caption text-err">{moveError}</p>}
         {steps.length > 0 && (

@@ -36,12 +36,12 @@ interface HitsProps {
 }
 
 export function NoteHits({ q, notes, total, onOpen }: HitsProps) {
-  if (notes.length === 0) return <p className="text-meta text-muted">No notes of yours match {q}.</p>;
+  if (notes.length === 0) return <p className="text-meta text-muted-foreground">No notes of yours match {q}.</p>;
 
   const now = new Date();
   return (
     <section aria-label="Matches" className="flex flex-col gap-2">
-      <p className="text-meta break-words text-muted">
+      <p className="text-meta break-words text-muted-foreground">
         {total} of your notes match <span className="text-ink">{q}</span>, plain text match.
       </p>
       <ul className="divide-y divide-line overflow-hidden rounded-[10px] border border-line">
@@ -63,7 +63,7 @@ export function NoteHits({ q, notes, total, onOpen }: HitsProps) {
                   )
                 )}
               </span>
-              <span className="text-caption block text-muted">
+              <span className="text-caption block text-muted-foreground">
                 {groupByDay([note], now)[0].label} · {note.folder}
               </span>
             </button>

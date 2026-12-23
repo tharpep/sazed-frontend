@@ -33,7 +33,7 @@ function Answer({ exchange, latest, live, big, onSend }: { exchange: Exchange; l
   const label = exchange.cut ? CUT_LABEL[exchange.cut] : "Sazed";
   return (
     <div className={cn("min-w-0", (!latest || exchange.cut) && "opacity-60")} data-turn="sazed">
-      <div className="text-muted text-body">
+      <div className="text-muted-foreground text-body">
         {label}
       </div>
       {latest && exchange.tools.length > 0 && (
@@ -41,7 +41,7 @@ function Answer({ exchange, latest, live, big, onSend }: { exchange: Exchange; l
           {exchange.tools.map((t, i) => (
             <span
               key={`${t.name}-${i}`}
-              className={cn("inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-body text-muted", t.status === "error" && "text-err")}
+              className={cn("inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-body text-muted-foreground", t.status === "error" && "text-err")}
             >
               {t.done ? <Check className="size-3.5" /> : <Loader2 className="size-3.5 motion-safe:animate-spin" />}
               {t.label}
@@ -65,7 +65,7 @@ function Answer({ exchange, latest, live, big, onSend }: { exchange: Exchange; l
         </div>
       )}
       {waiting && (
-        <p className="mt-0.5 text-muted motion-safe:animate-pulse text-d-row">
+        <p className="mt-0.5 text-muted-foreground motion-safe:animate-pulse text-d-row">
           Thinking…
         </p>
       )}
@@ -123,7 +123,7 @@ export function Thread({
           return (
             <div key={`${e.at}-${e.question}`} className="flex flex-col gap-5">
               <div className={cn("min-w-0", !latest && "opacity-60")} data-turn="you">
-                <div className="text-muted text-body">
+                <div className="text-muted-foreground text-body">
                   You{latest ? "" : timeOf(e.at)}
                 </div>
                 <p className={cn("mt-0.5 line-clamp-4 text-d-row", latest ? "text-ink" : "text-ink-2")}>

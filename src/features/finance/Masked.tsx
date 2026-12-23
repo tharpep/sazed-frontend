@@ -53,7 +53,7 @@ interface AmountProps {
 
 export function Amount({ value, sign, approx, none = "no figure", plain, className }: AmountProps) {
   const { masked, reveal } = useMask();
-  if (value == null) return <span className="text-muted">{none}</span>;
+  if (value == null) return <span className="text-muted-foreground">{none}</span>;
   if (masked && plain) {
     return <span className={cn("font-mono tracking-widest text-ink-2", className)}>•••••</span>;
   }

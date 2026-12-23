@@ -37,7 +37,7 @@ export function GrantsList({ mcp }: { mcp: Record<string, string[]> }) {
   const entries = Object.entries(mcp);
   return (
     <div className="min-w-0">
-      <p className="text-caption text-muted">MCP access</p>
+      <p className="text-caption text-muted-foreground">MCP access</p>
       {entries.length === 0 ? (
         <p className="text-meta text-ink-2">None</p>
       ) : (
@@ -73,8 +73,8 @@ export function GrantsEditor({ rows, onChange }: EditorProps) {
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-1.5">
-      <legend className="text-caption text-muted">MCP access</legend>
-      <p className="text-caption text-muted">Agents get no MCP servers unless granted here.</p>
+      <legend className="text-caption text-muted-foreground">MCP access</legend>
+      <p className="text-caption text-muted-foreground">Agents get no MCP servers unless granted here.</p>
       {rows.map((r, i) => (
         <div key={i} className="flex min-w-0 flex-wrap items-start gap-1.5 md:flex-nowrap">
           <select

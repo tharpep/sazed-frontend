@@ -44,14 +44,14 @@ function ListBody({ note, list }: { note: Note; list: NonNullable<Note["list"]> 
             {item.done && <Check className="size-3" />}
           </span>
           <span
-            className={`text-body min-w-0 break-words ${item.done ? "text-muted line-through" : "text-ink"}`}
+            className={`text-body min-w-0 break-words ${item.done ? "text-muted-foreground line-through" : "text-ink"}`}
           >
             {item.text}
           </span>
         </span>
       ))}
-      {more > 0 && <span className="text-caption text-muted">+{more} more</span>}
-      <span className="text-caption text-muted">
+      {more > 0 && <span className="text-caption text-muted-foreground">+{more} more</span>}
+      <span className="text-caption text-muted-foreground">
         {list.done} of {list.total} done
       </span>
     </span>
@@ -68,7 +68,7 @@ function SourceTags({ sources }: { sources: Source[] }) {
         </Badge>
       ))}
       {sources.length > SHOWN_SOURCES && (
-        <span className="text-caption text-muted">+{sources.length - SHOWN_SOURCES}</span>
+        <span className="text-caption text-muted-foreground">+{sources.length - SHOWN_SOURCES}</span>
       )}
     </span>
   );
@@ -80,7 +80,7 @@ function TextBody({ excerpt }: { excerpt: string }) {
     return (
       <>
         <span className="text-body flex items-center gap-1.5 font-medium text-ink">
-          <Link2 className="size-4 shrink-0 text-muted" aria-hidden="true" />
+          <Link2 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0 truncate">{domainOf(url)}</span>
         </span>
         <span className="text-meta line-clamp-2 break-all text-ink-2">{url.replace(/^https?:\/\/[^/]+\/?/, "")}</span>
@@ -123,7 +123,7 @@ function More({ count }: { count: number }) {
 
 function Meta({ note, showTopic }: { note: Note; showTopic: boolean }) {
   return (
-    <span className="text-caption flex items-baseline gap-2 text-muted">
+    <span className="text-caption flex items-baseline gap-2 text-muted-foreground">
       {note.topic && showTopic && <span className="min-w-0 truncate">{note.topic}</span>}
       <time dateTime={note.time} className="ml-auto shrink-0 font-mono">
         {timeLabel(note.time)}

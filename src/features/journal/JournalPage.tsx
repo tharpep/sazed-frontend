@@ -311,7 +311,7 @@ function Editor({
           onClick={onBack}
           aria-label="Back to list"
           title="Back"
-          className={cn(ICON_BUTTON, "text-muted hover:bg-surface hover:text-ink")}
+          className={cn(ICON_BUTTON, "text-muted-foreground hover:bg-surface hover:text-ink")}
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
         </button>
@@ -324,9 +324,9 @@ function Editor({
             markDirty();
           }}
           onBlur={() => dirtyRef.current && save({ explicit: false })}
-          className="min-h-11 min-w-0 flex-1 bg-transparent text-lg font-medium text-ink outline-none placeholder:text-muted sm:min-h-0"
+          className="min-h-11 min-w-0 flex-1 bg-transparent text-lg font-medium text-ink outline-none placeholder:text-muted-foreground sm:min-h-0"
         />
-        <span className="shrink-0 text-xs text-muted" aria-live="polite">
+        <span className="shrink-0 text-xs text-muted-foreground" aria-live="polite">
           {status === "saving" ? "saving…" : status === "saved" ? "saved" : status === "error" ? "error" : ""}
         </span>
         {currentId && (
@@ -334,7 +334,7 @@ function Editor({
             onClick={handleDelete}
             aria-label="Delete entry"
             title="Delete entry"
-            className={cn(ICON_BUTTON, "text-muted hover:bg-destructive/10 hover:text-destructive")}
+            className={cn(ICON_BUTTON, "text-muted-foreground hover:bg-destructive/10 hover:text-destructive")}
           >
             <Trash2 className="size-4" aria-hidden="true" />
           </button>
@@ -366,7 +366,7 @@ function Editor({
           className={cn(
             ICON_BUTTON,
             "disabled:opacity-40",
-            isDefault ? "text-accent" : "text-muted hover:text-ink"
+            isDefault ? "text-warn" : "text-muted-foreground hover:text-ink"
           )}
         >
           <Star className="size-4" fill={isDefault ? "currentColor" : "none"} aria-hidden="true" />
@@ -374,7 +374,7 @@ function Editor({
         <button
           onClick={() => setShowMeta((v) => !v)}
           aria-expanded={showMeta}
-          className="ml-auto min-h-11 rounded-md px-3 py-1 text-xs text-muted transition-colors hover:text-ink sm:min-h-0 sm:px-2"
+          className="ml-auto min-h-11 rounded-md px-3 py-1 text-xs text-muted-foreground transition-colors hover:text-ink sm:min-h-0 sm:px-2"
         >
           {showMeta ? "less" : "more"}
         </button>
@@ -383,7 +383,7 @@ function Editor({
       {showMeta && (
         <div className="flex flex-wrap gap-4 border-b border-border px-4 py-2">
           <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted">date</span>
+            <span className="text-muted-foreground">date</span>
             <input
               type="date"
               value={entryDate}
@@ -396,7 +396,7 @@ function Editor({
             />
           </label>
           <label className="flex flex-1 items-center gap-2 text-sm">
-            <span className="text-muted">tags</span>
+            <span className="text-muted-foreground">tags</span>
             <input
               placeholder="comma-separated"
               value={tagsStr}
@@ -405,7 +405,7 @@ function Editor({
                 markDirty();
               }}
               onBlur={() => dirtyRef.current && save({ explicit: false })}
-              className="min-h-11 min-w-0 flex-1 rounded-md border border-border bg-bg px-2 py-1 text-ink sm:min-h-0 outline-none placeholder:text-muted focus-visible:border-primary"
+              className="min-h-11 min-w-0 flex-1 rounded-md border border-border bg-bg px-2 py-1 text-ink sm:min-h-0 outline-none placeholder:text-muted-foreground focus-visible:border-primary"
             />
           </label>
         </div>
@@ -425,7 +425,7 @@ function Editor({
               if (body.trim()) setEditingBody(false);
             }}
             autoFocus={!isNew}
-            className="size-full min-h-[240px] resize-none bg-transparent text-[0.9375rem] leading-[1.55] text-ink outline-none placeholder:text-muted"
+            className="size-full min-h-[240px] resize-none bg-transparent text-[0.9375rem] leading-[1.55] text-ink outline-none placeholder:text-muted-foreground"
           />
         ) : (
           <div
@@ -442,7 +442,7 @@ function Editor({
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>{body}</ReactMarkdown>
               </div>
             ) : (
-              <span className="text-muted">Tap to start writing. Markdown supported.</span>
+              <span className="text-muted-foreground">Tap to start writing. Markdown supported.</span>
             )}
           </div>
         )}
@@ -698,16 +698,16 @@ export function JournalPage() {
             placeholder="Search entries…"
             value={qInput}
             onChange={(e) => setQInput(e.target.value)}
-            className="min-h-11 min-w-0 flex-1 rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-ink outline-none placeholder:text-muted focus-visible:border-primary sm:min-h-0"
+            className="min-h-11 min-w-0 flex-1 rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-ink outline-none placeholder:text-muted-foreground focus-visible:border-primary sm:min-h-0"
           />
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2 pb-[calc(0.5rem+var(--view-strip-space,0px)+var(--capture-space,0px))]">
-          {loading && <p className="px-2 py-1 text-sm text-muted">Loading…</p>}
+          {loading && <p className="px-2 py-1 text-sm text-muted-foreground">Loading…</p>}
           {error && <p className="px-2 py-1 text-sm text-destructive">{error}</p>}
 
           {!loading && !error && entries.length === 0 && (
-            <p className="px-2 py-1 text-sm text-muted">
+            <p className="px-2 py-1 text-sm text-muted-foreground">
               {q ? `No entries match "${q}".` : "No entries yet. Tap New entry to start logging."}
             </p>
           )}
@@ -716,7 +716,7 @@ export function JournalPage() {
             <>
               {grouped.map(([date, group]) => (
                 <div key={date}>
-                  <div className="px-2 py-1 text-xs font-medium tracking-wide text-muted">
+                  <div className="px-2 py-1 text-xs font-medium tracking-wide text-muted-foreground">
                     {fmtDateLabel(date)}
                   </div>
                   {group.map((entry) => (
@@ -731,7 +731,7 @@ export function JournalPage() {
                       )}
                     >
                       <span className="w-full truncate text-sm text-ink">{entry.title}</span>
-                      <span className="flex w-full items-center gap-1.5 text-xs text-muted">
+                      <span className="flex w-full items-center gap-1.5 text-xs text-muted-foreground">
                         <span>{entry.subcategory}</span>
                         {entry.tags.slice(0, 2).map((t) => (
                           <span key={t} className="rounded bg-surface px-1 py-0.5">
@@ -752,7 +752,7 @@ export function JournalPage() {
                 <button
                   onClick={loadMore}
                   disabled={loadingMore}
-                  className="min-h-11 w-full rounded-md px-2 py-1.5 text-xs text-muted transition-colors hover:text-ink disabled:opacity-50 sm:min-h-0"
+                  className="min-h-11 w-full rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:text-ink disabled:opacity-50 sm:min-h-0"
                 >
                   {loadingMore ? "loading…" : "load more"}
                 </button>
@@ -800,7 +800,7 @@ export function JournalPage() {
                 }
               >
                 <div className="flex flex-col gap-3">
-                  <p className="text-caption text-muted">
+                  <p className="text-caption text-muted-foreground">
                     {fmtDateLabel(selected.entry_date)} · {selected.subcategory}
                   </p>
                   <h2 className="text-title font-semibold text-ink">{selected.title}</h2>
@@ -810,13 +810,13 @@ export function JournalPage() {
                 </div>
               </Reader>
             ) : (
-              <p className="text-sm text-muted">Loading…</p>
+              <p className="text-sm text-muted-foreground">Loading…</p>
             )}
           </div>
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
             <p className="text-sm text-ink">Select an entry</p>
-            <p className="text-xs text-muted">
+            <p className="text-xs text-muted-foreground">
               or press <kbd className="rounded border border-border px-1 py-0.5">n</kbd> for a new entry
             </p>
           </div>

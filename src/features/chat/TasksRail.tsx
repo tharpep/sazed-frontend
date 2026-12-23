@@ -117,7 +117,7 @@ export function TasksPanel({ tasks, onOpen = () => undefined }: { tasks: Tasks; 
   return (
     <div className="flex flex-col gap-5 p-4">
       {!tasks.command && !tasks.error && (
-        <p role="status" className="text-meta text-muted">
+        <p role="status" className="text-meta text-muted-foreground">
           Loading tasks…
         </p>
       )}
@@ -135,7 +135,7 @@ export function TasksPanel({ tasks, onOpen = () => undefined }: { tasks: Tasks; 
         <Group title="Needs you" count={waiting}>
           {approval && (
             <div className="flex flex-col gap-1.5">
-              <p className="px-0.5 text-meta text-muted">In this conversation</p>
+              <p className="px-0.5 text-meta text-muted-foreground">In this conversation</p>
               <WidgetRenderer key={approval.key} name="ConfirmCard" props={approval.props} onSend={send} />
             </div>
           )}

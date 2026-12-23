@@ -26,7 +26,7 @@ export function GraphWide({ graph, placement, traffic, selected, onSelect, label
       {frame && (
         <>
           <rect x={frame.x} y={frame.y} width={frame.w} height={frame.h} rx={16} fill="none" stroke="var(--color-border)" strokeWidth={0.75} strokeDasharray="4 4" />
-          <text x={frame.x + 14} y={frame.y + 18} fontSize={12} fill="var(--color-muted)">
+          <text x={frame.x + 14} y={frame.y + 18} fontSize={12} fill="var(--muted-foreground)">
             {frame.label}
           </text>
         </>

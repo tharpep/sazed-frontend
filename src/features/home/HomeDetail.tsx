@@ -135,7 +135,7 @@ function Actions({ row, onChanged, onOpenJob, onOpenSession }: Omit<DetailProps,
 }
 
 export function HomeDetail({ row, projectOf, onChanged, onOpenJob, onOpenSession }: DetailProps) {
-  if (!row) return <p className="px-8 py-6 text-meta text-muted">Nothing to show yet.</p>;
+  if (!row) return <p className="px-8 py-6 text-meta text-muted-foreground">Nothing to show yet.</p>;
   const view = rowView(row, projectOf);
   return (
     <article className="flex max-w-[680px] flex-col gap-4 px-8 py-6">
@@ -144,13 +144,13 @@ export function HomeDetail({ row, projectOf, onChanged, onOpenJob, onOpenSession
           {row.state}
         </StatusPill>
         {view.tag && <Badge variant="tag">{view.tag}</Badge>}
-        {view.meta && <span className="text-caption text-muted">{view.meta}</span>}
+        {view.meta && <span className="text-caption text-muted-foreground">{view.meta}</span>}
       </div>
       <h2 className="text-title font-semibold [overflow-wrap:anywhere] text-ink">{view.title}</h2>
       {view.mergeLabel && (
         <p className="text-meta font-medium text-ink">
           {view.mergeLabel.label}
-          <span className="font-normal text-muted"> · {view.mergeLabel.pr}</span>
+          <span className="font-normal text-muted-foreground"> · {view.mergeLabel.pr}</span>
         </p>
       )}
       {view.snapshotWarn && <p className="text-meta text-warn">{view.snapshotWarn}</p>}

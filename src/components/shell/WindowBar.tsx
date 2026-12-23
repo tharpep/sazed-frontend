@@ -4,7 +4,7 @@ import { Minus, Square, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const control =
-  "flex size-[22px] items-center justify-center rounded text-muted transition-colors hover:bg-surface hover:text-ink";
+  "flex size-[22px] items-center justify-center rounded text-muted-foreground transition-colors hover:bg-surface hover:text-ink";
 
 /** The desktop app's window bar (the Tauri window has no native frame): close, minimize and
  * maximize, and a drag area. Render it only under Tauri. */

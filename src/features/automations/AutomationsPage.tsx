@@ -60,12 +60,12 @@ export function AutomationsPage() {
       <PageBody className="max-w-2xl">
         <ToolsRow action={{ label: "New automation", onClick: startCreate }} />
         {error && <p className="text-sm text-destructive">Couldn't load automations: {error}</p>}
-        {!items && !error && <p className="text-sm text-muted">Loading…</p>}
+        {!items && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
 
         {items && items.length === 0 && (
           <div className="flex flex-col gap-1 px-1 py-6">
             <p className="text-sm text-ink">No automations yet.</p>
-            <p className="text-sm text-muted">
+            <p className="text-sm text-muted-foreground">
               Ask Sazed something like “every weekday at 8, give me a two-line brief of my day”,
               or tap New automation to set one up here.
             </p>
@@ -86,12 +86,12 @@ export function AutomationsPage() {
                     aria-hidden="true"
                     className={cn(
                       "inline-block size-2 shrink-0 rounded-full",
-                      a.enabled ? "bg-muted" : "border border-muted"
+                      a.enabled ? "bg-muted-foreground" : "border border-muted-foreground"
                     )}
                   />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm text-ink">{a.name}</span>
-                    <span className="truncate text-xs text-muted">
+                    <span className="truncate text-xs text-muted-foreground">
                       {describeCron(a.trigger.cron)}
                       {a.enabled
                         ? a.next_run_at && ` · next ${shortWhen(a.next_run_at, a.trigger.timezone)}`
@@ -103,7 +103,7 @@ export function AutomationsPage() {
                       </span>
                     )}
                   </span>
-                  <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
               </li>
             ))}

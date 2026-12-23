@@ -45,14 +45,14 @@ export function StaleBanner({
               className={cn(STEP_BUTTON, "text-left text-ink")}
             >
               {s.project} · {s.step}
-              {s.count > 1 && <span className="ml-1 text-muted">({s.count})</span>}
+              {s.count > 1 && <span className="ml-1 text-muted-foreground">({s.count})</span>}
             </button>
           ))}
-          {steps.length > shown.length && <span className="text-muted">and {steps.length - shown.length} more steps</span>}
+          {steps.length > shown.length && <span className="text-muted-foreground">and {steps.length - shown.length} more steps</span>}
         </p>
       )}
       {sessions.length > 0 && <p>Sessions: {listSome(sessions)}.</p>}
-      <p className="text-muted">Open {steps.length === 1 ? "the step" : "a step"} to clear them.</p>
+      <p className="text-muted-foreground">Open {steps.length === 1 ? "the step" : "a step"} to clear them.</p>
     </section>
   );
 }

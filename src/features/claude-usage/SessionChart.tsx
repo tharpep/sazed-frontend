@@ -38,12 +38,12 @@ export function SessionChart({ session, limits }: { session: UsageSession; limit
           ].map((l) => (
             <g key={l.name}>
               <line x1={PAD.left} x2={PAD.left + plotW} y1={y(l.value)} y2={y(l.value)} strokeDasharray="4 3" className={l.stroke} />
-              <text x={PAD.left - 6} y={y(l.value) + 3.5} textAnchor="end" className="fill-muted">
+              <text x={PAD.left - 6} y={y(l.value) + 3.5} textAnchor="end" className="fill-muted-foreground">
                 {tokens(l.value)}
               </text>
             </g>
           ))}
-          <text x={PAD.left - 6} y={y(0) + 3.5} textAnchor="end" className="fill-muted">
+          <text x={PAD.left - 6} y={y(0) + 3.5} textAnchor="end" className="fill-muted-foreground">
             0
           </text>
           {session.peak_context !== soft && session.peak_context !== hard && (
@@ -57,13 +57,13 @@ export function SessionChart({ session, limits }: { session: UsageSession; limit
               <title>{`Confused prompt at ${tokens(c.context)} context`}</title>
             </circle>
           ))}
-          <text x={PAD.left} y={HEIGHT - 6} textAnchor="start" className="fill-muted">
+          <text x={PAD.left} y={HEIGHT - 6} textAnchor="start" className="fill-muted-foreground">
             {label(series[0]?.ts ?? session.first_ts)}
           </text>
-          <text x={PAD.left + plotW / 2} y={HEIGHT - 6} textAnchor="middle" className="fill-muted">
+          <text x={PAD.left + plotW / 2} y={HEIGHT - 6} textAnchor="middle" className="fill-muted-foreground">
             {label(mid)}
           </text>
-          <text x={PAD.left + plotW} y={HEIGHT - 6} textAnchor="end" className="fill-muted">
+          <text x={PAD.left + plotW} y={HEIGHT - 6} textAnchor="end" className="fill-muted-foreground">
             {label(series[series.length - 1]?.ts ?? session.last_ts)}
           </text>
         </svg>

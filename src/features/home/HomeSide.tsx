@@ -40,13 +40,13 @@ export function TodayLine({ today }: { today: Today }) {
     <p aria-label="Today" className="text-meta text-ink-2">
       {entries.map((e, i) => (
         <span key={i}>
-          {i > 0 && <span className="text-muted"> · </span>}
-          {e.timed && <span className="mr-1 font-mono text-muted tabular-nums">{e.when}</span>}
+          {i > 0 && <span className="text-muted-foreground"> · </span>}
+          {e.timed && <span className="mr-1 font-mono text-muted-foreground tabular-nums">{e.when}</span>}
           {e.text}
         </span>
       ))}
       {today.note && (
-        <span className="text-muted">
+        <span className="text-muted-foreground">
           {entries.length > 0 && " · "}
           {today.note}
         </span>
@@ -59,17 +59,17 @@ export function TodayBox({ today }: { today: Today }) {
   return (
     <section aria-label="Today" className={box}>
       <h2 className={boxHead}>
-        Today <span className="font-normal text-muted">{dateLabel(new Date())}</span>
+        Today <span className="font-normal text-muted-foreground">{dateLabel(new Date())}</span>
       </h2>
       <div className="px-3.5 py-2.5">
         {today.entries?.map((e, i) => (
           <div key={i} className="grid grid-cols-[52px_minmax(0,1fr)] gap-2.5 py-0.5 text-meta">
-            <span className="font-mono text-muted tabular-nums">{e.when}</span>
+            <span className="font-mono text-muted-foreground tabular-nums">{e.when}</span>
             <span className="text-ink">{e.text}</span>
           </div>
         ))}
         {(today.note || !today.entries) && (
-          <p className="py-0.5 text-meta text-muted">{today.note ?? "Loading…"}</p>
+          <p className="py-0.5 text-meta text-muted-foreground">{today.note ?? "Loading…"}</p>
         )}
       </div>
     </section>
@@ -96,7 +96,7 @@ export function NotesBox({ notes, onNew }: { notes: Note[] | null; onNew: () => 
                 onClick={() => goTo({ hub: "library", view: "notes" })}
               >
                 <span className="min-w-0 flex-1 truncate text-left">{n.title}</span>
-                <span className="flex-none text-caption text-muted">{ago(n.time)}</span>
+                <span className="flex-none text-caption text-muted-foreground">{ago(n.time)}</span>
               </Button>
             </li>
           ))}
@@ -132,13 +132,13 @@ export function ProjectsBox({ projects, fold }: { projects: Project[] | null; fo
                   className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2.5 gap-y-0.5 px-3.5 py-2 text-left hover:bg-raised"
                 >
                   <span className="truncate text-body text-ink">{p.title}</span>
-                  <span className="font-mono text-caption text-muted tabular-nums">
+                  <span className="font-mono text-caption text-muted-foreground tabular-nums">
                     {p.steps_done}/{p.steps_total}
                   </span>
                   <span className="col-span-2 min-w-0">
                     <MiniTrack steps={p.workstreams} currentId={p.current?.id ?? null} />
                   </span>
-                  <span className="col-span-2 flex min-w-0 text-caption text-muted">
+                  <span className="col-span-2 flex min-w-0 text-caption text-muted-foreground">
                     <span className="truncate">{stepLabel(p)}</span>
                     <span className="shrink-0 whitespace-nowrap">
                       &nbsp;· {p.progress.done} of {p.progress.total} cards done
@@ -193,11 +193,11 @@ export function LinkRows({ rows, label, fold }: { rows: LinkRow[]; label: string
                 onClick={r.onClick}
                 className="flex min-h-11 w-full items-center gap-2.5 px-3.5 py-2 text-left hover:bg-raised"
               >
-                <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", r.alert ? "bg-err" : "bg-muted")} />
+                <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", r.alert ? "bg-err" : "bg-muted-foreground")} />
                 <span className="line-clamp-2 min-w-0 flex-1 text-meta text-ink">
-                  <span className="text-muted">{r.label}</span> {r.text}
+                  <span className="text-muted-foreground">{r.label}</span> {r.text}
                 </span>
-                <ChevronRight className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
+                <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
               </button>
             </li>
           ))}

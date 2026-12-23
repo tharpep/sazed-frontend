@@ -18,7 +18,7 @@ export function AppsPage() {
     <Page>
       <PageBody className="max-w-none">
         {error && <p className="text-meta text-err">Couldn't load apps: {error}</p>}
-        {!services && !error && <p className="text-meta text-muted">Loading…</p>}
+        {!services && !error && <p className="text-meta text-muted-foreground">Loading…</p>}
         {services && <AppGrid services={services} />}
       </PageBody>
     </Page>

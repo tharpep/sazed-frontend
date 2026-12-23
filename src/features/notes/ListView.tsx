@@ -28,7 +28,7 @@ export function ListView({ text, disabled, onText }: Props) {
 
   return (
     <div className="flex flex-col gap-3">
-      {extra && <p className="whitespace-pre-wrap text-body text-muted">{extra}</p>}
+      {extra && <p className="whitespace-pre-wrap text-body text-muted-foreground">{extra}</p>}
       {items.length > 0 && (
         <div className="flex flex-col divide-y divide-line">
           {shownItems(items).map((item) => (
@@ -38,7 +38,7 @@ export function ListView({ text, disabled, onText }: Props) {
                 disabled={disabled}
                 onCheckedChange={() => onText(toggleItem(text, item.line))}
               />
-              <span className={cn("min-w-0 flex-1 text-body text-ink", item.done && "text-muted line-through")}>
+              <span className={cn("min-w-0 flex-1 text-body text-ink", item.done && "text-muted-foreground line-through")}>
                 {item.text}
               </span>
             </label>

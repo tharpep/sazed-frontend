@@ -13,16 +13,16 @@ const SQUARE: Record<WorkstreamStatus, string> = {
   in_flight: "border-[1.5px] border-primary bg-surface text-primary",
   needs_me: "border-[1.5px] border-warn bg-warn/10 text-warn",
   next: "border-ink-2/50 bg-surface text-ink-2",
-  planned: "border-line bg-surface text-muted",
+  planned: "border-line bg-surface text-muted-foreground",
   blocked: cn("border-err/40 text-err", HATCH),
-  dropped: "border-dashed border-line text-muted opacity-50",
+  dropped: "border-dashed border-line text-muted-foreground opacity-50",
 };
 
 const SEGMENT: Record<WorkstreamStatus, string> = {
   done: "bg-ok",
   in_flight: "bg-primary/25",
   needs_me: "bg-warn",
-  next: "bg-muted/55",
+  next: "bg-muted-foreground/55",
   planned: "bg-line",
   blocked: cn("opacity-70", HATCH_THIN),
   dropped: "hidden",
@@ -86,7 +86,7 @@ export function MiniTrack({ steps, currentId }: { steps: Workstream[]; currentId
 const CARD_SQUARE: Record<CardGroup, string> = {
   waiting: "border-warn bg-warn/25",
   flight: "border-primary",
-  todo: "border-muted/50",
+  todo: "border-muted-foreground/50",
   done: "border-ok bg-ok",
 };
 
@@ -97,7 +97,7 @@ const KEY: Record<CardGroup, string> = {
   done: "Filled: done.",
 };
 
-const READY_SQUARE = "border-muted/50 bg-muted/45";
+const READY_SQUARE = "border-muted-foreground/50 bg-muted-foreground/45";
 
 const isReady = (card: ProjectCard) => card.next === PLAN_NEXT.ready;
 
@@ -138,7 +138,7 @@ export function CardSquares({ cards }: { cards: ProjectCard[] }) {
           );
         })}
       </div>
-      <p className="text-caption text-muted">{squaresKey(cards)}</p>
+      <p className="text-caption text-muted-foreground">{squaresKey(cards)}</p>
     </div>
   );
 }

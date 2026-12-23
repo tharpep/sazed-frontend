@@ -123,7 +123,7 @@ export function CardSheet({
           <button
             type="button"
             onClick={() => setFailure(null)}
-            className="min-h-11 shrink-0 rounded-md px-3 text-muted hover:bg-raised hover:text-ink sm:min-h-8"
+            className="min-h-11 shrink-0 rounded-md px-3 text-muted-foreground hover:bg-raised hover:text-ink sm:min-h-8"
           >
             Dismiss
           </button>

@@ -136,7 +136,7 @@ function FinanceScreen() {
           />
         </>
       ) : (
-        !error && <p className="text-meta text-muted">Loading…</p>
+        !error && <p className="text-meta text-muted-foreground">Loading…</p>
       )}
     </OpenSheetContext.Provider>
   );

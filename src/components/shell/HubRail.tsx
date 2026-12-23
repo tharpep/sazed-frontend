@@ -11,7 +11,7 @@ interface HubRailProps {
 }
 
 const item =
-  "relative grid w-14 flex-none justify-items-center gap-0.5 rounded-lg pt-1.5 pb-1 text-caption leading-[14px] text-muted transition-colors hover:text-ink aria-[current=page]:bg-surface aria-[current=page]:text-ink dark:aria-[current=page]:bg-raised";
+  "relative grid w-14 flex-none justify-items-center gap-0.5 rounded-lg pt-1.5 pb-1 text-caption leading-[14px] text-muted-foreground transition-colors hover:text-ink aria-[current=page]:bg-surface aria-[current=page]:text-ink dark:aria-[current=page]:bg-raised";
 
 export function HubRail({ onSettings }: HubRailProps) {
   const hub = useNavStore((s) => s.hub);

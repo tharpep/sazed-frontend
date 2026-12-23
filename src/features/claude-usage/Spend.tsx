@@ -23,7 +23,7 @@ export function Spend({ spend }: { spend: UsageSpend }) {
         ))}
       </div>
       {spend.unpriced.length > 0 && (
-        <p className="px-0.5 text-caption text-muted">
+        <p className="px-0.5 text-caption text-muted-foreground">
           Not priced: {spend.unpriced.map((u) => `${u.model} (${u.calls} calls)`).join(", ")}
         </p>
       )}

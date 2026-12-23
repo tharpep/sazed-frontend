@@ -80,7 +80,7 @@ export function DispatchEdges({ hostRef, tasks }: { hostRef: RefObject<HTMLDivEl
       className="pointer-events-none absolute top-0 left-0 hidden overflow-visible min-[760px]:block"
     >
       {edges.map((e, i) => (
-        <g key={i} fill="none" strokeWidth={1.4} className={e.flow ? "stroke-primary" : "stroke-muted/50"}>
+        <g key={i} fill="none" strokeWidth={1.4} className={e.flow ? "stroke-primary" : "stroke-muted-foreground/50"}>
           <path d={e.d} strokeDasharray={e.flow ? "4 4" : "3 4"} className={e.flow ? "plan-flow" : undefined} />
           <path d={e.head} />
         </g>

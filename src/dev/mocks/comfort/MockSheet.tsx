@@ -76,7 +76,7 @@ export function SheetRow({ icon, title, hint, current, onClick }: SheetRowProps)
       {icon && <span className="grid justify-items-center text-ink-2 [&_svg]:size-5">{icon}</span>}
       <span className="min-w-0">
         <span className="block font-medium text-ink">{title}</span>
-        {hint && <span className="block truncate text-caption text-muted">{hint}</span>}
+        {hint && <span className="block truncate text-caption text-muted-foreground">{hint}</span>}
       </span>
       {current ? <Check className="size-4 text-ink" aria-hidden="true" /> : <span />}
     </Button>

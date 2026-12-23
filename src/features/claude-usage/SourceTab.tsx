@@ -73,7 +73,7 @@ export function SourceTab({ hub, sources, metrics, callsLabel, empty }: Props) {
         <div className="flex flex-col gap-2 px-4 py-3">
           <CostChart days={rangeDays(hub)} rows={rows} metric={metric} groupBy="model" />
           {metric === "tokens" && (
-            <p className="text-caption text-muted">{tokens(total)} in range. Input, output, cache writes and thinking; cache reads are left out.</p>
+            <p className="text-caption text-muted-foreground">{tokens(total)} in range. Input, output, cache writes and thinking; cache reads are left out.</p>
           )}
         </div>
       </Card>
@@ -81,7 +81,7 @@ export function SourceTab({ hub, sources, metrics, callsLabel, empty }: Props) {
         <div className="overflow-x-auto">
         <table className="w-full text-meta">
           <thead>
-            <tr className="border-b border-line text-left text-caption text-muted">
+            <tr className="border-b border-line text-left text-caption text-muted-foreground">
               <th className="px-4 py-2 font-medium">Model</th>
               <th className="px-4 py-2 text-right font-medium">{callsLabel}</th>
               <th className="hidden px-4 py-2 text-right font-medium sm:table-cell">Input</th>
@@ -96,7 +96,7 @@ export function SourceTab({ hub, sources, metrics, callsLabel, empty }: Props) {
               <tr key={r.key} className="border-t border-line first:border-t-0">
                 <td className="px-4 py-2 font-sans text-ink">
                   {modelName(r.model)}
-                  {sources.length > 1 && <span className="ml-2 text-caption text-muted">{SOURCE_NAME[r.source] ?? r.source}</span>}
+                  {sources.length > 1 && <span className="ml-2 text-caption text-muted-foreground">{SOURCE_NAME[r.source] ?? r.source}</span>}
                 </td>
                 <td className="px-4 py-2 text-right">{r.calls.toLocaleString()}</td>
                 <td className="hidden px-4 py-2 text-right sm:table-cell">{tokens(r.input)}</td>

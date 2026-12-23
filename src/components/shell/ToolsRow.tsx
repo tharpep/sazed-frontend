@@ -32,7 +32,7 @@ export function ToolsRow({ picker, action }: ToolsRowProps) {
             <button
               type="button"
               onClick={rowAction.onClick}
-              className="inline-flex min-h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-meta text-muted transition-colors hover:bg-raised hover:text-ink desk:min-h-7"
+              className="inline-flex min-h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-meta text-muted-foreground transition-colors hover:bg-raised hover:text-ink desk:min-h-7"
             >
               <Icon className="size-4" aria-hidden="true" />
               {rowAction.label}

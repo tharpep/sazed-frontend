@@ -109,7 +109,7 @@ export function ProfileForm({ initial, name: fixedName, taken = [], submitLabel,
   return (
     <form onSubmit={submit} className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-line bg-surface p-3 md:p-4">
       {!fixedName && (
-        <label className="flex flex-col gap-1 text-caption text-muted">
+        <label className="flex flex-col gap-1 text-caption text-muted-foreground">
           Name
           <input
             autoFocus
@@ -121,7 +121,7 @@ export function ProfileForm({ initial, name: fixedName, taken = [], submitLabel,
         </label>
       )}
       <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted">
+        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted-foreground">
           Engine
           <select value={values.engine} onChange={(e) => set("engine", e.target.value as Engine)} className={control}>
             {ENGINES.map((x) => (
@@ -131,7 +131,7 @@ export function ProfileForm({ initial, name: fixedName, taken = [], submitLabel,
             ))}
           </select>
         </label>
-        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted">
+        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted-foreground">
           Capability
           <select
             value={values.capability}
@@ -145,7 +145,7 @@ export function ProfileForm({ initial, name: fixedName, taken = [], submitLabel,
             ))}
           </select>
         </label>
-        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted">
+        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted-foreground">
           Model
           <input
             list="profile-models"
@@ -159,7 +159,7 @@ export function ProfileForm({ initial, name: fixedName, taken = [], submitLabel,
             ))}
           </datalist>
         </label>
-        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted">
+        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted-foreground">
           Effort
           <select value={values.effort ?? ""} onChange={(e) => set("effort", e.target.value || null)} className={control}>
             <option value="">none</option>
@@ -170,7 +170,7 @@ export function ProfileForm({ initial, name: fixedName, taken = [], submitLabel,
             ))}
           </select>
         </label>
-        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted">
+        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted-foreground">
           Budget (USD)
           <input
             type="number"
@@ -182,7 +182,7 @@ export function ProfileForm({ initial, name: fixedName, taken = [], submitLabel,
             className={control}
           />
         </label>
-        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted">
+        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted-foreground">
           Timeout (seconds)
           <input
             type="number"
@@ -193,7 +193,7 @@ export function ProfileForm({ initial, name: fixedName, taken = [], submitLabel,
             className={control}
           />
         </label>
-        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted">
+        <label className="flex min-w-0 flex-col gap-1 text-caption text-muted-foreground">
           Max tool calls
           <input
             type="number"
@@ -209,12 +209,12 @@ export function ProfileForm({ initial, name: fixedName, taken = [], submitLabel,
       <div className="flex flex-wrap gap-x-5 gap-y-1.5">
         <Check label="Evidence required" checked={values.evidence_required} onChange={(v) => set("evidence_required", v)} />
       </div>
-      <label className="flex flex-col gap-1 text-caption text-muted">
+      <label className="flex flex-col gap-1 text-caption text-muted-foreground">
         Description
         <input value={values.description} onChange={(e) => set("description", e.target.value)} className={control} />
       </label>
       <GrantsEditor rows={rows} onChange={setRows} />
-      <label className="flex flex-col gap-1 text-caption text-muted">
+      <label className="flex flex-col gap-1 text-caption text-muted-foreground">
         Reason for this change
         <input value={reason} onChange={(e) => setReason(e.target.value)} className={control} />
       </label>

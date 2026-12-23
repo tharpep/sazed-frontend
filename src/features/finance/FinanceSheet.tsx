@@ -47,9 +47,9 @@ export function FinanceSheet({ open, onOpenChange, title, count, subtitle, foote
           <div className="flex min-w-0 flex-1 flex-col">
             <SheetTitle className="flex items-baseline gap-2 text-title text-ink">
               <span className="truncate">{title}</span>
-              {count !== undefined && <span className="font-mono text-meta font-normal text-muted">{count}</span>}
+              {count !== undefined && <span className="font-mono text-meta font-normal text-muted-foreground">{count}</span>}
             </SheetTitle>
-            {subtitle && <SheetDescription className="text-caption text-muted">{subtitle}</SheetDescription>}
+            {subtitle && <SheetDescription className="text-caption text-muted-foreground">{subtitle}</SheetDescription>}
           </div>
           <SheetClose className={SHEET_CLOSE_CLASS}>Close</SheetClose>
         </SheetHeader>

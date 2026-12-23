@@ -190,7 +190,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           </Dialog.Close>
         </div>
         {entries.length === 0 && (
-          <p className="shrink-0 px-3.5 py-4 text-meta text-muted">Nothing matches. Try a hub, a view or an app.</p>
+          <p className="shrink-0 px-3.5 py-4 text-meta text-muted-foreground">Nothing matches. Try a hub, a view or an app.</p>
         )}
         <div
           ref={listRef}
@@ -216,9 +216,9 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                   onMouseMove={() => i !== active && setSelKey(e.key)}
                   className="flex min-h-12 w-full items-center gap-2.5 rounded-[7px] px-2.5 text-left text-body text-ink-2 aria-selected:bg-raised desk:min-h-0 desk:py-1.5 desk:text-meta"
                 >
-                  <Icon className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                  <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate text-ink">{e.label}</span>
-                  {hint && <span className="max-w-[45%] truncate text-caption text-muted">{hint}</span>}
+                  {hint && <span className="max-w-[45%] truncate text-caption text-muted-foreground">{hint}</span>}
                 </button>
               );
             });
@@ -226,7 +226,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             const headId = `palette-group-${sec.group}`;
             return (
               <div key={sec.group} role="group" aria-labelledby={headId}>
-                <div id={headId} className="px-2.5 pt-2 pb-0.5 text-caption text-muted">
+                <div id={headId} className="px-2.5 pt-2 pb-0.5 text-caption text-muted-foreground">
                   {sec.group}
                 </div>
                 {rows}
@@ -237,7 +237,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         <p aria-live="polite" className="sr-only">
           {q ? (entries.length === 0 ? "Nothing matches" : `${entries.length} ${entries.length === 1 ? "result" : "results"}`) : ""}
         </p>
-        <div className="flex shrink-0 items-center gap-2.5 border-t border-line py-1.5 pr-2.5 pb-[calc(6px+var(--keyboard-safe-bottom,env(safe-area-inset-bottom)))] pl-3.5 text-muted desk:order-first desk:border-t-0 desk:border-b desk:py-1.5 desk:pr-2 desk:pb-1.5">
+        <div className="flex shrink-0 items-center gap-2.5 border-t border-line py-1.5 pr-2.5 pb-[calc(6px+var(--keyboard-safe-bottom,env(safe-area-inset-bottom)))] pl-3.5 text-muted-foreground desk:order-first desk:border-t-0 desk:border-b desk:py-1.5 desk:pr-2 desk:pb-1.5">
           <Search className="size-4 shrink-0" aria-hidden="true" />
           <input
             ref={inputRef}
@@ -258,7 +258,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
-            className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-muted desk:h-8 desk:text-[15px]"
+            className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-muted-foreground desk:h-8 desk:text-[15px]"
           />
         </div>
       </Dialog.Popup>

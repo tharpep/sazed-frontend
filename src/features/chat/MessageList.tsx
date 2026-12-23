@@ -8,7 +8,7 @@ import { pendingApproval } from "@/features/chat/tasks";
 
 function EarlierDivider() {
   return (
-    <div data-slot="earlier-divider" className="flex items-center gap-3 text-caption text-muted">
+    <div data-slot="earlier-divider" className="flex items-center gap-3 text-caption text-muted-foreground">
       <Separator className="flex-1" />
       <span>Earlier</span>
       <Separator className="flex-1" />
@@ -94,7 +94,7 @@ export function MessageList() {
           type="button"
           onClick={() => scrollToBottom(true)}
           aria-label="Scroll to bottom"
-          className="absolute bottom-4 left-1/2 flex size-8 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-bg text-muted shadow-floating transition-colors hover:text-ink"
+          className="absolute bottom-4 left-1/2 flex size-8 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-bg text-muted-foreground shadow-floating transition-colors hover:text-ink"
         >
           <ArrowDown className="size-4" aria-hidden="true" />
         </button>

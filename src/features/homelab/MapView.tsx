@@ -24,7 +24,7 @@ export function MapView({ map, onOpenService }: Props) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-muted">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-muted-foreground">
         <span className="flex items-center gap-1.5 text-ink">
           <span
             className={cn("size-2 rounded-full", traffic.live ? "map-pulse" : "")}

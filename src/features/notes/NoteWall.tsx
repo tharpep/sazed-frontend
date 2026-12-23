@@ -20,7 +20,7 @@ export function NoteWall({ notes, onOpen, onMove, selected }: Props) {
         <section key={day.key} aria-label={day.label} className="flex flex-col gap-2">
           <h2 className="flex items-baseline gap-2 text-meta font-medium text-ink">
             {day.label}
-            {day.sub && <span className="font-normal text-muted">{day.sub}</span>}
+            {day.sub && <span className="font-normal text-muted-foreground">{day.sub}</span>}
           </h2>
           <div className="flex items-start gap-2">
             {splitColumns(day.notes, columns, noteWeight).map((column, i) => (

@@ -138,7 +138,7 @@ export function ManualSheet({ target, accounts, today, open, onOpenChange, onSav
             onChange={(e) => setForm({ ...form, amount: e.target.value })}
             className={`${CONTROL_CLASS} pr-12 font-mono tabular-nums`}
           />
-          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-caption text-muted">USD</span>
+          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-caption text-muted-foreground">USD</span>
         </div>
       </Field>
       <Field>
@@ -162,7 +162,7 @@ export function ManualSheet({ target, accounts, today, open, onOpenChange, onSav
           className={CONTROL_CLASS}
         />
       </Field>
-      <p className="text-meta text-muted">Your figure holds until one dated after it arrives.</p>
+      <p className="text-meta text-muted-foreground">Your figure holds until one dated after it arrives.</p>
       {error && <p className="text-meta text-destructive">{error}</p>}
     </FinanceSheet>
   );

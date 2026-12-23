@@ -60,7 +60,7 @@ export function ChatHub() {
         </div>
       )}
       {loading ? (
-        <p role="status" className="grid flex-1 place-items-center p-6 text-meta text-muted">
+        <p role="status" className="grid flex-1 place-items-center p-6 text-meta text-muted-foreground">
           Loading conversation…
         </p>
       ) : (

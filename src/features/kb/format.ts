@@ -16,7 +16,7 @@ export function chunkText(content: string): string {
 }
 
 export const field =
-  "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-ink outline-none placeholder:text-muted focus-visible:border-primary";
+  "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-ink outline-none placeholder:text-muted-foreground focus-visible:border-primary";
 
 export function addedAgo(iso: string | null | undefined): string | null {
   if (!iso) return null;

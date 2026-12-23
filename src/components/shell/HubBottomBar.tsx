@@ -12,7 +12,7 @@ interface HubBottomBarProps {
 }
 
 const slot =
-  "grid min-h-14 min-w-0 content-center justify-items-center gap-0.5 text-caption whitespace-nowrap text-muted aria-[current=page]:font-medium aria-[current=page]:text-ink";
+  "grid min-h-14 min-w-0 content-center justify-items-center gap-0.5 text-caption whitespace-nowrap text-muted-foreground aria-[current=page]:font-medium aria-[current=page]:text-ink";
 const pill =
   "relative grid h-[26px] w-12 place-items-center rounded-[13px] in-aria-[current=page]:bg-raised";
 const label = "max-w-full truncate px-0.5";

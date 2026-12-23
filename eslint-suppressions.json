@@ -99,7 +99,7 @@
   },
   "src/components/ui/dialog.tsx": {
     "better-tailwindcss/no-restricted-classes": {
-      "count": 4
+      "count": 3
     }
   },
   "src/components/ui/input.tsx": {
@@ -129,7 +129,7 @@
   },
   "src/features/activity/DayChart.tsx": {
     "better-tailwindcss/no-restricted-classes": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/activity/FlowRow.tsx": {
@@ -171,7 +171,7 @@
   },
   "src/features/automations/AutomationsPage.tsx": {
     "better-tailwindcss/no-restricted-classes": {
-      "count": 8
+      "count": 7
     },
     "no-restricted-syntax": {
       "count": 1
@@ -255,14 +255,9 @@
       "count": 1
     }
   },
-  "src/features/chat/StreamingIndicator.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 1
-    }
-  },
   "src/features/chat/ToolCallCard.tsx": {
     "better-tailwindcss/no-restricted-classes": {
-      "count": 6
+      "count": 5
     },
     "no-restricted-syntax": {
       "count": 1
@@ -334,7 +329,7 @@
   },
   "src/features/gateway/GatewayPage.tsx": {
     "better-tailwindcss/no-restricted-classes": {
-      "count": 15
+      "count": 14
     },
     "no-restricted-syntax": {
       "count": 2
@@ -367,9 +362,6 @@
     }
   },
   "src/features/home/HomeSide.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 1
-    },
     "no-restricted-syntax": {
       "count": 2
     }
@@ -425,7 +417,7 @@
   },
   "src/features/homelab/format.tsx": {
     "better-tailwindcss/no-restricted-classes": {
-      "count": 5
+      "count": 3
     }
   },
   "src/features/jobs/JobSheet.tsx": {

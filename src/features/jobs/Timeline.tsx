@@ -29,7 +29,7 @@ export function Timeline({ steps, endAt, live }: { steps: TimelineStep[]; endAt:
                   style={{ left: `${((from - start) / span) * 100}%`, width: `${Math.max(2, ((to - from) / span) * 100)}%` }}
                 />
               </span>
-              <span className="text-right font-mono text-caption text-muted tabular-nums">
+              <span className="text-right font-mono text-caption text-muted-foreground tabular-nums">
                 {open ? "now" : clock(Math.max(0, Math.round((to - from) / 1000)))}
               </span>
             </li>

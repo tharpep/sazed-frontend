@@ -46,7 +46,7 @@ function CardList({ cards }: { cards: MapCard[] }) {
               className={cn("block size-1.5 rounded-full", c.stage in STAGE_DOT ? STAGE_DOT[c.stage as keyof typeof STAGE_DOT] : "bg-line")}
             />
           }
-          title={<span className={cn(isDropped(c) && "text-muted line-through")}>{c.title}</span>}
+          title={<span className={cn(isDropped(c) && "text-muted-foreground line-through")}>{c.title}</span>}
           description={STAGE_WORD[c.stage]}
           meta={<span className="font-mono">{c.id.replace(/^item:/, "").slice(0, 8)}</span>}
         />

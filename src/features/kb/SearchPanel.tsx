@@ -50,14 +50,14 @@ export function SearchPanel({ onOpenSource }: Props) {
           disabled={busy || !query.trim()}
           aria-label="Search"
           title="Search"
-          className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border text-muted transition-colors hover:bg-surface hover:text-ink disabled:opacity-50"
+          className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-surface hover:text-ink disabled:opacity-50"
         >
           <Search className={cn("size-4", busy && "animate-pulse")} aria-hidden="true" />
         </button>
       </form>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {hits && hits.length === 0 && <p className="text-sm text-muted">Nothing relevant found.</p>}
+      {hits && hits.length === 0 && <p className="text-sm text-muted-foreground">Nothing relevant found.</p>}
       {hits && hits.length > 0 && (
         <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
           {hits.map((h) => (
@@ -69,11 +69,11 @@ export function SearchPanel({ onOpenSource }: Props) {
               >
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="truncate text-sm text-ink">{h.filename}</span>
-                  <span className="shrink-0 font-mono text-xs text-muted" title="Rerank score">
+                  <span className="shrink-0 font-mono text-xs text-muted-foreground" title="Rerank score">
                     {h.rerank_score.toFixed(2)}
                   </span>
                 </span>
-                <span className="line-clamp-4 text-xs whitespace-pre-line text-muted">{chunkText(h.content)}</span>
+                <span className="line-clamp-4 text-xs whitespace-pre-line text-muted-foreground">{chunkText(h.content)}</span>
               </button>
             </li>
           ))}

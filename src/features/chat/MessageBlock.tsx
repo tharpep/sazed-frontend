@@ -29,7 +29,7 @@ function CopyButton({ text }: { text: string }) {
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       }}
-      className="text-xs text-muted transition-colors hover:text-ink"
+      className="text-xs text-muted-foreground transition-colors hover:text-ink"
     >
       {copied ? "copied" : "copy"}
     </button>
@@ -48,7 +48,7 @@ const markdownComponents: Components = {
   strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
   em: ({ children }) => <em className="italic">{children}</em>,
   blockquote: ({ children }) => (
-    <blockquote className="mb-3 border-l-2 border-border pl-3 text-muted last:mb-0">{children}</blockquote>
+    <blockquote className="mb-3 border-l-2 border-border pl-3 text-muted-foreground last:mb-0">{children}</blockquote>
   ),
   a: ({ href, children }) => (
     <a
@@ -86,7 +86,7 @@ const markdownComponents: Components = {
       <div className="mb-3 overflow-hidden rounded-lg border border-border last:mb-0">
         {lang && (
           <div className="flex items-center justify-between border-b border-border bg-surface px-3 py-1.5">
-            <span className="font-mono text-xs text-muted">{lang}</span>
+            <span className="font-mono text-xs text-muted-foreground">{lang}</span>
             <CopyButton text={String(raw)} />
           </div>
         )}
@@ -187,7 +187,7 @@ export const MessageBlock = memo(function MessageBlock({ message, index, isLastS
       className={cn("max-w-full", isUser ? "ml-auto" : "mr-auto")}
       data-earlier={earlier || undefined}
     >
-      <div className={cn("mb-1 text-xs font-medium text-muted", isUser && "text-right")}>
+      <div className={cn("mb-1 text-xs font-medium text-muted-foreground", isUser && "text-right")}>
         {isUser ? "You" : "Sazed"}
       </div>
 
@@ -227,7 +227,7 @@ export const MessageBlock = memo(function MessageBlock({ message, index, isLastS
                 className="w-full resize-none rounded-xl border border-border bg-surface px-3 py-2 text-right text-base leading-[1.55] text-ink outline-none sm:text-[0.9375rem]"
               />
               <div className="flex gap-3">
-                <button type="button" onClick={cancelEdit} className="text-xs text-muted transition-colors hover:text-ink">
+                <button type="button" onClick={cancelEdit} className="text-xs text-muted-foreground transition-colors hover:text-ink">
                   Cancel
                 </button>
                 <button type="button" onClick={saveEdit} className="text-xs font-medium text-primary hover:underline">
@@ -242,7 +242,7 @@ export const MessageBlock = memo(function MessageBlock({ message, index, isLastS
                   type="button"
                   onClick={startEdit}
                   aria-label="Edit message"
-                  className="-mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md text-muted opacity-60 transition-opacity hover:bg-surface hover:text-ink hover:opacity-100 focus-visible:opacity-100 active:opacity-100"
+                  className="-mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-60 transition-opacity hover:bg-surface hover:text-ink hover:opacity-100 focus-visible:opacity-100 active:opacity-100"
                 >
                   <Pencil className="size-3.5" aria-hidden="true" />
                 </button>

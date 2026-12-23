@@ -56,7 +56,7 @@ export function MapPanel({ node, map, traffic, onOpenService }: Props) {
             {STATUS_TEXT[status]}
           </span>
         )}
-        {node.sub && <span className="text-[13px] text-muted">{node.sub}</span>}
+        {node.sub && <span className="text-[13px] text-muted-foreground">{node.sub}</span>}
       </div>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2">
@@ -72,7 +72,7 @@ export function MapPanel({ node, map, traffic, onOpenService }: Props) {
       )}
 
       {recent.length > 0 && (
-        <p className="mt-2.5 text-[13px] text-muted">
+        <p className="mt-2.5 text-[13px] text-muted-foreground">
           Recent: {recent.map((e) => `${e.title.slice(0, 60)} (${clock(e.at)})`).join(" · ")}
         </p>
       )}
@@ -100,7 +100,7 @@ export function MapPanel({ node, map, traffic, onOpenService }: Props) {
       )}
       {node.id === MEDIA_NODE && <StorageCard className="mt-3.5 border-t border-border pt-3" />}
       {!node.placed && (
-        <p className="mt-2.5 text-xs text-muted">
+        <p className="mt-2.5 text-xs text-muted-foreground">
           This service is in the registry but not on the map yet. Add it to registry/map.yaml.
         </p>
       )}

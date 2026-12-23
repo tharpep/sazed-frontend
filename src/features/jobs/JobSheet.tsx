@@ -160,10 +160,10 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
     >
       <div className="flex flex-col gap-5">
           {error && <p className="text-sm text-destructive">{error}</p>}
-          {!job && !error && <p className="text-sm text-muted">Loading…</p>}
+          {!job && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
 
           {job && active && (
-            <p className="text-sm text-muted">
+            <p className="text-sm text-muted-foreground">
               {job.status === "queued"
                 ? "Waiting for the worker…"
                 : job.status === "needs_approval"
@@ -194,7 +194,7 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
           )}
 
           {job && paused && (
-            <p className="text-sm text-muted">
+            <p className="text-sm text-muted-foreground">
               Paused: {PAUSE_REASON[job.meta.pause_reason ?? ""] ?? "it was stopped"}.
               {!dispatch && (job.meta.pr_url ? " Its work so far is on the draft PR." : " It hadn't changed any files yet.")}
             </p>
@@ -226,7 +226,7 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
             </a>
           )}
           {job?.meta?.pr_url && !job.meta.pr_draft && !dispatch && (
-            <p className={cn("text-xs", job.meta.ci_state === "failure" ? "text-destructive" : "text-muted")}>
+            <p className={cn("text-xs", job.meta.ci_state === "failure" ? "text-destructive" : "text-muted-foreground")}>
               {job.meta.ci_state === "success"
                 ? "CI passed."
                 : job.meta.ci_state === "failure"
@@ -251,7 +251,7 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
             </p>
           )}
           {job?.meta?.changed_files && job.meta.changed_files.length > 0 && (
-            <p className="text-xs text-muted">Changed: {job.meta.changed_files.join(", ")}</p>
+            <p className="text-xs text-muted-foreground">Changed: {job.meta.changed_files.join(", ")}</p>
           )}
 
           {job && !dispatch && CONTINUABLE_STATUSES.includes(job.status) && (
@@ -286,7 +286,7 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
               <ol className="flex flex-col gap-1">
                 {steps.map((s, i) => (
                   <li key={i} className="flex gap-2 text-xs">
-                    <span className="w-16 shrink-0 text-muted">{s.label}</span>
+                    <span className="w-16 shrink-0 text-muted-foreground">{s.label}</span>
                     <span className="min-w-0 break-words text-ink">{s.detail}</span>
                   </li>
                 ))}

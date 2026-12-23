@@ -141,7 +141,7 @@ export function DispatchPreview({ job }: { job: Job }) {
     d.check ? (
       <>
         {checkText(d.check)}
-        <span className="text-muted"> (from the {d.check.from}) · runs for every task, after its own check</span>
+        <span className="text-muted-foreground"> (from the {d.check.from}) · runs for every task, after its own check</span>
       </>
     ) : (
       "none for the plan"
@@ -169,15 +169,15 @@ export function DispatchPreview({ job }: { job: Job }) {
       </div>
       {facts.length > 0 && <Facts rows={factRows(facts)} />}
       {d.tasks.length === 0 ? (
-        <p className="text-caption text-muted">The job carries no tasks.</p>
+        <p className="text-caption text-muted-foreground">The job carries no tasks.</p>
       ) : (
         <ol aria-label="Tasks" className="flex flex-col divide-y divide-border border-t border-border">
           {d.tasks.map((t) => (
             <li key={t.id} className="flex min-w-0 flex-col gap-1 py-2 text-caption">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <span className={cn(WRAP, "font-mono font-medium text-ink")}>{t.id}</span>
-                <span className={cn(WRAP, "text-muted")}>{t.profile}</span>
-                <span className="ml-auto text-muted">
+                <span className={cn(WRAP, "text-muted-foreground")}>{t.profile}</span>
+                <span className="ml-auto text-muted-foreground">
                   {t.state && `${stateWord(t.state as TaskState)} · `}
                   {t.cap !== null ? `cap ${dollars(t.cap)}` : "no cap"}
                 </span>
@@ -198,7 +198,7 @@ export function DispatchPreview({ job }: { job: Job }) {
       )}
       {d.files.length > 0 && (
         <div className="flex min-w-0 flex-col border-t border-border pt-2 text-caption">
-          <h4 className="text-muted">Interface files</h4>
+          <h4 className="text-muted-foreground">Interface files</h4>
           {d.files.map(([path, content]) => (
             <details key={path} className="min-w-0">
               <summary className={cn(WRAP, "cursor-pointer py-1 font-mono text-ink phone:py-3.5")}>{path}</summary>
@@ -209,7 +209,7 @@ export function DispatchPreview({ job }: { job: Job }) {
       )}
       {d.config && (
         <div className="flex min-w-0 flex-col gap-1 border-t border-border pt-2 text-caption">
-          <h4 className="text-muted">Config</h4>
+          <h4 className="text-muted-foreground">Config</h4>
           <pre className={PRE}>{d.config}</pre>
         </div>
       )}

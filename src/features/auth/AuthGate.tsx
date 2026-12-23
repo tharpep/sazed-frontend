@@ -130,24 +130,24 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
       {wrongAccount ? (
         <>
-          <p className="text-[0.9375rem] text-muted">That account isn&rsquo;t authorized.</p>
+          <p className="text-[0.9375rem] text-muted-foreground">That account isn&rsquo;t authorized.</p>
           <button
             type="button"
             onClick={() => {
               googleLogout();
               setWrongAccount(false);
             }}
-            className="rounded-md px-3 py-1.5 text-sm text-muted transition-colors hover:bg-surface hover:text-ink"
+            className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-surface hover:text-ink"
           >
             Try a different account
           </button>
         </>
       ) : (
         <>
-          <p className="text-[0.9375rem] text-muted">Sign in to continue.</p>
+          <p className="text-[0.9375rem] text-muted-foreground">Sign in to continue.</p>
           <div className="mt-2 flex min-h-10 items-center justify-center">
             {signingIn ? (
-              <p className="text-sm text-muted">Signing you in&hellip;</p>
+              <p className="text-sm text-muted-foreground">Signing you in&hellip;</p>
             ) : (
               <GoogleLogin
                 theme="filled_black"
