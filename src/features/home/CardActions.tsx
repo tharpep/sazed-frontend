@@ -62,7 +62,7 @@ export function CardActions({ cardId, actions, onDone, openText = null, classNam
             aria-label={textAction.label}
             placeholder={PLACEHOLDER[textAction.id]}
             className={cn(
-              "min-w-0 flex-1 rounded-md border border-line bg-bg px-2 py-1 text-meta text-ink outline-none placeholder:text-muted focus-visible:border-primary",
+              "min-w-0 flex-1 rounded-md border border-line bg-bg px-2 py-1 text-meta text-ink outline-none placeholder:text-muted-foreground focus-visible:border-primary",
               touch && "max-sm:h-11 max-sm:text-base"
             )}
           />

@@ -19,7 +19,7 @@ export default function Mock() {
             <div className="flex items-start gap-4">
               {FRAMES.map((f) => (
                 <figure key={f.name} className="flex flex-col gap-1">
-                  <figcaption className="font-mono text-caption text-muted">
+                  <figcaption className="font-mono text-caption text-muted-foreground">
                     {f.name} · {f.width}
                   </figcaption>
                   <iframe

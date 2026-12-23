@@ -25,7 +25,7 @@ function AccountRow({ account }: { account: AccountView }) {
             </Button>
           </span>
         }
-        value={<span className="text-muted">—</span>}
+        value={<span className="text-muted-foreground">—</span>}
       />
     );
   }

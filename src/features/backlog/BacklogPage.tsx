@@ -51,7 +51,7 @@ const TYPE_CHOICES = SUB_CHOICES["work:board.type"].map((id) => ({
 }));
 
 const field =
-  "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-ink outline-none placeholder:text-muted focus-visible:border-primary";
+  "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-ink outline-none placeholder:text-muted-foreground focus-visible:border-primary";
 
 function useWide(): boolean {
   const [wide, setWide] = useState(() => window.matchMedia(WIDE_QUERY).matches);
@@ -349,7 +349,7 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
   );
 
   const summary = (
-    <span className="truncate text-meta text-muted">
+    <span className="truncate text-meta text-muted-foreground">
       {STAGES.map((s, i) => {
         const att = s.id === "needs_me" && count(s.id) > 0;
         return (
@@ -403,7 +403,7 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
       )}
       {actionError && <p className="text-sm text-destructive">That didn't go through: {actionError}</p>}
       {error && <p className="text-sm text-destructive">Couldn't load the board: {error}</p>}
-      {!cards && !error && <p className="text-sm text-muted">Loading…</p>}
+      {!cards && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
     </>
   );
 
@@ -436,7 +436,7 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
                     doneTail(
                       (c) => <CardTile key={c.key} card={c} acting={acting} />,
                       COLUMN_LINK,
-                      "px-1 pt-2.5 pb-0.5 text-caption text-muted",
+                      "px-1 pt-2.5 pb-0.5 text-caption text-muted-foreground",
                       "grid gap-1.5"
                     )}
                 </Column>
@@ -472,7 +472,7 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
                       ? doneTail(
                           (c) => <CardRow key={c.key} card={c} acting={acting} />,
                           LIST_LINK,
-                          "px-1 pt-3.5 pb-0.5 text-caption text-muted",
+                          "px-1 pt-3.5 pb-0.5 text-caption text-muted-foreground",
                           "divide-y divide-line"
                         )
                       : null
@@ -505,9 +505,9 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
 }
 
 const LIST_LINK =
-  "mt-0.5 flex min-h-11 w-full items-center rounded-lg pr-1 pl-9 text-left text-meta text-muted transition-colors hover:bg-surface hover:text-ink";
+  "mt-0.5 flex min-h-11 w-full items-center rounded-lg pr-1 pl-9 text-left text-meta text-muted-foreground transition-colors hover:bg-surface hover:text-ink";
 const COLUMN_LINK =
-  "rounded-md px-1 py-1.5 text-left text-meta text-muted transition-colors hover:bg-surface hover:text-ink";
+  "rounded-md px-1 py-1.5 text-left text-meta text-muted-foreground transition-colors hover:bg-surface hover:text-ink";
 
 export function StageBar({
   counts,
@@ -543,7 +543,7 @@ export function StageBar({
             <b
               className={cn(
                 "font-mono text-[15px] leading-5",
-                n === 0 ? "font-normal text-muted" : s.id === "needs_me" ? "font-medium text-warn" : "font-medium text-ink"
+                n === 0 ? "font-normal text-muted-foreground" : s.id === "needs_me" ? "font-medium text-warn" : "font-medium text-ink"
               )}
             >
               {n}
@@ -573,11 +573,11 @@ export function StageList({
     <section role="tabpanel" aria-label={stage.name}>
       <div className="flex flex-wrap items-baseline gap-2 px-1 pt-1.5 pb-1.5">
         <h2 className="text-title font-semibold text-ink">{stage.name}</h2>
-        <span className="font-mono text-meta text-muted">{count}</span>
-        <p className="basis-full text-meta text-muted">{stage.say}</p>
+        <span className="font-mono text-meta text-muted-foreground">{count}</span>
+        <p className="basis-full text-meta text-muted-foreground">{stage.say}</p>
       </div>
       {cards.length === 0 ? (
-        <p className="py-3.5 pr-1 pl-9 text-meta text-muted">{stage.none}</p>
+        <p className="py-3.5 pr-1 pl-9 text-meta text-muted-foreground">{stage.none}</p>
       ) : (
         <div className="divide-y divide-line">
           {cards.map((c) => (
@@ -598,7 +598,7 @@ export function Column({ stage, count, more = false, children }: { stage: StageI
         className="mt-1.5 flex w-[52px] flex-none flex-col items-center gap-2.5 rounded-[10px] border border-line bg-surface py-3 text-ink-2"
       >
         <span className="rotate-180 text-meta whitespace-nowrap [writing-mode:vertical-rl]">
-          <b className="mb-1.5 inline-block font-mono font-normal text-muted">0</b> {stage.name}
+          <b className="mb-1.5 inline-block font-mono font-normal text-muted-foreground">0</b> {stage.name}
         </span>
       </section>
     );
@@ -612,13 +612,13 @@ export function Column({ stage, count, more = false, children }: { stage: StageI
     >
       <div className="flex flex-none flex-wrap items-baseline gap-2 px-1 pt-1.5 pb-2">
         <h2 className="text-body font-medium text-ink">{stage.name}</h2>
-        <span className={cn("font-mono text-meta", att ? "text-warn" : "text-muted")}>{count}</span>
-        <small className="basis-full text-caption text-muted">{stage.say}</small>
+        <span className={cn("font-mono text-meta", att ? "text-warn" : "text-muted-foreground")}>{count}</span>
+        <small className="basis-full text-caption text-muted-foreground">{stage.say}</small>
       </div>
       {/* max-content rows: a tile clips its swipe offset, so an auto row would let it shrink to nothing. */}
       <div className="grid min-h-0 flex-1 auto-rows-max content-start gap-1.5 overflow-y-auto p-0.5 pb-2">
         {count === 0 && (
-          <p className="rounded-lg border border-dashed border-line px-2.5 py-3 text-meta text-muted">{stage.none}</p>
+          <p className="rounded-lg border border-dashed border-line px-2.5 py-3 text-meta text-muted-foreground">{stage.none}</p>
         )}
         {children}
       </div>

@@ -42,8 +42,8 @@ function Glyph({ card }: { card: CardView }) {
 const settled = (card: CardView) => card.place === "done" || card.place === "older";
 
 function titleClass(card: CardView) {
-  if (card.place === "dismissed") return "font-normal text-muted line-through decoration-line";
-  if (card.quiet) return "font-normal text-muted";
+  if (card.place === "dismissed") return "font-normal text-muted-foreground line-through decoration-line";
+  if (card.quiet) return "font-normal text-muted-foreground";
   return settled(card) ? "font-normal text-ink-2" : "font-medium text-ink";
 }
 
@@ -62,13 +62,13 @@ export function CardRow({ card, acting }: { card: CardView; acting: boolean }) {
         onClick={card.onOpen}
         className="grid min-h-14 min-w-0 flex-1 grid-cols-[22px_minmax(0,1fr)] items-start gap-x-2.5 px-1 py-2.5 text-left"
       >
-        <span className="flex h-5 items-center justify-center font-mono text-meta leading-5 text-muted">
+        <span className="flex h-5 items-center justify-center font-mono text-meta leading-5 text-muted-foreground">
           <Glyph card={card} />
         </span>
         <span className="min-w-0">
           <span className={cn("line-clamp-2 text-body [overflow-wrap:anywhere]", titleClass(card))}>{card.title}</span>
-          <span className={cn("mt-0.5 block text-meta", card.quiet ? "text-muted" : "text-ink-2")}>{card.next}</span>
-          <span className="mt-0.5 block truncate text-caption text-muted">{card.meta}</span>
+          <span className={cn("mt-0.5 block text-meta", card.quiet ? "text-muted-foreground" : "text-ink-2")}>{card.next}</span>
+          <span className="mt-0.5 block truncate text-caption text-muted-foreground">{card.meta}</span>
         </span>
       </button>
       {card.onApprove && (
@@ -90,7 +90,7 @@ export function CardTile({ card, acting }: { card: CardView; acting: boolean }) 
   const glyph = card.place === "next" ? card.rank != null && !card.quiet : card.place === "doing" || card.place === "needs_me";
   return swipeable(
     card,
-    <div className="relative rounded-lg border border-line bg-surface transition-colors hover:border-muted/50">
+    <div className="relative rounded-lg border border-line bg-surface transition-colors hover:border-muted-foreground/50">
       <button
         type="button"
         onClick={card.onOpen}
@@ -100,16 +100,16 @@ export function CardTile({ card, acting }: { card: CardView; acting: boolean }) 
         )}
       >
         {glyph && (
-          <span className="flex h-5 min-w-3.5 items-center justify-center font-mono text-meta leading-5 text-muted">
+          <span className="flex h-5 min-w-3.5 items-center justify-center font-mono text-meta leading-5 text-muted-foreground">
             <Glyph card={card} />
           </span>
         )}
         <span className="min-w-0">
           <span className={cn("line-clamp-3 text-body [overflow-wrap:anywhere]", titleClass(card))}>{card.title}</span>
-          <span className={cn("mt-[3px] block text-meta", card.quiet ? "text-muted" : "text-ink-2")}>{card.next}</span>
+          <span className={cn("mt-[3px] block text-meta", card.quiet ? "text-muted-foreground" : "text-ink-2")}>{card.next}</span>
           <span
             className={cn(
-              "mt-1.5 flex min-w-0 items-center text-caption text-muted",
+              "mt-1.5 flex min-w-0 items-center text-caption text-muted-foreground",
               card.onApprove && "min-h-6 pr-[76px]"
             )}
           >

@@ -201,13 +201,13 @@ export function DetailPanel({ open, title, description, onClose, footer, childre
                   {title}
                 </Dialog.Title>
                 {description && (
-                  <Dialog.Description className="text-xs leading-4 text-muted">{description}</Dialog.Description>
+                  <Dialog.Description className="text-xs leading-4 text-muted-foreground">{description}</Dialog.Description>
                 )}
               </div>
               <Dialog.Close
                 aria-label="Close"
                 className={cn(
-                  "grid shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-ink",
+                  "grid shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-raised hover:text-ink",
                   mode === "sheet" ? "size-11" : "size-8"
                 )}
               >

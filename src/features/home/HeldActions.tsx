@@ -198,13 +198,13 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
 type Held = ReturnType<typeof useHeldActions>;
 
 function ToolIcon({ tool, className }: { tool: string | null | undefined; className?: string }) {
-  return <span className={cn("text-muted [&_svg]:size-4", className)}>{TOOL_ICON[tool ?? ""] ?? <Wrench />}</span>;
+  return <span className={cn("text-muted-foreground [&_svg]:size-4", className)}>{TOOL_ICON[tool ?? ""] ?? <Wrench />}</span>;
 }
 
 function ArgsBlock({ args }: { args: unknown }) {
   const view = argsView(args);
   if (view.kind === "note") {
-    return <p className="rounded-md border border-dashed border-line px-3 py-2 text-meta text-muted">{view.text}</p>;
+    return <p className="rounded-md border border-dashed border-line px-3 py-2 text-meta text-muted-foreground">{view.text}</p>;
   }
   if (view.kind === "raw") {
     return (
@@ -217,7 +217,7 @@ function ArgsBlock({ args }: { args: unknown }) {
     <dl className="flex flex-col gap-1.5 rounded-md border border-line bg-raised px-3 py-2 font-mono text-caption">
       {view.entries.map(([name, text]) => (
         <div key={name} className="flex flex-col">
-          <dt className="text-muted">{name}</dt>
+          <dt className="text-muted-foreground">{name}</dt>
           <dd className="max-h-32 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{text}</dd>
         </div>
       ))}
@@ -307,7 +307,7 @@ function FocusCard({ row, position, total, held }: { row: HeldApproval; position
       aria-label={`Held action: ${row.title}`}
       className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4"
     >
-      <span className="flex items-center gap-2 text-caption text-muted">
+      <span className="flex items-center gap-2 text-caption text-muted-foreground">
         <ToolIcon tool={row.tool} />
         <span className="font-mono">
           {position} of {total}
@@ -372,7 +372,7 @@ function DesktopRows({ rows, held, onOpen }: { rows: HeldApproval[]; held: Held;
             description={row.reason}
             detail={
               <span className="flex flex-col gap-1">
-                <span className="text-caption text-muted">{whoWhen(row)}</span>
+                <span className="text-caption text-muted-foreground">{whoWhen(row)}</span>
                 <Failure text={held.failed[row.id]} />
               </span>
             }
@@ -415,7 +415,7 @@ function HeldPanel({
             ]}
           />
           <div className="flex flex-col gap-1.5">
-            <span className="text-meta text-muted">Exactly what runs</span>
+            <span className="text-meta text-muted-foreground">Exactly what runs</span>
             <ArgsBlock args={row.args} />
           </div>
           <Failure text={held.failed[row.id]} />
@@ -457,7 +457,7 @@ export function HeldActions({
         Trying again.
       </Note>
     ) : (
-      <p className="text-meta text-muted">Loading held actions…</p>
+      <p className="text-meta text-muted-foreground">Loading held actions…</p>
     );
   } else if (layout === "phone") {
     list = first && (

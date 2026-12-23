@@ -61,9 +61,9 @@ function MapBody({ plan, selected, onOpen }: { plan: MockPlan; selected: string 
               summary={stops.length ? <LaneSummary {...summary} /> : "no stops yet"}
               defaultOpen={open}
             >
-              {lane.sub && <p className="px-0.5 pb-1 text-caption text-muted">{lane.sub}</p>}
+              {lane.sub && <p className="px-0.5 pb-1 text-caption text-muted-foreground">{lane.sub}</p>}
               {stops.length === 0 ? (
-                <p className="py-2 text-meta text-muted">This lane has no stops yet.</p>
+                <p className="py-2 text-meta text-muted-foreground">This lane has no stops yet.</p>
               ) : isMobile ? (
                 <StationColumn stops={stops} selected={selected} onOpen={onOpen} />
               ) : (
@@ -94,7 +94,7 @@ export function PlanMapPage({ plan }: { plan: MockPlan }) {
                   <h1 className="text-title font-semibold text-ink">{plan.title}</h1>
                   <PlanStatePill state={plan.state} />
                 </div>
-                <p className="font-mono text-caption text-muted">
+                <p className="font-mono text-caption text-muted-foreground">
                   {plan.slug} · v{plan.version} · {plan.updated}
                 </p>
               </header>
@@ -112,7 +112,7 @@ export function PlanMapPage({ plan }: { plan: MockPlan }) {
                     <div key={id} className="flex flex-col gap-1.5">
                       <h2 className="flex items-baseline gap-2 text-title font-semibold text-ink">
                         {title}
-                        <span className="font-mono text-caption font-normal text-muted">#{id}</span>
+                        <span className="font-mono text-caption font-normal text-muted-foreground">#{id}</span>
                       </h2>
                       <PlanMarkdown>{text}</PlanMarkdown>
                     </div>

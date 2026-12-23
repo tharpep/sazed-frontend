@@ -153,7 +153,7 @@ export function NotesPage() {
                       className={chipClass}
                     >
                       {t.name}
-                      <span className="font-mono text-[11px] text-muted">{t.count}</span>
+                      <span className="font-mono text-[11px] text-muted-foreground">{t.count}</span>
                     </Button>
                   ))}
                   <Button variant="outline" aria-pressed={chip === AGENTS} onClick={() => setChosen(AGENTS)} className={chipClass}>
@@ -181,7 +181,7 @@ export function NotesPage() {
           )}
 
           {error && <p className="text-sm text-destructive">Couldn't load notes: {error}</p>}
-          {!shown && !error && <p className="text-sm text-muted">Loading…</p>}
+          {!shown && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
           {shown && (
             <NotesBody
               {...shown}
@@ -232,8 +232,8 @@ function NotesBody({ chip, q, notes, total, pinnedCount, onOpen, onMove, selecte
   const wall = chip === ALL ? notes.filter((note) => !note.pinned) : notes;
   if (wall.length > 0) return <NoteWall notes={wall} onOpen={onOpen} onMove={onMove} selected={selected} />;
   if (chip === ALL && pinnedCount > 0) return null;
-  if (chip === AGENTS) return <p className="text-sm text-muted">No agent notes yet.</p>;
-  if (topicOf(chip) !== undefined) return <p className="text-sm text-muted">No notes under this topic yet.</p>;
+  if (chip === AGENTS) return <p className="text-sm text-muted-foreground">No agent notes yet.</p>;
+  if (topicOf(chip) !== undefined) return <p className="text-sm text-muted-foreground">No notes under this topic yet.</p>;
   return (
     <EmptyState title="No notes of yours yet">
       What you type or dictate here is saved as a note. You never pick a folder.

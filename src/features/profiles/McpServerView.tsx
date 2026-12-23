@@ -20,7 +20,7 @@ function Facts({ values }: { values: McpServerValues }) {
       <dl className="grid grid-cols-1 gap-x-3 gap-y-2 md:grid-cols-2">
         {rows.map(([k, v]) => (
           <div key={k} className="min-w-0">
-            <dt className="text-caption text-muted">{k}</dt>
+            <dt className="text-caption text-muted-foreground">{k}</dt>
             <dd className="font-mono text-meta text-ink [overflow-wrap:anywhere]">{v}</dd>
           </div>
         ))}
@@ -68,7 +68,7 @@ export function McpServerView({ name, onBack, onChanged }: Props) {
     return (
       <div className="flex flex-col gap-3">
         {back}
-        {error ? <p className="text-meta text-err">Couldn't load the server: {error}</p> : <p className="text-meta text-muted">Loading…</p>}
+        {error ? <p className="text-meta text-err">Couldn't load the server: {error}</p> : <p className="text-meta text-muted-foreground">Loading…</p>}
       </div>
     );
   }
@@ -86,8 +86,8 @@ export function McpServerView({ name, onBack, onChanged }: Props) {
       {back}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="font-mono text-title font-semibold text-ink [overflow-wrap:anywhere]">{detail.name}</h2>
-        <span className="font-mono text-caption text-muted">v{detail.version}</span>
-        <span className="text-caption text-muted">
+        <span className="font-mono text-caption text-muted-foreground">v{detail.version}</span>
+        <span className="text-caption text-muted-foreground">
           <Author name={detail.updated_by} />, {ago(detail.updated_at)}
         </span>
       </div>

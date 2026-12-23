@@ -10,7 +10,7 @@ const NARROW_DAYS = 14;
 const RAMP = [
   { fill: "fill-ink", swatch: "bg-ink" },
   { fill: "fill-ink-2", swatch: "bg-ink-2" },
-  { fill: "fill-muted", swatch: "bg-muted" },
+  { fill: "fill-muted-foreground", swatch: "bg-muted-foreground" },
   { fill: "fill-line", swatch: "bg-line" },
 ];
 const BILLED = { fill: "fill-primary", swatch: "bg-primary" };
@@ -42,7 +42,7 @@ export function CostChart({ days: allDays, rows, metric, groupBy }: Props) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {series.length > 0 && (
-        <p className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted">
+        <p className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted-foreground">
           {series.map((s, i) => (
             <span key={s.key} className="inline-flex items-center gap-1.5">
               <span className={`size-2 rounded-[2px] ${colors[i].swatch}`} aria-hidden="true" />
@@ -53,14 +53,14 @@ export function CostChart({ days: allDays, rows, metric, groupBy }: Props) {
       )}
       <div ref={ref} className="w-full">
         {width > 0 && series.length === 0 && (
-          <p className="py-10 text-center text-meta text-muted">Nothing in this range.</p>
+          <p className="py-10 text-center text-meta text-muted-foreground">Nothing in this range.</p>
         )}
         {width > 0 && series.length > 0 && (
           <svg width={width} height={HEIGHT} role="img" aria-label="Usage per day" className="block font-mono text-[10.5px]">
             {[0, yMax / 2, yMax].map((t) => (
               <g key={t}>
                 <line x1={PAD.left} x2={PAD.left + plotW} y1={y(t)} y2={y(t)} className="stroke-line" />
-                <text x={PAD.left - 6} y={y(t) + 3.5} textAnchor="end" className="fill-muted">
+                <text x={PAD.left - 6} y={y(t) + 3.5} textAnchor="end" className="fill-muted-foreground">
                   {format(t)}
                 </text>
               </g>
@@ -94,7 +94,7 @@ export function CostChart({ days: allDays, rows, metric, groupBy }: Props) {
                       x={last ? PAD.left + plotW : cx}
                       y={HEIGHT - 6}
                       textAnchor={last ? "end" : "middle"}
-                      className="fill-muted"
+                      className="fill-muted-foreground"
                     >
                       {shortDate(`${day}T12:00:00`)}
                     </text>

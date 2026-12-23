@@ -71,7 +71,7 @@ export function GraphFocus({ graph, traffic, center, trail, onFocus, labels }: P
 
   return (
     <div className="flex flex-col gap-2">
-      <nav aria-label="Path" className="flex flex-wrap items-center gap-1 text-[13px] text-muted">
+      <nav aria-label="Path" className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
         {trail.map((id, i) => (
           <span key={`${id}-${i}`} className="flex items-center gap-1">
             {i > 0 && <span aria-hidden="true">›</span>}
@@ -88,12 +88,12 @@ export function GraphFocus({ graph, traffic, center, trail, onFocus, labels }: P
       <svg key={node.id} viewBox={`0 0 ${W} ${height}`} className="map-fade w-full" role="img" aria-label={`${node.label} and what it connects to`}>
         <GraphArrow id="map-arrow-m" />
         {ins.length > 0 && (
-          <text x={M} y={inTop - 8} fontSize={11} fill="var(--color-muted)">
+          <text x={M} y={inTop - 8} fontSize={11} fill="var(--muted-foreground)">
             {labels.incoming(node.label)}
           </text>
         )}
         {outs.length > 0 && (
-          <text x={M} y={outTop - 8} fontSize={11} fill="var(--color-muted)">
+          <text x={M} y={outTop - 8} fontSize={11} fill="var(--muted-foreground)">
             {labels.outgoing(node.label)}
           </text>
         )}
@@ -107,7 +107,7 @@ export function GraphFocus({ graph, traffic, center, trail, onFocus, labels }: P
           <GraphBox key={e.to} node={byId[e.to]} box={box} selected={false} onClick={() => onFocus(e.to)} />
         ))}
         {!ins.length && !outs.length && (
-          <text x={W / 2} y={centerBox.y + CENTER.h + 30} fontSize={12} textAnchor="middle" fill="var(--color-muted)">
+          <text x={W / 2} y={centerBox.y + CENTER.h + 30} fontSize={12} textAnchor="middle" fill="var(--muted-foreground)">
             {labels.empty}
           </text>
         )}

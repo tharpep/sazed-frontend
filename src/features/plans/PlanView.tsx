@@ -19,7 +19,7 @@ function CardRow({ card, changed }: { card: ProjectCard; changed?: boolean }) {
           </a>
         )}
       </div>
-      {card.next && <span className="pl-3.5 text-caption text-muted">{card.next}</span>}
+      {card.next && <span className="pl-3.5 text-caption text-muted-foreground">{card.next}</span>}
       {changed && (
         <span className="pl-3.5 text-caption text-warn">
           Filed from v{card.plan_version}; this section changed since.
@@ -40,7 +40,7 @@ function Section({ section }: { section: PlanSection }) {
         )}
       >
         {stripId(section.title)}
-        <span className="font-mono text-caption font-normal text-muted">#{section.id}</span>
+        <span className="font-mono text-caption font-normal text-muted-foreground">#{section.id}</span>
       </Heading>
       {section.text && <PlanMarkdown>{section.text}</PlanMarkdown>}
       {section.cards.length > 0 && (
@@ -72,7 +72,7 @@ function HistoryRail({
   return (
     <aside aria-label="History" className="flex flex-col gap-1.5 lg:sticky lg:top-0 lg:self-start">
       <div className="flex min-h-7 items-center justify-between gap-2 px-0.5">
-        <h2 className="text-meta text-muted">
+        <h2 className="text-meta text-muted-foreground">
           History <span className="font-mono text-caption">{versions.length}</span>
         </h2>
         {checked.length === 2 ? (
@@ -84,7 +84,7 @@ function HistoryRail({
             Compare
           </button>
         ) : (
-          <span className="text-caption text-muted">Select two to compare</span>
+          <span className="text-caption text-muted-foreground">Select two to compare</span>
         )}
       </div>
       <ol className="flex flex-col divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
@@ -108,7 +108,7 @@ function HistoryRail({
               aria-current={ver.version === shown}
               className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-2.5 text-left transition-colors hover:bg-raised/60"
             >
-              <span className="flex items-baseline justify-between gap-2 text-caption text-muted">
+              <span className="flex items-baseline justify-between gap-2 text-caption text-muted-foreground">
                 <Author name={ver.author} />
                 <span className="font-mono whitespace-nowrap tabular-nums">
                   v{ver.version} · {ago(ver.created_at)}
@@ -169,7 +169,7 @@ export function PlanView({ slug, version, onBack, onView, onCompare }: PlanViewP
         {error ? (
           <p className="text-meta text-err">Couldn't load the plan: {error}</p>
         ) : (
-          <p className="text-meta text-muted">Loading…</p>
+          <p className="text-meta text-muted-foreground">Loading…</p>
         )}
       </Reader>
     );
@@ -196,7 +196,7 @@ export function PlanView({ slug, version, onBack, onView, onCompare }: PlanViewP
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <h2 className="text-title font-semibold text-ink">{plan.title}</h2>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
             <span>{plan.project_title ?? "No project"}</span>
             <span aria-hidden="true">·</span>
             <span className="font-mono">v{plan.version}</span>
@@ -225,7 +225,7 @@ export function PlanView({ slug, version, onBack, onView, onCompare }: PlanViewP
           ))}
           {plan.unlinked_cards.length > 0 && (
             <section className="flex flex-col gap-2">
-              <h3 className="text-meta text-muted">Cards not tied to a section</h3>
+              <h3 className="text-meta text-muted-foreground">Cards not tied to a section</h3>
               <ul className="flex flex-col gap-1.5">
                 {plan.unlinked_cards.map((c) => (
                   <CardRow key={c.id} card={c} />

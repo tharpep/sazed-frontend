@@ -33,13 +33,13 @@ function SearchField({ onSearch, className }: { onSearch: () => void; className?
       onClick={onSearch}
       aria-label={`Search, ${MOD_KEY}`}
       className={cn(
-        "flex h-[30px] w-[168px] flex-none items-center gap-2 rounded-lg border border-line bg-surface pr-1.5 pl-2 text-left text-meta text-muted transition-colors hover:text-ink",
+        "flex h-[30px] w-[168px] flex-none items-center gap-2 rounded-lg border border-line bg-surface pr-1.5 pl-2 text-left text-meta text-muted-foreground transition-colors hover:text-ink",
         className
       )}
     >
       <Search className="size-4" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">Search</span>
-      <kbd className="rounded border border-line px-1 font-mono text-caption whitespace-nowrap text-muted">{MOD_KEY}</kbd>
+      <kbd className="rounded border border-line px-1 font-mono text-caption whitespace-nowrap text-muted-foreground">{MOD_KEY}</kbd>
     </button>
   );
 }

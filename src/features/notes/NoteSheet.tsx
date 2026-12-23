@@ -386,7 +386,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
         />
       ) : (
         <>
-          {!error && full === null && <p className="text-sm text-muted">Loading…</p>}
+          {!error && full === null && <p className="text-sm text-muted-foreground">Loading…</p>}
           {listed && note && (
             <ListView text={full.text} disabled={!canFix(note.folder) || busy} onText={onListText} />
           )}
@@ -423,9 +423,9 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
         />
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {note && <p className="text-xs text-muted">Stored as {note.path}</p>}
+      {note && <p className="text-xs text-muted-foreground">Stored as {note.path}</p>}
       {note && !canFix(note.folder) && (
-        <p className="text-xs text-muted">Written by an agent. Read-only here.</p>
+        <p className="text-xs text-muted-foreground">Written by an agent. Read-only here.</p>
       )}
 
       <MoveDialog

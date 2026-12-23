@@ -25,7 +25,7 @@ export function ProjectPlans({ project }: { project: string }) {
 
   return (
     <section className="flex flex-col gap-1.5">
-      <h3 className="px-0.5 text-meta text-muted">
+      <h3 className="px-0.5 text-meta text-muted-foreground">
         Plans <span className="font-mono text-caption">{plans.length}</span>
       </h3>
       <PlanList plans={plans} onOpen={open} showProject={false} />

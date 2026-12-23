@@ -79,7 +79,7 @@ export function PlansPage() {
                 <PlanList plans={plans} onOpen={(p) => useNavStore.getState().openItem({ kind: "plan", id: p.slug })} />
               )
             ) : (
-              !error && <p className="text-meta text-muted">Loading…</p>
+              !error && <p className="text-meta text-muted-foreground">Loading…</p>
             )}
           </>
         )}

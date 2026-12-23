@@ -39,18 +39,18 @@ export const STATUS_LABEL: Record<StatusKind, string> = {
 };
 
 /** Healthy stays quiet (neutral); only problems carry color — down is the one red,
- * maintenance uses the gold status accent. */
+ * maintenance uses the gold `warn` colour. */
 export function StatusDot({ kind, className }: { kind: StatusKind; className?: string }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
         "inline-block size-2 shrink-0 rounded-full",
-        kind === "up" && "bg-muted",
+        kind === "up" && "bg-muted-foreground",
         kind === "down" && "bg-destructive",
-        kind === "maintenance" && "bg-accent",
-        kind === "unknown" && "border border-muted",
-        kind === "planned" && "border border-dashed border-muted",
+        kind === "maintenance" && "bg-warn",
+        kind === "unknown" && "border border-muted-foreground",
+        kind === "planned" && "border border-dashed border-muted-foreground",
         className
       )}
     />
@@ -61,9 +61,9 @@ export function StatusDot({ kind, className }: { kind: StatusKind; className?: s
 export function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="rounded-md bg-surface px-2.5 py-2">
-      <div className="text-xs text-muted">{label}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div className="text-sm font-medium text-ink">{value}</div>
-      {note && <div className="text-xs text-muted">{note}</div>}
+      {note && <div className="text-xs text-muted-foreground">{note}</div>}
     </div>
   );
 }

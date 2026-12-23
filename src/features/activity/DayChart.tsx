@@ -43,7 +43,7 @@ export function DayChart({ events, summary }: { events: ActivityEvent[]; summary
 
   return (
     <section aria-label="Last 24 hours" className="flex flex-col gap-2.5 rounded-lg border border-line bg-surface px-3.5 py-3">
-      <p className="flex flex-wrap gap-x-3.5 gap-y-1 text-meta text-muted">
+      <p className="flex flex-wrap gap-x-3.5 gap-y-1 text-meta text-muted-foreground">
         {figures.map(([value, word, bad]) => (
           <span key={word || value} className={cn(bad && "text-err")}>
             <span className={cn("mr-1 font-mono font-medium", bad ? "text-err" : "text-ink")}>{value}</span>
@@ -64,18 +64,18 @@ export function DayChart({ events, summary }: { events: ActivityEvent[]; summary
             <i
               key={b.start}
               title={`${hourLabel(b.start)}: ${b.count} events${b.errors ? `, ${b.errors} errors` : ""}`}
-              className={cn("block rounded-[2px]", b.count ? "bg-muted" : "bg-line")}
+              className={cn("block rounded-[2px]", b.count ? "bg-muted-foreground" : "bg-line")}
               style={{
                 height: `${height}%`,
                 ...(errShare
-                  ? { background: `linear-gradient(to top, var(--color-err) 0 ${errShare}%, var(--color-muted) ${errShare}% 100%)` }
+                  ? { background: `linear-gradient(to top, var(--color-err) 0 ${errShare}%, var(--muted-foreground) ${errShare}% 100%)` }
                   : {}),
               }}
             />
           );
         })}
       </div>
-      <div className="flex justify-between font-mono text-[10.5px] text-muted" aria-hidden="true">
+      <div className="flex justify-between font-mono text-[10.5px] text-muted-foreground" aria-hidden="true">
         {[0, 6, 12, 18].map((i) => (
           <span key={i}>{hourLabel(data[i].start)}</span>
         ))}

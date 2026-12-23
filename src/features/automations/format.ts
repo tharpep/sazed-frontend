@@ -62,8 +62,8 @@ export const RUN_LABEL: Record<RunStatus, string> = {
 /** Same color rule as the Homelab page: only problems get color. */
 export function runTone(status: RunStatus | null | undefined): string {
   if (status === "error") return "text-destructive";
-  if (status === "needs_approval") return "text-accent";
-  return "text-muted";
+  if (status === "needs_approval") return "text-warn";
+  return "text-muted-foreground";
 }
 
 export const TIMEZONES = [

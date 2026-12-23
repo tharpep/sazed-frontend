@@ -198,7 +198,7 @@ function CardRow({ card, onOpen }: { card: ProjectCard; onOpen: (card: ProjectCa
         className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] flex-col justify-center gap-0.5 rounded-md px-2 py-1.5 text-left hover:bg-raised sm:min-h-0"
       >
         <span className={cn("line-clamp-2 text-body", card.stage === "done" ? "text-ink-2" : "text-ink")}>{card.title}</span>
-        {facts.text && <span className={cn("block truncate text-caption", facts.warn ? "text-warn" : "text-muted")}>{facts.text}</span>}
+        {facts.text && <span className={cn("block truncate text-caption", facts.warn ? "text-warn" : "text-muted-foreground")}>{facts.text}</span>}
       </button>
     </li>
   );
@@ -211,7 +211,7 @@ function Group({ group, onOpen }: { group: GroupedCards; onOpen: (card: ProjectC
     <section aria-label={GROUP_NAME[group.group]} className="flex flex-col">
       <h4 className="flex items-baseline gap-2 py-1 text-meta font-medium text-ink-2">
         {GROUP_NAME[group.group]}
-        <span className="font-mono font-normal text-muted tabular-nums">{group.cards.length}</span>
+        <span className="font-mono font-normal text-muted-foreground tabular-nums">{group.cards.length}</span>
       </h4>
       <ul className="flex flex-col">
         {shown.map((c) => (
@@ -257,7 +257,7 @@ function StepRow({
             <span className="sr-only">{number ? `Step ${number}: ` : "Dropped step: "}</span>
             {step.title}
           </span>
-          <span className="block text-caption text-muted">
+          <span className="block text-caption text-muted-foreground">
             {step.progress.total ? `${step.progress.done} of ${step.progress.total} done` : "No cards"}
           </span>
         </span>
@@ -267,7 +267,7 @@ function StepRow({
         <div className="flex flex-col gap-3 pr-3 pb-3 pl-[46px] md:pr-4 md:pl-[50px]">
           {step.summary && <p className="text-meta text-ink-2">{step.summary}</p>}
           {cards.length === 0 ? (
-            <p className="text-meta text-muted">No cards under this step.</p>
+            <p className="text-meta text-muted-foreground">No cards under this step.</p>
           ) : (
             <>
               <p className="text-meta text-ink-2">{countLine(groups)}</p>
@@ -294,11 +294,11 @@ function CardList({
 }) {
   return (
     <div className="flex flex-col gap-1.5 p-3 md:p-4">
-      <h3 className="text-meta text-muted">
+      <h3 className="text-meta text-muted-foreground">
         {title} <span className="font-mono text-caption">{items.length}</span>
       </h3>
       {items.length === 0 ? (
-        <p className="text-meta text-muted">Nothing.</p>
+        <p className="text-meta text-muted-foreground">Nothing.</p>
       ) : (
         <ul className="flex flex-col">
           {items.map(({ card, step }) => (
@@ -309,7 +309,7 @@ function CardList({
                 className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] flex-col justify-center rounded-md px-2 py-1 text-left hover:bg-raised sm:min-h-0"
               >
                 <span className="text-meta text-ink">{card.title}</span>
-                <span className="text-caption text-muted">{step}</span>
+                <span className="text-caption text-muted-foreground">{step}</span>
               </button>
             </li>
           ))}
@@ -322,7 +322,7 @@ function CardList({
 function AffectedBy({ cards, onOpen }: { cards: readonly AffectedCard[]; onOpen: (card: AffectedCard) => void }) {
   return (
     <section aria-label="Also affected by" className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-3 md:p-4">
-      <h3 className="text-meta text-muted">
+      <h3 className="text-meta text-muted-foreground">
         Also affected by <span className="font-mono text-caption">{cards.length}</span>
       </h3>
       <ul className="flex flex-col">
@@ -334,7 +334,7 @@ function AffectedBy({ cards, onOpen }: { cards: readonly AffectedCard[]; onOpen:
               className="-mx-2 h-auto min-h-11 w-[calc(100%+1rem)] flex-col items-start justify-center gap-0 px-2 py-1 text-left font-normal whitespace-normal sm:min-h-0"
             >
               <span className="text-meta text-ink">{card.title}</span>
-              <span className="text-caption text-muted">
+              <span className="text-caption text-muted-foreground">
                 {STAGE_WORD[card.stage] ?? card.stage} · home: {card.home}
               </span>
             </Button>
@@ -401,11 +401,11 @@ function ProjectLadder({
                 </span>
                 <span className="min-w-0">
                   <span className="block text-body text-ink-2">1 to {entry.steps.length} done</span>
-                  <span className="line-clamp-2 text-caption text-muted">{entry.steps.map((s) => s.step.title).join(", ")}</span>
+                  <span className="line-clamp-2 text-caption text-muted-foreground">{entry.steps.map((s) => s.step.title).join(", ")}</span>
                 </span>
                 <ChevronRight
                   aria-hidden="true"
-                  className={cn("mt-0.5 size-4 text-muted transition-transform motion-reduce:transition-none", foldOpen && "rotate-90")}
+                  className={cn("mt-0.5 size-4 text-muted-foreground transition-transform motion-reduce:transition-none", foldOpen && "rotate-90")}
                 />
               </button>
               {foldOpen && <ol className="flex flex-col divide-y divide-line bg-bg/40">{entry.steps.map((s) => stepRow(s.step))}</ol>}

@@ -29,7 +29,7 @@ export function Reader({ back, onBack, context, actions, children }: ReaderProps
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-meta text-muted transition-colors hover:bg-raised hover:text-ink"
+            className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-meta text-muted-foreground transition-colors hover:bg-raised hover:text-ink"
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
             {back}
@@ -48,7 +48,7 @@ export function Reader({ back, onBack, context, actions, children }: ReaderProps
     >
       {context && (
         <header className="flex min-h-[52px] shrink-0 items-center border-b border-line px-4">
-          <h1 className="min-w-0 flex-1 truncate text-meta text-muted">{context}</h1>
+          <h1 className="min-w-0 flex-1 truncate text-meta text-muted-foreground">{context}</h1>
         </header>
       )}
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-5 pb-8">

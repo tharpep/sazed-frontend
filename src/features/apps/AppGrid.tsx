@@ -35,13 +35,13 @@ export function AppGrid({ services }: { services: Service[] }) {
     <>
       <div>
         <p className="text-title font-medium text-ink">{appsLead(apps)}</p>
-        <p className="mt-0.5 text-meta text-muted">Each opens in a new tab.</p>
+        <p className="mt-0.5 text-meta text-muted-foreground">Each opens in a new tab.</p>
       </div>
       {groups.map((g) => (
         <section key={g.key} aria-labelledby={`apps-${g.key}`}>
           <h2 id={`apps-${g.key}`} className="flex min-h-7 items-center gap-2 px-1 pb-1 text-meta font-medium text-ink-2">
             {g.label}{" "}
-            <span className="font-normal text-muted tabular-nums">{g.apps.length}</span>
+            <span className="font-normal text-muted-foreground tabular-nums">{g.apps.length}</span>
           </h2>
           {/* Four columns on phones; from 640px the columns grow with the page. */}
           <ul className="mt-0.5 grid grid-cols-4 gap-x-1 gap-y-1.5 sm:grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]">
@@ -77,7 +77,7 @@ function AppTile({ service: s }: { service: Service }) {
         {flagged && <StatusDot kind={kind} className="absolute -top-[3px] -right-[3px] size-3 ring-2 ring-bg" />}
       </span>
       <span className="max-w-full wrap-break-word">{s.name}</span>
-      {local && <span className="-mt-1 leading-[14px] text-muted">home only</span>}
+      {local && <span className="-mt-1 leading-[14px] text-muted-foreground">home only</span>}
     </a>
   );
 }

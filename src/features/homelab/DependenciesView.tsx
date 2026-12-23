@@ -67,14 +67,14 @@ function Panel({
       <div className="mb-2.5 flex flex-wrap items-center gap-x-2">
         <StatusDot kind={status} />
         <span className="text-base font-medium text-ink">{service.name}</span>
-        <span className="text-[13px] text-muted">{STATUS_LABEL[status]}</span>
+        <span className="text-[13px] text-muted-foreground">{STATUS_LABEL[status]}</span>
       </div>
       <p className="text-sm text-ink">
         {affected.length > 0
           ? `If this goes down, ${affected.length} ${affected.length === 1 ? "service is" : "services are"} affected: ${affected.join(", ")}`
           : "Nothing here depends on this."}
       </p>
-      {needs.length > 0 && <p className="mt-1.5 text-[13px] text-muted">Needs {needs.join(", ")}</p>}
+      {needs.length > 0 && <p className="mt-1.5 text-[13px] text-muted-foreground">Needs {needs.join(", ")}</p>}
       <button
         type="button"
         onClick={() => onOpenService(service.id)}
@@ -102,12 +102,12 @@ export function DependenciesView({ services, onOpenService }: Props) {
   }, [services]);
 
   if (graph.nodes.length === 0) {
-    return <p className="text-sm text-muted">No service dependencies to show.</p>;
+    return <p className="text-sm text-muted-foreground">No service dependencies to show.</p>;
   }
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[13px] text-muted">
+      <p className="text-[13px] text-muted-foreground">
         Arrows point at what a service needs. Pick one to see what's affected if it goes down.
       </p>
       <GraphView

@@ -35,10 +35,10 @@ export function runTone(state: RunState): Tone {
   return "neutral";
 }
 
-const JOB_TONE_TEXT: Partial<Record<Tone, string>> = { err: "text-destructive", warn: "text-accent" };
+const JOB_TONE_TEXT: Partial<Record<Tone, string>> = { err: "text-destructive", warn: "text-warn" };
 
 export function statusTone(status: JobStatus): string {
-  return JOB_TONE_TEXT[runTone(status)] ?? "text-muted";
+  return JOB_TONE_TEXT[runTone(status)] ?? "text-muted-foreground";
 }
 
 export function requesterLabel(requestedBy: string): string {

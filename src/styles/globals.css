@@ -46,8 +46,8 @@
   --color-ink-dark: oklch(0.945 0.006 85);
   --color-ink-2-light: oklch(0.440 0.014 70);
   --color-ink-2-dark: oklch(0.760 0.010 80);
-  --color-muted-light: oklch(0.520 0.014 70);
-  --color-muted-dark: oklch(0.640 0.010 75);
+  --color-muted-foreground-light: oklch(0.520 0.014 70);
+  --color-muted-foreground-dark: oklch(0.640 0.010 75);
   /* One accent for actions, links, focus and selection. */
   --color-primary-light: oklch(0.520 0.150 258);
   --color-primary-dark: oklch(0.720 0.120 255);
@@ -58,9 +58,6 @@
   --color-warn-dark: oklch(0.800 0.130 80);
   --color-err-light: oklch(0.550 0.190 27);
   --color-err-dark: oklch(0.700 0.170 25);
-  /* Legacy name: older pages use `accent` for waiting/maintenance; it now means warn. */
-  --color-accent-light: var(--color-warn-light);
-  --color-accent-dark: var(--color-warn-dark);
 
   /* Type scale: the only five sizes new UI uses (components in src/components/system). */
   --text-caption: 0.75rem;
@@ -93,14 +90,12 @@
  */
 :root {
   --color-primary: var(--color-primary-light);
-  --color-accent: var(--color-accent-light);
   --color-bg: var(--color-bg-light);
   --color-surface: var(--color-surface-light);
   --color-raised: var(--color-raised-light);
   --color-line: var(--color-line-light);
   --color-ink: var(--color-ink-light);
   --color-ink-2: var(--color-ink-2-light);
-  --color-muted: var(--color-muted-light);
   --color-ok: var(--color-ok-light);
   --color-warn: var(--color-warn-light);
   --color-err: var(--color-err-light);
@@ -115,8 +110,8 @@
   --primary-foreground: oklch(1 0 0);
   --secondary: var(--color-surface-light);
   --secondary-foreground: var(--color-ink-light);
-  --muted: var(--color-surface-light);
-  --muted-foreground: var(--color-muted-light);
+  --muted: var(--color-raised-light);
+  --muted-foreground: var(--color-muted-foreground-light);
   --accent: var(--color-surface-light);
   --accent-foreground: var(--color-ink-light);
   --destructive: var(--color-err-light);
@@ -137,14 +132,12 @@
 
 .dark {
   --color-primary: var(--color-primary-dark);
-  --color-accent: var(--color-accent-dark);
   --color-bg: var(--color-bg-dark);
   --color-surface: var(--color-surface-dark);
   --color-raised: var(--color-raised-dark);
   --color-line: var(--color-line-dark);
   --color-ink: var(--color-ink-dark);
   --color-ink-2: var(--color-ink-2-dark);
-  --color-muted: var(--color-muted-dark);
   --color-ok: var(--color-ok-dark);
   --color-warn: var(--color-warn-dark);
   --color-err: var(--color-err-dark);
@@ -159,8 +152,8 @@
   --primary-foreground: var(--color-bg-dark);
   --secondary: var(--color-surface-dark);
   --secondary-foreground: var(--color-ink-dark);
-  --muted: var(--color-surface-dark);
-  --muted-foreground: var(--color-muted-dark);
+  --muted: var(--color-raised-dark);
+  --muted-foreground: var(--color-muted-foreground-dark);
   --accent: var(--color-surface-dark);
   --accent-foreground: var(--color-ink-dark);
   --destructive: var(--color-err-dark);
@@ -193,7 +186,7 @@
   --color-card-bg: var(--color-background-primary, var(--color-surface));
   --color-card-ink: var(--color-text-primary, var(--color-ink));
   --color-card-ink-2: var(--color-text-secondary, var(--color-ink-2));
-  --color-card-ink-3: var(--color-text-tertiary, var(--color-muted));
+  --color-card-ink-3: var(--color-text-tertiary, var(--muted-foreground));
   --color-card-line: var(--color-border-tertiary, var(--color-line));
   --color-card-line-2: var(--color-border-secondary, color-mix(in oklch, var(--color-ink) 30%, transparent));
   --color-card-track: color-mix(in oklch, var(--color-text-primary, var(--color-ink)) var(--card-track-mix), transparent);
@@ -217,14 +210,12 @@
 
 @theme inline {
   --color-primary: var(--color-primary);
-  --color-accent: var(--color-accent);
   --color-bg: var(--color-bg);
   --color-surface: var(--color-surface);
   --color-raised: var(--color-raised);
   --color-line: var(--color-line);
   --color-ink: var(--color-ink);
   --color-ink-2: var(--color-ink-2);
-  --color-muted: var(--color-muted);
   --color-ok: var(--color-ok);
   --color-warn: var(--color-warn);
   --color-err: var(--color-err);
@@ -242,7 +233,9 @@
   --color-border: var(--border);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive: var(--destructive);
+  --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
@@ -314,15 +307,15 @@
 }
 .hljs-string,
 .hljs-attr {
-  color: var(--color-accent);
+  color: var(--color-warn);
 }
 .hljs-number,
 .hljs-literal {
-  color: var(--color-accent);
+  color: var(--color-warn);
 }
 .hljs-comment,
 .hljs-meta {
-  color: var(--color-muted);
+  color: var(--muted-foreground);
   font-style: italic;
 }
 .hljs-title,
@@ -379,7 +372,7 @@
 .prose-journal blockquote {
   border-left: 2px solid var(--border);
   padding-left: 0.9em;
-  color: var(--color-muted);
+  color: var(--muted-foreground);
 }
 
 @keyframes plan-flow {

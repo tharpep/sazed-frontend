@@ -98,7 +98,7 @@ export function MergeSheet({ request, onClose, onMerged }: Props) {
       footer={footer}
     >
       <label className="flex flex-col gap-1">
-        <span className="text-caption text-muted">Title</span>
+        <span className="text-caption text-muted-foreground">Title</span>
         <Input
           value={title}
           maxLength={120}
@@ -138,7 +138,7 @@ export function MergeSheet({ request, onClose, onMerged }: Props) {
           </li>
         ))}
       </ul>
-      <span className="text-caption text-muted">Preview: every word kept, each note under its own heading.</span>
+      <span className="text-caption text-muted-foreground">Preview: every word kept, each note under its own heading.</span>
       <pre className="text-meta max-h-64 min-h-40 shrink-0 overflow-auto rounded-[8px] bg-raised p-2.5 whitespace-pre-wrap text-ink-2">
         {preview}
       </pre>
@@ -153,12 +153,12 @@ export function MergeSheet({ request, onClose, onMerged }: Props) {
           pick a few with Select.
         </p>
       )}
-      {chosen.length < 2 && <p className="text-meta text-muted">Pick two or more notes to merge.</p>}
+      {chosen.length < 2 && <p className="text-meta text-muted-foreground">Pick two or more notes to merge.</p>}
       <label className="flex min-h-11 items-center gap-3">
         <Switch checked={keep} onCheckedChange={setKeep} />
         <span className="text-body text-ink">Keep the original notes</span>
       </label>
-      <span className="text-caption text-muted">
+      <span className="text-caption text-muted-foreground">
         Off: the originals move to an archive folder, never deleted. The merge is checked to hold every
         word of every note before anything is saved.
       </span>

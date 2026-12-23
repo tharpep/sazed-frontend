@@ -97,7 +97,7 @@ function Body({ detail, today }: { detail: DueDetail; today: string }) {
               .reverse()
               .map((p) => (
                 <div key={p.date} className="contents">
-                  <span className="font-mono text-caption text-muted">{shortDate(p.date)}</span>
+                  <span className="font-mono text-caption text-muted-foreground">{shortDate(p.date)}</span>
                   <Amount value={p.amount} none="amount not known" className="justify-self-end text-meta text-ink" />
                 </div>
               ))}
@@ -160,7 +160,7 @@ export function BillSheet({ dueId, open, onOpenChange, today }: BillSheetProps) 
       ) : detail ? (
         <Body detail={detail} today={today} />
       ) : (
-        <p className="text-meta text-muted">Loading…</p>
+        <p className="text-meta text-muted-foreground">Loading…</p>
       )}
     </FinanceSheet>
   );

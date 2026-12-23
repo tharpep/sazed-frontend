@@ -66,7 +66,7 @@ function usePlan(plan: string) {
 
 function ColumnHead({ label, count }: { label: string; count?: number }) {
   return (
-    <h3 className="mb-2 flex gap-1.5 text-caption text-muted">
+    <h3 className="mb-2 flex gap-1.5 text-caption text-muted-foreground">
       {label}
       {count !== undefined && <span className="font-mono">{count}</span>}
     </h3>
@@ -81,7 +81,7 @@ function openJob(id: string) {
   useNavStore.getState().openItem({ kind: "job", id });
 }
 
-const Empty = ({ children }: { children: string }) => <p className="text-caption text-muted">{children}</p>;
+const Empty = ({ children }: { children: string }) => <p className="text-caption text-muted-foreground">{children}</p>;
 
 export function DispatchLive({ plan, onBack, onOpenPlan }: { plan: string; onBack: () => void; onOpenPlan: (slug: string) => void }) {
   const isMobile = useIsMobile();
@@ -121,11 +121,11 @@ export function DispatchLive({ plan, onBack, onOpenPlan }: { plan: string; onBac
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1 text-meta text-muted hover:text-ink"
+              className="inline-flex items-center gap-1 text-meta text-muted-foreground hover:text-ink"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" /> Runs
             </button>
-            <span className="text-muted">/</span>
+            <span className="text-muted-foreground">/</span>
           </>
         )}
         <h2 className="font-mono text-title font-semibold [overflow-wrap:anywhere] text-ink">{plan}</h2>
@@ -136,7 +136,7 @@ export function DispatchLive({ plan, onBack, onOpenPlan }: { plan: string; onBac
         )}
       </div>
       {error && <p className="text-meta text-err">Couldn't load this run: {error}</p>}
-      {!data && !error && <p className="text-meta text-muted">Loading…</p>}
+      {!data && !error && <p className="text-meta text-muted-foreground">Loading…</p>}
       {data && (
         <>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-meta text-ink-2">

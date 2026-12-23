@@ -84,7 +84,7 @@ export function McpServerForm({ initial, name: fixedName, submitLabel, onSubmit,
   return (
     <form onSubmit={submit} className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-line bg-surface p-3 md:p-4">
       {!fixedName && (
-        <label className="flex flex-col gap-1 text-caption text-muted">
+        <label className="flex flex-col gap-1 text-caption text-muted-foreground">
           Name
           <input
             autoFocus
@@ -95,7 +95,7 @@ export function McpServerForm({ initial, name: fixedName, submitLabel, onSubmit,
           />
         </label>
       )}
-      <label className="flex flex-col gap-1 text-caption text-muted">
+      <label className="flex flex-col gap-1 text-caption text-muted-foreground">
         Transport
         <select value={transport} onChange={(e) => setTransport(e.target.value as McpServerValues["transport"])} className={field}>
           <option value="http">http</option>
@@ -104,13 +104,13 @@ export function McpServerForm({ initial, name: fixedName, submitLabel, onSubmit,
       </label>
       {transport === "http" ? (
         <>
-          <label className="flex flex-col gap-1 text-caption text-muted">
+          <label className="flex flex-col gap-1 text-caption text-muted-foreground">
             URL
             <input value={url} onChange={(e) => setUrl(e.target.value)} className={cn(field, "font-mono")} placeholder="https://host/mcp" />
           </label>
           <fieldset className="flex min-w-0 flex-col gap-1.5">
-            <legend className="text-caption text-muted">Headers</legend>
-            <p className="text-caption text-muted">
+            <legend className="text-caption text-muted-foreground">Headers</legend>
+            <p className="text-caption text-muted-foreground">
               Values are {"${VAR}"} references. The secret stays in the environment of the machine running dispatch.
             </p>
             {headers.map(([k, v], i) => (
@@ -149,11 +149,11 @@ export function McpServerForm({ initial, name: fixedName, submitLabel, onSubmit,
         </>
       ) : (
         <>
-          <label className="flex flex-col gap-1 text-caption text-muted">
+          <label className="flex flex-col gap-1 text-caption text-muted-foreground">
             Command
             <input value={command} onChange={(e) => setCommand(e.target.value)} className={cn(field, "font-mono")} placeholder="npx" />
           </label>
-          <label className="flex flex-col gap-1 text-caption text-muted">
+          <label className="flex flex-col gap-1 text-caption text-muted-foreground">
             Arguments, one per line
             <Textarea
               value={args}
@@ -169,11 +169,11 @@ export function McpServerForm({ initial, name: fixedName, submitLabel, onSubmit,
         <input type="checkbox" checked={agentSafe} onChange={(e) => setAgentSafe(e.target.checked)} className="size-3.5 accent-primary" />
         Agent-safe (profiles may be granted this server)
       </label>
-      <label className="flex flex-col gap-1 text-caption text-muted">
+      <label className="flex flex-col gap-1 text-caption text-muted-foreground">
         Description
         <input value={description} onChange={(e) => setDescription(e.target.value)} className={field} />
       </label>
-      <label className="flex flex-col gap-1 text-caption text-muted">
+      <label className="flex flex-col gap-1 text-caption text-muted-foreground">
         Reason for this change
         <input value={reason} onChange={(e) => setReason(e.target.value)} className={field} />
       </label>

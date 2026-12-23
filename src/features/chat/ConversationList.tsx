@@ -42,11 +42,11 @@ const STYLE = {
   // 16px on phones, or iOS zooms the page when the field takes focus.
   input: "h-11 bg-surface text-[16px] sm:h-[30px] sm:text-meta",
   error: "px-3 pb-2 text-caption",
-  group: "px-2 pt-2 pb-0.5 text-caption text-muted",
+  group: "px-2 pt-2 pb-0.5 text-caption text-muted-foreground",
   row: "flex min-h-12 w-full items-center gap-2 rounded-[7px] px-2 text-left text-body text-ink-2 transition-colors hover:bg-surface sm:min-h-0 sm:py-1.5 sm:text-meta",
   active: "bg-raised text-ink hover:bg-raised",
   title: "min-w-0 flex-1 truncate",
-  time: "flex-none text-caption text-muted tabular-nums",
+  time: "flex-none text-caption text-muted-foreground tabular-nums",
 };
 const SKELETON_ROWS = 8;
 
@@ -96,7 +96,7 @@ export function ConversationList({ data, query, onQuery, activeId, onSelect }: C
           placeholder="Search conversations…"
           aria-label="Search conversations"
           className={cn(
-            "w-full rounded-md border border-border px-2.5 text-sm text-ink placeholder:text-muted outline-none focus-visible:border-primary",
+            "w-full rounded-md border border-border px-2.5 text-sm text-ink placeholder:text-muted-foreground outline-none focus-visible:border-primary",
             STYLE.input
           )}
         />

@@ -64,7 +64,7 @@ export function GraphView({ graph, placement, traffic, start, label, labels = DE
               role="tab"
               aria-selected={layout === v}
               onClick={() => setChosen(v)}
-              className={cn("rounded px-2.5 py-0.5 text-sm", layout === v ? "bg-bg font-medium text-ink shadow-sm" : "text-muted")}
+              className={cn("rounded px-2.5 py-0.5 text-sm", layout === v ? "bg-bg font-medium text-ink shadow-sm" : "text-muted-foreground")}
             >
               {LAYOUT_LABEL[v]}
             </button>

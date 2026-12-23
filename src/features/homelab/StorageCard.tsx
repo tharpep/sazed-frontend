@@ -43,7 +43,7 @@ export function StorageCard({ className, full = false }: { className?: string; f
   if (!data) {
     return (
       <section aria-label="Storage" className={className}>
-        <p className={cn("text-sm", error ? "text-destructive" : "text-muted")}>
+        <p className={cn("text-sm", error ? "text-destructive" : "text-muted-foreground")}>
           {error ? `Couldn't load storage: ${error}` : "Loading storage…"}
         </p>
       </section>
@@ -58,7 +58,7 @@ export function StorageCard({ className, full = false }: { className?: string; f
     <section aria-label="Storage" className={cn("flex flex-col gap-2.5", className)}>
       {full && (
         <>
-          <h2 className="text-sm font-medium text-muted">Pools</h2>
+          <h2 className="text-sm font-medium text-muted-foreground">Pools</h2>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2">
             {data.pools.map((p) => (
               <Fact
@@ -71,7 +71,7 @@ export function StorageCard({ className, full = false }: { className?: string; f
           </div>
         </>
       )}
-      <h3 className={cn("text-sm font-medium", full ? "mt-2 text-muted" : "text-ink")}>
+      <h3 className={cn("text-sm font-medium", full ? "mt-2 text-muted-foreground" : "text-ink")}>
         {full ? "Media" : "Storage"}
       </h3>
 
@@ -103,7 +103,7 @@ export function StorageCard({ className, full = false }: { className?: string; f
 
       <details className="text-[13px]" open={full}>
         <summary className="cursor-pointer font-medium text-ink">Disk by container</summary>
-        <ul className="mt-1 flex flex-col gap-0.5 text-muted">
+        <ul className="mt-1 flex flex-col gap-0.5 text-muted-foreground">
           {data.containers.map((c) => (
             <li key={c.vmid} className="flex justify-between gap-3">
               <span className="min-w-0 truncate">
@@ -116,13 +116,13 @@ export function StorageCard({ className, full = false }: { className?: string; f
             </li>
           ))}
         </ul>
-        <p className="mt-1 text-xs text-muted">
+        <p className="mt-1 text-xs text-muted-foreground">
           Root disks only. CT {media.vmid}'s media disk is the Series, Movies and Torrents above.
         </p>
       </details>
 
       {(data.errors.length > 0 || error) && (
-        <p className="text-xs text-muted">
+        <p className="text-xs text-muted-foreground">
           {[...data.errors, ...(error ? [`refresh failed: ${error}`] : [])].join(" · ")}
         </p>
       )}

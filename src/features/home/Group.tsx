@@ -11,7 +11,7 @@ export function StillLine({ title, text }: { title: string; text: ReactNode }) {
   return (
     <div className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-surface px-3 desk:min-h-10 md:px-4">
       <span className="text-body font-medium text-ink">{title}</span>
-      <span className="min-w-0 truncate text-meta text-muted">{text}</span>
+      <span className="min-w-0 truncate text-meta text-muted-foreground">{text}</span>
     </div>
   );
 }
@@ -23,7 +23,7 @@ export function MoreLink({ onClick, children, className }: { onClick: () => void
       type="button"
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-0.5 text-meta font-normal text-muted transition-colors hover:text-ink max-sm:-my-2 max-sm:min-h-11 max-sm:px-1",
+        "inline-flex items-center gap-0.5 text-meta font-normal text-muted-foreground transition-colors hover:text-ink max-sm:-my-2 max-sm:min-h-11 max-sm:px-1",
         className
       )}
     >

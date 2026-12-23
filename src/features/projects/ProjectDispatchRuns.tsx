@@ -13,7 +13,7 @@ export function ProjectDispatchRuns({ runs }: { runs: ProjectDispatchRun[] }) {
 
   return (
     <section className="flex flex-col gap-1.5">
-      <h3 className="px-0.5 text-meta text-muted">
+      <h3 className="px-0.5 text-meta text-muted-foreground">
         Dispatch runs <span className="font-mono text-caption">{runs.length}</span>
       </h3>
       <ListSection>

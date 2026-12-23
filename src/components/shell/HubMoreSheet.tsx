@@ -52,7 +52,7 @@ export function HubMoreSheet({ open, onOpenChange, onSearch, onSettings, summari
                   <Icon className="size-5 justify-self-center text-ink-2" aria-hidden="true" />
                   <span>
                     <span className="block font-medium">{def.label}</span>
-                    {summaries[id] && <span className="block truncate text-caption text-muted">{summaries[id]}</span>}
+                    {summaries[id] && <span className="block truncate text-caption text-muted-foreground">{summaries[id]}</span>}
                   </span>
                 </button>
                 <div className="flex flex-wrap gap-1.5 pt-0.5 pr-1.5 pb-2.5 pl-11">
@@ -86,7 +86,7 @@ export function HubMoreSheet({ open, onOpenChange, onSearch, onSettings, summari
               <Icon className="size-5 justify-self-center text-ink-2" aria-hidden="true" />
               <span>
                 <span className="block font-medium">{title}</span>
-                <span className="block text-caption text-muted">{hint}</span>
+                <span className="block text-caption text-muted-foreground">{hint}</span>
               </span>
             </button>
           ))}

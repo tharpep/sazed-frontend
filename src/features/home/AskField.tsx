@@ -27,7 +27,7 @@ export function AskField({ onSend, isStreaming, onStop }: Props) {
         onChange={(e) => setText(e.target.value)}
         aria-label="Ask Sazed"
         placeholder="Describe a task, or ask Sazed anything"
-        className="h-7 min-w-0 flex-1 bg-transparent text-body text-ink outline-none placeholder:text-muted"
+        className="h-7 min-w-0 flex-1 bg-transparent text-body text-ink outline-none placeholder:text-muted-foreground"
       />
       {isStreaming ? (
         <Button type="button" size="sm" variant="outline" onClick={onStop} aria-label="Stop generating">

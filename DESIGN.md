@@ -10,7 +10,7 @@ colors:
   line: { light: "oklch(0.895 0.010 85)", dark: "oklch(0.310 0.010 70)" }
   ink: { light: "oklch(0.235 0.012 70)", dark: "oklch(0.945 0.006 85)" }
   ink-2: { light: "oklch(0.440 0.014 70)", dark: "oklch(0.760 0.010 80)" }
-  muted: { light: "oklch(0.520 0.014 70)", dark: "oklch(0.640 0.010 75)" }
+  muted-foreground: { light: "oklch(0.520 0.014 70)", dark: "oklch(0.640 0.010 75)" }
   primary: { light: "oklch(0.520 0.150 258)", dark: "oklch(0.720 0.120 255)" }
   ok: { light: "oklch(0.560 0.140 155)", dark: "oklch(0.740 0.140 155)" }
   warn: { light: "oklch(0.620 0.140 70)", dark: "oklch(0.800 0.130 80)" }
@@ -45,14 +45,14 @@ All tokens live in `src/styles/globals.css` as Tailwind colors, light on `:root`
 |---|---|
 | `shell` (`bg-sidebar`) | The rail and the gaps around the page panel, on desktop |
 | `bg` | The page panel |
-| `surface` | Panels, list groups, inputs, outline buttons, the view picker |
-| `raised` | Hover, selected segment, menu highlight, icon tiles, active nav (dark) |
+| `surface` | Panels, list groups, inputs, outline buttons, the view picker. shadcn's `accent` maps to it. |
+| `raised` | Hover, selected segment, menu highlight, icon tiles, active nav (dark). shadcn's `muted` maps to it. |
 | `line` | Borders and dividers (also shadcn's `--border`/`--input`) |
 | `ink` | Primary text |
 | `ink-2` | Secondary text: descriptions, inactive controls |
-| `muted` | Tertiary text: labels, timestamps, counts. AA on `bg` and `surface` in both themes. |
+| `muted-foreground` | Tertiary text: labels, timestamps, counts. AA on `bg` and `surface` in both themes. |
 | `primary` | The accent: buttons, links, focus |
-| `ok` / `warn` / `err` | State only. `accent` is a legacy alias of `warn`; `destructive` maps to `err`. |
+| `ok` / `warn` / `err` | State only. `destructive` maps to `err`. |
 
 ## 3. Typography
 

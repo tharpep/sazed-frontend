@@ -142,7 +142,7 @@ export function HomelabPage() {
       disabled={loading}
       aria-label="Refresh"
       title="Refresh"
-      className="flex size-11 flex-none items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-ink disabled:opacity-50 sm:size-9"
+      className="flex size-11 flex-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface hover:text-ink disabled:opacity-50 sm:size-9"
     >
       <RefreshCw className={cn("size-4", loading && "animate-spin")} aria-hidden="true" />
     </button>
@@ -163,13 +163,13 @@ export function HomelabPage() {
             {refresh}
           </div>
           {view === "map" && shownMap && <MapView map={shownMap} onOpenService={openService} />}
-          {view === "map" && !map && !error && <p className="text-sm text-muted">Loading the map…</p>}
+          {view === "map" && !map && !error && <p className="text-sm text-muted-foreground">Loading the map…</p>}
           {view === "links" && data && <DependenciesView services={shown} onOpenService={openService} />}
           {view === "storage" && <StorageCard full />}
           {view !== "storage" && error && !data && (
             <p className="text-sm text-destructive">Couldn't load services: {error}</p>
           )}
-          {view !== "storage" && !data && !error && <p className="text-sm text-muted">Loading…</p>}
+          {view !== "storage" && !data && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
 
           {view === "list" && data && (
             <section aria-label="Summary" className="flex flex-col gap-1">
@@ -180,7 +180,7 @@ export function HomelabPage() {
               ) : (
                 <p className="text-[15px] font-medium text-ink">All {checked} services up</p>
               )}
-              <p className="text-xs text-muted">
+              <p className="text-xs text-muted-foreground">
                 {data.poller_running
                   ? age(data.last_cycle_at, now)
                     ? `Checked ${age(data.last_cycle_at, now)} ago`
@@ -190,7 +190,7 @@ export function HomelabPage() {
                 {error && ` · refresh failed: ${error}`}
               </p>
               {host && (
-                <p className="text-xs text-muted">
+                <p className="text-xs text-muted-foreground">
                   CPU {host.cpu_percent}% · Memory {gib(host.mem_used_bytes)} /{" "}
                   {gib(host.mem_total_bytes)} GB · Storage{" "}
                   {host.storage
@@ -209,7 +209,7 @@ export function HomelabPage() {
 
           {view === "list" && grouped.map((group) => (
             <section key={group.key} aria-labelledby={`homelab-${group.key}`}>
-              <h2 id={`homelab-${group.key}`} className="px-1 pb-1.5 text-sm font-medium text-muted">
+              <h2 id={`homelab-${group.key}`} className="px-1 pb-1.5 text-sm font-medium text-muted-foreground">
                 {group.label}
               </h2>
               <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
@@ -245,13 +245,13 @@ function ServiceRow({ service: s, now, onOpen }: { service: Service; now: number
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm text-ink">
             {s.name}
-            {s.lifecycle === "retiring" && <span className="text-muted"> · retiring</span>}
+            {s.lifecycle === "retiring" && <span className="text-muted-foreground"> · retiring</span>}
           </span>
-          <span className={cn("truncate text-xs", kind === "down" ? "text-destructive" : "text-muted")}>
+          <span className={cn("truncate text-xs", kind === "down" ? "text-destructive" : "text-muted-foreground")}>
             {statusLine(s, now)}
           </span>
         </span>
-        <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </button>
       {s.open_url ? (
         <a
@@ -260,7 +260,7 @@ function ServiceRow({ service: s, now, onOpen }: { service: Service; now: number
           rel="noreferrer"
           aria-label={`Open ${s.name}`}
           title={`Open ${s.name}`}
-          className="flex size-11 shrink-0 items-center justify-center text-muted transition-colors hover:text-primary"
+          className="flex size-11 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-primary"
         >
           <ExternalLink className="size-4" aria-hidden="true" />
         </a>

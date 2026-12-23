@@ -155,7 +155,7 @@ export function ServiceSheet({ service, allServices, onClose, onChanged }: Props
           <p className={cn("text-sm", kind === "down" ? "text-destructive" : "text-ink")}>
             {statusLine(s)}
             {s.live?.latency_ms != null && kind === "up" && (
-              <span className="text-muted"> · {s.live.latency_ms} ms</span>
+              <span className="text-muted-foreground"> · {s.live.latency_ms} ms</span>
             )}
           </p>
 
@@ -163,7 +163,7 @@ export function ServiceSheet({ service, allServices, onClose, onChanged }: Props
             {vmid != null && (
               <Fact label="Container">
                 CT {vmid}
-                {containerStatus && <span className="text-muted"> · {containerStatus}</span>}
+                {containerStatus && <span className="text-muted-foreground"> · {containerStatus}</span>}
               </Fact>
             )}
             {s.depends_on.length > 0 && <Fact label="Needs">{s.depends_on.join(", ")}</Fact>}
@@ -236,7 +236,7 @@ export function ServiceSheet({ service, allServices, onClose, onChanged }: Props
           )}
 
           {message && (
-            <p className={cn("text-sm", message.error ? "text-destructive" : "text-muted")} role="status">
+            <p className={cn("text-sm", message.error ? "text-destructive" : "text-muted-foreground")} role="status">
               {message.text}
             </p>
           )}
@@ -275,7 +275,7 @@ export function ServiceSheet({ service, allServices, onClose, onChanged }: Props
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <dt className="text-muted">{label}</dt>
+      <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0 text-ink">{children}</dd>
     </>
   );
@@ -284,31 +284,31 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 function History({ detail, container }: { detail: ServiceDetail | null; container: ContainerDetail | null }) {
   const events = detail?.events ?? [];
   const tasks = container?.recent_lifecycle ?? [];
-  if (!detail) return <p className="text-sm text-muted">Loading history…</p>;
+  if (!detail) return <p className="text-sm text-muted-foreground">Loading history…</p>;
   return (
     <section className="flex flex-col gap-2" aria-label="History">
       <h3 className="text-sm font-medium text-ink">History</h3>
       {events.length === 0 && tasks.length === 0 && (
-        <p className="text-sm text-muted">No outages or restarts recorded.</p>
+        <p className="text-sm text-muted-foreground">No outages or restarts recorded.</p>
       )}
       <ul className="flex flex-col gap-1 text-sm">
         {events.map((e) => (
           <li key={`e-${e.at}`} className="flex justify-between gap-3">
             <span className={e.up ? "text-ink" : "text-destructive"}>
               {e.up ? "Back up" : "Went down"}
-              {e.detail && <span className="text-muted"> · {e.detail}</span>}
-              {e.in_maintenance && <span className="text-muted"> · maintenance</span>}
+              {e.detail && <span className="text-muted-foreground"> · {e.detail}</span>}
+              {e.in_maintenance && <span className="text-muted-foreground"> · maintenance</span>}
             </span>
-            <span className="shrink-0 text-muted">{fmtTime(e.at)}</span>
+            <span className="shrink-0 text-muted-foreground">{fmtTime(e.at)}</span>
           </li>
         ))}
         {tasks.map((t) => (
           <li key={`t-${t.start_time}-${t.type}`} className="flex justify-between gap-3">
             <span className="text-ink">
               CT {LIFECYCLE_LABEL[t.type] ?? t.type}
-              <span className="text-muted"> · {t.user}</span>
+              <span className="text-muted-foreground"> · {t.user}</span>
             </span>
-            <span className="shrink-0 text-muted">{fmtTime(t.start_time)}</span>
+            <span className="shrink-0 text-muted-foreground">{fmtTime(t.start_time)}</span>
           </li>
         ))}
       </ul>

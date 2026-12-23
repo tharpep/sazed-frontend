@@ -97,7 +97,7 @@ export function MoneyInSheet({ today, open, onOpenChange, onSaved }: MoneyInShee
             onChange={(e) => setForm({ ...form, amount: e.target.value })}
             className={`${CONTROL_CLASS} pr-12 font-mono tabular-nums`}
           />
-          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-caption text-muted">
+          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-caption text-muted-foreground">
             USD
           </span>
         </div>

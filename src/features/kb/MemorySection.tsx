@@ -17,7 +17,7 @@ function FactRow({ fact, onDelete }: { fact: Fact; onDelete: () => void }) {
   return (
     <li className="flex items-start gap-3 px-3 py-2">
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-xs text-muted">{fact.key}</span>
+        <span className="text-xs text-muted-foreground">{fact.key}</span>
         <span className="text-sm break-words text-ink">{fact.value}</span>
       </div>
       {confirming ? (
@@ -39,7 +39,7 @@ function FactRow({ fact, onDelete }: { fact: Fact; onDelete: () => void }) {
           onClick={() => setConfirming(true)}
           aria-label={`Delete ${fact.key}`}
           title={`${Math.round(fact.confidence * 100)}% confidence · ${fact.source ?? "unknown source"}`}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-ink"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface hover:text-ink"
         >
           <X className="size-3.5" aria-hidden="true" />
         </button>
@@ -132,18 +132,18 @@ export function MemorySection() {
     <section aria-label="Memory" className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-2 px-1">
         <h2 className="text-sm font-medium text-ink">Memory</h2>
-        <span className="text-xs text-muted">{facts.length} facts Sazed keeps in every chat</span>
+        <span className="text-xs text-muted-foreground">{facts.length} facts Sazed keeps in every chat</span>
       </div>
 
       {(error || deleteError) && <p className="text-sm text-destructive">{errorText(error ?? deleteError)}</p>}
-      {loading && facts.length === 0 && <p className="text-sm text-muted">Loading…</p>}
+      {loading && facts.length === 0 && <p className="text-sm text-muted-foreground">Loading…</p>}
       {!loading && !error && facts.length === 0 && (
-        <p className="px-1 text-sm text-muted">No facts yet. Sazed adds them as you chat, or add one below.</p>
+        <p className="px-1 text-sm text-muted-foreground">No facts yet. Sazed adds them as you chat, or add one below.</p>
       )}
 
       {groups.map(([type, group]) => (
         <div key={type} className="flex flex-col gap-1">
-          <h3 className="px-1 text-xs tracking-wide text-muted uppercase">{type}</h3>
+          <h3 className="px-1 text-xs tracking-wide text-muted-foreground uppercase">{type}</h3>
           <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
             {group.map((f) => (
               <FactRow key={f.id} fact={f} onDelete={() => remove(f.id)} />

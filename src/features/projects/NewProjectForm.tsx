@@ -38,11 +38,11 @@ export function NewProjectForm({ onCreated, onCancel }: Props) {
     <form onSubmit={submit} className="flex flex-col gap-2.5 rounded-lg border border-line bg-surface p-3 md:p-4">
       <h2 className="text-meta font-semibold text-ink">New project</h2>
       <div className="grid gap-2.5 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <label className="flex flex-col gap-1 text-caption text-muted">
+        <label className="flex flex-col gap-1 text-caption text-muted-foreground">
           Title
           <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} className={field} placeholder="Garden irrigation" />
         </label>
-        <label className="flex flex-col gap-1 text-caption text-muted">
+        <label className="flex flex-col gap-1 text-caption text-muted-foreground">
           Short name
           <input
             value={shownSlug}
@@ -55,7 +55,7 @@ export function NewProjectForm({ onCreated, onCancel }: Props) {
           />
         </label>
       </div>
-      <label className="flex flex-col gap-1 text-caption text-muted">
+      <label className="flex flex-col gap-1 text-caption text-muted-foreground">
         What it is
         <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={2} className="resize-y" />
       </label>

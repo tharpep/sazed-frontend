@@ -43,5 +43,5 @@ export function showsNightFace({ nightHours, engaged, sinceTurnMs, sinceTapMs }:
 /** The whole screen's palette. Day follows the console's theme; night forces the dark palette and
  * dims it to the shell step, so a light console theme never lights the room. */
 export function screenClass(night: boolean): string {
-  return night ? "dark bg-sidebar text-muted" : "bg-bg text-ink";
+  return night ? "dark bg-sidebar text-muted-foreground" : "bg-bg text-ink";
 }

@@ -17,8 +17,8 @@ const FILLED: Record<StopStatus, string> = {
   needs_me: "border-warn bg-warn text-surface",
   blocked: cn("border-err/60 text-err", HATCH),
   next: "border-[1.5px] border-ink-2 bg-surface text-ink-2",
-  planned: "border-line bg-surface text-muted",
-  dropped: "border-dashed border-line bg-surface text-muted opacity-60",
+  planned: "border-line bg-surface text-muted-foreground",
+  dropped: "border-dashed border-line bg-surface text-muted-foreground opacity-60",
 };
 
 const HOLLOW: Record<StopStatus, string> = {
@@ -27,8 +27,8 @@ const HOLLOW: Record<StopStatus, string> = {
   needs_me: "border-warn text-warn",
   blocked: "border-err text-err",
   next: "border-ink-2 text-ink-2",
-  planned: "border-muted text-muted",
-  dropped: "border-line text-muted opacity-60",
+  planned: "border-muted-foreground text-muted-foreground",
+  dropped: "border-line text-muted-foreground opacity-60",
 };
 
 function Glyph({ stop }: { stop: MapStop }) {
@@ -116,7 +116,7 @@ function StopFacts({ stop }: { stop: MapStop }) {
   return (
     <>
       <ProgressLine stop={stop} />
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-muted">
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-muted-foreground">
         {text && <span className="font-mono tabular-nums">{text}</span>}
         {stop.resolved.by_hand && (
           <span className="inline-flex items-center gap-1">
@@ -256,7 +256,7 @@ function keyStop(status: StopStatus, byHand = false, current = false): MapStop {
 
 export function MapKey() {
   return (
-    <ul aria-label="Key" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-muted">
+    <ul aria-label="Key" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-muted-foreground">
       {KEY.map((s, i) => (
         <li key={s} className="inline-flex items-center gap-1.5">
           <StationMarker stop={keyStop(s)} number={i + 1} className="size-4 [&_svg]:size-2.5" />

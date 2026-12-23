@@ -191,7 +191,7 @@ export function FlowSheet({ target, liveEvents, liveSteps, onClose, onOpenSessio
             )}
             {shown.map((s, i) => (
               <p key={i} className="flex gap-2 text-[11px]">
-                <span className="w-14 shrink-0 text-muted">{s.label}</span>
+                <span className="w-14 shrink-0 text-muted-foreground">{s.label}</span>
                 <span className="min-w-0 truncate text-ink">{s.detail}</span>
               </p>
             ))}
@@ -224,7 +224,7 @@ export function FlowSheet({ target, liveEvents, liveSteps, onClose, onOpenSessio
     >
       <div className="-mx-1.5 flex flex-col gap-3">
         {error && <p className="text-sm text-destructive">{error}</p>}
-        {!flow && !error && <p className="text-sm text-muted">Loading…</p>}
+        {!flow && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
         {session && (
           <button
             type="button"
@@ -244,11 +244,11 @@ export function FlowSheet({ target, liveEvents, liveSteps, onClose, onOpenSessio
                 onClick={() => toggle(openSegments, i, setOpenSegments)}
                 className="flex items-center gap-2 px-2 py-1.5 text-left hover:bg-surface"
               >
-                {isOpen ? <ChevronDown className="size-3.5 text-muted" /> : <ChevronRight className="size-3.5 text-muted" />}
+                {isOpen ? <ChevronDown className="size-3.5 text-muted-foreground" /> : <ChevronRight className="size-3.5 text-muted-foreground" />}
                 <span title={seg.header.title} className="min-w-0 flex-1 truncate text-xs text-ink">
                   {seg.header.title}
                 </span>
-                <span className="shrink-0 text-[11px] text-muted">
+                <span className="shrink-0 text-[11px] text-muted-foreground">
                   {clock(seg.header.at)} · {seg.events.length} events
                 </span>
               </button>

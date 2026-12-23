@@ -7,11 +7,11 @@ function SmallTable({ title, heads, rows }: { title: string; heads: string[]; ro
     <Card title={title}>
       <div>
         {rows.length === 0 ? (
-          <p className="px-4 py-3 text-meta text-muted">None in this range.</p>
+          <p className="px-4 py-3 text-meta text-muted-foreground">None in this range.</p>
         ) : (
           <table className="w-full text-meta">
             <thead>
-              <tr className="border-b border-line text-caption text-muted">
+              <tr className="border-b border-line text-caption text-muted-foreground">
                 {heads.map((h, i) => (
                   <th key={h} scope="col" className={`px-4 py-2 font-normal ${i ? "text-right" : "w-[30%] text-left"}`}>
                     {h}

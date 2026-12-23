@@ -65,7 +65,7 @@ export function Card({ title, children, className }: { title: string; children: 
       aria-label={title}
       className={cn("flex min-h-0 flex-col overflow-hidden rounded-[14px] border border-line bg-surface px-5 pb-4 pt-4", className)}
     >
-      <h2 className="mb-1 truncate text-[14px] font-normal text-muted">{title}</h2>
+      <h2 className="mb-1 truncate text-[14px] font-normal text-muted-foreground">{title}</h2>
       <div ref={body} className="min-h-0 flex-1 overflow-hidden">
         {children}
       </div>
@@ -121,7 +121,7 @@ export function Row({ item, size = "md" }: { item: Item; size?: "sm" | "md" }) {
       <span className={cn("line-clamp-2 text-ink", size === "md" ? "text-[18px] leading-6" : "text-[14px] leading-[19px]")}>
         {item.title}
       </span>
-      {size === "md" && item.meta && <span className="text-[14px] text-muted">{item.meta}</span>}
+      {size === "md" && item.meta && <span className="text-[14px] text-muted-foreground">{item.meta}</span>}
     </Tag>
   );
 }

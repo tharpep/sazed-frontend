@@ -19,7 +19,7 @@ interface Scale {
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col">
-      <dt className="text-caption text-muted">{label}</dt>
+      <dt className="text-caption text-muted-foreground">{label}</dt>
       <dd className="text-meta text-ink tabular-nums">{value}</dd>
     </div>
   );
@@ -67,10 +67,10 @@ function Row({
         className={cn(GRID, "w-full px-3 py-2 text-left transition-colors hover:bg-raised/60 focus-visible:-outline-offset-2 md:px-4")}
       >
         <span className="col-span-2 flex min-w-0 items-baseline gap-2 md:col-span-1">
-          <ChevronRight className={cn("size-3.5 shrink-0 self-center text-muted transition-transform", open && "rotate-90")} aria-hidden="true" />
-          <span className="shrink-0 font-mono text-caption text-muted">{shortDate(session.first_ts)}</span>
+          <ChevronRight className={cn("size-3.5 shrink-0 self-center text-muted-foreground transition-transform", open && "rotate-90")} aria-hidden="true" />
+          <span className="shrink-0 font-mono text-caption text-muted-foreground">{shortDate(session.first_ts)}</span>
           <span className="truncate text-meta text-ink">{name}</span>
-          {session.title && <span className="hidden shrink-0 text-caption text-muted sm:inline">{projectName(session.project)}</span>}
+          {session.title && <span className="hidden shrink-0 text-caption text-muted-foreground sm:inline">{projectName(session.project)}</span>}
         </span>
         <span className="relative block h-6" aria-label={`Peak ${tokens(session.peak_context)}`}>
           <span
@@ -134,7 +134,7 @@ export function Timeline({ sessions, limits }: { sessions: UsageSession[]; limit
   return (
     <Card title="Sessions by peak context" note="count at right = prompts">
       <div className="flex flex-col">
-        <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-line px-3 py-2 text-caption text-muted md:px-4">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-line px-3 py-2 text-caption text-muted-foreground md:px-4">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-3 w-0.5 rounded-full bg-err" aria-hidden="true" />
             confused prompt
@@ -142,7 +142,7 @@ export function Timeline({ sessions, limits }: { sessions: UsageSession[]; limit
         </div>
         <div className={cn(GRID, "px-3 pt-2 md:px-4")} aria-hidden="true">
           <span className="hidden md:block" />
-          <span className="relative block h-4 font-mono text-[10.5px] text-muted">
+          <span className="relative block h-4 font-mono text-[10.5px] text-muted-foreground">
             <span className="absolute left-0">0</span>
             <span className="absolute -translate-x-1/2 text-warn" style={{ left: scale.pct(limits.context_soft) }}>
               {tokens(limits.context_soft)}
@@ -164,11 +164,11 @@ export function Timeline({ sessions, limits }: { sessions: UsageSession[]; limit
                 aria-expanded={showShort}
                 className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-meta text-ink-2 transition-colors hover:bg-raised/60 focus-visible:-outline-offset-2 md:px-4"
               >
-                <ChevronRight className={cn("size-3.5 shrink-0 text-muted transition-transform", showShort && "rotate-90")} aria-hidden="true" />
+                <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", showShort && "rotate-90")} aria-hidden="true" />
                 <span>
                   {short.length} short sessions under {MIN_PROMPTS} prompts
                 </span>
-                <span className="ml-auto font-mono text-caption text-muted tabular-nums">{shortPrompts}</span>
+                <span className="ml-auto font-mono text-caption text-muted-foreground tabular-nums">{shortPrompts}</span>
               </button>
               {showShort && <div className="flex flex-col divide-y divide-line border-t border-line">{short.map(rowFor)}</div>}
             </div>

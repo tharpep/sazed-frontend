@@ -28,7 +28,7 @@ function Field({ label, value }: { label: string; value: unknown }) {
   if (!text || text === "{}" || text === "null") return null;
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium text-muted">{label}</span>
+      <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
       <pre className={pre}>{text}</pre>
     </div>
   );
@@ -43,7 +43,7 @@ function Detail({ event, onOpenSession }: { event: ActivityEvent; onOpenSession:
   return (
     <div className="flex flex-col gap-2 pt-2 pb-1">
       {event.kind === "llm" && (
-        <p className="text-xs text-muted">
+        <p className="text-xs text-muted-foreground">
           {[
             `${d.input_tokens ?? 0} in`,
             `${d.output_tokens ?? 0} out`,
@@ -123,7 +123,7 @@ export function FlowRow({ event, depth, bar, offsetMs, focused, onOpenSession }:
             />
           </span>
         </span>
-        <span className="w-24 shrink-0 text-right text-[11px] text-muted tabular-nums">
+        <span className="w-24 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">
           +{ms(offsetMs) || "0ms"}
           {extra && <span className="block">{extra}</span>}
         </span>

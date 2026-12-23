@@ -45,7 +45,7 @@ interface Props {
 }
 
 const field =
-  "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-body text-ink outline-none placeholder:text-muted focus-visible:border-primary";
+  "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-body text-ink outline-none placeholder:text-muted-foreground focus-visible:border-primary";
 
 const FOOTER_BUTTON = "h-11 min-w-24 flex-1 px-4 sm:h-8 sm:flex-none";
 const BODY_BUTTON = "h-11 px-3 sm:h-7 sm:px-2.5";
@@ -244,7 +244,7 @@ export function BacklogSheet({
       description={
         item && (
           <>
-            <span className={cn(item.status === "shortlisted" && "text-accent")}>{STATUS_LABEL[item.status]}</span>
+            <span className={cn(item.status === "shortlisted" && "text-warn")}>{STATUS_LABEL[item.status]}</span>
             {" · "}
             {facts.join(" · ")}
             {step && card && (
@@ -258,7 +258,7 @@ export function BacklogSheet({
       onClose={onClose}
       footer={footer || undefined}
     >
-      {!item && loading && <p className="text-body text-muted">Loading the card…</p>}
+      {!item && loading && <p className="text-body text-muted-foreground">Loading the card…</p>}
       {item && (
         <>
           {step && card && (
@@ -272,9 +272,9 @@ export function BacklogSheet({
                   </div>
                 </div>
               )}
-              {asking && isOpen && <p className="text-caption text-muted">Approving says the design is right. It does not start anything.</p>}
+              {asking && isOpen && <p className="text-caption text-muted-foreground">Approving says the design is right. It does not start anything.</p>}
               {step === "started" && card.next === PLAN_NEXT.started && (
-                <p className="text-caption text-muted">Waiting for an orchestrator to pick it up from the board.</p>
+                <p className="text-caption text-muted-foreground">Waiting for an orchestrator to pick it up from the board.</p>
               )}
               {isOpen && !approving && (
                 <div className="flex flex-wrap items-center gap-2">
@@ -314,7 +314,7 @@ export function BacklogSheet({
           {item.session_label && (
             // Inline text with a no-break space before each dot, so a wrapped line ends on the
             // separator and never starts with one.
-            <p className="text-caption [overflow-wrap:anywhere] text-muted">
+            <p className="text-caption [overflow-wrap:anywhere] text-muted-foreground">
               <span>Session {sessionLabel(item.session_label)}</span>
               {item.session_branch && (
                 <>
@@ -359,7 +359,7 @@ export function BacklogSheet({
               </div>
             </section>
           )}
-          {item.repos.length > 0 && <p className="text-caption text-muted">Repos: {item.repos.join(", ")}</p>}
+          {item.repos.length > 0 && <p className="text-caption text-muted-foreground">Repos: {item.repos.join(", ")}</p>}
           {alsoAffects.length > 0 && (
             <section aria-label="Also affects" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border px-3 py-2">
               <h3 className="text-body text-ink">Also affects</h3>
@@ -386,7 +386,7 @@ export function BacklogSheet({
               </ul>
             </section>
           )}
-          {item.note && <p className="text-body text-muted">Your note: {item.note}</p>}
+          {item.note && <p className="text-body text-muted-foreground">Your note: {item.note}</p>}
 
           {item.job_id && (
             <div className="flex flex-wrap items-center gap-2">
@@ -403,7 +403,7 @@ export function BacklogSheet({
               <Button size="sm" variant="outline" className={BODY_BUTTON} onClick={() => onOpenJob(item.job_id!)}>
                 Open the job
               </Button>
-              {work && !item.job_meta?.pr_url && <span className="text-caption text-muted">{work}</span>}
+              {work && !item.job_meta?.pr_url && <span className="text-caption text-muted-foreground">{work}</span>}
             </div>
           )}
 
@@ -434,7 +434,7 @@ export function BacklogSheet({
                   className="resize-y"
                 />
               </label>
-              <p className="text-caption text-muted">
+              <p className="text-caption text-muted-foreground">
                 Claude Code starts now on a copy of the repo; the bot opens a PR you review and merge.
               </p>
             </section>
@@ -446,10 +446,10 @@ export function BacklogSheet({
                 {item.rank != null ? (
                   <>
                     Priority <span className="font-medium">#{item.rank}</span>
-                    <span className="text-muted"> of {Math.max(rankedCount, item.rank)}</span>
+                    <span className="text-muted-foreground"> of {Math.max(rankedCount, item.rank)}</span>
                   </>
                 ) : (
-                  <span className="text-muted">Not prioritized yet</span>
+                  <span className="text-muted-foreground">Not prioritized yet</span>
                 )}
               </span>
               {item.rank != null ? (
@@ -481,7 +481,7 @@ export function BacklogSheet({
           )}
 
           {item.status === "dismissed" && (
-            <p className="text-caption text-muted">Kept on record so the scout won't suggest it again.</p>
+            <p className="text-caption text-muted-foreground">Kept on record so the scout won't suggest it again.</p>
           )}
         </>
       )}

@@ -155,7 +155,7 @@ export function CaptureBox({ inputRef, onSaved }: Props = {}) {
                   {!p.url && !p.error && (
                     <LoaderCircle
                       aria-label="Preparing"
-                      className="absolute inset-0 m-auto size-4 animate-spin text-muted"
+                      className="absolute inset-0 m-auto size-4 animate-spin text-muted-foreground"
                     />
                   )}
                   <Button
@@ -189,7 +189,7 @@ export function CaptureBox({ inputRef, onSaved }: Props = {}) {
             onPaste={onPaste}
             placeholder="Type a note, paste a link"
             aria-label="Note"
-            className="max-h-[50dvh] min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-base text-ink outline-none placeholder:text-muted disabled:opacity-60 sm:py-3 sm:text-body"
+            className="max-h-[50dvh] min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-base text-ink outline-none placeholder:text-muted-foreground disabled:opacity-60 sm:py-3 sm:text-body"
           />
           {(focused || text !== "" || picked.length > 0) && (
             <div className="flex min-h-11 items-center">
@@ -245,7 +245,7 @@ export function CaptureBox({ inputRef, onSaved }: Props = {}) {
           {dictation.error}
         </p>
       )}
-      <p className="text-caption text-muted">No folder, kind or tag to pick.</p>
+      <p className="text-caption text-muted-foreground">No folder, kind or tag to pick.</p>
     </section>
   );
 }

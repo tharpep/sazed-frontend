@@ -32,7 +32,7 @@ const ICON_BUTTON_CLASS =
   "size-11 flex-none rounded-[10px] p-0 text-ink-2 hover:bg-raised hover:text-ink [&_svg:not([class*='size-'])]:size-5";
 
 const SLOT_CLASS =
-  "h-auto min-h-14 min-w-0 flex-col content-center gap-0.5 rounded-none px-0 text-caption font-normal whitespace-nowrap text-muted touch-manipulation [-webkit-touch-callout:none] hover:bg-transparent hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink";
+  "h-auto min-h-14 min-w-0 flex-col content-center gap-0.5 rounded-none px-0 text-caption font-normal whitespace-nowrap text-muted-foreground touch-manipulation [-webkit-touch-callout:none] hover:bg-transparent hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink";
 
 const PILL_CLASS =
   "relative grid h-[26px] w-12 place-items-center rounded-[13px] in-aria-[current=page]:bg-raised [&_svg]:size-5";
@@ -174,7 +174,7 @@ export function PhoneShell({ variant, theme, onTheme, pin, onPin, at }: PhoneShe
         <h1 className="min-w-0 flex-1 truncate text-title font-semibold">
           {hub === "home" ? "Home" : hub === "chat" ? "Chats" : def.label}
         </h1>
-        {hub === "home" && <span className="text-meta text-muted">{dateLabel(new Date())}</span>}
+        {hub === "home" && <span className="text-meta text-muted-foreground">{dateLabel(new Date())}</span>}
         {!variant.searchInBar && searchButton}
       </header>
     );
@@ -324,7 +324,7 @@ export function PhoneShell({ variant, theme, onTheme, pin, onPin, at }: PhoneShe
         )}
         <div className="my-1 h-px bg-line" />
         <div className="flex flex-col gap-2 px-1.5 pt-1 pb-1">
-          <span className="text-meta text-muted">Mockup theme</span>
+          <span className="text-meta text-muted-foreground">Mockup theme</span>
           <Segmented
             label="Mockup theme"
             value={theme}
@@ -332,7 +332,7 @@ export function PhoneShell({ variant, theme, onTheme, pin, onPin, at }: PhoneShe
             options={THEME_IDS.map((t) => ({ value: t, label: themeLabel(t, true) }))}
             className="w-full [&>button]:flex-1"
           />
-          <p className="text-caption text-muted">{variant.gestures}</p>
+          <p className="text-caption text-muted-foreground">{variant.gestures}</p>
         </div>
       </MockSheet>
 
@@ -376,7 +376,7 @@ export function PhoneShell({ variant, theme, onTheme, pin, onPin, at }: PhoneShe
         <div className="px-1.5 pt-1 pb-2">
           <Input placeholder="Search hubs, views and items" className="h-11" />
         </div>
-        <span className="px-1.5 text-meta text-muted">Recent</span>
+        <span className="px-1.5 text-meta text-muted-foreground">Recent</span>
         <SheetRow title="Notes app" hint="Project" onClick={() => go("work", "projects")} />
         <SheetRow title="Groceries" hint="Note" onClick={() => go("library", "notes")} />
         <SheetRow title="Homelab" hint="System" onClick={() => go("system", "homelab")} />

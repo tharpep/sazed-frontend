@@ -13,7 +13,7 @@ interface Props {
 export function RunHistory({ runs, timezone, onOpenSession }: Props) {
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  if (runs.length === 0) return <p className="text-sm text-muted">Hasn't run yet.</p>;
+  if (runs.length === 0) return <p className="text-sm text-muted-foreground">Hasn't run yet.</p>;
 
   return (
     <ul className="flex flex-col divide-y divide-border">
@@ -25,20 +25,20 @@ export function RunHistory({ runs, timezone, onOpenSession }: Props) {
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className={cn(runTone(r.status), r.status === "success" && "text-ink")}>
                 {RUN_LABEL[r.status]}
-                <span className="text-muted">
+                <span className="text-muted-foreground">
                   {r.triggered_by === "manual" && " · run manually"}
                   {r.delivered.length > 0 && ` · sent to ${r.delivered.join(", ")}`}
                 </span>
               </span>
-              <span className="shrink-0 text-xs text-muted">{shortWhen(r.started_at, timezone)}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">{shortWhen(r.started_at, timezone)}</span>
             </div>
             {r.steps && r.steps.length > 0 && (
-              <p className="text-xs text-muted">
+              <p className="text-xs text-muted-foreground">
                 {r.steps.map((s, i) => (
                   <span
                     key={i}
                     title={s.detail}
-                    className={cn(s.status === "error" && "text-destructive", s.status === "paused" && "text-accent")}
+                    className={cn(s.status === "error" && "text-destructive", s.status === "paused" && "text-warn")}
                   >
                     {i > 0 && " → "}
                     {s.name}
@@ -52,7 +52,7 @@ export function RunHistory({ runs, timezone, onOpenSession }: Props) {
                 type="button"
                 onClick={() => setExpanded(isOpen ? null : r.id)}
                 className={cn(
-                  "whitespace-pre-wrap text-left text-xs text-muted",
+                  "whitespace-pre-wrap text-left text-xs text-muted-foreground",
                   !isOpen && "line-clamp-3"
                 )}
               >

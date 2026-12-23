@@ -98,10 +98,10 @@ export function HomeList({ status, sections, selected, projectOf, sinceEpochMs, 
       onKeyDown={onKeyDown}
       className="w-[300px] flex-none overflow-y-auto border-r border-line @[1180px]:w-[360px]"
     >
-      <p className="px-4 pt-3 pb-2 text-caption text-muted">
+      <p className="px-4 pt-3 pb-2 text-caption text-muted-foreground">
         Since you last looked <span className="text-ink-2">{sinceNote(sinceEpochMs, marked, now)}</span>
       </p>
-      {status === "loading" && <p className="px-4 pb-3 text-meta text-muted">Loading…</p>}
+      {status === "loading" && <p className="px-4 pb-3 text-meta text-muted-foreground">Loading…</p>}
       {status === "error" && <p className="px-4 pb-3 text-meta text-err">Couldn't reach Sazed's board.</p>}
       {status === "loaded" && nothingNew(sections) && <p className="px-4 pb-3 text-meta text-ink-2">{nothingNewLine(sinceEpochMs, marked, now)}</p>}
       {sections.map((s) => (

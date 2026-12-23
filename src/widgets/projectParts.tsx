@@ -16,6 +16,6 @@ export const STATUS_TEXT: Record<WorkstreamStatus, string> = {
   needs_me: "text-warn",
   next: "text-ink-2",
   blocked: "text-err",
-  planned: "text-muted",
-  dropped: "text-muted",
+  planned: "text-muted-foreground",
+  dropped: "text-muted-foreground",
 };

@@ -32,8 +32,8 @@ export function RunGlyph({ state, warn = false }: { state: string; warn?: boolea
         className="size-[11px] animate-spin rounded-full border-[1.5px] border-line border-t-ink motion-reduce:animate-none"
       />
     );
-  if (state === "done") return <span aria-hidden="true" className="text-meta leading-none text-muted">✓</span>;
-  return <span aria-hidden="true" className="size-[9px] rounded-full border-[1.5px] border-muted" />;
+  if (state === "done") return <span aria-hidden="true" className="text-meta leading-none text-muted-foreground">✓</span>;
+  return <span aria-hidden="true" className="size-[9px] rounded-full border-[1.5px] border-muted-foreground" />;
 }
 
 /** One row per agent, each a tap target that opens its steps. */
@@ -66,7 +66,7 @@ export function AgentRows({
               <span className="font-medium text-ink">{agentName(agent)}</span>{" "}
               <span className="text-ink-2">{agentLine(agent)}</span>
             </span>
-            <ChevronRight aria-hidden="true" className="size-3.5 text-muted" />
+            <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground" />
           </button>
         </li>
       ))}
@@ -79,14 +79,14 @@ export function AgentStepList({ agent }: { agent: SessionAgent }) {
   const [expanded, setExpanded] = useState(false);
   useEffect(() => setExpanded(false), [agent.agent_id]);
   const { earlier, rows } = visibleSteps(agent.steps, expanded);
-  if (agent.steps.length === 0) return <p className="text-meta text-muted">No steps kept for this agent.</p>;
+  if (agent.steps.length === 0) return <p className="text-meta text-muted-foreground">No steps kept for this agent.</p>;
   return (
     <div className="flex flex-col">
       {earlier > 0 && (
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="order-last min-h-11 rounded-md text-meta text-muted hover:bg-surface hover:text-ink sm:min-h-8"
+          className="order-last min-h-11 rounded-md text-meta text-muted-foreground hover:bg-surface hover:text-ink sm:min-h-8"
         >
           Show {earlier} earlier {earlier === 1 ? "step" : "steps"}
         </button>
@@ -97,7 +97,7 @@ export function AgentStepList({ agent }: { agent: SessionAgent }) {
           const now = agent.state === "running" && i === rows.length - 1;
           return (
             <li key={`${step.ts}:${step.seq}`} className="grid grid-cols-[44px_minmax(0,1fr)] gap-x-2 py-2">
-              <span className="font-mono text-caption text-muted tabular-nums" title={now ? clockOf(step.at) : undefined}>
+              <span className="font-mono text-caption text-muted-foreground tabular-nums" title={now ? clockOf(step.at) : undefined}>
                 {now ? "now" : clockOf(step.at)}
               </span>
               <span className="min-w-0">
@@ -106,7 +106,7 @@ export function AgentStepList({ agent }: { agent: SessionAgent }) {
                   {target && <span className="ml-1.5 font-mono text-[12px]">{target}</span>}
                 </span>
                 {line && (
-                  <span className={cn("block text-caption [overflow-wrap:anywhere]", step.error ? "text-err" : "text-muted")}>
+                  <span className={cn("block text-caption [overflow-wrap:anywhere]", step.error ? "text-err" : "text-muted-foreground")}>
                     {line}
                   </span>
                 )}
@@ -139,7 +139,7 @@ export function AgentStepsSheet({
       onClose={onClose}
     >
       {detail && (
-        <p className="text-caption [overflow-wrap:anywhere] text-muted">
+        <p className="text-caption [overflow-wrap:anywhere] text-muted-foreground">
           {agent?.agent_id ? "Agent under " : ""}Claude Code session {sessionLabel(detail.session_id)}
           {detail.host && (
             <>
@@ -153,7 +153,7 @@ export function AgentStepsSheet({
       {agent ? (
         <AgentStepList agent={agent} />
       ) : (
-        <p className="text-meta text-muted">
+        <p className="text-meta text-muted-foreground">
           {detail
             ? "This agent's steps are no longer kept."
             : error === "gone"
@@ -163,7 +163,7 @@ export function AgentStepsSheet({
                 : "Loading the steps…"}
         </p>
       )}
-      <p className="text-caption text-muted">Steps only: tool, target, one result line. The full transcript stays in Claude.</p>
+      <p className="text-caption text-muted-foreground">Steps only: tool, target, one result line. The full transcript stays in Claude.</p>
     </DetailPanel>
   );
 }

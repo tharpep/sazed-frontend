@@ -86,7 +86,7 @@ function Dot({ tone }: { tone: Tone }) {
 
 function Spinner({ queued }: { queued: boolean }) {
   return queued ? (
-    <span aria-hidden="true" className="size-[9px] rounded-full border-[1.5px] border-dashed border-muted" />
+    <span aria-hidden="true" className="size-[9px] rounded-full border-[1.5px] border-dashed border-muted-foreground" />
   ) : (
     <span
       aria-hidden="true"
@@ -103,7 +103,7 @@ function Head({ title, count, note, action }: { title: string; count?: number; n
   return (
     <div className="flex h-6 min-w-0 items-center gap-2">
       <SectionHead title={title} count={count} className="flex-none" />
-      {note && <span className="min-w-0 truncate text-caption text-muted">{note}</span>}
+      {note && <span className="min-w-0 truncate text-caption text-muted-foreground">{note}</span>}
       {action && <span className="ml-auto flex-none">{action}</span>}
     </div>
   );
@@ -212,7 +212,7 @@ export function PhoneHome() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="flex flex-col gap-4 px-4 pt-3 pb-6">
-        <p className="font-mono text-meta text-muted">
+        <p className="font-mono text-meta text-muted-foreground">
           {command ? countsLine(runs.length, asking) : commandError ? "Couldn't reach Sazed's board." : "Loading…"}
         </p>
 
@@ -369,7 +369,7 @@ export function PhoneHome() {
                   onClick={() => goTo({ hub: "library", view: "notes" })}
                 >
                   <span className="min-w-0 flex-1 truncate text-left">{n.title}</span>
-                  <span className="flex-none text-caption text-muted">{ago(n.time)}</span>
+                  <span className="flex-none text-caption text-muted-foreground">{ago(n.time)}</span>
                 </Button>
               ))}
             </ListSection>
@@ -582,7 +582,7 @@ function DigestList({ lines, note, onFine }: { lines: DigestLine[]; note: FineNo
                           Fine
                         </Button>
                       ) : line.verdict === "fine" ? (
-                        <span role="status" className="flex items-center gap-1 text-meta text-muted">
+                        <span role="status" className="flex items-center gap-1 text-meta text-muted-foreground">
                           <Check aria-hidden="true" className="size-3.5" />
                           Fine
                         </span>

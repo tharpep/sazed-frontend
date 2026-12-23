@@ -63,7 +63,7 @@ export function ComfortMock({ variant }: { variant: Variant }) {
       </div>
       <div className="flex min-h-0 flex-1 items-start gap-4 overflow-auto bg-sidebar p-4">
         <section className="flex min-w-3xl flex-1 flex-col gap-1.5">
-          <h2 className="text-meta text-muted">Desktop</h2>
+          <h2 className="text-meta text-muted-foreground">Desktop</h2>
           <ThemeScope theme={p.theme} className="overflow-hidden rounded-xl border border-line">
             <div style={{ height: size.height }}>
               <DesktopShell variant={variant} pin={p.pin} />
@@ -71,7 +71,7 @@ export function ComfortMock({ variant }: { variant: Variant }) {
           </ThemeScope>
         </section>
         <section className="flex flex-none flex-col gap-1.5">
-          <h2 className="text-meta text-muted">
+          <h2 className="text-meta text-muted-foreground">
             Phone, {size.width} by {size.height}
           </h2>
           <iframe

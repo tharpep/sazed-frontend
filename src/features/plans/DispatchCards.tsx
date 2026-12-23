@@ -59,7 +59,7 @@ export function TaskCard({ task, byId, selected, fresh, onSelect }: CardProps) {
           <span className="min-w-0 truncate font-mono text-meta font-medium text-ink">{task.id}</span>
           <ProfileLink name={task.profile} className="ml-auto shrink-0 text-caption" />
         </span>
-        <span className="mt-0.5 block truncate text-caption text-muted">
+        <span className="mt-0.5 block truncate text-caption text-muted-foreground">
           {left.length ? `after ${left.join(", ")}` : <span className="text-primary">ready, starts next</span>}
         </span>
       </button>
@@ -73,7 +73,7 @@ export function TaskCard({ task, byId, selected, fresh, onSelect }: CardProps) {
           <StateLabel state={state} since={running ? at(running) : undefined} />
         </span>
       </span>
-      <span className="mt-0.5 block truncate text-caption text-muted">
+      <span className="mt-0.5 block truncate text-caption text-muted-foreground">
         <ProfileLink name={task.profile} />
         {task.model && ` · ${task.model}`}
         {attempts > 1 ? ` · try ${attempts}` : ""}
@@ -107,7 +107,7 @@ export function MiniRow({ task, selected, onSelect }: Pick<CardProps, "task" | "
       )}
     >
       <span className="min-w-0 truncate">{task.id}</span>
-      <span className="shrink-0 text-muted">{dollars(costOf(task))}</span>
+      <span className="shrink-0 text-muted-foreground">{dollars(costOf(task))}</span>
     </button>
   );
 }

@@ -224,7 +224,7 @@ function DesktopHome() {
             {NAME}
           </Button>
         </h1>
-        {counts && <p className="min-w-0 shrink-[20] truncate font-mono text-meta text-muted @max-[760px]:hidden">{counts}</p>}
+        {counts && <p className="min-w-0 shrink-[20] truncate font-mono text-meta text-muted-foreground @max-[760px]:hidden">{counts}</p>}
         <div className="ml-auto w-[460px] min-w-0 shrink @max-[760px]:flex-1 @max-[760px]:basis-40">
           <AskField onSend={askFromHome} isStreaming={isStreaming} onStop={stopReply} />
         </div>

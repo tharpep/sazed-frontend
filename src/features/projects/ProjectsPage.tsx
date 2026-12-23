@@ -116,7 +116,7 @@ export function ProjectsPage({ parkedOpen = false }: { parkedOpen?: boolean }) {
               </>
             )
           ) : (
-            !error && <p className="text-meta text-muted">Loading…</p>
+            !error && <p className="text-meta text-muted-foreground">Loading…</p>
           )
         ) : projects ? (
           <>
@@ -136,7 +136,7 @@ export function ProjectsPage({ parkedOpen = false }: { parkedOpen?: boolean }) {
             )}
           </>
         ) : (
-          !error && <p className="text-meta text-muted">Loading…</p>
+          !error && <p className="text-meta text-muted-foreground">Loading…</p>
         )}
         {slug && error && (
           <button

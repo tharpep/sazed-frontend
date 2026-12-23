@@ -35,7 +35,7 @@ export function SessionNow({
 
   if (ended) {
     return (
-      <p className="text-meta text-muted">
+      <p className="text-meta text-muted-foreground">
         {named ? "The session" : name} ended · {heard.text}
       </p>
     );
@@ -62,10 +62,10 @@ export function SessionNow({
         </span>
         <p className="text-body [overflow-wrap:anywhere] text-ink">
           <span className="font-medium">{doing || (word ? `Session ${word}` : "Working")}</span>
-          {doing && sourceWord(detail?.doing_source) && <span className="text-meta text-muted"> · {sourceWord(detail?.doing_source)}</span>}
+          {doing && sourceWord(detail?.doing_source) && <span className="text-meta text-muted-foreground"> · {sourceWord(detail?.doing_source)}</span>}
         </p>
       </div>
-      <p className="text-caption [overflow-wrap:anywhere] text-muted">
+      <p className="text-caption [overflow-wrap:anywhere] text-muted-foreground">
         {meta.map((part, i) => (
           <span key={i}>
             {i > 0 && " · "}
@@ -74,7 +74,7 @@ export function SessionNow({
         ))}
       </p>
       {!detail && error && (
-        <p className="text-caption text-muted">
+        <p className="text-caption text-muted-foreground">
           {error === "gone" ? "Sazed no longer has this session's steps." : "Couldn't load this session's agents. Trying again shortly."}
         </p>
       )}
@@ -82,7 +82,7 @@ export function SessionNow({
         <div className="rounded-[10px] border border-warn/70 px-3 py-2.5">
           <p className="text-meta font-medium text-warn">Needs you</p>
           <p className="text-meta [overflow-wrap:anywhere] text-ink">{detail.question.text || "A question is waiting in the terminal."}</p>
-          <p className="mt-0.5 text-caption text-muted">Asked {clockOf(detail.question.asked_at)}. Answer it in Claude Code.</p>
+          <p className="mt-0.5 text-caption text-muted-foreground">Asked {clockOf(detail.question.asked_at)}. Answer it in Claude Code.</p>
         </div>
       )}
       {detail && (
@@ -95,7 +95,7 @@ export function SessionNow({
       {agent && (
         <div className="mt-1 rounded-lg border border-line px-3 py-1.5">
           <p className="pt-1 text-meta font-medium text-ink">
-            {agentName(agent)} <span className="font-normal text-muted">steps, newest last</span>
+            {agentName(agent)} <span className="font-normal text-muted-foreground">steps, newest last</span>
           </p>
           <AgentStepList agent={agent} />
         </div>

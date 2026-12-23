@@ -52,7 +52,7 @@ function BarChart({ title, weeks, series, format = String }: ChartProps) {
             {[0, yMax / 2, yMax].map((t) => (
               <g key={t}>
                 <line x1={PAD.left} x2={PAD.left + plotW} y1={y(t)} y2={y(t)} className="stroke-line" />
-                <text x={PAD.left - 6} y={y(t) + 3.5} textAnchor="end" className="fill-muted">
+                <text x={PAD.left - 6} y={y(t) + 3.5} textAnchor="end" className="fill-muted-foreground">
                   {format(t)}
                 </text>
               </g>
@@ -71,7 +71,7 @@ function BarChart({ title, weeks, series, format = String }: ChartProps) {
                   <text x={cx} y={y(totals[i]) - 4} textAnchor="middle" className="fill-ink">
                     {format(totals[i])}
                   </text>
-                  <text x={cx} y={HEIGHT - 6} textAnchor="middle" className="fill-muted">
+                  <text x={cx} y={HEIGHT - 6} textAnchor="middle" className="fill-muted-foreground">
                     {weekLabel(w)}
                   </text>
                 </g>
@@ -95,7 +95,7 @@ export function Trends({ weekly }: { weekly: UsageWeek[] }) {
         series={[
           { label: "Main thread", fill: "fill-ink", swatch: "bg-ink", values: weekly.map((w) => w.main_cost_usd) },
           { label: "Subagents", fill: "fill-ink-2", swatch: "bg-ink-2", values: weekly.map((w) => w.subagent_cost_usd) },
-          { label: "Side calls", fill: "fill-muted", swatch: "bg-muted", values: weekly.map((w) => w.side_cost_usd) },
+          { label: "Side calls", fill: "fill-muted-foreground", swatch: "bg-muted-foreground", values: weekly.map((w) => w.side_cost_usd) },
           { label: "Sazed", fill: "fill-primary", swatch: "bg-primary", values: weekly.map((w) => w.sazed_cost_usd) },
         ]}
       />

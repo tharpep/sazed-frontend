@@ -39,7 +39,7 @@ function Facts({ values }: { values: StoredProfile }) {
       <dl className="grid grid-cols-2 gap-x-3 gap-y-2 md:grid-cols-3">
         {rows.map(([k, v]) => (
           <div key={k} className="min-w-0">
-            <dt className="text-caption text-muted">{k}</dt>
+            <dt className="text-caption text-muted-foreground">{k}</dt>
             <dd className="font-mono text-meta text-ink [overflow-wrap:anywhere]">{v}</dd>
           </div>
         ))}
@@ -68,7 +68,7 @@ export function History({
 }) {
   return (
     <aside aria-label="History" className="flex min-w-0 flex-col gap-1.5 lg:sticky lg:top-0 lg:self-start">
-      <h2 className="px-0.5 text-meta text-muted">
+      <h2 className="px-0.5 text-meta text-muted-foreground">
         History <span className="font-mono text-caption">{versions.length}</span>
       </h2>
       <ol className="flex flex-col divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
@@ -80,7 +80,7 @@ export function History({
               aria-current={v.version === shown}
               className="flex w-full min-w-0 flex-col gap-0.5 px-3 py-2.5 text-left transition-colors hover:bg-raised/60"
             >
-              <span className="flex items-baseline justify-between gap-2 text-caption text-muted">
+              <span className="flex items-baseline justify-between gap-2 text-caption text-muted-foreground">
                 <Author name={v.author} />
                 <span className="font-mono whitespace-nowrap tabular-nums">
                   v{v.version} · {ago(v.at)}
@@ -191,7 +191,7 @@ export function ProfileView({ name, onBack, onChanged }: Props) {
     return (
       <div className="flex flex-col gap-3">
         {back}
-        {error ? <p className="text-meta text-err">Couldn't load the profile: {error}</p> : <p className="text-meta text-muted">Loading…</p>}
+        {error ? <p className="text-meta text-err">Couldn't load the profile: {error}</p> : <p className="text-meta text-muted-foreground">Loading…</p>}
       </div>
     );
   }
@@ -209,8 +209,8 @@ export function ProfileView({ name, onBack, onChanged }: Props) {
       {back}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="font-mono text-title font-semibold text-ink">{detail.name}</h2>
-        <span className="font-mono text-caption text-muted">v{detail.version}</span>
-        <span className="text-caption text-muted">
+        <span className="font-mono text-caption text-muted-foreground">v{detail.version}</span>
+        <span className="text-caption text-muted-foreground">
           <Author name={detail.updated_by} />, {ago(detail.updated_at)}
         </span>
       </div>

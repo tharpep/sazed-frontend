@@ -60,9 +60,9 @@ export function KnowledgePage() {
           <section aria-label="Sources" className="flex flex-col gap-2">
             <h2 className="px-1 text-sm font-medium text-ink">Sources</h2>
             {error && <p className="text-sm text-destructive">Couldn't load sources: {error}</p>}
-            {!sources && !error && <p className="text-sm text-muted">Loading…</p>}
+            {!sources && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
             {sources && sources.length === 0 && (
-              <p className="px-1 text-sm text-muted">
+              <p className="px-1 text-sm text-muted-foreground">
                 Nothing indexed yet. Add a file, some text or a web page above, or ask Sazed to save
                 something to the knowledge base.
               </p>
@@ -79,7 +79,7 @@ export function KnowledgePage() {
                     >
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-sm text-ink">{s.filename}</span>
-                        <span className="truncate text-xs text-muted">
+                        <span className="truncate text-xs text-muted-foreground">
                           {[
                             ORIGIN_LABEL[s.origin] ?? s.origin,
                             s.category || null,
@@ -90,7 +90,7 @@ export function KnowledgePage() {
                             .join(" · ")}
                         </span>
                       </span>
-                      <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     </button>
                   </li>
                 ))}

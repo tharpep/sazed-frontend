@@ -64,7 +64,7 @@ function ClaudeCodeTab({ days, machine }: { days: number; machine: string | null
         {error}
       </p>
     );
-  if (!overview || !sessions) return <p className="text-meta text-muted">Loading…</p>;
+  if (!overview || !sessions) return <p className="text-meta text-muted-foreground">Loading…</p>;
   if (overview.tiles.sessions === 0)
     return <EmptyState title="No Claude sessions in this range">Sessions appear here once the pusher has sent them.</EmptyState>;
   return (
@@ -146,7 +146,7 @@ export function ClaudeUsagePage() {
             {error}
           </p>
         ) : !hub ? (
-          <p className="text-meta text-muted">Loading…</p>
+          <p className="text-meta text-muted-foreground">Loading…</p>
         ) : tab === "overview" ? (
           <Overview hub={hub} machine={machine} onOpen={setTab} onPlanSaved={() => setReload((n) => n + 1)} />
         ) : tab === "worker" ? (

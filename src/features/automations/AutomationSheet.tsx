@@ -36,7 +36,7 @@ interface Props {
 
 const FOOTER_BUTTON = "h-11 min-w-24 px-4 sm:h-8";
 const BLANK = { name: "", cron: "0 8 * * *", timezone: "America/New_York", prompt: "", notify: true, journal: false, skip: false, enabled: true };
-const field = "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-ink outline-none placeholder:text-muted focus-visible:border-primary";
+const field = "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-ink outline-none placeholder:text-muted-foreground focus-visible:border-primary";
 
 export function AutomationSheet({ target, onClose, onChanged }: Props) {
   // The last target opened, kept after close so the title and footer hold during the exit.
@@ -175,11 +175,11 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
           </label>
 
           {isGateway && detail?.action.type === "gateway_call" ? (
-            <p className="text-sm text-muted">
+            <p className="text-sm text-muted-foreground">
               Calls the gateway directly: <code className="text-ink">{detail.action.method} {detail.action.path}</code>
             </p>
           ) : isGateway && detail?.action.type === "agent" ? (
-            <p className="text-sm text-muted">
+            <p className="text-sm text-muted-foreground">
               {detail.action.name === "scout"
                 ? `Built-in scout: researches ideas for your stack, checks your repos for ones that already exist, gets a second opinion, and files at most ${detail.action.params?.max_ideas ?? 3} new ones in the Backlog.`
                 : detail.action.name === "map"
@@ -188,7 +188,7 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
             </p>
           ) : isGateway && detail?.action.type === "job" ? (
             <div className="flex flex-col gap-1 text-sm">
-              <p className="text-muted">
+              <p className="text-muted-foreground">
                 Runs a worker job:{" "}
                 <span className="text-ink">
                   {detail.action.kind === "code_task"
@@ -217,10 +217,10 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
                 {[...new Set([form.timezone, ...TIMEZONES])].map((tz) => <option key={tz} value={tz}>{tz.replace("America/", "")}</option>)}
               </select>
             </div>
-            <p className={cn("text-xs", preview.error ? "text-destructive" : "text-muted")}>
+            <p className={cn("text-xs", preview.error ? "text-destructive" : "text-muted-foreground")}>
               {preview.error ?? `${describeCron(form.cron)} · next: ${(preview.upcoming ?? []).slice(0, 3).map((t) => shortWhen(t, form.timezone)).join(", ")}`}
             </p>
-            <p className="text-xs text-muted">Cron: minute hour day month weekday, e.g. 0 8 * * 1-5 = weekdays at 8:00.</p>
+            <p className="text-xs text-muted-foreground">Cron: minute hour day month weekday, e.g. 0 8 * * 1-5 = weekdays at 8:00.</p>
           </div>
 
           <div className="flex flex-col gap-2.5 text-sm text-ink">
@@ -232,7 +232,7 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
             ))}
           </div>
 
-          {message && <p role="status" className={cn("text-sm", message.error ? "text-destructive" : "text-muted")}>{message.text}</p>}
+          {message && <p role="status" className={cn("text-sm", message.error ? "text-destructive" : "text-muted-foreground")}>{message.text}</p>}
 
           {detail && (
             <section className="flex flex-col gap-1" aria-label="Run history">

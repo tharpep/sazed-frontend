@@ -110,7 +110,7 @@ export function PlanStrip({ step, card }: { step: PlanStep; card: Pick<ProjectCa
           <span className={cn("text-meta font-medium", cell.state === "current" ? "text-warn" : cell.state === "done" ? "text-ink" : "text-ink-2")}>
             {cell.label}
           </span>
-          <span className="text-caption [overflow-wrap:anywhere] text-muted">{cell.sub}</span>
+          <span className="text-caption [overflow-wrap:anywhere] text-muted-foreground">{cell.sub}</span>
         </li>
       ))}
     </ol>

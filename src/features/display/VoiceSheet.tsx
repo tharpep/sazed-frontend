@@ -17,7 +17,7 @@ function Setting({ title, hint, children }: { title: string; hint: string; child
     <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
       <span className="flex min-w-0 flex-col">
         <span className="text-meta font-medium text-ink-2">{title}</span>
-        <span className="text-caption text-muted">{hint}</span>
+        <span className="text-caption text-muted-foreground">{hint}</span>
       </span>
       {children}
     </label>
@@ -112,7 +112,7 @@ export function VoiceSheet({
           <div className="flex flex-col gap-2">
             <div className="flex flex-col">
               <span className="text-meta font-medium text-ink-2">Pause before answering</span>
-              <span className="text-caption text-muted">Milliseconds of silence that end your turn; raise it if Sazed cuts you off</span>
+              <span className="text-caption text-muted-foreground">Milliseconds of silence that end your turn; raise it if Sazed cuts you off</span>
             </div>
             <Segmented
               label="Pause before answering"
@@ -125,10 +125,10 @@ export function VoiceSheet({
           <div className="flex flex-col gap-2 border-t border-line pt-4">
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-meta font-medium text-ink-2">Fish Audio voices</span>
-              <span className="text-caption text-muted">Kept on this device</span>
+              <span className="text-caption text-muted-foreground">Kept on this device</span>
             </div>
             {voice.customVoices.length === 0 ? (
-              <p className="text-caption text-muted">None yet. Add one with its Fish Audio voice id.</p>
+              <p className="text-caption text-muted-foreground">None yet. Add one with its Fish Audio voice id.</p>
             ) : (
               voice.customVoices.map((cv) => {
                 const uri = `fish:${cv.referenceId}`;
@@ -140,9 +140,9 @@ export function VoiceSheet({
                         {cv.name}
                         {active && <Check className="size-4 shrink-0 text-primary" />}
                       </span>
-                      <span className="max-w-full truncate font-mono text-caption font-normal text-muted">{cv.referenceId}</span>
+                      <span className="max-w-full truncate font-mono text-caption font-normal text-muted-foreground">{cv.referenceId}</span>
                     </Button>
-                    <Button variant="ghost" aria-label={`Delete ${cv.name}`} className="size-11 shrink-0 text-muted hover:text-err" onClick={() => voice.removeCustomVoice(cv.id)}>
+                    <Button variant="ghost" aria-label={`Delete ${cv.name}`} className="size-11 shrink-0 text-muted-foreground hover:text-err" onClick={() => voice.removeCustomVoice(cv.id)}>
                       <Trash2 className="size-4" />
                     </Button>
                   </div>

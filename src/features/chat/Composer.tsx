@@ -103,7 +103,7 @@ export function Composer({
           autoFocus={autoFocus}
           placeholder={placeholder}
           enterKeyHint={isMobile ? "enter" : "send"}
-          className="max-h-40 flex-1 resize-none bg-transparent py-1 text-base leading-[1.55] text-ink outline-none placeholder:text-muted sm:text-[0.9375rem]"
+          className="max-h-40 flex-1 resize-none bg-transparent py-1 text-base leading-[1.55] text-ink outline-none placeholder:text-muted-foreground sm:text-[0.9375rem]"
         />
         {isStreaming ? (
           <button
@@ -122,7 +122,7 @@ export function Composer({
             aria-label="Send message"
             className={cn(
               "flex size-7 shrink-0 items-center justify-center rounded-full transition-colors",
-              canSend ? "bg-primary text-bg" : "bg-surface text-muted"
+              canSend ? "bg-primary text-bg" : "bg-surface text-muted-foreground"
             )}
           >
             <ArrowUp className="size-4" aria-hidden="true" />

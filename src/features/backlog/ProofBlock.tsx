@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { oldSnapshotText, proofLines, type Mark } from "./proof";
 
 const GLYPH: Record<Mark, string> = { done: "✓", bad: "✕", wait: "○" };
-const GLYPH_TONE: Record<Mark, string> = { done: "text-ok", bad: "text-err", wait: "text-muted" };
+const GLYPH_TONE: Record<Mark, string> = { done: "text-ok", bad: "text-err", wait: "text-muted-foreground" };
 // The link covers its whole row, so the row is the tap target.
 const LINK = "text-primary after:absolute after:inset-0 after:content-[''] hover:underline";
 const GLYPH_WORD: Record<Mark, string> = { done: "Done:", bad: "Problem:", wait: "Waiting:" };
@@ -18,7 +18,7 @@ export function ProofBlock({ pr, reason, mergeLabel }: { pr: PrSnapshot; reason:
       <h3 className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-ink">
         Proof
         {mergeLabel && <span className="text-meta font-normal text-ink-2">{mergeLabel}</span>}
-        {!pr.fetched_at && <span className="text-caption font-normal text-muted">not fetched from GitHub yet</span>}
+        {!pr.fetched_at && <span className="text-caption font-normal text-muted-foreground">not fetched from GitHub yet</span>}
         {old && <span className="text-caption font-normal text-warn">snapshot {old}</span>}
       </h3>
       {reason && !mergeLabel && <p className="text-meta text-ink-2">{reason}</p>}
@@ -43,7 +43,7 @@ export function ProofBlock({ pr, reason, mergeLabel }: { pr: PrSnapshot; reason:
                   line.title
                 )}
               </span>
-              {line.detail && <span className="text-caption [overflow-wrap:anywhere] text-muted">{line.detail}</span>}
+              {line.detail && <span className="text-caption [overflow-wrap:anywhere] text-muted-foreground">{line.detail}</span>}
             </span>
             <span className="font-mono text-caption whitespace-nowrap text-ink-2 tabular-nums">{line.value}</span>
           </li>

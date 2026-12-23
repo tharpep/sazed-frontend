@@ -62,16 +62,16 @@ export function iconFor(kind: string): ComponentType<{ className?: string }> {
 /** Same rule as the rest of the console: only problems (and things waiting on Pryce) get color. */
 export function statusTone(status: ActivityStatus): string {
   if (status === "error") return "text-destructive";
-  if (status === "pending") return "text-accent";
+  if (status === "pending") return "text-warn";
   if (status === "running") return "text-primary";
-  return "text-muted";
+  return "text-muted-foreground";
 }
 
 export function statusDot(status: ActivityStatus): string {
   if (status === "error") return "bg-destructive";
-  if (status === "pending") return "bg-accent";
+  if (status === "pending") return "bg-warn";
   if (status === "running") return "bg-primary animate-pulse";
-  if (status === "ok") return "bg-muted/60";
+  if (status === "ok") return "bg-muted-foreground/60";
   return "bg-border";
 }
 

@@ -16,8 +16,8 @@ export const STAGE_DOT: Record<CardStage, string> = {
   done: "bg-ok",
   doing: "bg-primary",
   needs_me: "bg-warn",
-  next: "bg-muted",
-  inbox: "bg-muted/50",
+  next: "bg-muted-foreground",
+  inbox: "bg-muted-foreground/50",
 };
 
 export const isAgent = (author: string) => author.startsWith("agent:") || author.startsWith("dispatch:");

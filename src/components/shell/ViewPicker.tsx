@@ -47,10 +47,10 @@ export function ViewPicker({ title, prefix = "Show", choices, value, onChange, c
           compact ? "min-h-7 rounded-[7px] px-2.5 text-meta" : "min-h-11 rounded-[9px] px-3 text-body"
         )}
       >
-        <span className="text-muted">{prefix}</span>
+        <span className="text-muted-foreground">{prefix}</span>
         {current.label}
-        {current.count !== undefined && <span className="font-mono text-caption text-muted">{current.count}</span>}
-        <ChevronDown className="size-3.5 text-muted" aria-hidden="true" />
+        {current.count !== undefined && <span className="font-mono text-caption text-muted-foreground">{current.count}</span>}
+        <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom" showCloseButton={false} className={SHEET_CLASS}>
@@ -73,9 +73,9 @@ export function ViewPicker({ title, prefix = "Show", choices, value, onChange, c
                   <span>
                     <span className="block font-medium">{c.label}</span>
                     {c.hint ? (
-                      <span className="block text-caption text-muted">{c.hint}</span>
+                      <span className="block text-caption text-muted-foreground">{c.hint}</span>
                     ) : c.count !== undefined ? (
-                      <span className="block font-mono text-caption text-muted">{c.count}</span>
+                      <span className="block font-mono text-caption text-muted-foreground">{c.count}</span>
                     ) : null}
                   </span>
                 </button>

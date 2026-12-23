@@ -73,7 +73,7 @@ export function MoveDialog({ note, topics, onClose, onMoved }: Props) {
                 onClick={() => void move(topic.name)}
               >
                 {topic.name}
-                <span className="font-mono text-[11px] text-muted">{topic.count}</span>
+                <span className="font-mono text-[11px] text-muted-foreground">{topic.count}</span>
               </Button>
             ))}
           </div>

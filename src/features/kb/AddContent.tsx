@@ -74,7 +74,7 @@ export function AddContent({ categories, onAdded }: Props) {
             }}
             className={cn(
               "flex-1 rounded px-2 py-1.5 text-sm transition-colors",
-              mode === m ? "bg-bg text-ink shadow-sm" : "text-muted hover:text-ink"
+              mode === m ? "bg-bg text-ink shadow-sm" : "text-muted-foreground hover:text-ink"
             )}
           >
             {label}
@@ -92,7 +92,7 @@ export function AddContent({ categories, onAdded }: Props) {
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             className="text-sm text-ink file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-2.5 file:py-1.5 file:text-sm file:text-ink"
           />
-          <p className={cn("text-xs", tooBig ? "text-destructive" : "text-muted")}>
+          <p className={cn("text-xs", tooBig ? "text-destructive" : "text-muted-foreground")}>
             {tooBig
               ? `That file is over ${MAX_UPLOAD_MB} MB.`
               : `PDF, Word, Markdown, text or CSV, up to ${MAX_UPLOAD_MB} MB. Uploading a file with the same name replaces it.`}
@@ -145,9 +145,9 @@ export function AddContent({ categories, onAdded }: Props) {
         </Button>
       </div>
 
-      {busy && <p className="text-xs text-muted">Reading, summarizing and indexing. Large files take a minute.</p>}
+      {busy && <p className="text-xs text-muted-foreground">Reading, summarizing and indexing. Large files take a minute.</p>}
       {message && (
-        <p role="status" className={cn("text-sm", message.error ? "text-destructive" : "text-muted")}>
+        <p role="status" className={cn("text-sm", message.error ? "text-destructive" : "text-muted-foreground")}>
           {message.text}
         </p>
       )}

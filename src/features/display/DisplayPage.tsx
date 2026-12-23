@@ -154,7 +154,7 @@ function WeekCard({ feed, now }: { feed: DisplayFeed; now: Date }) {
       {groups.length ? (
         groups.map((g) => (
           <div key={g.label} className="mb-1">
-            <div data-fit="label" className="pt-1.5 text-muted text-body">
+            <div data-fit="label" className="pt-1.5 text-muted-foreground text-body">
               {g.label}
             </div>
             {g.items.map((i) => (
@@ -205,7 +205,7 @@ function Clock({ now, px, className }: { now: Date; px: number; className?: stri
 function QuietFace({ now, px, line, night }: { now: Date; px: number; line: string | null; night: boolean }) {
   return (
     <div className="flex h-full flex-col items-start justify-center px-[12%]" data-face={night ? "night" : "idle"}>
-      <Clock now={now} px={px} className={night ? "opacity-70" : "text-muted opacity-60"} />
+      <Clock now={now} px={px} className={night ? "opacity-70" : "text-muted-foreground opacity-60"} />
       {line && (
         <div className="mt-4 text-d-row">
           {line}
@@ -274,7 +274,7 @@ function StatusLine({ voice }: { voice: ReturnType<typeof useVoice> }) {
   }
   const s = statusLine({ phase: voice.phase, conversation: voice.conversation, canListen: voice.canListen, interrupts: voice.interrupts, tools: voice.exchange?.tools ?? [] });
   return (
-    <div className={cn("flex min-h-11 items-center gap-2 text-d-row", s.live ? "text-primary" : "text-muted")} data-status>
+    <div className={cn("flex min-h-11 items-center gap-2 text-d-row", s.live ? "text-primary" : "text-muted-foreground")} data-status>
       {voice.phase === "speaking" && <Wave />}
       <span className="line-clamp-2">{s.text}</span>
     </div>
@@ -289,7 +289,7 @@ function PaneSwitch({ pane, hasThread, hint, portrait, onPane }: { pane: Pane; h
     <Button
       variant="ghost"
       onClick={() => onPane(toToday ? "today" : "thread")}
-      className={cn("h-11 min-w-0 gap-1.5 px-2 text-body font-normal text-muted", portrait ? "self-center" : "-ml-2 justify-start")}
+      className={cn("h-11 min-w-0 gap-1.5 px-2 text-body font-normal text-muted-foreground", portrait ? "self-center" : "-ml-2 justify-start")}
     >
       <Icon className="size-4" aria-hidden="true" />
       <span className="truncate">{toToday ? hint : "Back to the conversation"}</span>
@@ -467,7 +467,7 @@ export function DisplayPage() {
         <div className="mt-auto text-body">
           {waiting && <div className="text-warn">{waiting.label}</div>}
           {next && (
-            <div className="truncate text-muted">
+            <div className="truncate text-muted-foreground">
               {next.when === "Now" ? "Now" : "Next"}: {next.title}
             </div>
           )}
@@ -487,7 +487,7 @@ export function DisplayPage() {
           </div>
         </div>
         <div className="min-w-0 pt-0.5">
-          <div className="text-meta text-muted">Next up</div>
+          <div className="text-meta text-muted-foreground">Next up</div>
           {items.map((i) => (
             <Row key={i.key} item={i} size="sm" />
           ))}

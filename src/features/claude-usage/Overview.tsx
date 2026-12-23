@@ -68,14 +68,14 @@ function Cell({ label, aside, value, valueClass, meter, note, foot }: {
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5 px-4 py-3">
-      <div className="flex justify-between gap-2 text-caption text-muted">
+      <div className="flex justify-between gap-2 text-caption text-muted-foreground">
         <span>{label}</span>
         {aside && <span className="text-right">{aside}</span>}
       </div>
       <span className={cn("font-mono text-[18px] leading-6 font-medium tabular-nums", valueClass)}>{value}</span>
       {meter}
       {note && <span className="text-caption text-ink-2">{note}</span>}
-      {foot && <span className="text-caption text-muted">{foot}</span>}
+      {foot && <span className="text-caption text-muted-foreground">{foot}</span>}
     </div>
   );
 }
@@ -90,7 +90,7 @@ function LimitCell({ limit }: { limit: HubLimit }) {
       label={WINDOW_NAME[limit.window]}
       aside={limit.resets_at ? `${limit.reset_since ? "reset" : "resets"} ${clock(limit.resets_at)}` : undefined}
       value={limit.reset_since ? "0%" : `${Math.round(limit.used_pct)}%`}
-      valueClass={limit.reset_since ? "text-muted" : stateText(tone)}
+      valueClass={limit.reset_since ? "text-muted-foreground" : stateText(tone)}
       meter={
         <Meter
           pct={limit.reset_since ? 0 : limit.used_pct}
@@ -138,7 +138,7 @@ function PlanForm({ value, onSaved, onCancel }: { value: HubValue | null; onSave
           {saving ? "Saving…" : "Save plan"}
         </button>
         {onCancel && (
-          <button type="button" onClick={onCancel} className="text-caption text-muted hover:text-ink">
+          <button type="button" onClick={onCancel} className="text-caption text-muted-foreground hover:text-ink">
             Cancel
           </button>
         )}
@@ -168,7 +168,7 @@ function ValueCell({ hub, onPlanSaved }: { hub: UsageHub; onPlanSaved: () => voi
         label="Subscription value"
         aside={value ? `${value.plan}, ${dollars(value.monthly_usd)} a month` : undefined}
         value={value ? dollars(value.api_equivalent_usd) : "No plan set"}
-        valueClass={value ? "text-ink" : "text-muted"}
+        valueClass={value ? "text-ink" : "text-muted-foreground"}
         meter={<PlanForm value={value} onSaved={saved} onCancel={value ? () => setEditing(false) : undefined} />}
         note="A plan applies from the date you give; earlier days keep their own price."
         foot={billed}
@@ -185,18 +185,18 @@ function ValueCell({ hub, onPlanSaved }: { hub: UsageHub; onPlanSaved: () => voi
       value={
         <>
           {dollars(value.api_equivalent_usd)}
-          <span className="ml-1.5 font-sans text-caption font-normal text-muted">at API list prices</span>
+          <span className="ml-1.5 font-sans text-caption font-normal text-muted-foreground">at API list prices</span>
         </>
       }
       valueClass="text-ink"
       meter={
         <div className="flex flex-col gap-1">
           <div className="grid grid-cols-[64px_1fr] items-center gap-2">
-            <span className="text-caption text-muted">API value</span>
+            <span className="text-caption text-muted-foreground">API value</span>
             <div className="h-2 rounded-full bg-ink-2" style={{ width: `${Math.max(apiShare, 2)}%` }} />
           </div>
           <div className="grid grid-cols-[64px_1fr] items-center gap-2">
-            <span className="text-caption text-muted">Plan fees</span>
+            <span className="text-caption text-muted-foreground">Plan fees</span>
             <div className="h-2 rounded-full bg-ink opacity-35" style={{ width: `${Math.max(planShare, 2)}%` }} />
           </div>
         </div>
@@ -228,7 +228,7 @@ function LimitsStrip({ hub, onPlanSaved }: { hub: UsageHub; onPlanSaved: () => v
       className="grid grid-cols-1 divide-y divide-line rounded-[10px] border border-line bg-surface md:grid-cols-3 md:divide-x md:divide-y-0"
     >
       {windows.length === 0 ? (
-        <div className="px-4 py-3 text-meta text-muted md:col-span-2">No plan readings yet. They arrive once Claude is used on any machine.</div>
+        <div className="px-4 py-3 text-meta text-muted-foreground md:col-span-2">No plan readings yet. They arrive once Claude is used on any machine.</div>
       ) : (
         windows.map((l) => <LimitCell key={l.window} limit={l} />)
       )}
@@ -263,7 +263,7 @@ function RowBody({ name, method, values, total, tone, fresh }: {
     <>
       <span className="min-w-0">
         <span className="block truncate text-meta font-medium text-ink">{name}</span>
-        <span className="block truncate text-caption text-muted">{method}</span>
+        <span className="block truncate text-caption text-muted-foreground">{method}</span>
       </span>
       <span className="col-span-2 row-start-3 md:col-span-1 md:row-start-auto">
         <Sparkline values={values} />
@@ -370,9 +370,9 @@ export function Overview({ hub, machine, onOpen, onPlanSaved }: OverviewProps) {
       >
         <div className="flex flex-col gap-2 px-4 py-3">
           <CostChart days={days} rows={rows} metric={metric} groupBy={groupBy} />
-          {metric === "tokens" && <p className="text-caption text-muted">Input, output, cache writes and thinking. Cache reads are left out.</p>}
+          {metric === "tokens" && <p className="text-caption text-muted-foreground">Input, output, cache writes and thinking. Cache reads are left out.</p>}
           {hub.unpriced.length > 0 && (
-            <p className="text-caption text-muted">
+            <p className="text-caption text-muted-foreground">
               No price for {hub.unpriced.map((u) => `${u.model} (${u.calls})`).join(", ")}; their tokens show under Tokens only.
             </p>
           )}

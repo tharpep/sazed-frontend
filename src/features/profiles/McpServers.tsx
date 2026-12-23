@@ -13,7 +13,7 @@ function Row({ server, grantedTo, onOpen }: { server: McpServer; grantedTo: stri
           <span className="block">
             {grantedTo.length ? `Granted to ${grantedTo.join(", ")}` : "Not granted to any profile"}
           </span>
-          <span className="block text-muted">{server.description}</span>
+          <span className="block text-muted-foreground">{server.description}</span>
         </>
       }
       meta={
@@ -56,7 +56,7 @@ export function McpServers({ servers, profiles, error, onOpen }: Props) {
           </ListSection>
         )
       ) : (
-        !error && <p className="text-meta text-muted">Loading…</p>
+        !error && <p className="text-meta text-muted-foreground">Loading…</p>
       )}
     </>
   );

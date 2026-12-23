@@ -61,9 +61,9 @@ export function JobsPanel({ starting, onStartingChange }: Props) {
   return (
     <div className="flex flex-col gap-4">
       {error && <p className="text-sm text-destructive">Couldn't load jobs: {error}</p>}
-      {!jobs && !error && <p className="text-sm text-muted">Loading…</p>}
+      {!jobs && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
       {jobs && jobs.length === 0 && (
-        <p className="px-1 text-sm text-muted">No jobs yet. Ask Sazed to research something, or start one here.</p>
+        <p className="px-1 text-sm text-muted-foreground">No jobs yet. Ask Sazed to research something, or start one here.</p>
       )}
       {jobGroups.map(([label, items]) =>
         items.length > 0 ? (
@@ -80,7 +80,7 @@ export function JobsPanel({ starting, onStartingChange }: Props) {
                   >
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-sm text-ink">{j.title}</span>
-                      <span className="truncate text-xs text-muted">
+                      <span className="truncate text-xs text-muted-foreground">
                         <span className={cn(statusTone(j.status))}>{STATUS_LABEL[j.status]}</span>
                         {" · "}
                         {[KIND_LABEL[j.kind] ?? j.kind, requesterLabel(j.requested_by), duration(j.started_at, j.finished_at)]
@@ -88,7 +88,7 @@ export function JobsPanel({ starting, onStartingChange }: Props) {
                           .join(" · ")}
                       </span>
                     </span>
-                    <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   </button>
                 </li>
               ))}

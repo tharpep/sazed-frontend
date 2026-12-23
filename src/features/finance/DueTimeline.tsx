@@ -38,7 +38,7 @@ function Timeline({ dues, days, today }: { dues: DueView[]; days: number; today:
           key={t}
           style={{ left: at(t) }}
           className={cn(
-            "absolute top-11.5 font-mono text-caption whitespace-nowrap text-muted",
+            "absolute top-11.5 font-mono text-caption whitespace-nowrap text-muted-foreground",
             i === 0 ? "" : t === days ? "-translate-x-full" : "-translate-x-1/2"
           )}
         >

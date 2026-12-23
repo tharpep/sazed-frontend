@@ -69,7 +69,7 @@ export function GatewayPage() {
       disabled={loading}
       aria-label="Refresh"
       title="Refresh"
-      className="-my-2 flex size-11 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-ink disabled:opacity-50 sm:-my-1 sm:size-9"
+      className="-my-2 flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface hover:text-ink disabled:opacity-50 sm:-my-1 sm:size-9"
     >
       <RefreshCw className={cn("size-4", loading && "animate-spin")} aria-hidden="true" />
     </button>
@@ -88,7 +88,7 @@ export function GatewayPage() {
               <p className="px-1 text-sm text-ink">
                 {known.length - missing.length} of {known.length} connected
                 {missing.length > 0 && (
-                  <span className="text-muted"> · not set up: {missing.map((r) => r.name).join(", ")}</span>
+                  <span className="text-muted-foreground"> · not set up: {missing.map((r) => r.name).join(", ")}</span>
                 )}
               </p>
             )}
@@ -100,17 +100,17 @@ export function GatewayPage() {
                     className={cn(
                       "inline-block size-2 shrink-0 rounded-full",
                       !r.status
-                        ? "border border-dashed border-muted" // gateway doesn't report this one
+                        ? "border border-dashed border-muted-foreground" // gateway doesn't report this one
                         : r.status.connected
-                          ? "bg-muted"
-                          : "border border-muted"
+                          ? "bg-muted-foreground"
+                          : "border border-muted-foreground"
                     )}
                   />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm text-ink">{r.name}</span>
-                    <span className="truncate text-xs text-muted">{r.powers}</span>
+                    <span className="truncate text-xs text-muted-foreground">{r.powers}</span>
                   </span>
-                  <span className="shrink-0 text-xs text-muted">
+                  <span className="shrink-0 text-xs text-muted-foreground">
                     {!r.status ? "…" : r.status.connected ? (r.status.status === "ok" ? "Connected" : r.status.status) : "Not set up"}
                   </span>
                 </li>
@@ -135,7 +135,7 @@ export function GatewayPage() {
                 <p className="px-1 text-sm text-ink">
                   {metrics.tools.total_calls} calls
                   {metrics.tools.success_rate != null && (
-                    <span className="text-muted">
+                    <span className="text-muted-foreground">
                       {" "}· {Math.round(metrics.tools.success_rate * 100)}% succeeded · median{" "}
                       {metrics.tools.duration_ms_p50} ms · p95 {metrics.tools.duration_ms_p95} ms
                     </span>
@@ -162,9 +162,9 @@ export function GatewayPage() {
                   <li key={e.path} className="flex flex-col gap-0.5 px-3 py-2">
                     <span className="flex items-baseline justify-between gap-3">
                       <code className="text-sm text-ink">{e.path}</code>
-                      {e.provider && <span className="truncate text-xs text-muted">{e.provider}</span>}
+                      {e.provider && <span className="truncate text-xs text-muted-foreground">{e.provider}</span>}
                     </span>
-                    <span className="text-xs text-muted">{e.description}</span>
+                    <span className="text-xs text-muted-foreground">{e.description}</span>
                   </li>
                 ))}
               </ul>
@@ -180,7 +180,7 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   return (
     <section className="flex flex-col gap-2" aria-label={title}>
       <div className="flex items-center justify-between gap-2 px-1">
-        <h2 className="text-sm font-medium text-muted">{title}</h2>
+        <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
         {action}
       </div>
       {children}
@@ -189,13 +189,13 @@ function Section({ title, action, children }: { title: string; action?: React.Re
 }
 
 function Table({ rows, empty }: { rows: [string, string][]; empty: string }) {
-  if (rows.length === 0) return <p className="px-1 text-sm text-muted">{empty}</p>;
+  if (rows.length === 0) return <p className="px-1 text-sm text-muted-foreground">{empty}</p>;
   return (
     <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border text-sm">
       {rows.map(([a, b]) => (
         <li key={a} className="flex items-center gap-3 px-3 py-2">
           <span className="min-w-0 flex-1 truncate text-ink">{a}</span>
-          <span className="shrink-0 text-muted">{b}</span>
+          <span className="shrink-0 text-muted-foreground">{b}</span>
         </li>
       ))}
     </ul>

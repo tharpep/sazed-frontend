@@ -129,7 +129,7 @@ function ListDemo() {
     <div className="flex flex-col gap-5">
       <ListSection title="Today">
         <ListRow
-          leading={<Bell className="text-muted" />}
+          leading={<Bell className="text-muted-foreground" />}
           title="Morning brief"
           description="Sent to your phone with 3 events and 2 tasks."
           time="07:00"
@@ -295,7 +295,7 @@ const demos: Record<string, () => ReactNode> = {
     <Collapsible className="flex max-w-sm flex-col gap-2">
       <CollapsibleTrigger className={buttonVariants({ variant: "ghost", className: "self-start text-meta" })}>
         Recent runs
-        <span className="font-mono text-caption text-muted">3</span>
+        <span className="font-mono text-caption text-muted-foreground">3</span>
         <ChevronDown aria-hidden="true" />
       </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col gap-1 text-meta text-ink-2">
@@ -446,7 +446,7 @@ export function Gallery() {
         .filter((name) => name in demos)
         .map((name) => (
           <section key={name} id={name} className="flex flex-col gap-1.5">
-            <h2 className="px-0.5 font-mono text-meta text-muted">@/components/{name}</h2>
+            <h2 className="px-0.5 font-mono text-meta text-muted-foreground">@/components/{name}</h2>
             <div className="rounded-lg border border-line bg-surface p-4">{demos[name]()}</div>
           </section>
         ))}

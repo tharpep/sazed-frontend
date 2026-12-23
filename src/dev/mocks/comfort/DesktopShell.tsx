@@ -13,7 +13,7 @@ import { HomePage, ViewPage } from "./pages";
 import { CaptureTarget } from "./PhoneShell";
 
 const RAIL_ITEM_CLASS =
-  "relative h-auto w-14 flex-none flex-col gap-0.5 rounded-lg px-0 pt-1.5 pb-1 text-caption leading-[14px] font-normal text-muted hover:bg-transparent hover:text-ink aria-[current=page]:bg-surface aria-[current=page]:text-ink dark:aria-[current=page]:bg-raised [&_svg:not([class*='size-'])]:size-[18px]";
+  "relative h-auto w-14 flex-none flex-col gap-0.5 rounded-lg px-0 pt-1.5 pb-1 text-caption leading-[14px] font-normal text-muted-foreground hover:bg-transparent hover:text-ink aria-[current=page]:bg-surface aria-[current=page]:text-ink dark:aria-[current=page]:bg-raised [&_svg:not([class*='size-'])]:size-[18px]";
 
 const TAB_CLASS =
   "h-auto flex-none rounded-md px-2.5 py-1 text-meta font-normal text-ink-2 hover:bg-transparent hover:text-ink aria-selected:bg-raised aria-selected:text-ink";
@@ -23,11 +23,11 @@ function SearchField() {
     <Button
       variant="outline"
       aria-label="Search, Ctrl K"
-      className="h-[30px] w-42 justify-start gap-2 rounded-lg pr-1.5 pl-2 text-meta font-normal text-muted hover:text-ink"
+      className="h-[30px] w-42 justify-start gap-2 rounded-lg pr-1.5 pl-2 text-meta font-normal text-muted-foreground hover:text-ink"
     >
       <Search aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate text-left">Search</span>
-      <kbd className="rounded border border-line px-1 font-mono text-caption text-muted">Ctrl K</kbd>
+      <kbd className="rounded border border-line px-1 font-mono text-caption text-muted-foreground">Ctrl K</kbd>
     </Button>
   );
 }

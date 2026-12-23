@@ -9,7 +9,7 @@ import { errorText } from "@/api/homelab";
 import { startCodeTask, startResearch, startSecondOpinion } from "@/api/jobs";
 
 const field =
-  "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-ink outline-none placeholder:text-muted focus-visible:border-primary";
+  "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-ink outline-none placeholder:text-muted-foreground focus-visible:border-primary";
 
 type Mode = "research" | "second_opinion" | "code_review";
 
@@ -75,7 +75,7 @@ export function JobStartForm({ open, onClose, onStarted, onChanged }: Props) {
             onClick={() => setMode(m)}
             className={cn(
               "min-h-11 flex-1 rounded px-2 py-1.5 text-sm transition-colors sm:min-h-0",
-              mode === m ? "bg-bg text-ink shadow-sm" : "text-muted hover:text-ink"
+              mode === m ? "bg-bg text-ink shadow-sm" : "text-muted-foreground hover:text-ink"
             )}
           >
             {label}
@@ -123,7 +123,7 @@ export function JobStartForm({ open, onClose, onStarted, onChanged }: Props) {
           </label>
         </div>
       )}
-      <p className="text-xs text-muted">
+      <p className="text-xs text-muted-foreground">
         {mode === "code_review"
           ? makePr
             ? "Claude Code (Sonnet 5.5) edits a copy; the bot opens a PR"
