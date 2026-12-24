@@ -26,6 +26,7 @@ import {
   type AutomationDetail,
   type AutomationInput,
 } from "@/api/automations";
+import { ApiError } from "@/api/client";
 import { errorText } from "@/api/homelab";
 import { openSession } from "@/features/chat/openSession";
 import { BLANK, hasEdits, toForm, type AutomationForm } from "./form";
@@ -65,7 +66,7 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
   const isNew = shownTarget === "new";
   const [detail, setDetail] = useState<AutomationDetail | null>(null);
   const [preview, setPreview] = useState<{ upcoming?: string[]; error?: string }>({});
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"run" | "change" | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [tab, setTab] = useState<Tab>("runs");
@@ -128,7 +129,7 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
       } catch (err) {
         if (stopped) return;
         setMessage({ text: errorText(err), error: true, fromPoll: true });
-        id = setTimeout(poll, POLL_MS);
+        if (!(err instanceof ApiError && err.status === 404)) id = setTimeout(poll, POLL_MS);
       }
     }
     return () => {
@@ -173,11 +174,11 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
     };
   }
 
-  async function act(label: string, fn: () => Promise<unknown>, close = false) {
+  async function act(kind: "run" | "change", label: string, fn: () => Promise<unknown>, close = false) {
     const pressedOn = target;
     const mine = visit.current;
     const sent = form;
-    setBusy(true);
+    setBusy(kind);
     setMessage(null);
     try {
       await fn();
@@ -194,14 +195,14 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
     } catch (err) {
       if (visit.current === mine) setMessage({ text: errorText(err), error: true });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   function save(id: string) {
     const mine = visit.current;
     const sent = form;
-    act("Saved", async () => {
+    act("change", "Saved", async () => {
       await updateAutomation(id, input());
       if (visit.current === mine) setSaved(sent);
     });
@@ -256,7 +257,7 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
       )}
       {(view === "settings" || dirty) && (
         <Button className={FOOTER_BUTTON} disabled={!canSave}
-          onClick={() => isNew ? act("Created", () => createAutomation(input()), true) : save(shownTarget)}>
+          onClick={() => isNew ? act("change", "Created", () => createAutomation(input()), true) : save(shownTarget)}>
           {isNew ? "Create" : "Save"}
         </Button>
       )}
@@ -264,14 +265,14 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
         <Button
           variant={view === "runs" && !dirty && !approvalWaiting ? "default" : "outline"}
           className={cn(FOOTER_BUTTON, view === "runs" && !dirty && "flex-1 desk:flex-none")}
-          disabled={busy || !loaded}
-          onClick={() => act("Run started", () => runAutomation(shownTarget))}
+          disabled={!!busy || !loaded}
+          onClick={() => act("run", "Run started", () => runAutomation(shownTarget))}
         >
           Run now
         </Button>
       )}
       {!isNew && view === "settings" && (
-        <Button variant="ghost" className={cn(FOOTER_BUTTON, "ml-auto text-err hover:text-err")} disabled={busy || !loaded} onClick={() => setConfirmDelete(true)}>
+        <Button variant="ghost" className={cn(FOOTER_BUTTON, "ml-auto text-err hover:text-err")} disabled={!!busy || !loaded} onClick={() => setConfirmDelete(true)}>
           Delete
         </Button>
       )}
@@ -410,7 +411,7 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" className={FOOTER_BUTTON} onClick={keepEditing}>Keep editing</Button>
-            <Button variant="outline" className={cn(FOOTER_BUTTON, "border-err text-err hover:text-err")} disabled={busy} onClick={discard}>Discard</Button>
+            <Button variant="outline" className={cn(FOOTER_BUTTON, "border-err text-err hover:text-err")} disabled={busy === "change"} onClick={discard}>Discard</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -423,7 +424,7 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" className={FOOTER_BUTTON} onClick={() => setConfirmDelete(false)}>Cancel</Button>
-            <Button variant="outline" className={cn(FOOTER_BUTTON, "border-err text-err hover:text-err")} onClick={() => { setConfirmDelete(false); act("Deleted", () => deleteAutomation(target!), true); }}>Delete</Button>
+            <Button variant="outline" className={cn(FOOTER_BUTTON, "border-err text-err hover:text-err")} onClick={() => { setConfirmDelete(false); act("change", "Deleted", () => deleteAutomation(target!), true); }}>Delete</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -139,6 +139,15 @@ it("drops the prompt when a save lands under it", async () => {
   expect(document.body.textContent).not.toContain("Discard unsaved changes?");
 });
 
+it("still lets edits go while a run is starting", async () => {
+  await openEdited("a");
+  holding = true;
+  await press("Run now");
+  await press("Close");
+  await press("Discard");
+  expect(onClose).toHaveBeenCalled();
+});
+
 it("ignores a load that belongs to an earlier visit", async () => {
   holding = true;
   await show("a");
