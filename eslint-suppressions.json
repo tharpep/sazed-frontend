@@ -161,30 +161,6 @@
       "count": 1
     }
   },
-  "src/features/automations/AutomationSheet.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 11
-    },
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
-  "src/features/automations/AutomationsPage.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 7
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/features/automations/RunHistory.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 6
-    },
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "src/features/backlog/BacklogPage.tsx": {
     "better-tailwindcss/no-restricted-classes": {
       "count": 5
