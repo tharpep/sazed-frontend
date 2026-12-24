@@ -66,9 +66,14 @@ describe("unsaved edits", () => {
   it("ignores spaces around text and counts every other change", () => {
     expect(hasEdits(BLANK, BLANK)).toBe(false);
     expect(hasEdits({ ...BLANK, cron: " 0 8 * * * " }, BLANK)).toBe(false);
-    expect(hasEdits({ ...BLANK, name: "Brief" }, BLANK)).toBe(true);
-    expect(hasEdits({ ...BLANK, timezone: "UTC" }, BLANK)).toBe(true);
-    expect(hasEdits({ ...BLANK, enabled: false }, BLANK)).toBe(true);
+    for (const [key, value] of Object.entries(BLANK)) {
+      const changed = typeof value === "boolean" ? !value : `${value}x`;
+      expect(hasEdits({ ...BLANK, [key]: changed }, BLANK), key).toBe(true);
+    }
+  });
+
+  it("starts from the saved prompt", () => {
+    expect(toForm({ ...automation("brief"), runs: [] }).prompt).toBe("Say hello");
   });
 
   it("starts from the saved automation, with no prompt for one that calls the gateway", () => {
