@@ -93,6 +93,25 @@ A screen is designed for each frame, not only reflowed from one to the other.
 - **Every page mockup is shown in both frames.** `/dev/mocks` has `?frame=phone` with `?size=se|std|max`, and the desktop frame. The phone shell follows `/dev/mocks/comfort/h` (2026-11-30), except its bar: the bar is Home, Chat, Board, Notes and More (plan p26-home-watch), and the mock still draws the older one.
 - **A landscape phone is still a phone.** Its width passes 640px, but it is short and touch-driven, so it keeps the phone shell. The rule is one media query, `PHONE_QUERY` in `src/hooks/useIsMobile.ts`: `(max-width: 639px), (max-height: 500px) and (pointer: coarse) and (orientation: landscape)`. `useIsMobile` reads it, and `globals.css` repeats it as the Tailwind variants `phone:` and `desk:` (its exact complement). A fine pointer keeps short desktop windows and the Tauri window on the desktop shell. Phone-versus-desktop styling uses `phone:`/`desk:`; `sm:` and `md:` are for layout that follows width alone, such as grid columns and max widths.
 
+### How a screen behaves
+
+A screen is judged on whether it answers its question and lets Pryce act, on a phone, when things go wrong too.
+
+- **One question, one main action.** Name both before drawing the screen. The first thing on it answers the question.
+- **A failed load says what didn't load and offers "Try again"**, in plain words, with no raw error text. What was already on screen stays.
+- **Empty, filtered to nothing and failed are three different messages.** "Nothing here" shows only after a load that worked.
+- **Data that couldn't refresh says how old it is.** A stale "running" reads as true.
+- **An action that can be undone runs at once and offers Undo. One that can't asks first**, names the thing in Pryce's words ("Restart Jellyfin?", never an ID) and puts the verb on the button. The question uses the shared `Dialog`, never `window.confirm`.
+- **A decision shows what will happen, and to what, beside its buttons.** Pryce never has to leave the screen to understand what they are approving.
+- **A tapped action shows that it is running, then its result, and ignores a second tap.** The result is the change on screen; a separate message is for a change that can't be seen, or to offer Undo.
+- **Typed text survives** a failed send, a sheet closed by accident and a switch to another app.
+- **Back closes the top sheet first**, then returns to the same place in the list.
+- **Content that arrives late never moves a control that is already on screen.** Its space is held from the first paint.
+- **One name per thing and per action**, the same on the button, the result and the filter.
+- **Inputs use 16px text on phones**, in landscape too. iOS zooms the page into anything smaller.
+
+The shared pieces don't all do this yet: there is no shared Undo message, Back passes by Settings and the Capture and More sheets, Capture drops its text when closed, and `Input` and `Textarea` shrink to 14px on a wide landscape phone. Fix those in the shared piece, on its card, and not inside one page.
+
 ## 5. Components
 
 Shared components live in `src/components/system/` (import from `@/components/system`) and, for the shell's parts that pages use, `src/components/shell/`. shadcn primitives in `src/components/ui/` stay the base for buttons, menus, sheets and dialogs.
