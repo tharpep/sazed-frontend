@@ -54,8 +54,17 @@ describe.each<Theme>(["light", "dark"])("status text in %s", (theme) => {
 
   it.each(["ok", "warn", "err"])("%s reads on its own 10%% tint", (name) => {
     const text = linearRgb(token(name, theme));
-    for (const ground of grounds.slice(0, 2)) {
+    for (const ground of grounds) {
       expect(contrast(text, tinted(text, ground, 0.1))).toBeGreaterThanOrEqual(AA_BODY_TEXT);
+    }
+  });
+});
+
+describe("destructive buttons", () => {
+  it.each<Theme>(["light", "dark"])("read on their 15%% hover tint in %s", (theme) => {
+    const text = linearRgb(token("err", theme));
+    for (const name of ["bg", "surface"]) {
+      expect(contrast(text, tinted(text, linearRgb(token(name, theme)), 0.15))).toBeGreaterThanOrEqual(AA_BODY_TEXT);
     }
   });
 });
@@ -63,7 +72,6 @@ describe.each<Theme>(["light", "dark"])("status text in %s", (theme) => {
 describe("card colours", () => {
   it.each(["ok", "warn", "err"])("%s matches the console's token", (name) => {
     const rule = CARD.match(new RegExp(`--color-${name}:[^;]*;`))?.[0] ?? "";
-    expect(rule).toContain(token(name, "light"));
-    expect(rule).toContain(token(name, "dark"));
+    expect(rule).toContain(`light-dark(${token(name, "light")}, ${token(name, "dark")})`);
   });
 });

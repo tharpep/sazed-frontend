@@ -56,7 +56,7 @@
   --color-ok-dark: oklch(0.740 0.140 155);
   --color-warn-light: oklch(0.500 0.115 70);
   --color-warn-dark: oklch(0.800 0.130 80);
-  --color-err-light: oklch(0.520 0.190 27);
+  --color-err-light: oklch(0.510 0.190 27);
   --color-err-dark: oklch(0.700 0.170 25);
 
   /* Type scale: the only five sizes new UI uses (components in src/components/system). */

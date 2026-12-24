@@ -9,7 +9,7 @@ const HATCH_THIN = "bg-[repeating-linear-gradient(135deg,var(--color-err)_0_2px,
 const CURRENT = "outline-[1.5px] outline-offset-1 outline-ink";
 
 const SQUARE: Record<WorkstreamStatus, string> = {
-  done: "border-ok/40 bg-ok/20 text-ok",
+  done: "border-ok/40 bg-ok/10 text-ok",
   in_flight: "border-[1.5px] border-primary bg-surface text-primary",
   needs_me: "border-[1.5px] border-warn bg-warn/10 text-warn",
   next: "border-ink-2/50 bg-surface text-ink-2",

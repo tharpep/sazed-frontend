@@ -14,7 +14,7 @@ colors:
   primary: { light: "oklch(0.520 0.150 258)", dark: "oklch(0.720 0.120 255)" }
   ok: { light: "oklch(0.470 0.120 155)", dark: "oklch(0.740 0.140 155)" }
   warn: { light: "oklch(0.500 0.115 70)", dark: "oklch(0.800 0.130 80)" }
-  err: { light: "oklch(0.520 0.190 27)", dark: "oklch(0.700 0.170 25)" }
+  err: { light: "oklch(0.510 0.190 27)", dark: "oklch(0.700 0.170 25)" }
 typography:
   sans: "Geist"
   mono: "Geist Mono"
@@ -52,7 +52,7 @@ All tokens live in `src/styles/globals.css` as Tailwind colors, light on `:root`
 | `ink-2` | Secondary text: descriptions, inactive controls |
 | `muted-foreground` | Tertiary text: labels, timestamps, counts. AA on `bg` and `surface` in both themes. |
 | `primary` | The accent: buttons, links, focus |
-| `ok` / `warn` / `err` | State only. `destructive` maps to `err`. |
+| `ok` / `warn` / `err` | State only. `destructive` maps to `err`. As text on a tint of itself, the tint is at most 10%, or 15% on hover (`contrast.test.ts`) |
 
 ## 3. Typography
 
