@@ -30,7 +30,6 @@ async function answer(set: DataSet, url: URL, init?: RequestInit): Promise<Respo
   return json({ detail: "not mocked" }, 404);
 }
 
-/** Runs an Automations page on made-up data. ?data=real|worst|empty|error|loading, ?open=<id>. */
 export function MockApi({ page: PageUnderTrial }: { page: ComponentType }) {
   const [search] = useSearchParams();
   const set = (search.get("data") ?? "real") as DataSet;

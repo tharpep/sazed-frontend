@@ -267,7 +267,7 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
             <Button variant="outline" className="mt-2 flex h-11 desk:h-7" onClick={loadForm}>Try again</Button>
           </Note>
         ) : (
-          <p role="status" className="text-meta text-muted-foreground">Loading…</p>
+          <p role="status" className="shrink-0 text-meta text-muted-foreground phone:min-h-[64vh]">Loading…</p>
         )
       )}
 
