@@ -1,34 +1,14 @@
 import { useState } from "react";
 
-import type { Automation, RunStatus } from "@/api/automations";
+import type { Automation } from "@/api/automations";
 import { Fold, ListMore, ListRow, ListSection, SectionHead } from "@/components/system";
 import { cn } from "@/lib/utils";
 import { StatusIcon } from "./StatusIcon";
 import { RUN_LABEL, ago, describeCron, nextParts, runTone } from "./format";
+import { groupAutomations } from "./grouping";
 
 const UP_NEXT_SHOWN = 8;
-const WAITING: Partial<Record<RunStatus, number>> = { needs_approval: 0, error: 1, missed: 2 };
 const ROWS = "[&_[aria-current=true]]:bg-raised [&_button]:min-h-11";
-
-function needsYou(a: Automation): boolean {
-  if (a.last_status === "needs_approval" || a.last_status === "error") return true;
-  return a.enabled && a.last_status === "missed";
-}
-
-const time = (iso: string | null, missing: number) => (iso ? Date.parse(iso) : missing);
-
-function group(items: Automation[]) {
-  const rank = (a: Automation) => WAITING[a.last_status!] ?? 3;
-  return {
-    waiting: items
-      .filter(needsYou)
-      .sort((a, b) => rank(a) - rank(b) || time(b.last_run_at, 0) - time(a.last_run_at, 0)),
-    upNext: items
-      .filter((a) => a.enabled && !needsYou(a))
-      .sort((a, b) => time(a.next_run_at, Infinity) - time(b.next_run_at, Infinity)),
-    paused: items.filter((a) => !a.enabled && !needsYou(a)),
-  };
-}
 
 interface RowProps {
   item: Automation;
@@ -82,7 +62,7 @@ interface Props {
 export function AutomationList({ items, openId, onOpen }: Props) {
   const [showAll, setShowAll] = useState(false);
   const [pausedOpen, setPausedOpen] = useState(false);
-  const { waiting, upNext, paused } = group(items);
+  const { waiting, upNext, paused } = groupAutomations(items);
   const expanded = showAll || upNext.slice(UP_NEXT_SHOWN).some((a) => a.id === openId);
   const shown = expanded ? upNext : upNext.slice(0, UP_NEXT_SHOWN);
   const row = (a: Automation, labelNext = false) => (

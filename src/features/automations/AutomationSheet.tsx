@@ -28,6 +28,7 @@ import {
 } from "@/api/automations";
 import { errorText } from "@/api/homelab";
 import { openSession } from "@/features/chat/openSession";
+import { BLANK, toForm, type AutomationForm } from "./form";
 import { RunHistory } from "./RunHistory";
 import { TIMEZONES, describeCron, nextParts } from "./format";
 
@@ -38,7 +39,6 @@ interface Props {
 }
 
 const FOOTER_BUTTON = "h-11 min-w-24 px-4 desk:h-8";
-const BLANK = { name: "", cron: "0 8 * * *", timezone: "America/New_York", prompt: "", notify: true, journal: false, skip: false, enabled: true };
 const CONTROL_HEIGHT = "h-11 desk:h-8";
 const OUTPUTS = [
   ["notify", "Send to Pushover"],
@@ -46,19 +46,6 @@ const OUTPUTS = [
   ["skip", "Stay quiet when there's nothing to report"],
 ] as const;
 type Tab = "runs" | "settings";
-
-function toForm(d: AutomationDetail): typeof BLANK {
-  return {
-    name: d.name,
-    cron: d.trigger.cron,
-    timezone: d.trigger.timezone,
-    prompt: d.action.type === "sazed_prompt" ? d.action.prompt : "",
-    notify: !!d.outputs.pushover,
-    journal: !!d.outputs.journal,
-    skip: d.outputs.skip_if_nothing,
-    enabled: d.enabled,
-  };
-}
 
 export function AutomationSheet({ target, onClose, onChanged }: Props) {
   const [last, setLast] = useState(target);
@@ -109,7 +96,7 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
       () =>
         load()
           .then(() => onChanged())
-          .catch((err) => setMessage({ text: errorText(err), error: true })),
+          .catch((err) => shown.current === target && setMessage({ text: errorText(err), error: true })),
       3000
     );
     return () => clearTimeout(id);
@@ -117,12 +104,16 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
 
   useEffect(() => {
     if (!target) return;
+    let stale = false;
     const id = setTimeout(() => {
       previewSchedule(form.cron, form.timezone)
-        .then((p) => setPreview({ upcoming: p.upcoming }))
-        .catch((err) => setPreview({ error: errorText(err) }));
+        .then((p) => !stale && setPreview({ upcoming: p.upcoming }))
+        .catch((err) => !stale && setPreview({ error: errorText(err) }));
     }, 400);
-    return () => clearTimeout(id);
+    return () => {
+      stale = true;
+      clearTimeout(id);
+    };
   }, [form.cron, form.timezone, target]);
 
   const isGateway = !!detail && detail.action.type !== "sazed_prompt";
@@ -167,7 +158,7 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
     }
   }
 
-  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const set = <K extends keyof AutomationForm>(k: K, v: AutomationForm[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const zones = [...new Set([form.timezone, ...TIMEZONES])].map((tz) => ({
     value: tz,
