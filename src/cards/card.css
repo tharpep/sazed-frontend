@@ -16,9 +16,9 @@
   --color-line: var(--color-border);
   --color-ink-2: var(--color-text-secondary, light-dark(#3d3d3a, #c2c0b6));
   --color-primary: light-dark(oklch(0.520 0.150 258), oklch(0.720 0.120 255));
-  --color-ok: var(--color-text-success, light-dark(oklch(0.560 0.140 155), oklch(0.740 0.140 155)));
-  --color-warn: var(--color-text-warning, light-dark(oklch(0.620 0.140 70), oklch(0.800 0.130 80)));
-  --color-err: var(--color-text-danger, light-dark(oklch(0.550 0.190 27), oklch(0.700 0.170 25)));
+  --color-ok: var(--color-text-success, light-dark(oklch(0.470 0.120 155), oklch(0.740 0.140 155)));
+  --color-warn: var(--color-text-warning, light-dark(oklch(0.500 0.115 70), oklch(0.800 0.130 80)));
+  --color-err: var(--color-text-danger, light-dark(oklch(0.510 0.190 27), oklch(0.700 0.170 25)));
   /* The card token set (redesign H). The console theme defines the same names. Fill shades map
      to the host's border colours, the closest the host variable list offers. */
   --color-card-bg: var(--color-background-primary, light-dark(#fff, #30302e));

@@ -4,12 +4,12 @@ import { cn } from "@/lib/utils";
 import { cardGroup, GROUP_ORDER, liveSteps, PLAN_NEXT, trackText, type CardGroup } from "./projectWork";
 
 // Tailwind arbitrary values, so the hatch needs nothing in globals.css.
-const HATCH = "bg-[repeating-linear-gradient(135deg,color-mix(in_oklch,var(--color-err)_24%,transparent)_0_4px,transparent_4px_8px)]";
+const HATCH = "bg-[repeating-linear-gradient(135deg,color-mix(in_oklch,var(--color-err)_14%,transparent)_0_4px,transparent_4px_8px)]";
 const HATCH_THIN = "bg-[repeating-linear-gradient(135deg,var(--color-err)_0_2px,transparent_2px_5px)]";
 const CURRENT = "outline-[1.5px] outline-offset-1 outline-ink";
 
 const SQUARE: Record<WorkstreamStatus, string> = {
-  done: "border-ok/40 bg-ok/20 text-ok",
+  done: "border-ok/40 bg-ok/10 text-ok",
   in_flight: "border-[1.5px] border-primary bg-surface text-primary",
   needs_me: "border-[1.5px] border-warn bg-warn/10 text-warn",
   next: "border-ink-2/50 bg-surface text-ink-2",
