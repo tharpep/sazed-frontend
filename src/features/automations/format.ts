@@ -8,7 +8,6 @@ function clock(hour: number, minute: number): string {
   return `${h}:${String(minute).padStart(2, "0")} ${suffix}`;
 }
 
-/** Plain-English cron for the common shapes; anything else falls back to the raw expression. */
 export function describeCron(cron: string): string {
   const parts = cron.trim().split(/\s+/);
   if (parts.length !== 5) return cron;
@@ -31,13 +30,13 @@ export function describeCron(cron: string): string {
   if (dow === "0,6" || dow === "6,0") return `Weekends at ${at}`;
   const days = dow.split(",");
   if (days.every((d) => /^[0-7]$/.test(d))) {
-    const names = days.map((d) => DAY_NAMES[Number(d) % 7]);
-    return `${names.length === 1 ? `${names[0]}s` : names.join(", ")} at ${at}`;
+    const names = days.map((d) => `${DAY_NAMES[Number(d) % 7]}s`);
+    const last = names.pop();
+    return `${names.length ? `${names.join(", ")} and ${last}` : last} at ${at}`;
   }
   return cron;
 }
 
-/** "Mon 8:00 AM" in the automation's own timezone. */
 export function shortWhen(iso: string | null | undefined, timezone: string): string {
   if (!iso) return "";
   return new Date(iso).toLocaleString("en-US", {
@@ -59,10 +58,35 @@ export const RUN_LABEL: Record<RunStatus, string> = {
   missed: "Missed (Sazed was down)",
 };
 
-/** Same color rule as the Homelab page: only problems get color. */
+export function ago(iso: string): string {
+  const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} h ago`;
+  return `${Math.floor(hours / 24)} days ago`;
+}
+
+export function nextParts(iso: string, timezone: string): { day: string; time: string } {
+  const date = new Date(iso);
+  const calendarDay = (d: Date) => Date.parse(d.toLocaleDateString("en-CA", { timeZone: timezone }));
+  const days = Math.round((calendarDay(date) - calendarDay(new Date())) / 86_400_000);
+  const format = (options: Intl.DateTimeFormatOptions) => date.toLocaleString("en-US", { ...options, timeZone: timezone });
+  const sameYear = format({ year: "numeric" }) === new Date().toLocaleString("en-US", { year: "numeric", timeZone: timezone });
+  const day =
+    days <= 0
+      ? "Today"
+      : days === 1
+        ? "Tomorrow"
+        : days < 7
+          ? format({ weekday: "long" })
+          : format({ month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
+  return { day, time: format({ hour: "numeric", minute: "2-digit" }) };
+}
+
 export function runTone(status: RunStatus | null | undefined): string {
-  if (status === "error") return "text-destructive";
-  if (status === "needs_approval") return "text-warn";
+  if (status === "error") return "text-err";
+  if (status === "needs_approval") return "font-medium text-ink";
   return "text-muted-foreground";
 }
 
