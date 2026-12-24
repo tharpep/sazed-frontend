@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -60,11 +60,18 @@ describe.each<Theme>(["light", "dark"])("status text in %s", (theme) => {
   });
 });
 
-describe("destructive buttons", () => {
-  it.each<Theme>(["light", "dark"])("read on their 15%% hover tint in %s", (theme) => {
+describe("destructive controls", () => {
+  const ui = path.resolve(__dirname, "../components/ui");
+  const tints = readdirSync(ui).flatMap((file) =>
+    [...readFileSync(path.join(ui, file), "utf8").matchAll(/bg-destructive\/(\d+)/g)].map((m) => Number(m[1]) / 100),
+  );
+
+  it.each<Theme>(["light", "dark"])("read on their strongest tint in %s, on the page, a card and a dialog's footer", (theme) => {
     const text = linearRgb(token("err", theme));
-    for (const name of ["bg", "surface"]) {
-      expect(contrast(text, tinted(text, linearRgb(token(name, theme)), 0.15))).toBeGreaterThanOrEqual(AA_BODY_TEXT);
+    const [bg, surface, raised] = ["bg", "surface", "raised"].map((name) => linearRgb(token(name, theme)));
+    expect(tints.length).toBeGreaterThan(0);
+    for (const ground of [bg, surface, tinted(raised, surface, 0.5)]) {
+      expect(contrast(text, tinted(text, ground, Math.max(...tints)))).toBeGreaterThanOrEqual(AA_BODY_TEXT);
     }
   });
 });

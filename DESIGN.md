@@ -52,7 +52,7 @@ All tokens live in `src/styles/globals.css` as Tailwind colors, light on `:root`
 | `ink-2` | Secondary text: descriptions, inactive controls |
 | `muted-foreground` | Tertiary text: labels, timestamps, counts. AA on `bg` and `surface` in both themes. |
 | `primary` | The accent: buttons, links, focus |
-| `ok` / `warn` / `err` | State only. `destructive` maps to `err`. As text on a tint of itself, the tint is at most 10%, or 15% on hover (`contrast.test.ts`) |
+| `ok` / `warn` / `err` | State only. `destructive` maps to `err`. As text on a tint of itself, the tint is at most 10%, or 15% on hover over `bg` or `surface` (`contrast.test.ts`) |
 
 ## 3. Typography
 
