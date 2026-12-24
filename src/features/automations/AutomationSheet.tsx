@@ -47,13 +47,17 @@ const OUTPUTS = [
   ["skip", "Stay quiet when there's nothing to report"],
 ] as const;
 type Tab = "runs" | "settings";
+type Leaving = "close" | { session: string };
+type Message = { text: string; error: boolean; fromPoll?: boolean };
+const POLL_MS = 3000;
 
 export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: Props) {
   const [target, setTarget] = useState(wanted);
   const [form, setForm] = useState(BLANK);
   const [saved, setSaved] = useState(BLANK);
-  const [closing, setClosing] = useState(false);
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
   const unsaved = hasEdits(form, saved);
+  if (leaving && !unsaved) setLeaving(null);
   const held = target !== null && target !== wanted && unsaved;
   if (target !== wanted && !held) setTarget(wanted);
   const [last, setLast] = useState(target);
@@ -62,11 +66,11 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
   const [detail, setDetail] = useState<AutomationDetail | null>(null);
   const [preview, setPreview] = useState<{ upcoming?: string[]; error?: string }>({});
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [tab, setTab] = useState<Tab>("runs");
   const [loadError, setLoadError] = useState<string | null>(null);
-  const shown = useRef(target);
+  const visit = useRef(0);
   const asked = useRef(wanted);
 
   useEffect(() => {
@@ -75,14 +79,14 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
 
   const load = useCallback(async () => {
     if (!target || target === "new") return;
+    const mine = visit.current;
     const d = await getAutomation(target);
-    if (shown.current !== target) return;
+    if (visit.current !== mine) return;
     setDetail(d);
     return d;
   }, [target]);
 
   useEffect(() => {
-    shown.current = target;
     if (!target) return;
     setLast(target);
     setMessage(null);
@@ -90,14 +94,17 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
     setConfirmDelete(false);
     setForm(BLANK);
     setSaved(BLANK);
-    setClosing(false);
+    setLeaving(null);
     setTab("runs");
     setLoadError(null);
-    if (target === "new") return;
-    loadForm();
+    if (target !== "new") loadForm();
+    return () => {
+      visit.current += 1;
+    };
   }, [target, load]);
 
   function loadForm() {
+    const mine = visit.current;
     setLoadError(null);
     load()
       .then((d) => {
@@ -105,20 +112,30 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
         setForm(toForm(d));
         setSaved(toForm(d));
       })
-      .catch((err) => shown.current === target && setLoadError(errorText(err)));
+      .catch((err) => visit.current === mine && setLoadError(errorText(err)));
   }
 
   useEffect(() => {
-    if (!detail?.runs.some((r) => r.status === "running")) return;
-    const id = setTimeout(
-      () =>
-        load()
-          .then(() => onChanged())
-          .catch((err) => shown.current === target && setMessage({ text: errorText(err), error: true })),
-      3000
-    );
-    return () => clearTimeout(id);
-  }, [detail, load, onChanged]);
+    if (!target || !detail?.runs.some((r) => r.status === "running")) return;
+    const mine = visit.current;
+    let stopped = false;
+    let id = setTimeout(poll, POLL_MS);
+    async function poll() {
+      try {
+        await load();
+        if (visit.current === mine) setMessage((m) => (m?.fromPoll ? null : m));
+        onChanged();
+      } catch (err) {
+        if (stopped) return;
+        setMessage({ text: errorText(err), error: true, fromPoll: true });
+        id = setTimeout(poll, POLL_MS);
+      }
+    }
+    return () => {
+      stopped = true;
+      clearTimeout(id);
+    };
+  }, [target, detail, load, onChanged]);
 
   useEffect(() => {
     if (!target) return;
@@ -158,13 +175,14 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
 
   async function act(label: string, fn: () => Promise<unknown>, close = false) {
     const pressedOn = target;
+    const mine = visit.current;
     const sent = form;
     setBusy(true);
     setMessage(null);
     try {
       await fn();
       onChanged();
-      if (shown.current !== pressedOn) return;
+      if (visit.current !== mine) return;
       if (close) {
         setForm(sent);
         setSaved(sent);
@@ -174,34 +192,42 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
         await load();
       }
     } catch (err) {
-      if (shown.current === pressedOn) setMessage({ text: errorText(err), error: true });
+      if (visit.current === mine) setMessage({ text: errorText(err), error: true });
     } finally {
       setBusy(false);
     }
   }
 
   function save(id: string) {
+    const mine = visit.current;
     const sent = form;
     act("Saved", async () => {
       await updateAutomation(id, input());
-      if (shown.current === id) setSaved(sent);
+      if (visit.current === mine) setSaved(sent);
     });
   }
 
   function requestClose() {
-    if (unsaved) setClosing(true);
+    if (unsaved) setLeaving("close");
     else onClose();
   }
 
+  function requestSession(session: string) {
+    if (unsaved) setLeaving({ session });
+    else openSession(session);
+  }
+
   function keepEditing() {
-    setClosing(false);
+    setLeaving(null);
     if (held) onKeep(target);
   }
 
   function discard() {
-    setClosing(false);
+    setLeaving(null);
     setForm(saved);
-    if (!held) onClose();
+    if (held) return;
+    if (leaving === "close") onClose();
+    else if (leaving) openSession(leaving.session);
   }
 
   const set = <K extends keyof AutomationForm>(k: K, v: AutomationForm[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -282,7 +308,7 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
       )}
 
       {current && view === "runs" && (
-        <RunHistory key={current.id} runs={current.runs} timezone={current.trigger.timezone} onOpenSession={openSession} />
+        <RunHistory key={current.id} runs={current.runs} timezone={current.trigger.timezone} onOpenSession={requestSession} />
       )}
 
       {(isNew || current) && view === "settings" && (
@@ -376,7 +402,7 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
         </div>
       )}
 
-      <Dialog open={closing || held} onOpenChange={(open) => !open && keepEditing()}>
+      <Dialog open={(leaving !== null && unsaved) || held} onOpenChange={(open) => !open && keepEditing()}>
         <DialogContent showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>Discard unsaved changes?</DialogTitle>
@@ -384,7 +410,7 @@ export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: 
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" className={FOOTER_BUTTON} onClick={keepEditing}>Keep editing</Button>
-            <Button variant="outline" className={cn(FOOTER_BUTTON, "border-err text-err hover:text-err")} onClick={discard}>Discard</Button>
+            <Button variant="outline" className={cn(FOOTER_BUTTON, "border-err text-err hover:text-err")} disabled={busy} onClick={discard}>Discard</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

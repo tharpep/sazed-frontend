@@ -61,7 +61,7 @@ interface Props {
 
 export function AutomationList({ items, openId, onOpen }: Props) {
   const [showAll, setShowAll] = useState(false);
-  const [pausedOpen, setPausedOpen] = useState(false);
+  const [pausedOpen, setPausedOpen] = useState<boolean | null>(null);
   const { waiting, upNext, paused } = groupAutomations(items);
   const expanded = showAll || upNext.slice(UP_NEXT_SHOWN).some((a) => a.id === openId);
   const shown = expanded ? upNext : upNext.slice(0, UP_NEXT_SHOWN);
@@ -92,7 +92,7 @@ export function AutomationList({ items, openId, onOpen }: Props) {
         <Fold
           title="Paused"
           summary={paused.length}
-          open={pausedOpen || paused.some((a) => a.id === openId) || paused.length === items.length}
+          open={paused.some((a) => a.id === openId) || (pausedOpen ?? paused.length === items.length)}
           onOpenChange={setPausedOpen}
           className={cn("shrink-0", ROWS)}
         >
