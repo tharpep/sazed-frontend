@@ -110,7 +110,7 @@ A screen is judged on whether it answers its question and lets Pryce act, on a p
 - **One name per thing and per action**, the same on the button, the result and the filter.
 - **Inputs use 16px text on phones**, in landscape too. iOS zooms the page into anything smaller.
 
-The shared pieces don't all do this yet: there is no shared Undo message, Back passes by the Capture and More sheets, Capture drops its text when closed, and `Input` and `Textarea` shrink to 14px on a wide landscape phone. Fix those in the shared piece, on its card, and not inside one page.
+The shared pieces don't all do this yet: there is no shared Undo message, Back passes by Settings and the Capture and More sheets, Capture drops its text when closed, and `Input` and `Textarea` shrink to 14px on a wide landscape phone. Fix those in the shared piece, on its card, and not inside one page.
 
 ## 5. Components
 
