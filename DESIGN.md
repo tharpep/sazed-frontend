@@ -12,9 +12,9 @@ colors:
   ink-2: { light: "oklch(0.440 0.014 70)", dark: "oklch(0.760 0.010 80)" }
   muted-foreground: { light: "oklch(0.520 0.014 70)", dark: "oklch(0.640 0.010 75)" }
   primary: { light: "oklch(0.520 0.150 258)", dark: "oklch(0.720 0.120 255)" }
-  ok: { light: "oklch(0.560 0.140 155)", dark: "oklch(0.740 0.140 155)" }
-  warn: { light: "oklch(0.620 0.140 70)", dark: "oklch(0.800 0.130 80)" }
-  err: { light: "oklch(0.550 0.190 27)", dark: "oklch(0.700 0.170 25)" }
+  ok: { light: "oklch(0.470 0.120 155)", dark: "oklch(0.740 0.140 155)" }
+  warn: { light: "oklch(0.500 0.115 70)", dark: "oklch(0.800 0.130 80)" }
+  err: { light: "oklch(0.520 0.190 27)", dark: "oklch(0.700 0.170 25)" }
 typography:
   sans: "Geist"
   mono: "Geist Mono"
