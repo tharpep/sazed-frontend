@@ -52,6 +52,11 @@ export function AutomationsPage() {
     else setCreating(false);
   }
 
+  function keep(target: string) {
+    if (target === "new") startCreate();
+    else openAutomation(target);
+  }
+
   return (
     <Page>
       <PageBody className="max-w-3xl gap-4">
@@ -81,7 +86,12 @@ export function AutomationsPage() {
         {items && items.length > 0 && <AutomationList items={items} openId={openId} onOpen={openAutomation} />}
       </PageBody>
 
-      <AutomationSheet target={openId ?? (creating ? "new" : null)} onClose={close} onChanged={load} />
+      <AutomationSheet
+        target={openId ?? (creating ? "new" : null)}
+        onClose={close}
+        onKeep={keep}
+        onChanged={load}
+      />
     </Page>
   );
 }

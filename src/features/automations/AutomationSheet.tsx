@@ -28,13 +28,14 @@ import {
 } from "@/api/automations";
 import { errorText } from "@/api/homelab";
 import { openSession } from "@/features/chat/openSession";
-import { BLANK, toForm, type AutomationForm } from "./form";
+import { BLANK, hasEdits, toForm, type AutomationForm } from "./form";
 import { RunHistory } from "./RunHistory";
 import { TIMEZONES, describeCron, nextParts } from "./format";
 
 interface Props {
   target: string | null;
   onClose: () => void;
+  onKeep: (target: string) => void;
   onChanged: () => void;
 }
 
@@ -47,12 +48,18 @@ const OUTPUTS = [
 ] as const;
 type Tab = "runs" | "settings";
 
-export function AutomationSheet({ target, onClose, onChanged }: Props) {
+export function AutomationSheet({ target: wanted, onClose, onKeep, onChanged }: Props) {
+  const [target, setTarget] = useState(wanted);
+  const [form, setForm] = useState(BLANK);
+  const [saved, setSaved] = useState(BLANK);
+  const [closing, setClosing] = useState(false);
+  const unsaved = hasEdits(form, saved);
+  const held = target !== null && target !== wanted && unsaved;
+  if (target !== wanted && !held) setTarget(wanted);
   const [last, setLast] = useState(target);
   const shownTarget = target ?? last;
   const isNew = shownTarget === "new";
   const [detail, setDetail] = useState<AutomationDetail | null>(null);
-  const [form, setForm] = useState(BLANK);
   const [preview, setPreview] = useState<{ upcoming?: string[]; error?: string }>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
@@ -60,6 +67,11 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
   const [tab, setTab] = useState<Tab>("runs");
   const [loadError, setLoadError] = useState<string | null>(null);
   const shown = useRef(target);
+  const asked = useRef(wanted);
+
+  useEffect(() => {
+    asked.current = wanted;
+  }, [wanted]);
 
   const load = useCallback(async () => {
     if (!target || target === "new") return;
@@ -77,6 +89,8 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
     setDetail(null);
     setConfirmDelete(false);
     setForm(BLANK);
+    setSaved(BLANK);
+    setClosing(false);
     setTab("runs");
     setLoadError(null);
     if (target === "new") return;
@@ -86,7 +100,11 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
   function loadForm() {
     setLoadError(null);
     load()
-      .then((d) => d && setForm(toForm(d)))
+      .then((d) => {
+        if (!d) return;
+        setForm(toForm(d));
+        setSaved(toForm(d));
+      })
       .catch((err) => shown.current === target && setLoadError(errorText(err)));
   }
 
@@ -140,14 +158,18 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
 
   async function act(label: string, fn: () => Promise<unknown>, close = false) {
     const pressedOn = target;
+    const sent = form;
     setBusy(true);
     setMessage(null);
     try {
       await fn();
       onChanged();
       if (shown.current !== pressedOn) return;
-      if (close) onClose();
-      else {
+      if (close) {
+        setForm(sent);
+        setSaved(sent);
+        if (asked.current === pressedOn) onClose();
+      } else {
         setMessage({ text: label, error: false });
         await load();
       }
@@ -158,6 +180,30 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
     }
   }
 
+  function save(id: string) {
+    const sent = form;
+    act("Saved", async () => {
+      await updateAutomation(id, input());
+      if (shown.current === id) setSaved(sent);
+    });
+  }
+
+  function requestClose() {
+    if (unsaved) setClosing(true);
+    else onClose();
+  }
+
+  function keepEditing() {
+    setClosing(false);
+    if (held) onKeep(target);
+  }
+
+  function discard() {
+    setClosing(false);
+    setForm(saved);
+    if (!held) onClose();
+  }
+
   const set = <K extends keyof AutomationForm>(k: K, v: AutomationForm[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const zones = [...new Set([form.timezone, ...TIMEZONES])].map((tz) => ({
@@ -166,7 +212,7 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
   }));
   const current = !isNew && loaded ? detail : null;
   const view: Tab = isNew ? "settings" : tab;
-  const dirty = !!current && JSON.stringify(toForm(current)) !== JSON.stringify(form);
+  const dirty = !!current && unsaved;
   const approvalWaiting = current?.runs[0]?.status === "needs_approval";
   const next = current?.enabled && current.next_run_at ? nextParts(current.next_run_at, current.trigger.timezone) : null;
   const summary = current
@@ -184,7 +230,7 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
       )}
       {(view === "settings" || dirty) && (
         <Button className={FOOTER_BUTTON} disabled={!canSave}
-          onClick={() => isNew ? act("Created", () => createAutomation(input()), true) : act("Saved", () => updateAutomation(shownTarget, input()))}>
+          onClick={() => isNew ? act("Created", () => createAutomation(input()), true) : save(shownTarget)}>
           {isNew ? "Create" : "Save"}
         </Button>
       )}
@@ -211,7 +257,7 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
       open={target !== null}
       title={isNew ? "New automation" : <span className="line-clamp-3">{form.name || "Automation"}</span>}
       description={summary}
-      onClose={onClose}
+      onClose={requestClose}
       footer={footer}
     >
       {!isNew && !current && (
@@ -329,6 +375,19 @@ export function AutomationSheet({ target, onClose, onChanged }: Props) {
           </div>
         </div>
       )}
+
+      <Dialog open={closing || held} onOpenChange={(open) => !open && keepEditing()}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>Discard unsaved changes?</DialogTitle>
+            <DialogDescription>Your edits haven't been saved.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" className={FOOTER_BUTTON} onClick={keepEditing}>Keep editing</Button>
+            <Button variant="outline" className={cn(FOOTER_BUTTON, "border-err text-err hover:text-err")} onClick={discard}>Discard</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent showCloseButton={false}>
