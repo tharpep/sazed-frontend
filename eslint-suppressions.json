@@ -153,14 +153,6 @@
       "count": 1
     }
   },
-  "src/features/auth/AuthGate.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 5
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/features/backlog/BacklogPage.tsx": {
     "better-tailwindcss/no-restricted-classes": {
       "count": 5

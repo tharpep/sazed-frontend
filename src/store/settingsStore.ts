@@ -1,9 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { useConfigStore } from "./configStore";
 
-// VITE_ vars are only populated in local/Tauri builds.
-// On Vercel, these are empty — config is fetched from /api/config after auth.
 const BUILD_BASE =
   (import.meta.env.VITE_SAZED_URL as string | undefined) || "";
 const BUILD_KEY = (import.meta.env.VITE_API_KEY as string | undefined) || "";
@@ -42,13 +39,12 @@ export const useSettingsStore = create<SettingsState>()(
       getEffectiveBase: () => {
         const s = get();
         if (!s.useBuildDefaults) return (s.apiBaseUrl || BUILD_BASE).replace(/\/$/, "");
-        // Prefer VITE_ var (Tauri/local), fall back to server-fetched config (Vercel)
-        return (BUILD_BASE || useConfigStore.getState().sazedUrl).replace(/\/$/, "");
+        return BUILD_BASE.replace(/\/$/, "");
       },
       getEffectiveKey: () => {
         const s = get();
         if (!s.useBuildDefaults) return s.apiKey ?? "";
-        return BUILD_KEY || useConfigStore.getState().apiKey;
+        return BUILD_KEY;
       },
     }),
     { name: STORAGE_KEY }
