@@ -40,6 +40,8 @@ async function open() {
 }
 
 beforeEach(() => {
+  useNavStore.getState().go("system", "integrations");
+  useNavStore.getState().setSub("system:activity", "errors");
   down = { gateway: false, abilities: false, sazed: false };
   vi.mocked(gatewayFetch).mockImplementation(async (path: string) => {
     if (down.gateway) throw new Error("502 Bad Gateway");
@@ -122,9 +124,12 @@ it("doesn't call the gateway unreachable when it answered one of two questions",
   expect(alertText()).not.toContain("reach");
 });
 
+const hang = (_path: string, options?: RequestInit) =>
+  new Promise<never>((_, reject) => options?.signal?.addEventListener("abort", () => reject(new Error("aborted"))));
+
 it("gives up on a gateway that never answers", async () => {
   vi.useFakeTimers();
-  vi.mocked(gatewayFetch).mockImplementation(() => new Promise(() => {}));
+  vi.mocked(gatewayFetch).mockImplementation(hang);
   await act(async () => root.render(<IntegrationsPage />));
   await act(async () => void (await vi.advanceTimersByTimeAsync(7_900)));
   expect(alertText()).toBeUndefined();
@@ -149,7 +154,22 @@ it("checks again when the page comes back into view, and names the day when it c
   expect(text()).toMatch(/Checked 7:30/);
 });
 
+it("asks once more, before raising an alarm, when the page came back during a check that failed", async () => {
+  vi.useFakeTimers();
+  vi.mocked(gatewayFetch).mockImplementation(hang);
+  await act(async () => root.render(<IntegrationsPage />));
+  const asked = vi.mocked(gatewayFetch).mock.calls.length;
+  await comeBack();
+  expect(vi.mocked(gatewayFetch).mock.calls.length).toBe(asked);
+
+  vi.mocked(gatewayFetch).mockImplementation(async (path) => (path.endsWith("/integrations") ? integrationsFor("real") : healthFor("real")));
+  await act(async () => void (await vi.advanceTimersByTimeAsync(8_100)));
+  expect(alertText()).toBeUndefined();
+  expect(text()).toContain("GNews isn't set up.");
+});
+
 it("opens Activity on its errors when calls failed", async () => {
+  useNavStore.getState().setSub("system:activity", "all");
   await open();
   await press("See errors in Activity");
   const nav = useNavStore.getState();
@@ -163,6 +183,7 @@ it("still leads to Activity on a day without calls", async () => {
   await open();
   await press("Open Activity");
   expect(useNavStore.getState().view.system).toBe("activity");
+  expect(useNavStore.getState().sub["system:activity"]).toBe("all");
 });
 
 it("shows and hides the longer list of failing tools", async () => {

@@ -16,12 +16,18 @@ const GIVE_UP_MS = 8_000;
 
 const UNLOADED = { data: null, at: null, failed: false };
 
-function inTime<T>(request: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("timed out")), GIVE_UP_MS);
-  });
-  return Promise.race([request, late]).finally(() => clearTimeout(timer));
+function inTime<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), GIVE_UP_MS);
+  return request(controller.signal).finally(() => clearTimeout(timer));
+}
+
+function askAll() {
+  return Promise.allSettled([
+    inTime(fetchIntegrations),
+    inTime(fetchGatewayHealth),
+    inTime((signal) => getMetrics(METRIC_HOURS, signal)),
+  ]);
 }
 
 function settle<T>(previous: Source<T>, result: PromiseSettledResult<T>): Source<T> {
@@ -36,16 +42,16 @@ export function useSources() {
   const [metrics, setMetrics] = useState<Source<AuditMetrics>>(UNLOADED);
   const [loading, setLoading] = useState(true);
   const inFlight = useRef(false);
+  const cameBack = useRef(false);
 
   const load = useCallback(async () => {
     if (inFlight.current) return;
     inFlight.current = true;
     setLoading(true);
-    const [i, h, m] = await Promise.allSettled([
-      inTime(fetchIntegrations()),
-      inTime(fetchGatewayHealth()),
-      inTime(getMetrics(METRIC_HOURS)),
-    ]);
+    cameBack.current = false;
+    let answers = await askAll();
+    if (cameBack.current && answers.some((a) => a.status === "rejected")) answers = await askAll();
+    const [i, h, m] = answers;
     setIntegrations((previous) => settle(previous, i));
     setHealth((previous) => settle(previous, h));
     setMetrics((previous) => settle(previous, m));
@@ -53,7 +59,12 @@ export function useSources() {
     inFlight.current = false;
   }, []);
 
-  useVisiblePoll(load, REFRESH_MS);
+  const refresh = useCallback(() => {
+    cameBack.current = true;
+    void load();
+  }, [load]);
+
+  useVisiblePoll(refresh, REFRESH_MS);
 
   return { integrations, health, metrics, loading, load };
 }

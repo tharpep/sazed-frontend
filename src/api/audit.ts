@@ -29,6 +29,6 @@ export interface AuditMetrics {
   };
 }
 
-export async function getMetrics(sinceHours: number): Promise<AuditMetrics> {
-  return (await apiFetch(`/audit/metrics?since_hours=${sinceHours}`)) as AuditMetrics;
+export async function getMetrics(sinceHours: number, signal?: AbortSignal): Promise<AuditMetrics> {
+  return (await apiFetch(`/audit/metrics?since_hours=${sinceHours}`, { signal })) as AuditMetrics;
 }

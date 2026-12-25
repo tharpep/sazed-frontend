@@ -24,10 +24,10 @@ export interface GatewayHealth {
   endpoints: GatewayEndpoint[];
 }
 
-export function fetchIntegrations(): Promise<Integrations> {
-  return gatewayFetch("/health/integrations") as Promise<Integrations>;
+export function fetchIntegrations(signal?: AbortSignal): Promise<Integrations> {
+  return gatewayFetch("/health/integrations", { signal }) as Promise<Integrations>;
 }
 
-export function fetchGatewayHealth(): Promise<GatewayHealth> {
-  return gatewayFetch("/health") as Promise<GatewayHealth>;
+export function fetchGatewayHealth(signal?: AbortSignal): Promise<GatewayHealth> {
+  return gatewayFetch("/health", { signal }) as Promise<GatewayHealth>;
 }
