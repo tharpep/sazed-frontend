@@ -5,7 +5,7 @@ interface Service {
   keys: string[];
   name: string;
   powers: string;
-  without: string;
+  without: string | ((all: Integrations) => string);
 }
 
 export interface ServiceRow extends Service {
@@ -24,7 +24,10 @@ const SERVICES: Service[] = [
     keys: ["anthropic"],
     name: "Anthropic",
     powers: "Claude calls through the gateway",
-    without: "Claude calls through the gateway won't work.",
+    without: (all) =>
+      all.openrouter?.connected
+        ? "Claude calls through the gateway go to OpenRouter instead."
+        : "Claude calls through the gateway won't work.",
   },
   {
     keys: ["openrouter"],
@@ -34,7 +37,12 @@ const SERVICES: Service[] = [
   },
   { keys: ["tavily"], name: "Tavily", powers: "Web search and page fetch", without: "Web search and page fetch won't work." },
   { keys: ["gnews"], name: "GNews", powers: "News search", without: "News search runs without GNews results." },
-  { keys: ["github"], name: "GitHub", powers: "Repos, issues, PRs", without: "Repos, issues and PRs won't work." },
+  {
+    keys: ["github"],
+    name: "GitHub",
+    powers: "Repos, issues, PRs",
+    without: "Reading repos, issues and PRs, and merging, won't work.",
+  },
   { keys: ["google_maps"], name: "Google Maps", powers: "Place search", without: "Place search won't work." },
   { keys: ["pushover"], name: "Pushover", powers: "Push notifications", without: "Push notifications won't send." },
   {
@@ -46,8 +54,8 @@ const SERVICES: Service[] = [
   {
     keys: ["knowledge_base"],
     name: "Knowledge base",
-    powers: "Knowledge base search",
-    without: "Knowledge base search won't work.",
+    powers: "Search, uploads and sources",
+    without: "Knowledge base search and uploads won't work.",
   },
   {
     keys: ["database"],
@@ -63,16 +71,19 @@ const REASONS: [RegExp, string][] = [
   [/credentials not configured/, "No credentials"],
   [/^token not configured/, "No token"],
   [/host or read token/, "No host or read token"],
-  [/URL not configured|address or key/i, "No address or key"],
+  [/URL not configured/, "No address"],
 ];
 
 function reason(status: string): string {
   return REASONS.find(([pattern]) => pattern.test(status))?.[1] ?? capitalize(status);
 }
 
-function judge(service: Service, status: IntegrationStatus | undefined): ServiceRow {
+function judge(service: Service, status: IntegrationStatus | undefined, all: Integrations): ServiceRow {
   if (!status) return { ...service, state: "unreported", problem: "The gateway didn't report this one." };
-  if (!status.connected) return { ...service, state: "off", problem: `${reason(status.status)}. ${service.without}` };
+  if (!status.connected) {
+    const without = typeof service.without === "string" ? service.without : service.without(all);
+    return { ...service, state: "off", problem: `${reason(status.status)}. ${without}` };
+  }
   if (status.status === "ok") return { ...service, state: "ok", problem: "" };
   const limit = status.status.startsWith("read-only")
     ? "Read-only, no power token. Restarting containers won't work."
@@ -84,7 +95,7 @@ export function serviceRows(integrations: Integrations): ServiceRow[] {
   return SERVICES.map((service) => {
     const reported = service.keys.map((key) => integrations[key]).filter(Boolean);
     const worst = reported.find((s) => !s.connected) ?? reported.find((s) => s.status !== "ok") ?? reported[0];
-    return judge(service, worst);
+    return judge(service, worst, integrations);
   });
 }
 

@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronUp, RefreshCw } from "lucide-react";
 
 import type { AuditMetrics } from "@/api/audit";
 import type { GatewayEndpoint } from "@/api/gateway";
-import { EmptyState, Fold, ListRow, ListSection, Note, Page, PageBody, SectionHead } from "@/components/system";
+import { Fold, ListRow, ListSection, Note, Page, PageBody, SectionHead } from "@/components/system";
 import { ToolsRow } from "@/components/shell/ToolsRow";
-import { Button } from "@/components/ui/button";
-import { ms, shortClock } from "@/features/activity/format";
+import { dayLabel, ms, shortClock } from "@/features/activity/format";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
 import { useNavStore } from "@/store/navStore";
@@ -23,14 +22,11 @@ export function IntegrationsPage() {
   const rows = integrations.data ? serviceRows(integrations.data) : [];
   const flagged = rows.filter((r) => r.state !== "ok");
   const working = rows.filter((r) => r.state === "ok");
-  const unreached = [
-    describeUnreached("the gateway", [
-      ["service status", integrations],
-      ["what it can do", health],
-    ]),
-    describeUnreached("Sazed", [["tool calls", metrics]]),
-  ].filter((u) => u !== null);
-  const firstLoad = loading && unreached.length === 0 && !integrations.data;
+  const failures = [
+    ...gatewayFailures(integrations, health),
+    ...(metrics.failed ? [partFailure("Sazed's tool calls", metrics)] : []),
+  ];
+  const firstLoad = loading && failures.length === 0 && !integrations.data;
 
   const summary = firstLoad ? (
     <div className="min-w-0">
@@ -43,7 +39,7 @@ export function IntegrationsPage() {
     <div className="min-w-0">
       <p className="text-title font-medium text-balance text-ink">{headline(rows, metrics.data)}</p>
       <p className="text-caption text-muted-foreground">
-        <span className="whitespace-nowrap">Checked {shortClock(integrations.at.toISOString())}</span>
+        <span className="whitespace-nowrap">Checked {when(integrations.at)}</span>
         {health.data && (
           <>
             {" · "}
@@ -60,28 +56,21 @@ export function IntegrationsPage() {
         <div className="-mb-3">
           <ToolsRow
             picker={summary}
-            action={
-              unreached.length > 0
-                ? undefined
-                : { label: loading ? "Checking…" : "Check again", icon: RefreshCw, onClick: () => void load() }
-            }
+            action={{
+              label: loading ? "Checking…" : failures.length > 0 ? "Try again" : "Check again",
+              icon: RefreshCw,
+              onClick: () => void load(),
+            }}
           />
         </div>
 
-        {unreached.length > 0 && (
+        {failures.length > 0 && (
           <Note tone="err" role="alert">
-            <span className="flex items-center gap-3">
-              <span className="min-w-0 flex-1">
-                {unreached.map((u) => (
-                  <span key={u.host} className="block">
-                    <b className="font-medium text-err">Couldn't reach {u.host}.</b> {u.detail}
-                  </span>
-                ))}
+            {failures.map((f) => (
+              <span key={f.problem} className="block">
+                <b className="font-medium text-err">{f.problem}</b> {f.detail}
               </span>
-              <Button variant="outline" className="min-h-11 shrink-0 desk:min-h-8" disabled={loading} onClick={() => void load()}>
-                {loading ? "Trying…" : "Try again"}
-              </Button>
-            </span>
+            ))}
           </Note>
         )}
 
@@ -110,7 +99,7 @@ export function IntegrationsPage() {
                     </FoldRows>
                   </Fold>
                   <p className="px-0.5 text-caption text-muted-foreground">
-                    Set up means the keys are there. Nobody has tested them.
+                    Set up means the settings are filled in. This page doesn't test them.
                   </p>
                 </div>
               )}
@@ -132,16 +121,36 @@ export function IntegrationsPage() {
   );
 }
 
-function describeUnreached(host: string, parts: [string, Source<unknown>][]): { host: string; detail: string } | null {
+interface Failure {
+  problem: string;
+  detail: string;
+}
+
+function when(at: Date): string {
+  const iso = at.toISOString();
+  const day = dayLabel(iso);
+  if (day === "Today") return shortClock(iso);
+  return `${day === "Yesterday" ? "yesterday" : day} ${shortClock(iso)}`;
+}
+
+function partFailure(what: string, source: Source<unknown>): Failure {
+  return { problem: `Couldn't load ${what}.`, detail: source.at ? `Showing the answer from ${when(source.at)}.` : "" };
+}
+
+function gatewayFailures(status: Source<unknown>, abilities: Source<unknown>): Failure[] {
+  const parts: [string, Source<unknown>][] = [
+    ["service status", status],
+    ["what the gateway can do", abilities],
+  ];
   const failed = parts.filter(([, source]) => source.failed);
-  if (failed.length === 0) return null;
-  const missing = failed.filter(([, source]) => !source.at).map(([what]) => what);
-  const stale = failed.flatMap(([what, source]) => (source.at ? [`${what} from ${shortClock(source.at.toISOString())}`] : []));
+  if (failed.length < parts.length) return failed.map(([what, source]) => partFailure(what, source));
+  const missing = parts.filter(([, source]) => !source.at).map(([what]) => what);
+  const stale = parts.flatMap(([what, source]) => (source.at ? [`${what} from ${when(source.at)}`] : []));
   const sentences = [
     missing.length > 0 ? `${capitalize(missing.join(" and "))} didn't load.` : "",
     stale.length > 0 ? `Showing ${stale.join(" and ")}.` : "",
   ];
-  return { host, detail: sentences.filter(Boolean).join(" ") };
+  return [{ problem: "Couldn't reach the gateway.", detail: sentences.filter(Boolean).join(" ") }];
 }
 
 function Loading({ isMobile }: { isMobile: boolean }) {
@@ -209,7 +218,7 @@ function ToolCalls({ metrics }: { metrics: AuditMetrics }) {
   const [showAll, setShowAll] = useState(false);
   const { total_calls, success_rate, duration_ms_p50, duration_ms_p95, top_by_error_count } = metrics.tools;
   const failed = showAll ? top_by_error_count : top_by_error_count.slice(0, FAILED_SHOWN);
-  const hidden = top_by_error_count.length - failed.length;
+  const extra = top_by_error_count.length - FAILED_SHOWN;
   const hasFailures = top_by_error_count.length > 0;
   const calls = new Map(metrics.tools.top_by_call_count.map((t) => [t.tool_name, t.count]));
 
@@ -222,12 +231,10 @@ function ToolCalls({ metrics }: { metrics: AuditMetrics }) {
   return (
     <section className="flex flex-col gap-1.5" aria-label="Sazed's tool calls, last 24 hours">
       <SectionHead title="Sazed's tool calls, last 24 hours" />
-      {total_calls === 0 ? (
-        <EmptyState title="No tool calls in the last 24 hours">
-          Each tool Sazed runs is counted here.
-        </EmptyState>
-      ) : (
-        <ListSection>
+      <ListSection>
+        {total_calls === 0 ? (
+          <ListRow flush wrap title="No tool calls" detail="Each tool Sazed runs is counted here." />
+        ) : (
           <ListRow
             flush
             wrap
@@ -242,31 +249,32 @@ function ToolCalls({ metrics }: { metrics: AuditMetrics }) {
               `Half took under ${ms(duration_ms_p50)}, 95% under ${ms(duration_ms_p95)}.`
             }
           />
-          {failed.map((t) => (
-            <ListRow
-              key={t.tool_name}
-              flush
-              wrap
-              title={<ToolName name={t.tool_name} />}
-              meta={<span className="text-err">{failedOf(t.count, calls.get(t.tool_name))}</span>}
-            />
-          ))}
-          {hidden > 0 && (
-            <ListRow
-              flush
-              title={<TapLabel className="text-primary">{hidden} more</TapLabel>}
-              meta={<ChevronDown className="size-4" aria-hidden="true" />}
-              onClick={() => setShowAll(true)}
-            />
-          )}
+        )}
+        {failed.map((t) => (
+          <ListRow
+            key={t.tool_name}
+            flush
+            wrap
+            title={<ToolName name={t.tool_name} />}
+            meta={<span className="text-err">{failedOf(t.count, calls.get(t.tool_name))}</span>}
+          />
+        ))}
+        {extra > 0 && (
           <ListRow
             flush
-            title={<TapLabel className="text-primary">{hasFailures ? "See errors in Activity" : "Open Activity"}</TapLabel>}
-            meta={<ChevronRight className="size-4" aria-hidden="true" />}
-            onClick={openActivity}
+            title={<TapLabel className="text-primary">{showAll ? "Show fewer" : `${extra} more`}</TapLabel>}
+            meta={showAll ? <ChevronUp className="size-4" aria-hidden="true" /> : <ChevronDown className="size-4" aria-hidden="true" />}
+            expanded={showAll}
+            onClick={() => setShowAll(!showAll)}
           />
-        </ListSection>
-      )}
+        )}
+        <ListRow
+          flush
+          title={<TapLabel className="text-primary">{hasFailures ? "See errors in Activity" : "Open Activity"}</TapLabel>}
+          meta={<ChevronRight className="size-4" aria-hidden="true" />}
+          onClick={openActivity}
+        />
+      </ListSection>
     </section>
   );
 }

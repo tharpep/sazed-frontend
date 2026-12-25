@@ -24,7 +24,7 @@ export function integrationsFor(set: DataSet): Integrations {
       google_storage: off("not authenticated (no refresh token)"),
       proxmox: { ...ok(), status: "read-only (no power token)" },
       openrouter: off("api key not configured"),
-      knowledge_base: off("knowledge base address or key not configured"),
+      knowledge_base: off("KB_SERVICE_URL not configured"),
       pushover: off("credentials not configured"),
     };
   }

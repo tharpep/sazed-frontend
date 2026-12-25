@@ -45,11 +45,17 @@ describe("serviceRows", () => {
     ["Pushover", "pushover", "credentials not configured", "No credentials."],
     ["GitHub", "github", "token not configured", "No token."],
     ["Proxmox", "proxmox", "host or read token not configured", "No host or read token."],
-    ["Knowledge base", "knowledge_base", "KB_SERVICE_URL not configured", "No address or key."],
-    ["Postgres", "database", "DATABASE_URL not configured", "No address or key."],
+    ["Knowledge base", "knowledge_base", "KB_SERVICE_URL not configured", "No address."],
+    ["Postgres", "database", "DATABASE_URL not configured", "No address."],
     ["Tavily", "tavily", "something new", "Something new."],
   ])("says in plain words why %s is off", (name, key, status, reason) => {
     expect(row(name, { [key]: off(status) }).problem.startsWith(`${reason} `)).toBe(true);
+  });
+
+  it("says Claude calls move to OpenRouter only when OpenRouter is set up", () => {
+    const missing = off("api key not configured");
+    expect(row("Anthropic", { anthropic: missing }).problem).toMatch(/go to OpenRouter instead\.$/);
+    expect(row("Anthropic", { anthropic: missing, openrouter: missing }).problem).toMatch(/won't work\.$/);
   });
 
   it("flags a read-only Proxmox as limited, not off", () => {

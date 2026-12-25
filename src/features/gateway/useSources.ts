@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { getMetrics, type AuditMetrics } from "@/api/audit";
 import { fetchGatewayHealth, fetchIntegrations, type GatewayHealth, type Integrations } from "@/api/gateway";
+import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 
 export interface Source<T> {
   data: T | null;
@@ -9,9 +10,19 @@ export interface Source<T> {
   failed: boolean;
 }
 
-export const METRIC_HOURS = 24;
+const METRIC_HOURS = 24;
+const REFRESH_MS = 5 * 60_000;
+const GIVE_UP_MS = 8_000;
 
 const UNLOADED = { data: null, at: null, failed: false };
+
+function inTime<T>(request: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timed out")), GIVE_UP_MS);
+  });
+  return Promise.race([request, late]).finally(() => clearTimeout(timer));
+}
 
 function settle<T>(previous: Source<T>, result: PromiseSettledResult<T>): Source<T> {
   return result.status === "fulfilled"
@@ -30,7 +41,11 @@ export function useSources() {
     if (inFlight.current) return;
     inFlight.current = true;
     setLoading(true);
-    const [i, h, m] = await Promise.allSettled([fetchIntegrations(), fetchGatewayHealth(), getMetrics(METRIC_HOURS)]);
+    const [i, h, m] = await Promise.allSettled([
+      inTime(fetchIntegrations()),
+      inTime(fetchGatewayHealth()),
+      inTime(getMetrics(METRIC_HOURS)),
+    ]);
     setIntegrations((previous) => settle(previous, i));
     setHealth((previous) => settle(previous, h));
     setMetrics((previous) => settle(previous, m));
@@ -38,9 +53,7 @@ export function useSources() {
     inFlight.current = false;
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useVisiblePoll(load, REFRESH_MS);
 
   return { integrations, health, metrics, loading, load };
 }

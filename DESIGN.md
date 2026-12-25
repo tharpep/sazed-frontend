@@ -167,4 +167,4 @@ Everything else holds: D's colours on `bg` (never pure black), Geist, sentence c
 
 ## 8. Migration
 
-Colors and the shell moved app-wide; pages move to the components one at a time and keep their own markup on the new colors until then. Done: Activity, Automations. Next: Home (D's mockup: date and greeting, one sentence on how things are, status chips, Next up, apps as a short list, an ask bar that also jumps to pages), then Gateway, Homelab List, Knowledge. New pages (Board, Atlas, notes) start on this system.
+Colors and the shell moved app-wide; pages move to the components one at a time and keep their own markup on the new colors until then. Done: Activity, Automations, Integrations. Next: Home (D's mockup: date and greeting, one sentence on how things are, status chips, Next up, apps as a short list, an ask bar that also jumps to pages), then Homelab List, Knowledge. New pages (Board, Atlas, notes) start on this system.
