@@ -41,7 +41,7 @@ const SERVICES: Service[] = [
     keys: ["github"],
     name: "GitHub",
     powers: "Repos, issues, PRs",
-    without: "Reading repos, editing issues, and opening or merging PRs won't work.",
+    without: "Reading repos, issues and PRs, and opening or merging PRs as you, won't work.",
   },
   { keys: ["google_maps"], name: "Google Maps", powers: "Place search", without: "Place search won't work." },
   { keys: ["pushover"], name: "Pushover", powers: "Push notifications", without: "Push notifications won't send." },
