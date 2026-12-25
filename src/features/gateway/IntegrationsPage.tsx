@@ -11,7 +11,7 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
 import { useNavStore } from "@/store/navStore";
 
-import { capitalize, count, headline, percent, serviceRows, toolLabel, uptime, type ServiceRow } from "./model";
+import { capitalize, count, headline, percent, serviceRows, toolLabel, uptime, type ServiceRow } from "./services";
 import { useSources, type Source } from "./useSources";
 
 const FAILED_SHOWN = 3;

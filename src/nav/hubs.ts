@@ -7,7 +7,7 @@ import { BacklogPage } from "@/features/backlog/BacklogPage";
 import { MessageList } from "@/features/chat/MessageList";
 import { ClaudeUsagePage } from "@/features/claude-usage/ClaudeUsagePage";
 import { FinancePage } from "@/features/finance/FinancePage";
-import { GatewayPage } from "@/features/gateway/GatewayPage";
+import { IntegrationsPage } from "@/features/gateway/IntegrationsPage";
 import { HomePage } from "@/features/home/HomePage";
 import { HomelabPage } from "@/features/homelab/HomelabPage";
 import { JournalPage } from "@/features/journal/JournalPage";
@@ -33,7 +33,7 @@ const COMPONENTS: Record<ViewKey, ComponentType> = {
   "system:homelab": HomelabPage,
   "system:activity": ActivityPage,
   "system:usage": ClaudeUsagePage,
-  "system:integrations": GatewayPage,
+  "system:integrations": IntegrationsPage,
   "library:notes": NotesPage,
   "library:knowledge": KnowledgePage,
   "library:journal": JournalPage,

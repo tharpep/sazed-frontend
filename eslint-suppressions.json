@@ -303,14 +303,6 @@
       "count": 1
     }
   },
-  "src/features/gateway/GatewayPage.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 14
-    },
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "src/features/home/AgentSteps.tsx": {
     "better-tailwindcss/no-restricted-classes": {
       "count": 2
