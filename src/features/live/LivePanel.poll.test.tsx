@@ -88,6 +88,14 @@ describe("LivePanel on a slow feed", () => {
     expect(pill().textContent).toContain("stale");
   });
 
+  it("does not read stale after a freeze that sent no visibility event", async () => {
+    await mount();
+    await answer(0, "First answer");
+    vi.setSystemTime(Date.now() + 60_000);
+    await advance(1000);
+    expect(pill().textContent).toContain("live");
+  });
+
   it("reads stale once answers stop coming, and live when they resume", async () => {
     await mount();
     await answer(0, "First answer");
