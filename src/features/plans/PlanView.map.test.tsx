@@ -60,13 +60,19 @@ let host: HTMLDivElement;
 let root: Root;
 const realMatchMedia = window.matchMedia;
 
-async function show(map: ResolvedMap | null, phone = false) {
+type Width = "phone" | "overlay" | "inline";
+
+async function show(map: ResolvedMap | null, width: Width = "overlay") {
   vi.mocked(getPlan).mockResolvedValue(plan(map));
   vi.mocked(listPlanVersions).mockResolvedValue([]);
   const value = (query: string) =>
-    ({ matches: query === PHONE_QUERY && phone, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList;
+    ({ matches: width === (query === PHONE_QUERY ? "phone" : "inline"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList;
   Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value });
-  await act(async () => root.render(<PlanView slug="p99" version={null} onBack={() => undefined} onView={() => undefined} onCompare={() => undefined} />));
+  await act(async () => root.render(
+      <main>
+        <PlanView slug="p99" version={null} onBack={() => undefined} onView={() => undefined} onCompare={() => undefined} />
+      </main>
+    ));
 }
 
 const panel = () => document.querySelector<HTMLElement>('[data-slot="detail-panel"]');
@@ -102,21 +108,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe.each([
-  ["desktop", false],
-  ["phone", true],
-])("a plan's map on a %s", (_name, phone) => {
+describe.each<[string, Width, string]>([
+  ["wide desktop", "inline", "inline"],
+  ["narrow desktop", "overlay", "overlay"],
+  ["phone", "phone", "sheet"],
+])("a plan's map on a %s", (_name, width, mode) => {
   it("draws every lane above the plan's text", async () => {
-    await show(MAP, phone);
+    await show(MAP, width);
     for (const lane of LANES) expect(mapSection()!.textContent).toContain(lane.name);
     const words = [...document.querySelectorAll("p")].find((p) => p.textContent === "Words first")!;
     expect(mapSection()!.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("opens a stop with its cards and names what it leads to and what feeds it", async () => {
-    await show(MAP, phone);
+    await show(MAP, width);
     await press(stop("Draw it"));
     expect(heading()).toBe("Draw it");
+    expect(panel()!.dataset.mode).toBe(mode);
     expect(panel()!.textContent).toContain("Pick the colours");
     expect(group("Leads to")).toContain("Share it");
     expect(group("Leads to")).not.toContain("Store it");
@@ -125,7 +133,7 @@ describe.each([
   });
 
   it("follows a link to the next stop and starts it at the top", async () => {
-    await show(MAP, phone);
+    await show(MAP, width);
     await press(stop("Draw it"));
     const before = panel()!.querySelector(".overflow-y-auto")!;
     await press(inPanel("Share it"));
@@ -134,7 +142,7 @@ describe.each([
   });
 
   it("steps through every stop in lane order and says which one it is on", async () => {
-    await show(MAP, phone);
+    await show(MAP, width);
     await press(stop("Draw it"));
     const step = (name: string) => panel()!.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
     await press(step("Previous stop"));
@@ -149,15 +157,14 @@ describe.each([
   });
 
   it("goes to a plan section: the panel closes, the page scrolls there and focus follows", async () => {
-    await show(MAP, phone);
+    await show(MAP, width);
     const target = document.getElementById("section-s2")!;
-    const scroll = vi.fn();
+    const scroll = vi.fn(() => expect(panel()).toBeNull());
     target.scrollIntoView = scroll;
     await press(stop("Draw it"));
     await press(inPanel("Go to this section"));
     await vi.waitFor(() => expect(document.activeElement).toBe(target));
     expect(scroll).toHaveBeenCalledTimes(1);
-    expect(panel()).toBeNull();
   });
 });
 

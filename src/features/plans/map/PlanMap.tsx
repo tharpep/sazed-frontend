@@ -34,18 +34,23 @@ export function PlanMap({ map: served, sectionTitle, sectionHeading }: PlanMapPr
   const firstNeeds = waiting[0];
   const broken = map.problems[0];
 
+  function open(id: string) {
+    jump.current = null;
+    setSelected(id);
+  }
+
   return (
     <section aria-label="Map" className="flex flex-col gap-3">
       <p className="text-meta text-ink-2">{countsLine(map.stops)}</p>
       {(firstNeeds || broken) && (
         <div className="flex flex-wrap gap-2">
           {firstNeeds && (
-            <Chip tone="warn" onClick={() => setSelected(firstNeeds.id)}>
+            <Chip tone="warn" onClick={() => open(firstNeeds.id)}>
               {needYou(waiting.length)}
             </Chip>
           )}
           {broken && (
-            <Chip onClick={() => setSelected(broken.stop)}>
+            <Chip onClick={() => open(broken.stop)}>
               {map.problems.length} {map.problems.length === 1 ? "link" : "links"} to fix
             </Chip>
           )}
@@ -64,21 +69,21 @@ export function PlanMap({ map: served, sectionTitle, sectionHeading }: PlanMapPr
       <div className="flex flex-col gap-2">
         {map.lanes.map((lane) => {
           const stops = stopsIn(map, lane.id);
-          const open = !isMobile || stops.some((s) => s.resolved.status === "needs_me");
+          const unfolded = !isMobile || stops.some((s) => s.resolved.status === "needs_me");
           return (
             <Fold
               key={`${lane.id}-${isMobile}`}
               title={lane.name}
               summary={stops.length ? <LaneSummary {...laneSummary(stops)} /> : "no stops yet"}
-              defaultOpen={open}
+              defaultOpen={unfolded}
             >
               {lane.sub && <p className="px-0.5 pb-1 text-caption text-muted-foreground">{lane.sub}</p>}
               {stops.length === 0 ? (
                 <p className="py-2 text-meta text-muted-foreground">This lane has no stops yet.</p>
               ) : isMobile ? (
-                <StationColumn stops={stops} selected={selected} onOpen={setSelected} />
+                <StationColumn stops={stops} selected={selected} onOpen={open} />
               ) : (
-                <StationRow stops={stops} selected={selected} onOpen={setSelected} />
+                <StationRow stops={stops} selected={selected} onOpen={open} />
               )}
             </Fold>
           );
@@ -99,7 +104,7 @@ export function PlanMap({ map: served, sectionTitle, sectionHeading }: PlanMapPr
           heading?.scrollIntoView({ block: "start" });
           return heading;
         }}
-        onOpen={setSelected}
+        onOpen={open}
         onClose={() => setSelected(null)}
       />
     </section>
