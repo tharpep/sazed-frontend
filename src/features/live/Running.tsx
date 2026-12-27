@@ -113,7 +113,7 @@ interface RunningProps {
 
 export function Running({ loaded, units, paused, size, sinceReceipt, pill }: RunningProps) {
   return (
-    <Section title="Running now" count={units.length} aside={pill ?? "last 5 min"}>
+    <Section title="Running now" count={loaded ? units.length : undefined} aside={pill ?? "last 5 min"}>
       {units.length === 0 && loaded && <p className="px-0.5 text-meta text-ink-2">Nothing is running right now.</p>}
       {units.length > 0 && size === "wide" && (
         <div className="grid gap-3 @[640px]:grid-cols-2 @[1000px]:grid-cols-1 @[1200px]:grid-cols-2">

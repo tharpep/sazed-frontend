@@ -146,7 +146,7 @@ describe("LivePanel pill", () => {
     serve(payload({ degraded: ["command"] }));
     await mount();
     expect(text()).toContain("Couldn't load running work and what needs you.");
-    expect(text()).not.toContain("Nothing is running");
+    expect(text()).not.toMatch(/Nothing is running|Running now0/);
   });
 
   it("keeps the ticking age out of what a screen reader announces", async () => {

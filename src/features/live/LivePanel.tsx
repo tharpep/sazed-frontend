@@ -104,8 +104,8 @@ export function LivePanel() {
             : "flex flex-col gap-4 px-8 pt-3 pb-6"
         }
       >
-        {reason && <p className="text-meta text-warn">{reason}</p>}
         {needsRow && <NeedsYou needs={payload.needs_you} nowMs={nowMs} pill={pillInNeeds ? pill : undefined} />}
+        {reason && <p className="text-meta text-warn">{reason}</p>}
         <Columns payload={payload} nowMs={nowMs} size={size} pill={pillInNeeds ? undefined : pill} />
       </div>
     </div>
