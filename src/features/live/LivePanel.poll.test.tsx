@@ -76,6 +76,26 @@ describe("LivePanel on a slow feed", () => {
     expect(text()).not.toContain("First answer");
   });
 
+  it("does not read stale on waking, before the new answer has had its time", async () => {
+    await mount();
+    await answer(0, "First answer");
+    hide(true);
+    await advance(60_000);
+    hide(false);
+    await advance(1000);
+    expect(pill().textContent).toContain("live");
+    await advance(16_000);
+    expect(pill().textContent).toContain("stale");
+  });
+
+  it("does not read stale after a freeze that sent no visibility event", async () => {
+    await mount();
+    await answer(0, "First answer");
+    vi.setSystemTime(Date.now() + 60_000);
+    await advance(1000);
+    expect(pill().textContent).toContain("live");
+  });
+
   it("reads stale once answers stop coming, and live when they resume", async () => {
     await mount();
     await answer(0, "First answer");
