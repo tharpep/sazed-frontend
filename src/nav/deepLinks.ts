@@ -1,5 +1,5 @@
 import { SUB_CHOICES, isSub, type ItemRef, type SubKey } from "@/store/navStore";
-import { isHub, isView, type NavTarget } from "./hubViews";
+import { isHub, isView, type HubId, type NavTarget } from "./hubViews";
 
 export type DeepLink = NavTarget & { items?: ItemRef[]; sub?: { key: SubKey; value: string } };
 
@@ -43,6 +43,17 @@ function legacyItem(page: string, params: URLSearchParams): DeepLink | null {
   if (plan) items.push({ kind: "plan", id: plan, ...(version && { version }) });
   if (dispatch) items.push({ kind: "dispatch", id: dispatch });
   return dispatch ? { hub: "agents", view: "runs", items } : { hub: "work", view: "plans", items };
+}
+
+export function itemLink(ref: ItemRef): string | null {
+  if (ref.kind === "job") return `/?${new URLSearchParams({ open: `job:${ref.id}` })}`;
+  const key = { backlog: ["backlog", "item"], project: ["projects", "project"], plan: ["plans", "plan"] }[ref.kind as string];
+  if (!key) return null;
+  return `/?${new URLSearchParams({ page: key[0], [key[1]]: ref.id })}`;
+}
+
+export function pageLink(hub: HubId, view: string): string {
+  return `/?${new URLSearchParams({ page: `${hub}.${view}` })}`;
 }
 
 export function parseDeepLink(search: string): DeepLink | null {

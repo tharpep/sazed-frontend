@@ -11,7 +11,8 @@ function place(hub: Place["hub"], over: Partial<Place> = {}): Place {
 
 const project: ItemRef = { kind: "project", id: "board" };
 const plan: ItemRef = { kind: "plan", id: "board-plan" };
-const projects = place("work", { open: { "work:projects": project } });
+const onProjects = { ...views, work: "projects" as const };
+const projects = place("work", { view: onProjects, open: { "work:projects": project } });
 const planOpen = place("work", {
   view: { ...views, work: "plans" },
   open: { "work:projects": project },
@@ -20,7 +21,7 @@ const planOpen = place("work", {
 
 describe("stepFor: how a store change shows in browser history", () => {
   it("does nothing when the place is the same", () => {
-    expect(stepFor(projects, place("work", { open: { "work:projects": { ...project } } }), null)).toBeNull();
+    expect(stepFor(projects, place("work", { view: onProjects, open: { "work:projects": { ...project } } }), null)).toBeNull();
   });
 
   it("pushes for a hub, a view, or an item opened", () => {
@@ -42,7 +43,8 @@ describe("stepFor: how a store change shows in browser history", () => {
   });
 
   it("goes back when a close lands on the entry beneath", () => {
-    expect(stepFor(projects, place("work"), place("work"))).toBe("back");
+    const list = place("work", { view: onProjects });
+    expect(stepFor(projects, list, list)).toBe("back");
   });
 
   it("pushes a tab back to the view beneath, so Back still steps through both views", () => {
@@ -67,7 +69,7 @@ describe("stepFor: how a store change shows in browser history", () => {
   });
 
   it("replaces a close with no entry beneath, as after a deep link or reload", () => {
-    expect(stepFor(projects, place("work"), null)).toBe("replace");
+    expect(stepFor(projects, place("work", { view: onProjects }), null)).toBe("replace");
   });
 
   it("replaces a close that does not land on the entry beneath: a plan closed in Plans stays in Plans", () => {

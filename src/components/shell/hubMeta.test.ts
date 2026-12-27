@@ -71,6 +71,7 @@ describe("litSlot", () => {
     ["home", "home", "home"],
     ["chat", "list", "chat"],
     ["chat", "conversation", "chat"],
+    ["work", "now", "board"],
     ["work", "projects", "board"],
     ["work", "board", "board"],
     ["work", "plans", "board"],
@@ -106,6 +107,7 @@ describe("moreHub", () => {
     ["home", "home"],
     ["chat", "list"],
     ["chat", "conversation"],
+    ["work", "now"],
     ["work", "projects"],
     ["work", "board"],
     ["work", "plans"],
@@ -129,6 +131,7 @@ describe("isHere", () => {
   it.each<[string, HubId, string, boolean]>([
     ["board", "work", "board", true],
     ["board", "work", "projects", false],
+    ["board", "work", "now", false],
     ["notes", "library", "notes", true],
     ["notes", "library", "journal", false],
     ["home", "home", "home", true],

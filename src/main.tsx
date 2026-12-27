@@ -5,6 +5,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import App from "./App";
 import { DisplayPage } from "./features/display/DisplayPage";
+import { GlancePage } from "./features/live/GlancePage";
 import { HistorySync } from "./nav/history";
 import { ThemeProvider } from "./components/theme/ThemeProvider";
 import { TooltipProvider } from "./components/ui/tooltip";
@@ -37,6 +38,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
               }
             />
             <Route path="/display" element={<DisplayPage />} />
+            <Route path="/glance" element={<GlancePage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
