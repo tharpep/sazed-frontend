@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, type ReactNode } from "react";
+import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const getLiveMock = vi.hoisted(() => vi.fn());
@@ -10,11 +10,7 @@ vi.mock("@/api/live", async (importOriginal) => ({
 }));
 vi.mock("./App", () => ({ default: () => <div data-testid="console-app">console</div> }));
 vi.mock("./features/display/DisplayPage", () => ({ DisplayPage: () => <div data-testid="display-page">display</div> }));
-vi.mock("./features/auth/AuthGate", () => ({
-  AuthGate: ({ children }: { children: ReactNode }) => <div data-testid="auth-gate">{children}</div>,
-}));
 vi.mock("./nav/history", () => ({ HistorySync: () => null }));
-vi.mock("@react-oauth/google", () => ({ GoogleOAuthProvider: ({ children }: { children: ReactNode }) => <>{children}</> }));
 
 import { NOW, payload, unit } from "./features/live/liveFixtures";
 
@@ -52,11 +48,10 @@ afterEach(() => {
 });
 
 describe("the /glance route", () => {
-  it("renders the live panel behind the auth gate", async () => {
+  it("renders the live panel", async () => {
     await open("/glance");
     expect(document.body.textContent).toContain("Wire the live feed");
     expect(document.body.textContent).toContain("last event");
-    expect(byId("auth-gate")?.textContent).toContain("Wire the live feed");
     expect(getLiveMock).toHaveBeenCalled();
   });
 

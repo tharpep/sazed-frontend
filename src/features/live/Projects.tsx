@@ -12,7 +12,7 @@ type RingTone = "running" | "ready" | "needs_you" | "none";
 
 const RING_STROKE: Record<RingTone, string> = {
   running: "stroke-primary",
-  ready: "stroke-muted",
+  ready: "stroke-muted-foreground",
   needs_you: "stroke-warn",
   none: "stroke-line",
 };
@@ -75,7 +75,7 @@ function ProjectTile({ project, size }: { project: LiveProject; size: PanelSize 
       <ProgressRing done={step?.done ?? 0} total={step?.total ?? 0} tone={ringTone(project)} size={size} />
       <span className="flex min-w-0 flex-1 flex-col items-start">
         <span className="max-w-full truncate text-body font-medium text-ink">{project.title}</span>
-        <span className="max-w-full truncate text-caption font-normal text-muted tabular-nums">
+        <span className="max-w-full truncate text-caption font-normal text-muted-foreground tabular-nums">
           {step ? `Step ${step.position} · ${step.done} of ${step.total}` : "No step in progress"}
         </span>
       </span>

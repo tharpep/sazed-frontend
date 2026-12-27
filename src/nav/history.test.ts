@@ -11,7 +11,7 @@ function place(hub: Place["hub"], over: Partial<Place> = {}): Place {
 
 const project: ItemRef = { kind: "project", id: "board" };
 const plan: ItemRef = { kind: "plan", id: "board-plan" };
-const onProjects = { ...views, work: "projects" };
+const onProjects = { ...views, work: "projects" as const };
 const projects = place("work", { view: onProjects, open: { "work:projects": project } });
 const planOpen = place("work", {
   view: { ...views, work: "plans" },

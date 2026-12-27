@@ -110,7 +110,7 @@ export function showsNeeds(needs: LiveNeed[]): boolean {
 function WaitingLine({ parts, pill }: { parts: Part[]; pill: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3">
-      <div className="flex flex-wrap items-center px-0.5 text-meta text-muted">
+      <div className="flex flex-wrap items-center px-0.5 text-meta text-muted-foreground">
         {parts.map((part, i) => (
           <Fragment key={part.key}>
             {i > 0 && <span aria-hidden="true">·</span>}

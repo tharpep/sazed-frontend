@@ -37,7 +37,7 @@ function LiveStatus({ payload, nowMs, failed }: { payload: LivePayload; nowMs: n
 function Unreachable({ retry }: { retry: () => void }) {
   return (
     <div className="flex items-center gap-3 px-4 py-4 desk:px-8">
-      <p className="text-meta text-muted">Can&apos;t reach the board</p>
+      <p className="text-meta text-muted-foreground">Can&apos;t reach the board</p>
       <Button variant="outline" size="sm" onClick={retry}>
         Retry
       </Button>
@@ -79,7 +79,7 @@ export function LivePanel() {
   const { payload, nowMs, failed, retry } = useLive();
   const size = usePanelSize();
   if (!payload) {
-    return failed ? <Unreachable retry={retry} /> : <p className="px-4 py-4 text-meta text-muted desk:px-8">Loading…</p>;
+    return failed ? <Unreachable retry={retry} /> : <p className="px-4 py-4 text-meta text-muted-foreground desk:px-8">Loading…</p>;
   }
   const pill = <LiveStatus payload={payload} nowMs={nowMs} failed={failed} />;
   const needsRow = showsNeeds(payload.needs_you);

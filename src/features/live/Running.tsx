@@ -48,7 +48,7 @@ function NoPulse({ size }: { size: PanelSize }) {
   const { height, baseline } = PULSE_SIZE[size];
   return (
     <span role="img" aria-label="no step data" title="no step data" className="flex items-end" style={{ height }}>
-      <span className={cn("block border-b-2 border-dotted border-muted", baseline)} />
+      <span className={cn("block border-b-2 border-dotted border-muted-foreground", baseline)} />
     </span>
   );
 }
@@ -96,7 +96,7 @@ function UnitCard({ unit, elapsed }: { unit: LiveUnit; elapsed: number }) {
       </span>
       <span className="flex flex-none flex-col items-end gap-1">
         <UnitPulse unit={unit} size="wide" />
-        <span className="font-mono text-caption text-muted">{span(elapsed)}</span>
+        <span className="font-mono text-caption text-muted-foreground">{span(elapsed)}</span>
       </span>
     </div>
   );
@@ -129,7 +129,7 @@ export function Running({ units, paused, size, sinceReceipt, pill }: RunningProp
         </ListSection>
       )}
       {paused > 0 && (
-        <span className="flex w-fit items-center gap-1.5 px-0.5 text-caption text-muted">
+        <span className="flex w-fit items-center gap-1.5 px-0.5 text-caption text-muted-foreground">
           <CirclePause aria-hidden="true" className="size-3.5" />
           {plural(paused, "session", "sessions")} paused
         </span>
