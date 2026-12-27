@@ -83,6 +83,7 @@ export function LivePanel() {
   }
   const pill = <LiveStatus payload={payload} nowMs={nowMs} failed={failed} />;
   const needsRow = showsNeeds(payload.needs_you);
+  const pillInNeeds = needsRow && size === "wide";
   return (
     <div className="h-full min-h-0 overflow-y-auto bg-bg">
       <div
@@ -92,8 +93,8 @@ export function LivePanel() {
             : "flex flex-col gap-4 px-8 pt-3 pb-6"
         }
       >
-        {needsRow && <NeedsYou needs={payload.needs_you} nowMs={nowMs} pill={pill} />}
-        <Columns payload={payload} nowMs={nowMs} size={size} pill={needsRow ? undefined : pill} />
+        {needsRow && <NeedsYou needs={payload.needs_you} nowMs={nowMs} pill={pillInNeeds ? pill : undefined} />}
+        <Columns payload={payload} nowMs={nowMs} size={size} pill={pillInNeeds ? undefined : pill} />
       </div>
     </div>
   );

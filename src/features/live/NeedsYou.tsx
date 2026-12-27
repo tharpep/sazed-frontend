@@ -107,25 +107,25 @@ export function showsNeeds(needs: LiveNeed[]): boolean {
   return needs.some((n) => n.blocking || LINE_KINDS.includes(n.kind));
 }
 
-function WaitingLine({ parts, pill }: { parts: Part[]; pill: ReactNode }) {
+function WaitingLine({ parts, pill }: { parts: Part[]; pill?: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <div className="flex flex-wrap items-center px-0.5 text-meta text-muted-foreground">
         {parts.map((part, i) => (
           <Fragment key={part.key}>
             {i > 0 && <span aria-hidden="true">·</span>}
-            <Button variant="ghost" onClick={part.open} className="h-auto min-h-9 px-1.5 text-meta font-normal text-ink-2 phone:min-h-10">
+            <Button variant="ghost" onClick={part.open} className="h-auto min-h-9 px-1.5 text-meta font-normal text-ink-2 phone:min-h-11">
               {part.label}
             </Button>
           </Fragment>
         ))}
       </div>
-      <span className="flex-none">{pill}</span>
+      {pill && <span className="flex-none">{pill}</span>}
     </div>
   );
 }
 
-export function NeedsYou({ needs, nowMs, pill }: { needs: LiveNeed[]; nowMs: number; pill: ReactNode }) {
+export function NeedsYou({ needs, nowMs, pill }: { needs: LiveNeed[]; nowMs: number; pill?: ReactNode }) {
   const nav = useLiveNav();
   const blocking = needs.filter((n) => n.blocking);
   const parts = lineParts(needs.filter((n) => !n.blocking), nav);
@@ -140,7 +140,7 @@ export function NeedsYou({ needs, nowMs, pill }: { needs: LiveNeed[]; nowMs: num
     return (
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">{box}</div>
-        <span className="flex-none">{pill}</span>
+        {pill && <span className="flex-none">{pill}</span>}
       </div>
     );
   }

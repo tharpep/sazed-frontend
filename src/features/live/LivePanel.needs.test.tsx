@@ -17,6 +17,7 @@ import {
   installHarness,
   mount,
   one,
+  pill,
   press,
   serve,
   tappable,
@@ -61,6 +62,12 @@ describe.each(VIEWPORTS)("LivePanel needs you on a %s", (viewport: Viewport) => 
     expect(inOrder(...rows)).toBe(true);
     expect(text()).toContain("sazed");
     expect(text()).toContain("Fix the login redirect");
+  });
+
+  it(viewport === "phone" ? "puts the pill in the Running now head, off the needs line" : "puts the pill on the needs line", async () => {
+    serve(payload({ needs_you: NOT_BLOCKING }));
+    await mount();
+    expect(inOrder(pill(), one("Running now"))).toBe(viewport === "desktop");
   });
 
   it("collapses the entries that do not block into one line that counts them by kind", async () => {
