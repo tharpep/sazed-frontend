@@ -46,6 +46,7 @@ function legacyItem(page: string, params: URLSearchParams): DeepLink | null {
 }
 
 export function itemLink(ref: ItemRef): string | null {
+  if (ref.kind === "job") return `/?${new URLSearchParams({ open: `job:${ref.id}` })}`;
   const key = { backlog: ["backlog", "item"], project: ["projects", "project"], plan: ["plans", "plan"] }[ref.kind as string];
   if (!key) return null;
   return `/?${new URLSearchParams({ page: key[0], [key[1]]: ref.id })}`;

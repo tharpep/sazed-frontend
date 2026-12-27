@@ -27,18 +27,18 @@ import {
 
 const ASK = need({ kind: "question", title: "Which branch should I use?", source: "sazed" });
 const HELD = need({ kind: "held", title: "Restart the proxy", source: "Held action", ref: { approval_id: "a1" } });
-const CARD = need({ kind: "card", title: "Approve the job", source: "Fix the login redirect", ref: { card_id: "card-7" } });
-const JOB = need({ kind: "job", title: "Merge or squash?", source: "Tidy the digest", ref: { card_id: "card-8", job_id: "job-8" } });
+const CARD = need({ kind: "card", title: "Approve the job", source: "Fix the login redirect", ref: { card_id: "item:card-7" } });
+const JOB = need({ kind: "job", title: "Merge or squash?", source: "Tidy the digest", ref: { card_id: "item:card-8", job_id: "job-8" } });
 const DISPATCH = need({ kind: "dispatch", title: "Fix the dispatch plan", source: "sazed-worker", ref: { id: "p1:t2" } });
-const PLAN_ROW = need({ kind: "plan", title: "Rework the board plan", source: "sazed", ref: { card_id: "card-9", plan_id: "plan-9" } });
+const PLAN_ROW = need({ kind: "plan", title: "Rework the board plan", source: "sazed", ref: { card_id: "item:card-9", plan_id: "plan-9" } });
 
 const READY = [
-  need({ kind: "card", title: "Ready to merge", source: "Add dark mode", blocking: false, ref: { card_id: "card-1" } }),
-  need({ kind: "card", title: "Ready to merge", source: "Cache the board", blocking: false, ref: { card_id: "card-2" } }),
+  need({ kind: "card", title: "Ready to merge", source: "Add dark mode", blocking: false, ref: { card_id: "item:card-1" } }),
+  need({ kind: "card", title: "Ready to merge", source: "Cache the board", blocking: false, ref: { card_id: "item:card-2" } }),
 ];
 const PLANS = [
-  need({ kind: "plan", title: "Plan one title", source: "sazed", blocking: false, ref: { card_id: "card-3", plan_id: "plan-1" } }),
-  need({ kind: "plan", title: "Plan two title", source: "sazed-frontend", blocking: false, ref: { card_id: "card-4", plan_id: "plan-2" } }),
+  need({ kind: "plan", title: "Plan one title", source: "sazed", blocking: false, ref: { card_id: "item:card-3", plan_id: "plan-1" } }),
+  need({ kind: "plan", title: "Plan two title", source: "sazed-frontend", blocking: false, ref: { card_id: "item:card-4", plan_id: "plan-2" } }),
 ];
 const CONFIRMATIONS = need({
   kind: "confirmations",
@@ -119,6 +119,22 @@ describe.each(VIEWPORTS)("LivePanel needs you links on a %s", (viewport: Viewpor
     const nav = useNavStore.getState();
     expect([nav.hub, nav.view.work]).toEqual(["work", "board"]);
     expect(nav.open["work:board"]).toEqual({ kind: "backlog", id: "card-7" });
+  });
+
+  it("opens the one card that is ready to merge on its board item", async () => {
+    serve(payload({ needs_you: [READY[0]] }));
+    await mount();
+    press(one(/1 ready to merge/));
+    expect(useNavStore.getState().open["work:board"]).toEqual({ kind: "backlog", id: "card-1" });
+  });
+
+  it("opens a card that is a job on its job", async () => {
+    serve(payload({ needs_you: [need({ kind: "card", title: "Approve the job", ref: { card_id: "job:j-5" } })] }));
+    await mount();
+    press(one("Approve the job"));
+    const nav = useNavStore.getState();
+    expect(nav.hub).toBe("agents");
+    expect(nav.open["agents:runs"]).toEqual({ kind: "job", id: "j-5" });
   });
 
   it("opens a plan entry on the plans view", async () => {

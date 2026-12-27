@@ -1,3 +1,4 @@
+import { HubErrorBoundary } from "@/components/shell/HubErrorBoundary";
 import { itemLink, pageLink } from "@/nav/deepLinks";
 
 import { LivePanel } from "./LivePanel";
@@ -14,7 +15,9 @@ export function GlancePage() {
   return (
     <LiveNavContext.Provider value={toConsole}>
       <div className="h-dvh bg-bg text-ink">
-        <LivePanel />
+        <HubErrorBoundary>
+          <LivePanel />
+        </HubErrorBoundary>
       </div>
     </LiveNavContext.Provider>
   );

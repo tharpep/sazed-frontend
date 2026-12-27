@@ -13,24 +13,34 @@ import { secondsBetween, span } from "./format";
 import { usePanelSize, type PanelSize } from "./size";
 import { useLive } from "./useLive";
 
-function pillTitle(payload: LivePayload, failed: boolean): string | undefined {
+const SOURCE_WORDS: Record<string, string> = {
+  command: "running work and what needs you",
+  session_events: "session activity",
+  job_events: "job activity",
+  dispatch_steps: "dispatch steps",
+  held: "held actions",
+  plans: "maps",
+  recent: "recent results",
+};
+
+function staleReason(payload: LivePayload, failed: boolean): string | null {
   const lines = [];
-  if (failed) lines.push("The last poll failed; showing the last data.");
-  if (payload.degraded.length > 0) lines.push(`Not loading: ${payload.degraded.join(", ")}`);
-  return lines.length > 0 ? lines.join(" ") : undefined;
+  if (failed) lines.push("The last update didn't load, so this is older.");
+  if (payload.degraded.length > 0) lines.push(`Couldn't load ${payload.degraded.map((name) => SOURCE_WORDS[name] ?? name).join(", ")}.`);
+  return lines.length > 0 ? lines.join(" ") : null;
 }
 
-function LiveStatus({ payload, nowMs, failed }: { payload: LivePayload; nowMs: number; failed: boolean }) {
-  const stale = failed || payload.degraded.length > 0;
+function LiveStatus({ payload, nowMs, stale }: { payload: LivePayload; nowMs: number; stale: boolean }) {
   const lastEvent = payload.last_event_at
     ? `last event ${span(secondsBetween(payload.last_event_at, nowMs))} ago`
     : "no events yet";
   return (
-    <span title={pillTitle(payload, failed)}>
-      <StatusPill tone={stale ? "warn" : "ok"} pulse={!stale}>
-        {stale ? "stale" : "live"} · {lastEvent}
-      </StatusPill>
-    </span>
+    <StatusPill tone={stale ? "warn" : "ok"} pulse={!stale}>
+      <span>
+        {stale ? "stale" : "live"}
+        <span aria-live="off"> · {lastEvent}</span>
+      </span>
+    </StatusPill>
   );
 }
 
@@ -38,8 +48,8 @@ function Unreachable({ retry }: { retry: () => void }) {
   return (
     <div className="flex items-center gap-3 px-4 py-4 desk:px-8">
       <p className="text-meta text-muted-foreground">Can&apos;t reach the board</p>
-      <Button variant="outline" size="sm" onClick={retry}>
-        Retry
+      <Button variant="outline" size="sm" className="phone:min-h-11" onClick={retry}>
+        Try again
       </Button>
     </div>
   );
@@ -47,7 +57,7 @@ function Unreachable({ retry }: { retry: () => void }) {
 
 function Columns({ payload, nowMs, size, pill }: { payload: LivePayload; nowMs: number; size: PanelSize; pill: ReactNode }) {
   const sinceReceipt = Math.max(0, Math.floor((nowMs - Date.parse(payload.now)) / 1000));
-  const running = <Running units={payload.running} paused={payload.paused_sessions} size={size} sinceReceipt={sinceReceipt} pill={pill} />;
+  const running = <Running loaded={!payload.degraded.includes("command")} units={payload.running} paused={payload.paused_sessions} size={size} sinceReceipt={sinceReceipt} pill={pill} />;
   const recent = <Recent rows={payload.recent} nowMs={nowMs} />;
   const projects = <Projects projects={payload.projects} size={size} />;
   const maps = <Maps maps={payload.maps} nowMs={nowMs} />;
@@ -62,12 +72,12 @@ function Columns({ payload, nowMs, size, pill }: { payload: LivePayload; nowMs: 
     );
   }
   return (
-    <div className="grid grid-cols-[3fr_2fr] items-start gap-8">
-      <div className="flex flex-col gap-4">
+    <div className="grid items-start gap-x-8 gap-y-4 @[1000px]:grid-cols-[3fr_2fr]">
+      <div className="flex min-w-0 flex-col gap-4">
         {running}
         {recent}
       </div>
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         {projects}
         {maps}
       </div>
@@ -81,11 +91,12 @@ export function LivePanel() {
   if (!payload) {
     return failed ? <Unreachable retry={retry} /> : <p className="px-4 py-4 text-meta text-muted-foreground desk:px-8">Loading…</p>;
   }
-  const pill = <LiveStatus payload={payload} nowMs={nowMs} failed={failed} />;
+  const reason = staleReason(payload, failed);
+  const pill = <LiveStatus payload={payload} nowMs={nowMs} stale={reason !== null} />;
   const needsRow = showsNeeds(payload.needs_you);
   const pillInNeeds = needsRow && size === "wide";
   return (
-    <div className="h-full min-h-0 overflow-y-auto bg-bg">
+    <div className="@container h-full min-h-0 overflow-y-auto bg-bg">
       <div
         className={
           size === "narrow"
@@ -93,6 +104,7 @@ export function LivePanel() {
             : "flex flex-col gap-4 px-8 pt-3 pb-6"
         }
       >
+        {reason && <p className="text-meta text-warn">{reason}</p>}
         {needsRow && <NeedsYou needs={payload.needs_you} nowMs={nowMs} pill={pillInNeeds ? pill : undefined} />}
         <Columns payload={payload} nowMs={nowMs} size={size} pill={pillInNeeds ? undefined : pill} />
       </div>

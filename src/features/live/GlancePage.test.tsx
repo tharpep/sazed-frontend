@@ -14,7 +14,7 @@ import { parseDeepLink } from "@/nav/deepLinks";
 import { useNavStore } from "@/store/navStore";
 
 import { GlancePage } from "./GlancePage";
-import { payload, planMap, project } from "./liveFixtures";
+import { need, payload, planMap, project } from "./liveFixtures";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -80,6 +80,16 @@ describe("GlancePage taps", () => {
     expect(opened[0][1]).toBe("_blank");
     expect(linkOf(opened[0])).toEqual({ hub: "work", view: "projects", items: [{ kind: "project", id: "board" }] });
     expect(useNavStore.getState().hub).toBe("home");
+  });
+
+  it.each([
+    ["item:c-7", "?page=backlog&item=c-7"],
+    ["job:j-5", "?open=job%3Aj-5"],
+  ])("opens the card %s in the console in a new tab", async (card_id, search) => {
+    vi.mocked(getLive).mockResolvedValue(payload({ needs_you: [need({ kind: "card", title: "Approve the job", ref: { card_id } })] }));
+    await mountGlance();
+    tapOn("Approve the job");
+    expect(new URL(opened[0][0], "http://console.test").search).toBe(search);
   });
 
   it("opens a map's plan in the console in a new tab", async () => {

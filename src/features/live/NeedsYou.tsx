@@ -3,6 +3,7 @@ import { Hand, Map as MapIcon, MessageSquare, Server, ShieldQuestionMark, Workfl
 
 import type { LiveNeed, LiveNeedKind } from "@/api/live";
 import { Button } from "@/components/ui/button";
+import type { ItemRef } from "@/store/navStore";
 import { plural, secondsBetween, span } from "./format";
 import { useLiveNav, type LiveNav } from "./liveNav";
 
@@ -16,11 +17,15 @@ const ICON: Record<LiveNeedKind, typeof Hand> = {
   confirmations: MessageSquare,
 };
 
+function cardRef(id: string): ItemRef {
+  return id.startsWith("job:") ? { kind: "job", id: id.slice("job:".length) } : { kind: "backlog", id: id.replace(/^item:/, "") };
+}
+
 const ROW = "flex w-full items-center gap-3 px-3 py-2.5 text-left";
 
 function opener(need: LiveNeed, nav: LiveNav): (() => void) | null {
   const cardId = need.ref.card_id;
-  if (need.kind === "card" && cardId) return () => nav.openItem({ kind: "backlog", id: cardId });
+  if (need.kind === "card" && cardId) return () => nav.openItem(cardRef(cardId));
   if (need.kind === "plan") return () => nav.go("work", "plans");
   return null;
 }
@@ -89,7 +94,7 @@ function lineParts(waiting: LiveNeed[], nav: LiveNav): Part[] {
     parts.push({
       key: "ready",
       label: `${ready.length} ready to merge`,
-      open: () => (only ? nav.openItem({ kind: "backlog", id: only }) : nav.go("work", "board")),
+      open: () => (only ? nav.openItem(cardRef(only)) : nav.go("work", "board")),
     });
   }
   if (confirmations > 0)

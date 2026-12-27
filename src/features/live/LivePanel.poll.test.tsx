@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/live", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/live")>()),
@@ -10,7 +10,7 @@ vi.mock("@/api/live", async (importOriginal) => ({
 import { getLive } from "@/api/live";
 
 import { done, payload, secondsAgo, unit } from "./liveFixtures";
-import { advance, host, installHarness, mount, pill, serve, text } from "./liveHarness";
+import { advance, installHarness, mount, one, pill, serve, text } from "./liveHarness";
 
 installHarness("phone");
 
@@ -44,6 +44,47 @@ describe("LivePanel polling", () => {
     expect(calls()).toBe(2);
     hide(false);
     expect(calls()).toBe(3);
+  });
+});
+
+describe("LivePanel on a slow feed", () => {
+  const answers: ((live: ReturnType<typeof payload>) => void)[] = [];
+  const answer = (i: number, title: string) =>
+    act(async () => {
+      answers[i](payload({ recent: [done({ title })] }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+  beforeEach(() => {
+    answers.length = 0;
+    vi.mocked(getLive).mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+  });
+
+  it("shows an answer that lands after the next poll was sent", async () => {
+    await mount();
+    await advance(5000);
+    await answer(0, "First answer");
+    expect(text()).toContain("First answer");
+  });
+
+  it("never replaces a newer answer with an older one", async () => {
+    await mount();
+    await advance(5000);
+    await answer(1, "Second answer");
+    await answer(0, "First answer");
+    expect(text()).toContain("Second answer");
+    expect(text()).not.toContain("First answer");
+  });
+
+  it("reads stale once answers stop coming, and live when they resume", async () => {
+    await mount();
+    await answer(0, "First answer");
+    await advance(15_000);
+    expect(pill().textContent).toContain("live");
+    await advance(1000);
+    expect(pill().textContent).toContain("stale");
+    await answer(answers.length - 1, "Later answer");
+    expect(pill().textContent).toContain("live");
   });
 });
 
@@ -87,19 +128,31 @@ describe("LivePanel pill", () => {
     expect(pill().textContent).toContain("live");
   });
 
-  it("reads stale while degraded is not empty, and its title names the failed sources", async () => {
+  it("reads stale while degraded is not empty, and the panel names the failed sources in words", async () => {
     serve(payload({ degraded: ["session_events", "held"] }));
     await mount();
     expect(pill().textContent).toContain("stale");
-    const title = pill().closest("[title]")?.getAttribute("title") ?? "";
-    expect(title).toContain("session_events");
-    expect(title).toContain("held");
+    expect(text()).toContain("Couldn't load session activity, held actions.");
   });
 
   it("reads live when degraded is empty", async () => {
     serve(payload({ degraded: [] }));
     await mount();
     expect(pill().textContent).not.toContain("stale");
-    expect(host.querySelector("[title*='session_events']")).toBeNull();
+    expect(text()).not.toContain("Couldn't load");
+  });
+
+  it("does not call the board quiet when running work failed to load", async () => {
+    serve(payload({ degraded: ["command"] }));
+    await mount();
+    expect(text()).toContain("Couldn't load running work and what needs you.");
+    expect(text()).not.toContain("Nothing is running");
+  });
+
+  it("keeps the ticking age out of what a screen reader announces", async () => {
+    serve(payload());
+    await mount();
+    expect(one(/last event/).closest('[aria-live="off"]')).not.toBeNull();
+    expect(pill().contains(one(/last event/))).toBe(true);
   });
 });

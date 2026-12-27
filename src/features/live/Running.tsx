@@ -103,6 +103,7 @@ function UnitCard({ unit, elapsed }: { unit: LiveUnit; elapsed: number }) {
 }
 
 interface RunningProps {
+  loaded: boolean;
   units: LiveUnit[];
   paused: number;
   size: PanelSize;
@@ -110,12 +111,12 @@ interface RunningProps {
   pill?: ReactNode;
 }
 
-export function Running({ units, paused, size, sinceReceipt, pill }: RunningProps) {
+export function Running({ loaded, units, paused, size, sinceReceipt, pill }: RunningProps) {
   return (
     <Section title="Running now" count={units.length} aside={pill ?? "last 5 min"}>
-      {units.length === 0 && <p className="px-0.5 text-meta text-ink-2">Nothing is running right now.</p>}
+      {units.length === 0 && loaded && <p className="px-0.5 text-meta text-ink-2">Nothing is running right now.</p>}
       {units.length > 0 && size === "wide" && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 @[640px]:grid-cols-2 @[1000px]:grid-cols-1 @[1200px]:grid-cols-2">
           {units.map((u) => (
             <UnitCard key={`${u.kind}:${u.id}`} unit={u} elapsed={u.elapsed_s + sinceReceipt} />
           ))}

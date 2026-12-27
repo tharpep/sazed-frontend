@@ -5,6 +5,7 @@ import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 
 const POLL_MS = 5000;
 const TICK_MS = 1000;
+const STALE_MS = 15_000;
 
 interface Seen {
   payload: LivePayload | null;
@@ -16,18 +17,24 @@ export function useLive() {
   const [seen, setSeen] = useState<Seen>({ payload: null, receivedAt: 0, failed: false });
   const [clock, setClock] = useState(() => Date.now());
 
-  const latest = useRef(0);
+  const sent = useRef(0);
+  const applied = useRef(0);
 
   const load = useCallback(() => {
-    const id = ++latest.current;
+    const id = ++sent.current;
+    const isNews = () => {
+      if (id < applied.current) return false;
+      applied.current = id;
+      return true;
+    };
     getLive().then(
       (payload) => {
-        if (id < latest.current) return;
+        if (!isNews()) return;
         const at = Date.now();
         setSeen({ payload, receivedAt: at, failed: false });
         setClock(at);
       },
-      () => id === latest.current && setSeen((prev) => ({ ...prev, failed: true })),
+      () => isNews() && setSeen((prev) => ({ ...prev, failed: true })),
     );
   }, []);
 
@@ -40,5 +47,6 @@ export function useLive() {
 
   const { payload, receivedAt, failed } = seen;
   const nowMs = payload ? Date.parse(payload.now) + Math.max(0, clock - receivedAt) : clock;
-  return { payload, nowMs, failed, retry: load };
+  const late = payload !== null && clock - receivedAt > STALE_MS;
+  return { payload, nowMs, failed: failed || late, retry: load };
 }

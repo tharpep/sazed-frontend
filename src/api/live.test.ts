@@ -24,7 +24,7 @@ const PAYLOAD: LivePayload = {
 beforeEach(() => {
   vi.mocked(apiFetch).mockReset();
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => vi.restoreAllMocks());
 
 describe("getLive", () => {
   it("asks for /board/live and returns the payload as it came", async () => {
@@ -34,17 +34,15 @@ describe("getLive", () => {
     expect(vi.mocked(apiFetch).mock.calls[0][0]).toBe("/board/live");
   });
 
-  it("falls back to the fixture in a dev build when the fetch fails", async () => {
-    vi.stubEnv("DEV", true);
-    vi.mocked(apiFetch).mockRejectedValue(new Error("not deployed"));
-    const live = await getLive();
-    expect(Array.isArray(live.needs_you)).toBe(true);
-    expect(live.running.length).toBeGreaterThan(0);
-    expect(live.running[0].pulse).toHaveLength(12);
+  it("gives up on a request that hangs", async () => {
+    const signal = AbortSignal.abort();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(signal);
+    vi.mocked(apiFetch).mockResolvedValue(PAYLOAD);
+    await getLive();
+    expect(vi.mocked(apiFetch).mock.calls[0][1]?.signal).toBe(signal);
   });
 
-  it("throws the fetch's error in a production build", async () => {
-    vi.stubEnv("DEV", false);
+  it("throws the fetch's error", async () => {
     vi.mocked(apiFetch).mockRejectedValue(new Error("not deployed"));
     await expect(getLive()).rejects.toThrow("not deployed");
   });

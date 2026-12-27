@@ -129,5 +129,5 @@ export const images = (within: Element) =>
   [...within.querySelectorAll('[role="img"]')].map((el) => el.getAttribute("aria-label"));
 
 export function pill(): HTMLElement {
-  return byText(/last event|stale/)[0];
+  return one(/last event|no events yet/).closest<HTMLElement>('[role="status"]')!;
 }
