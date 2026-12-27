@@ -33,10 +33,12 @@ function CardRow({ card, changed }: { card: ProjectCard; changed?: boolean }) {
 function Section({ section }: { section: PlanSection }) {
   const Heading = section.level <= 2 ? "h3" : "h4";
   return (
-    <section id={`section-${section.id}`} className="flex flex-col gap-2">
+    <section className="flex flex-col gap-2">
       <Heading
+        id={`section-${section.id}`}
+        tabIndex={-1}
         className={cn(
-          "flex items-baseline gap-2 font-semibold text-ink",
+          "flex items-baseline gap-2 font-semibold text-ink outline-none focus-visible:underline",
           section.level <= 2 ? "text-title" : "text-body"
         )}
       >
@@ -226,7 +228,7 @@ export function PlanView({ slug, version, onBack, onView, onCompare }: PlanViewP
               const found = plan.sections.find((s) => s.id === id);
               return found && stripId(found.title);
             }}
-            onOpenSection={(id) => document.getElementById(`section-${id}`)?.scrollIntoView({ block: "start" })}
+            sectionHeading={(id) => document.getElementById(`section-${id}`)}
           />
         )}
         <article className="flex min-w-0 flex-col gap-5 rounded-lg border border-line bg-surface p-4 md:p-5">

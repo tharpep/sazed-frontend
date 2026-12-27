@@ -90,8 +90,9 @@ function StopStepper({ order, at, onOpen }: { order: ViewStop[]; at: number; onO
         <ChevronLeft data-icon="inline-start" aria-hidden="true" />
         Previous
       </Button>
-      <span className="flex-1 text-center text-meta text-ink-2 tabular-nums">
+      <span aria-live="polite" className="flex-1 text-center text-meta text-ink-2 tabular-nums">
         Stop {at + 1} of {order.length}
+        <span className="sr-only">: {order[at].title}</span>
       </span>
       <Button variant="outline" disabled={!next} className="min-h-11 desk:min-h-0" onClick={() => next && onOpen(next.id)} aria-label="Next stop">
         Next
@@ -108,9 +109,10 @@ interface StopDetailProps {
   onOpenSection: (id: string) => void;
   onOpen: (id: string) => void;
   onClose: () => void;
+  finalFocus: () => HTMLElement | null;
 }
 
-export function StopDetail({ map, stopId, sectionTitle, onOpenSection, onOpen, onClose }: StopDetailProps) {
+export function StopDetail({ map, stopId, sectionTitle, onOpenSection, onOpen, onClose, finalFocus }: StopDetailProps) {
   const stop = map.stops.find((s) => s.id === stopId) ?? null;
   const laneName = (id: string) => map.lanes.find((l) => l.id === id)?.name ?? id;
   const byId = (id: string) => map.stops.find((s) => s.id === id);
@@ -134,6 +136,8 @@ export function StopDetail({ map, stopId, sectionTitle, onOpenSection, onOpen, o
     <DetailPanel
       open={stop !== null}
       onClose={onClose}
+      itemKey={stop?.id}
+      finalFocus={finalFocus}
       title={stop?.title ?? ""}
       description={stop ? `${laneName(stop.lane)} · stop ${inLane.indexOf(stop) + 1} of ${inLane.length}` : undefined}
       footer={stop && <StopStepper order={order} at={order.indexOf(stop)} onOpen={onOpen} />}

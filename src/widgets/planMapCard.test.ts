@@ -9,16 +9,17 @@ import { serveMap, type DraftStop } from "@/dev/mocks/planMap/model";
 import { p29Plan } from "@/dev/mocks/planMap/p29";
 import { worstPlan } from "@/dev/mocks/planMap/worst";
 import { STOPS_PER_LANE } from "@/features/plans/map/model";
+import served from "@/features/plans/map/served-map.json";
 
 import { getWidget } from "./catalog";
 import { PlanMapWidget } from "./PlanMapWidget";
 
-const schema = getWidget("PlanMapWidget")!.props;
+const { props: schema, describe: describeCard } = getWidget("PlanMapWidget")!;
 
 const stopsOf = (lane: string, n: number): DraftStop[] =>
   Array.from({ length: n }, (_, i) => ({ id: `${lane}-${i + 1}`, lane, title: `Stop ${i + 1}`, status: "next" as const }));
 
-const draw = (map: ResolvedMap) => renderToStaticMarkup(createElement(PlanMapWidget, { slug: "p31", version: 4, title: "Plan 31", map }));
+const draw = (map: ResolvedMap | null) => renderToStaticMarkup(createElement(PlanMapWidget, { slug: "p31", version: 4, title: "Plan 31", map }));
 
 const lane = (html: string, id: string) => html.split('data-lane="').find((part) => part.startsWith(`${id}"`))!;
 const squares = (html: string) => html.match(/role="img"/g)?.length ?? 0;
@@ -82,7 +83,22 @@ describe("PlanMapWidget schema", () => {
     expect(schema.safeParse(props({ ...p29Plan.map, stops })).success).toBe(false);
   });
 
-  it("refuses a null map", () => {
-    expect(schema.safeParse(props(null)).success).toBe(false);
+  it("accepts the map a real plan was served", () => {
+    expect(schema.safeParse(props(served.map)).success).toBe(true);
+  });
+
+  it("says a plan has no map yet instead of failing", () => {
+    expect(schema.safeParse(props(null)).success).toBe(true);
+    expect(text(draw(null))).toContain("This plan has no map yet.");
+    expect(describeCard({ slug: "p31", version: 4, map: null } as never)).toBe("Plan map p31: no map yet");
+  });
+
+  it("describes one stop that needs Pryce in the singular", () => {
+    const map = serveMap(
+      [{ id: "a", name: "A" }],
+      [{ id: "s", lane: "a", title: "S", links: ["section:s"], cards: [{ id: "item:1", title: "C", stage: "needs_me" }] }],
+      []
+    );
+    expect(describeCard({ slug: "p31", version: 4, map } as never)).toBe("Plan map p31: 1 stop · 1 needs you");
   });
 });

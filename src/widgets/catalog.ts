@@ -7,6 +7,7 @@ import type { CardPr, NeedsYouItem, NeedsYouView, PullRequestView } from "../api
 import type { DispatchCardTask, DispatchRunView } from "../api/dispatch";
 import type { ResolvedMap } from "../api/plans";
 import type { Project, ProjectTier } from "../api/projects";
+import { countsLine, viewMap } from "../features/plans/map/model";
 import { CalendarWidget } from "./CalendarWidget";
 import { ConfirmCard } from "./ConfirmCard";
 import { ContainerWidget } from "./ContainerWidget";
@@ -628,12 +629,9 @@ export const WIDGET_CATALOG = {
       slug: z.string(),
       version: z.number().describe("The plan version the map was read at"),
       title: z.string().nullish().describe("The plan's title; the slug when absent"),
-      map: resolvedMap.describe("A plan's map as plan_map returns it, with each stop resolved from the board"),
+      map: resolvedMap.nullable().describe("A plan's map as plan_map returns it, with each stop resolved from the board; null when the plan has none"),
     }),
-    describe: (p) => {
-      const needs = p.map.stops.filter((s) => s.resolved.status === "needs_me").length;
-      return `Plan map ${p.title ?? p.slug}: ${p.map.stops.length} stops${needs ? `, ${needs} need you` : ""}`;
-    },
+    describe: (p) => `Plan map ${p.title ?? p.slug}: ${p.map ? countsLine(viewMap(p.map).stops) : "no map yet"}`,
     ownership: "agent",
     description: "One plan's map: a row of numbered squares per lane, each stop's status from the board, the lane's current stop named, and how many need the user.",
   }),

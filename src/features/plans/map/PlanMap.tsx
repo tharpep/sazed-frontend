@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import type { ResolvedMap } from "@/api/plans";
 import { Chip, Fold, Note } from "@/components/system";
@@ -22,12 +22,13 @@ function LaneSummary({ done, needs, now }: ReturnType<typeof laneSummary>) {
 interface PlanMapProps {
   map: ResolvedMap;
   sectionTitle: (id: string) => string | undefined;
-  onOpenSection: (id: string) => void;
+  sectionHeading: (id: string) => HTMLElement | null;
 }
 
-export function PlanMap({ map: served, sectionTitle, onOpenSection }: PlanMapProps) {
+export function PlanMap({ map: served, sectionTitle, sectionHeading }: PlanMapProps) {
   const isMobile = useIsMobile();
   const [selected, setSelected] = useState<string | null>(null);
+  const jump = useRef<string | null>(null);
   const map = useMemo(() => viewMap(served), [served]);
   const waiting = waitingStops(map);
   const firstNeeds = waiting[0];
@@ -89,8 +90,14 @@ export function PlanMap({ map: served, sectionTitle, onOpenSection }: PlanMapPro
         stopId={selected}
         sectionTitle={sectionTitle}
         onOpenSection={(id) => {
+          jump.current = id;
           setSelected(null);
-          onOpenSection(id);
+        }}
+        finalFocus={() => {
+          const heading = jump.current ? sectionHeading(jump.current) : null;
+          jump.current = null;
+          heading?.scrollIntoView({ block: "start" });
+          return heading;
         }}
         onOpen={setSelected}
         onClose={() => setSelected(null)}

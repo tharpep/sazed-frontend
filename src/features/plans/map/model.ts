@@ -31,10 +31,9 @@ export const STATUS_WORD: Record<StopStatus, string> = {
 
 export const STATUS_ORDER: StopStatus[] = ["needs_me", "in_flight", "blocked", "next", "planned", "done", "dropped"];
 
-const COUNT_WORD: Record<StopStatus, string> = {
+const COUNT_WORD: Record<Exclude<StopStatus, "needs_me">, string> = {
   done: "done",
   in_flight: "in flight",
-  needs_me: "need you",
   blocked: "blocked",
   next: "next",
   planned: "planned",

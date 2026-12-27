@@ -30,7 +30,7 @@ export function PlanMapPage({ plan }: { plan: MockPlan }) {
                 <PlanMap
                   map={plan.map}
                   sectionTitle={(id) => plan.sections[id]?.title}
-                  onOpenSection={(id) => document.getElementById(`section-${id}`)?.scrollIntoView({ block: "start" })}
+                  sectionHeading={(id) => document.getElementById(`section-${id}`)}
                 />
               ) : (
                 <EmptyState title="No map yet">
@@ -41,8 +41,8 @@ export function PlanMapPage({ plan }: { plan: MockPlan }) {
               {firstSections.length > 0 && (
                 <section aria-label="Sections" className="flex flex-col gap-4 border-t border-line pt-5">
                   {firstSections.map(([id, { title, text }]) => (
-                    <div key={id} id={`section-${id}`} className="flex flex-col gap-1.5">
-                      <h2 className="flex items-baseline gap-2 text-title font-semibold text-ink">
+                    <div key={id} className="flex flex-col gap-1.5">
+                      <h2 id={`section-${id}`} tabIndex={-1} className="outline-none flex items-baseline gap-2 text-title font-semibold text-ink">
                         {title}
                         <span className="font-mono text-caption font-normal text-muted-foreground">#{id}</span>
                       </h2>
