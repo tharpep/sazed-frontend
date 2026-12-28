@@ -264,6 +264,7 @@ export function mockPlan(slug: string, version: number | null): Plan | null {
       cards: f.cards(s.id),
     })),
     unlinked_cards: f.unlinked,
+    map: null,
   };
 }
 

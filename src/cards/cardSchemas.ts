@@ -16,6 +16,7 @@ export const CARD_WIDGETS = [
   "NeedsYouWidget",
   "PullRequestWidget",
   "DispatchRunWidget",
+  "PlanMapWidget",
   "TaskWidget",
 ] as const;
 

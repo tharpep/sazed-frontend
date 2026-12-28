@@ -55,7 +55,7 @@ export function Square({ tone, title }: { tone: Tone | "none"; title: string }) 
   );
 }
 
-export type StepMark = "done" | "landing" | "flight" | "asking" | "blocked" | "planned" | "other";
+export type StepMark = "done" | "landing" | "flight" | "asking" | "blocked" | "planned" | "dropped" | "other";
 
 const STEP_MARK_CLASS: Record<StepMark, string> = {
   done: "border border-transparent bg-card-ok-tint text-card-ok-on-tint",
@@ -65,6 +65,7 @@ const STEP_MARK_CLASS: Record<StepMark, string> = {
   blocked:
     "border border-transparent bg-[repeating-linear-gradient(135deg,var(--color-card-err-tint)_0_4px,transparent_4px_8px)] text-card-err",
   planned: "border border-card-line text-card-ink-3",
+  dropped: "border border-dashed border-card-line text-card-ink-3 opacity-60",
   other: "border border-card-line-2 text-card-ink-2",
 };
 

@@ -12,6 +12,8 @@ interface DetailPanelProps {
   description?: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
+  itemKey?: string;
+  finalFocus?: () => HTMLElement | null;
   children: ReactNode;
 }
 
@@ -42,7 +44,7 @@ function useWide(): boolean {
  * Item detail: a bottom sheet with two detents on phones, a 400px right-hand panel on desktop,
  * overlaid with a scrim until 1180px and inline beside the page from there.
  */
-export function DetailPanel({ open, title, description, onClose, footer, children }: DetailPanelProps) {
+export function DetailPanel({ open, title, description, onClose, footer, itemKey, finalFocus, children }: DetailPanelProps) {
   const isMobile = useIsMobile();
   const wide = useWide();
   const anchorRef = useRef<HTMLSpanElement>(null);
@@ -166,6 +168,7 @@ export function DetailPanel({ open, title, description, onClose, footer, childre
           <Dialog.Popup
             ref={popupRef}
             initialFocus={popupRef}
+            finalFocus={finalFocus}
             data-slot="detail-panel"
             data-mode={mode}
             data-detent={mode === "sheet" ? (full ? "full" : "medium") : undefined}
@@ -216,6 +219,7 @@ export function DetailPanel({ open, title, description, onClose, footer, childre
             </header>
 
             <div
+              key={itemKey}
               className={cn(
                 "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-[18px] py-3.5",
                 mode === "sheet" && !footer && "pb-[calc(14px+env(safe-area-inset-bottom))]"

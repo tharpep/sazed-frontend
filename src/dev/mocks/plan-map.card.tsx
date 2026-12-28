@@ -1,6 +1,6 @@
 import { forwardPlan } from "./planMap/forward";
-import { PlanMapCard } from "./planMap/PlanMapCard";
+import { PlanMapCardPage } from "./planMap/PlanMapCardPage";
 
 export default function Mock() {
-  return <PlanMapCard plan={forwardPlan} />;
+  return <PlanMapCardPage plan={forwardPlan} />;
 }

@@ -5,6 +5,7 @@ import { getPlan, listPlanVersions, type Plan, type PlanSection, type PlanVersio
 import type { ProjectCard } from "@/api/projects";
 import { Reader } from "@/components/shell/Reader";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { PlanMap } from "./map/PlanMap";
 import { Author, PlanMarkdown, PlanStatePill, STAGE_DOT, ago, stripId } from "./planParts";
 
 function CardRow({ card, changed }: { card: ProjectCard; changed?: boolean }) {
@@ -32,10 +33,12 @@ function CardRow({ card, changed }: { card: ProjectCard; changed?: boolean }) {
 function Section({ section }: { section: PlanSection }) {
   const Heading = section.level <= 2 ? "h3" : "h4";
   return (
-    <section id={`section-${section.id}`} className="flex flex-col gap-2">
+    <section className="flex flex-col gap-2">
       <Heading
+        id={`section-${section.id}`}
+        tabIndex={-1}
         className={cn(
-          "flex items-baseline gap-2 font-semibold text-ink",
+          "flex items-baseline gap-2 font-semibold text-ink outline-none focus-visible:underline",
           section.level <= 2 ? "text-title" : "text-body"
         )}
       >
@@ -218,6 +221,16 @@ export function PlanView({ slug, version, onBack, onView, onCompare }: PlanViewP
           </div>
         )}
         {error && <p className="text-meta text-err">{error}</p>}
+        {plan.map && (
+          <PlanMap
+            map={plan.map}
+            sectionTitle={(id) => {
+              const found = plan.sections.find((s) => s.id === id);
+              return found && stripId(found.title);
+            }}
+            sectionHeading={(id) => document.getElementById(`section-${id}`)}
+          />
+        )}
         <article className="flex min-w-0 flex-col gap-5 rounded-lg border border-line bg-surface p-4 md:p-5">
           {plan.preamble && <PlanMarkdown>{plan.preamble}</PlanMarkdown>}
           {plan.sections.map((s) => (
