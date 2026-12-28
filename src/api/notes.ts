@@ -23,6 +23,7 @@ export interface Note {
   source: string | null;
   excerpt: string;
   match: string | null;
+  marks?: string[];
   topic: string | null;
   filed: Filed | null;
   pinned: boolean;
@@ -36,6 +37,7 @@ export interface Note {
 export interface NotesResult {
   notes: Note[];
   total: number;
+  close?: boolean;
 }
 
 export interface NotesQuery {

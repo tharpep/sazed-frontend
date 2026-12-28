@@ -4,6 +4,7 @@ import type { Note } from "@/api/notes";
 import {
   cardText,
   groupByDay,
+  hitText,
   noteWeight,
   splitColumns,
   splitMatch,
@@ -127,29 +128,50 @@ describe("cardText", () => {
 
 describe("splitMatch", () => {
   it("marks every case-insensitive occurrence", () => {
-    expect(splitMatch("Foo bar foo", "foo")).toEqual([
+    expect(splitMatch("Foo bar foo", ["foo"])).toEqual([
       { text: "Foo", hit: true },
       { text: " bar ", hit: false },
       { text: "foo", hit: true },
     ]);
   });
 
-  it("returns the whole text unmarked for an empty q", () => {
-    expect(splitMatch("Foo bar", "")).toEqual([
+  it("returns the whole text unmarked without marks", () => {
+    expect(splitMatch("Foo bar", [])).toEqual([
       { text: "Foo bar", hit: false },
     ]);
   });
 
   it("returns the whole text unmarked when nothing matches", () => {
-    expect(splitMatch("Foo bar", "baz")).toEqual([
+    expect(splitMatch("Foo bar", ["baz"])).toEqual([
       { text: "Foo bar", hit: false },
     ]);
   });
 
-  it("treats regex characters in q literally", () => {
-    expect(splitMatch("a.b axb", "a.b")).toEqual([
+  it("treats regex characters in a mark literally", () => {
+    expect(splitMatch("a.b axb", ["a.b"])).toEqual([
       { text: "a.b", hit: true },
       { text: " axb", hit: false },
     ]);
+  });
+
+  const hits = (text: string, marks: string[]) =>
+    splitMatch(text, marks).filter((piece) => piece.hit).map((piece) => piece.text);
+
+  it("marks each word, the longer of two first", () => {
+    expect(hits("Shoes for running, one shoe", ["shoe", "Shoes", "running"])).toEqual(["Shoes", "running", "shoe"]);
+  });
+
+  it("leaves a mark inside a longer word alone when a word starts with it", () => {
+    expect(hits("restart the art café", ["art", "café"])).toEqual(["art", "café"]);
+    expect(hits("restart it", ["art"])).toEqual(["art"]);
+  });
+});
+
+describe("hitText", () => {
+  it("shows the title above the line, unless the line is the title", () => {
+    const hit = (title: string, match: string) => hitText({ ...note(NOW, "", title), match });
+    expect(hit("Trips", "Berlin hotels")).toEqual({ title: "Trips", line: "Berlin hotels" });
+    expect(hit("Trips", "# Trips")).toEqual({ title: null, line: "Trips" });
+    expect(hit("A long first…", "A long first line of a note")).toEqual({ title: null, line: "A long first line of a note" });
   });
 });
