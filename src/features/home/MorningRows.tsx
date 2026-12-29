@@ -6,7 +6,7 @@ import { toneDot, type Tone } from "@/components/system/tone";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { downLine, hhmm, missedLine, secondLine, sinceText, waitingLine, type Missing } from "./morning";
+import { downLine, hhmm, missedLine, missedSince, secondLine, waitingLine, type Missing } from "./morning";
 import type { Open } from "./targets";
 import type { Morning } from "./useMorning";
 
@@ -109,13 +109,14 @@ export function PriorityRow({ morning, onOpen, index, slot }: PriorityRowProps) 
 export function MissedRow({ morning, onOpen }: RowProps) {
   if (!morning.lines) return null;
   if (morning.lines.missing.since) return <MissingRow morning={morning} source="since" />;
-  const line = missedLine(morning.lines.brief);
+  const { digest } = morning.record;
+  const line = missedLine(morning.lines.brief, digest);
   return (
     <ListRow
       wrap
       leading={<History aria-hidden="true" className={line.failed > 0 ? "text-err" : "text-muted-foreground"} />}
       title={line.title}
-      description={sinceText(morning.since, morning.marked, morning.now)}
+      description={missedSince(morning.lines.brief, digest, morning.since, morning.marked, morning.now)}
       onClick={line.any ? () => onOpen({ kind: "missed" }) : undefined}
     />
   );

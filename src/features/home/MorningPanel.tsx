@@ -2,13 +2,14 @@ import { useState } from "react";
 
 import type { NeedsCard } from "@/api/command";
 import { DetailPanel } from "@/components/shell/DetailPanel";
-import { Facts, ListRow, ListSection, Note } from "@/components/system";
+import { Facts, ListRow, ListSection, Note, SectionHead } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
 import { CardActions } from "./CardActions";
+import { DigestList } from "./DigestList";
 import { HeldActions } from "./HeldActions";
-import { downLine, missedLine, sinceText, waitingFrom, waitingLine, waitingTitle, type Waiting } from "./morning";
+import { downLine, missedLine, missedSince, waitingFrom, waitingLine, waitingTitle, type Waiting } from "./morning";
 import { TAP_CLASS } from "./MorningRows";
 import { dispatchPlan } from "./NeedsYou";
 import { askSheet, failedWord, stuckTarget } from "./phoneBrief";
@@ -30,7 +31,11 @@ function heading(panel: Panel, morning: Morning): { title: string; description?:
   if (panel.kind === "priority") return { title: lines.candidates.find((c) => c.key === panel.key)?.title ?? "Done" };
   if (panel.kind === "stale") return { title: "Cards with no session" };
   if (panel.kind === "missed") {
-    return { title: missedLine(lines.brief).title, description: sinceText(morning.since, morning.marked, morning.now) };
+    const { digest } = morning.record;
+    return {
+      title: missedLine(lines.brief, digest).title,
+      description: missedSince(lines.brief, digest, morning.since, morning.marked, morning.now),
+    };
   }
   if (panel.kind === "dated") return { title: "Today" };
   if (panel.kind === "down") return { title: lines.down.length ? downLine(lines.down).title : "All services are up" };
@@ -49,6 +54,7 @@ export function MorningPanel({ morning, panel, onOpen, onClose }: MorningPanelPr
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const shown = panel?.panel;
   const { lines, next } = morning;
+  const { digest, note, fine } = morning.record;
   const priority = shown?.kind === "priority" ? morning.priorities.find((p) => p.key === shown.key) : undefined;
   const head = shown ? heading(shown, morning) : { title: "" };
 
@@ -154,6 +160,15 @@ export function MorningPanel({ morning, panel, onOpen, onClose }: MorningPanelPr
                 />
               ))}
             </ListSection>
+          )}
+          {digest && digest.lines.length > 0 && (
+            <section aria-label="Sazed on its own" className="flex flex-col gap-3">
+              <div className="flex flex-col gap-0.5">
+                <SectionHead title="Sazed on its own" />
+                <p className="px-0.5 text-caption text-muted-foreground">Today and yesterday. Fine marks a line as seen.</p>
+              </div>
+              <DigestList lines={digest.lines} note={note} onFine={fine} />
+            </section>
           )}
         </>
       )}

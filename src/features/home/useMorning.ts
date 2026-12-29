@@ -16,7 +16,8 @@ import { heldRows } from "./held";
 import { linesOf, type Sources, type Waiting } from "./morning";
 import { shownAt } from "./phoneBrief";
 import { projectsByRank } from "./summary";
-import { arrange, localDay, PRIORITIES } from "./swaps";
+import { arrange, localDay, nextIn, PRIORITIES } from "./swaps";
+import { useDigest } from "./useDigest";
 import { useLastLooked } from "./useLastLooked";
 import { useSwaps } from "./useSwaps";
 
@@ -81,6 +82,7 @@ export function useMorning(clock: () => Date = wallClock) {
   const sent = useRef(0);
   const swappedAt = useRef(-SECOND_TAP_MS);
   const swaps = useSwaps(REFRESH_MS);
+  const record = useDigest();
   const { data, now } = loaded;
   const settled = swaps.settled && EVERY.every((key) => loaded.answered[key] !== undefined);
   const status: "loading" | "error" | "ready" = !settled ? "loading" : CORE.every((key) => data[key] === null) ? "error" : "ready";
@@ -111,8 +113,7 @@ export function useMorning(clock: () => Date = wallClock) {
   const today = swaps.loaded?.day === localDay(now) ? swaps.loaded.swaps : null;
   const candidates = lines?.candidates ?? [];
   const arranged = arrange(candidates, today ?? []);
-  const used = new Set((today ?? []).flatMap((s) => [s.out_key, s.in_key]));
-  const next = today && lines?.complete ? (arranged.slice(PRIORITIES).find((c) => !used.has(c.key)) ?? null) : null;
+  const next = today && lines?.complete ? nextIn(candidates, today) : null;
   const last = today?.[today.length - 1];
   const lastSwap = last ? { title: candidates.find((c) => c.key === last.out_key)?.title ?? null } : null;
 
@@ -134,6 +135,7 @@ export function useMorning(clock: () => Date = wallClock) {
   };
 
   return {
+    record,
     lines,
     now,
     since,

@@ -15,6 +15,11 @@ export function arrange<T extends { key: string }>(candidates: readonly T[], swa
   return list.filter((c) => !gone.has(c.key));
 }
 
+export function nextIn<T extends { key: string }>(candidates: readonly T[], swaps: readonly Pick<Swap, "out_key" | "in_key">[]): T | null {
+  const used = new Set(swaps.flatMap((s) => [s.out_key, s.in_key]));
+  return arrange(candidates, swaps).slice(PRIORITIES).find((c) => !used.has(c.key)) ?? null;
+}
+
 export function localDay(now: Date): string {
   const two = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;

@@ -5,9 +5,11 @@ import type { Service } from "@/api/homelab";
 import type { JobSummary } from "@/api/jobs";
 import type { Note } from "@/api/notes";
 import type { Project, ProjectCard } from "@/api/projects";
+import type { Digest } from "@/api/record";
 import { statusOf } from "@/features/homelab/format";
 
 import { buildBrief, type Ask, type Brief } from "./brief";
+import { unreviewedLines } from "./digest";
 import { askBody, askTotal, confirmationsTitle } from "./phoneBrief";
 
 export interface Sources {
@@ -209,13 +211,31 @@ export function downLine(down: Service[]): { title: string; description: string 
   return { title: `${first.name} is down`, description: `${since}${first.live?.detail ?? ""}` };
 }
 
-export function missedLine(brief: Brief): { title: string; failed: number; any: boolean } {
-  const failed = brief.stuck.length + brief.failedWithoutCard.length;
+export function missedLine(brief: Brief, digest: Digest | null = null): { title: string; failed: number; any: boolean; ownOnly: boolean } {
+  const jobs = brief.stuck.length + brief.failedWithoutCard.length;
   const parts = [
     brief.shipped.length > 0 && plural(brief.shipped.length, "change went live", "changes went live"),
-    failed > 0 && plural(failed, "job failed", "jobs failed"),
+    jobs > 0 && plural(jobs, "job failed", "jobs failed"),
   ].filter(Boolean);
-  return { title: parts.join(", ") || "Nothing new", failed, any: parts.length > 0 };
+  const ownFailed = unreviewedLines(digest?.lines ?? []).filter((l) => l.kind === "failed").length;
+  const unreviewed = digest?.unreviewed ?? 0;
+  const ownOnly = parts.length === 0 && unreviewed > 0;
+  const own = `Sazed did ${plural(unreviewed, "thing", "things")} on its own${ownFailed > 0 ? `, ${ownFailed} failed` : ""}`;
+  return {
+    title: ownOnly ? own : parts.join(", ") || "Nothing new",
+    failed: jobs + ownFailed,
+    any: parts.length > 0 || (digest?.lines.length ?? 0) > 0,
+    ownOnly,
+  };
+}
+
+export function missedSince(brief: Brief, digest: Digest | null, since: Date, marked: boolean, now: Date): string {
+  if (digest && missedLine(brief, digest).ownOnly) {
+    const open = unreviewedLines(digest.lines);
+    const allSince = open.length >= digest.unreviewed && open.every((l) => Date.parse(l.at) >= since.getTime());
+    if (!allSince) return "Today and yesterday";
+  }
+  return sinceText(since, marked, now);
 }
 
 export function sinceText(since: Date, marked: boolean, now: Date): string {

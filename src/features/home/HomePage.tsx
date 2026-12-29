@@ -53,6 +53,7 @@ export function HomePage() {
       case "missed":
       case "dated":
       case "stale":
+        morning.record.clearNote();
         setPanel({ panel: target, open: true });
         return;
     }
