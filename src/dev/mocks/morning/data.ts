@@ -11,12 +11,6 @@ import type { Session } from "@/api/sessions";
 export const DATA_SETS = ["real", "worst", "empty", "error", "loading", "broken"] as const;
 export type DataSet = (typeof DATA_SETS)[number];
 
-export interface PlannedDayNote {
-  event_id: string;
-  leave_by: string | null;
-  text: string | null;
-}
-
 export function at(dayOffset: number, clock: string): string {
   const d = new Date();
   const [h, m] = clock.split(":").map(Number);
@@ -24,8 +18,6 @@ export function at(dayOffset: number, clock: string): string {
   d.setHours(h, m, 0, 0);
   return d.toISOString();
 }
-
-export const lastLooked = () => new Date(at(-1, "21:30"));
 
 function card(id: string, title: string, over: Partial<ProjectCard> = {}): ProjectCard {
   return {
@@ -298,7 +290,6 @@ export interface Fixture {
   cards: ProjectCard[];
   tasks: Task[];
   events: CalendarEvent[];
-  dayNotes: PlannedDayNote[];
   services: Service[];
   held: Approval[];
   confirmations: number;
@@ -329,7 +320,6 @@ const real = (): Fixture => ({
   cards: [...RANKED, ...SHIPPED],
   tasks: [task("t-domain", "Renew the domain name", at(0, "00:00"), "Check the card on file, then pay for one year.")],
   events: [event("e-hair", "Haircut", at(0, "14:00"), at(0, "14:45"), { location: "In town" })],
-  dayNotes: [{ event_id: "e-hair", leave_by: at(0, "13:35"), text: "Bring the photo you saved." }],
   services: WELL,
   held: [],
   confirmations: 0,
@@ -400,10 +390,6 @@ const worst = (): Fixture => {
       event("e-call", "Phone call with the bike shop", at(0, "16:30"), at(0, "16:45")),
       event("e-books", "Library books due back", at(0, "00:00"), at(1, "00:00"), { all_day: true }),
     ],
-    dayNotes: [
-      { event_id: "e-long", leave_by: at(0, "08:20"), text: "Read the two pages they sent, print the list of books and bring the key for the side door." },
-      ...base.dayNotes,
-    ],
     services: [
       KB_DOWN,
       service("automations", "Automations", false, at(0, "05:12"), "Nothing runs on its schedule until it is back."),
@@ -417,7 +403,7 @@ const worst = (): Fixture => {
     held: [
       {
         id: "h-mail",
-        kind: "tool",
+        kind: "held_action",
         title: "Send an email to the bike shop",
         created_at: at(0, "06:05"),
         expires_at: null,
@@ -434,7 +420,6 @@ const empty = (): Fixture => ({
   cards: [],
   tasks: [],
   events: [],
-  dayNotes: [],
   services: WELL,
   held: [],
   confirmations: 0,
@@ -524,7 +509,7 @@ export function createAnswers(set: DataSet, fail: Fail) {
       "/approvals": { approvals: f.held },
       "/activity/summary": activity(f),
       "/vault/notes": { notes: f.notes },
-      "/planned/day-notes": { notes: f.dayNotes },
+      "/home/swaps": { swaps: [] },
     };
     return path in answers ? json(answers[path]) : json({ detail: "not mocked" }, 404);
   };

@@ -4,21 +4,17 @@ import { Check, ChevronDown, GitPullRequest, Mail, RotateCw, Search, Wrench, X }
 import { approveApproval, denyApproval, listPendingApprovals } from "@/api/approvals";
 import { COMMAND_POLL_MS } from "@/api/command";
 import { errorText } from "@/api/homelab";
-import { DetailPanel } from "@/components/shell/DetailPanel";
-import { Facts, ListRow, ListSection, Note, SectionHead } from "@/components/system";
+import { ListRow, ListSection, Note } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 import { cn } from "@/lib/utils";
 
 import {
-  actorLabel,
   addNotice,
   argsView,
   canApprove,
   conflictKind,
-  expiresIn,
-  heldAgo,
   heldRows,
   movedIds,
   releaseOutcome,
@@ -225,11 +221,11 @@ function ArgsBlock({ args }: { args: unknown }) {
   );
 }
 
-function decideProps(held: Held, row: HeldApproval, settles = true) {
+function decideProps(held: Held, row: HeldApproval) {
   return {
     label: row.title,
     busy: held.busy[row.id],
-    settling: settles && held.settling.has(row.id),
+    settling: held.settling.has(row.id),
     approvable: canApprove(row),
     onDecide: (verdict: Verdict) => void held.decide(row, verdict),
   };
@@ -241,20 +237,16 @@ function Decide({
   settling,
   approvable,
   onDecide,
-  size = "default",
   stretch,
   icons,
-  locked,
 }: {
   label: string;
   busy: Verdict | undefined;
   settling: boolean;
   approvable: boolean;
   onDecide: (verdict: Verdict) => void;
-  size?: "default" | "sm";
   stretch?: boolean;
   icons?: boolean;
-  locked?: boolean;
 }) {
   const sizing = icons ? "size-11" : stretch ? "h-11" : undefined;
   const denyName = `${busy === "deny" ? "Denying" : "Deny"} ${label}`;
@@ -263,8 +255,8 @@ function Decide({
     <span className={cn("flex gap-2", stretch && "w-full [&>*]:flex-1", icons && "gap-1", settling && "pointer-events-none")}>
       <Button
         variant="outline"
-        size={icons ? "icon" : size}
-        disabled={busy !== undefined || locked}
+        size={icons ? "icon" : "default"}
+        disabled={busy !== undefined}
         onClick={() => onDecide("deny")}
         className={sizing}
         aria-label={denyName}
@@ -272,8 +264,8 @@ function Decide({
         {icons ? <X /> : busy === "deny" ? "Denying…" : "Deny"}
       </Button>
       <Button
-        size={icons ? "icon" : size}
-        disabled={busy !== undefined || !approvable || locked}
+        size={icons ? "icon" : "default"}
+        disabled={busy !== undefined || !approvable}
         onClick={() => onDecide("approve")}
         className={sizing}
         aria-label={approveName}
@@ -360,83 +352,10 @@ function CompactRows({ rows, held }: { rows: HeldApproval[]; held: Held }) {
   );
 }
 
-function DesktopRows({ rows, held, onOpen }: { rows: HeldApproval[]; held: Held; onOpen: (row: HeldApproval) => void }) {
-  return (
-    <ListSection>
-      {rows.map((row) => (
-        <div key={row.id} data-held-id={row.id}>
-          <ListRow
-            wrap
-            leading={<ToolIcon tool={row.tool} />}
-            title={row.title}
-            description={row.reason}
-            detail={
-              <span className="flex flex-col gap-1">
-                <span className="text-caption text-muted-foreground">{whoWhen(row)}</span>
-                <Failure text={held.failed[row.id]} />
-              </span>
-            }
-            action={<Decide size="sm" {...decideProps(held, row)} />}
-            onClick={() => onOpen(row)}
-          />
-        </div>
-      ))}
-    </ListSection>
-  );
-}
-
-function HeldPanel({
-  shown,
-  held,
-  onClose,
-}: {
-  shown: { row: HeldApproval; open: boolean } | null;
-  held: Held;
-  onClose: () => void;
-}) {
-  const row = shown?.row;
-  const expires = row ? expiresIn(row.expires_at) : "";
-  return (
-    <DetailPanel
-      open={shown?.open ?? false}
-      title={row?.title ?? ""}
-      description={row?.reason}
-      onClose={onClose}
-      footer={row && <Decide stretch locked={!shown?.open} {...decideProps(held, row, false)} />}
-    >
-      {row && (
-        <div className="flex flex-col gap-4">
-          <Facts
-            rows={[
-              ["Wanted by", actorLabel(row.actor)],
-              ["Held", heldAgo(row)],
-              ...(expires ? ([["Expires", expires]] as [string, string][]) : []),
-              ["Tool", <span key="tool" className="font-mono">{toolName(row)}</span>],
-            ]}
-          />
-          <div className="flex flex-col gap-1.5">
-            <span className="text-meta text-muted-foreground">Exactly what runs</span>
-            <ArgsBlock args={row.args} />
-          </div>
-          <Failure text={held.failed[row.id]} />
-        </div>
-      )}
-    </DetailPanel>
-  );
-}
-
-/** Held actions waiting on Pryce, with Approve and Deny. Draws nothing when none are held. */
-export function HeldActions({
-  layout,
-  onCount,
-}: {
-  layout: "phone" | "desktop";
-  onCount?: (count: number | null) => void;
-}) {
+export function HeldActions({ onCount }: { onCount?: (count: number | null) => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLDivElement>(null);
   const held = useHeldActions(rootRef, noteRef);
-  const [shown, setShown] = useState<{ row: HeldApproval; open: boolean } | null>(null);
   const { rows, notices } = held;
   const count = rows?.length ?? null;
 
@@ -444,10 +363,6 @@ export function HeldActions({
     onCount?.(count);
     return () => onCount?.(null);
   }, [count, onCount]);
-
-  useLayoutEffect(() => {
-    if (shown?.open && rows && !rows.some((r) => r.id === shown.row.id)) setShown({ ...shown, open: false });
-  }, [rows, shown]);
 
   const [first, ...rest] = rows ?? [];
   let list: ReactNode = null;
@@ -459,18 +374,11 @@ export function HeldActions({
     ) : (
       <p className="text-meta text-muted-foreground">Loading held actions…</p>
     );
-  } else if (layout === "phone") {
+  } else {
     list = first && (
       <>
         <FocusCard key={first.id} row={first} position={1} total={rows.length} held={held} />
         {rest.length > 0 && <CompactRows rows={rest} held={held} />}
-      </>
-    );
-  } else if (rows.length > 0) {
-    list = (
-      <>
-        <SectionHead title="Held for you" count={rows.length} />
-        <DesktopRows rows={rows} held={held} onOpen={(row) => setShown({ row, open: true })} />
       </>
     );
   }
@@ -497,9 +405,6 @@ export function HeldActions({
           </Note>
         ))}
       </div>
-      {layout === "desktop" && (
-        <HeldPanel shown={shown} held={held} onClose={() => setShown((s) => s && { ...s, open: false })} />
-      )}
     </>
   );
 }

@@ -6,8 +6,8 @@ import { toneDot, type Tone } from "@/components/system/tone";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { datedDetail, downLine, hhmm, missedLine, secondLine, sinceText, waitingLine, type Missing } from "./model";
-import type { OpenPanel } from "./panel";
+import { downLine, hhmm, missedLine, secondLine, sinceText, waitingLine, type Missing } from "./morning";
+import type { Open } from "./targets";
 import type { Morning } from "./useMorning";
 
 export const TAP_CLASS = "h-11 desk:h-8";
@@ -16,7 +16,7 @@ const KIND_ICON = { task: ListTodo, event: CalendarDays, card: SquareKanban };
 
 interface RowProps {
   morning: Morning;
-  onOpen: OpenPanel;
+  onOpen: Open;
 }
 
 const Dot = ({ tone }: { tone: Tone }) => <span aria-hidden="true" className={cn("ml-1 size-2 rounded-full", toneDot[tone])} />;
@@ -30,21 +30,18 @@ export function DownRow({ morning, onOpen }: RowProps) {
   return <ListRow wrap leading={<Dot tone="err" />} title={line.title} description={line.description} onClick={() => onOpen({ kind: "down" })} />;
 }
 
+export function TryAgain({ morning }: { morning: Morning }) {
+  return (
+    <Button variant="outline" className={TAP_CLASS} disabled={morning.trying} onClick={() => void morning.load()}>
+      Try again
+    </Button>
+  );
+}
+
 export function MissingRow({ morning, source }: { morning: Morning; source: keyof Missing }) {
   const title = morning.lines?.missing[source];
   if (!title) return null;
-  return (
-    <ListRow
-      wrap
-      leading={<Dot tone="warn" />}
-      title={title}
-      action={
-        <Button variant="outline" className={TAP_CLASS} disabled={morning.trying} onClick={() => void morning.load()}>
-          Try again
-        </Button>
-      }
-    />
-  );
+  return <ListRow wrap leading={<Dot tone="warn" />} title={title} action={<TryAgain morning={morning} />} />;
 }
 
 export function WaitingRow({ morning, onOpen }: RowProps) {
@@ -75,37 +72,38 @@ const SLOT = {
 
 interface PriorityRowProps extends RowProps {
   index: number;
-  swap: boolean;
-  slot?: keyof typeof SLOT;
+  slot: keyof typeof SLOT;
 }
 
-export function PriorityRow({ morning, onOpen, index, swap, slot }: PriorityRowProps) {
+export function PriorityRow({ morning, onOpen, index, slot }: PriorityRowProps) {
   const priority = morning.priorities[index];
   if (!priority) return null;
   const Icon = KIND_ICON[priority.kind];
-  const look = slot && SLOT[slot];
-  const row = (
-    <ListRow
-      wrap
-      leading={<Icon aria-hidden="true" className="text-muted-foreground" />}
-      title={look ? <span className={look.title}>{priority.title}</span> : <Title>{priority.title}</Title>}
-      description={look ? <span className={look.second}>{secondLine(priority)}</span> : secondLine(priority)}
-      onClick={() => onOpen({ kind: "priority", index })}
-      action={
-        swap && morning.next ? (
-          <Button
-            variant="ghost"
-            className={TAP_CLASS}
-            aria-label={`Swap: ${priority.title}`}
-            onClick={() => morning.swap(index, slot === "first")}
-          >
-            Swap
-          </Button>
-        ) : undefined
-      }
-    />
+  const look = SLOT[slot];
+  return (
+    <div className={cn("[&>*]:h-full [&>*]:items-center", look.box)}>
+      <ListRow
+        wrap
+        leading={<Icon aria-hidden="true" className="text-muted-foreground" />}
+        title={<span className={look.title}>{priority.title}</span>}
+        description={<span className={look.second}>{secondLine(priority)}</span>}
+        onClick={() => onOpen({ kind: "priority", key: priority.key })}
+        action={
+          morning.next ? (
+            <Button
+              variant="ghost"
+              className={TAP_CLASS}
+              disabled={morning.swapping}
+              aria-label={`Swap: ${priority.title}`}
+              onClick={() => morning.swap(priority.key)}
+            >
+              Swap
+            </Button>
+          ) : undefined
+        }
+      />
+    </div>
   );
-  return look ? <div className={cn("[&>*]:h-full [&>*]:items-center", look.box)}>{row}</div> : row;
 }
 
 export function MissedRow({ morning, onOpen }: RowProps) {
@@ -117,7 +115,7 @@ export function MissedRow({ morning, onOpen }: RowProps) {
       wrap
       leading={<History aria-hidden="true" className={line.failed > 0 ? "text-err" : "text-muted-foreground"} />}
       title={line.title}
-      description={sinceText(morning.since, morning.now)}
+      description={sinceText(morning.since, morning.marked, morning.now)}
       onClick={line.any ? () => onOpen({ kind: "missed" }) : undefined}
     />
   );
@@ -137,7 +135,7 @@ export function DatedRow({ morning, onOpen }: RowProps) {
           <span className="tabular-nums">{first.clock}</span> {first.title}
         </Title>
       }
-      description={datedDetail(first) || undefined}
+      description={first.place ?? undefined}
       meta={later.length > 0 ? `${later.length} more today` : undefined}
       onClick={() => onOpen({ kind: "dated" })}
     />
@@ -145,21 +143,22 @@ export function DatedRow({ morning, onOpen }: RowProps) {
 }
 
 export function SwapNote({ morning }: { morning: Morning }) {
-  const { lastSwap, staleSince } = morning;
+  const { lastSwap, staleSince, swapProblem } = morning;
   return (
     <div role="status" className="flex min-h-11 flex-col justify-center">
       {staleSince && (
         <div className="flex min-h-11 items-center gap-2 pl-3 md:pl-4">
           <span className="min-w-0 flex-1 text-meta text-warn">Couldn't refresh. Some lines are from {hhmm(staleSince)}.</span>
-          <Button variant="outline" className={TAP_CLASS} disabled={morning.trying} onClick={() => void morning.load()}>
-            Try again
-          </Button>
+          <TryAgain morning={morning} />
         </div>
       )}
+      {swapProblem && <p className="flex min-h-11 items-center pl-3 text-meta text-warn md:pl-4">{swapProblem}</p>}
       {lastSwap && (
         <div className="flex min-h-11 items-center gap-2 pl-3 md:pl-4">
-          <span className="line-clamp-2 min-w-0 flex-1 text-meta text-ink-2">Back tomorrow: {lastSwap.out.title}</span>
-          <Button variant="outline" className={TAP_CLASS} onClick={morning.undo}>
+          <span className="line-clamp-2 min-w-0 flex-1 text-meta text-ink-2">
+            {lastSwap.title ? `Back tomorrow: ${lastSwap.title}` : "You swapped one out today."}
+          </span>
+          <Button variant="outline" className={TAP_CLASS} disabled={morning.swapping} onClick={morning.undo}>
             Undo
           </Button>
         </div>

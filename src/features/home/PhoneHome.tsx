@@ -217,7 +217,7 @@ export function PhoneHome() {
           {command ? countsLine(runs.length, asking) : commandError ? "Couldn't reach Sazed's board." : "Loading…"}
         </p>
 
-        <HeldActions layout="phone" onCount={setListedHeld} />
+        <HeldActions onCount={setListedHeld} />
 
         <section className="flex flex-col gap-1">
           <Head title="Since you last looked" note={sinceNote(sinceEpochMs, marked, now)} />

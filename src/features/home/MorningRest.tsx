@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
 
+import type { WorkingJob } from "@/api/command";
 import { Fold, ListRow, ListSection } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { noteTitle } from "@/features/notes/links";
-import { jobLine } from "@/features/home/phoneBrief";
-import { sessionTitle } from "@/features/home/sessions";
-import { ago } from "@/features/home/summary";
 
-import type { OpenPanel } from "./panel";
-import { TAP_CLASS } from "./rows";
+import { TAP_CLASS } from "./MorningRows";
+import { jobLine } from "./phoneBrief";
+import { sessionTitle } from "./sessions";
+import { ago } from "./summary";
+import type { Open } from "./targets";
 import type { Morning } from "./useMorning";
 
 interface RestSection {
@@ -17,10 +18,14 @@ interface RestSection {
   body: ReactNode;
 }
 
-export function sectionsOf(morning: Morning, onOpen: OpenPanel): RestSection[] {
+export function openWork(job: WorkingJob, onOpen: Open) {
+  if (job.job_id) onOpen({ kind: "job", id: job.job_id });
+  else if (job.plan) onOpen({ kind: "dispatch", plan: job.plan });
+}
+
+export function sectionsOf(morning: Morning, onOpen: Open): RestSection[] {
   const merges = morning.lines?.brief.waiting.readyToMerge ?? [];
   const running = morning.working.length + morning.sessions.length;
-  const toPlace = (title: string, place: string) => () => onOpen({ kind: "place", title, place });
   return [
     {
       title: "Running",
@@ -32,20 +37,22 @@ export function sectionsOf(morning: Morning, onOpen: OpenPanel): RestSection[] {
           <ListSection>
             {morning.working.map((job) => (
               <ListRow
-                key={job.job_id ?? job.title}
+                key={job.job_id ?? `${job.plan}:${job.task}`}
                 flush
+                wrap
                 title={job.title}
                 description={jobLine(job)}
-                onClick={toPlace(job.title, "the job")}
+                onClick={() => openWork(job, onOpen)}
               />
             ))}
             {morning.sessions.map((session) => (
               <ListRow
                 key={session.session_id}
                 flush
+                wrap
                 title={sessionTitle(session)}
                 description={session.doing ?? undefined}
-                onClick={toPlace(sessionTitle(session), "the session")}
+                onClick={() => onOpen({ kind: "session", session })}
               />
             ))}
           </ListSection>
@@ -60,10 +67,10 @@ export function sectionsOf(morning: Morning, onOpen: OpenPanel): RestSection[] {
         ) : (
           <ListSection>
             {merges.map((card) => (
-              <ListRow key={card.id} flush title={card.title} description="Ready to merge" onClick={toPlace(card.title, "the pull request")} />
+              <ListRow key={card.id} flush wrap title={card.title} description="Ready to merge" onClick={() => onOpen({ kind: "pull", card })} />
             ))}
             {morning.plansToApprove.map((card) => (
-              <ListRow key={card.id} flush title={card.title} description="Plan to approve" onClick={toPlace(card.title, "the plan")} />
+              <ListRow key={card.id} flush wrap title={card.title} description="Plan to approve" onClick={() => onOpen({ kind: "card", card })} />
             ))}
           </ListSection>
         ),
@@ -80,14 +87,15 @@ export function sectionsOf(morning: Morning, onOpen: OpenPanel): RestSection[] {
                 <ListRow
                   key={note.path}
                   flush
+                  wrap
                   title={noteTitle(note)}
                   meta={ago(note.time, morning.now)}
-                  onClick={toPlace(noteTitle(note), "the note")}
+                  onClick={() => onOpen({ kind: "note", path: note.path })}
                 />
               ))}
             </ListSection>
           )}
-          <Button variant="outline" className={`${TAP_CLASS} self-start`} onClick={toPlace("New note", "the box for a new note")}>
+          <Button variant="outline" className={`${TAP_CLASS} self-start`} onClick={() => onOpen({ kind: "newNote" })}>
             New note
           </Button>
         </div>
@@ -98,7 +106,7 @@ export function sectionsOf(morning: Morning, onOpen: OpenPanel): RestSection[] {
 
 interface RestProps {
   morning: Morning;
-  onOpen: OpenPanel;
+  onOpen: Open;
 }
 
 export function RestInOne({ morning, onOpen }: RestProps) {
@@ -114,17 +122,5 @@ export function RestInOne({ morning, onOpen }: RestProps) {
         ))}
       </div>
     </Fold>
-  );
-}
-
-export function RestInFolds({ morning, onOpen }: RestProps) {
-  return (
-    <div className="flex flex-col gap-2">
-      {sectionsOf(morning, onOpen).map((section) => (
-        <Fold key={section.title} title={section.title} summary={section.count}>
-          {section.body}
-        </Fold>
-      ))}
-    </div>
   );
 }

@@ -6,10 +6,10 @@ import type { Item } from "@/features/display/items";
 import { Card, Carousel, Empty, FarRow, Row } from "@/features/display/parts";
 import { Thread } from "@/features/display/Thread";
 import { newExchange, type Exchange } from "@/features/display/turns";
+import { hhmm } from "@/features/home/morning";
+import type { Morning } from "@/features/home/useMorning";
 import { cn } from "@/lib/utils";
 
-import { hhmm } from "./model";
-import type { Morning } from "./useMorning";
 import { farItems, nearItems, wallSince } from "./wallItems";
 
 const ROUND_CLASS = "size-14 rounded-full bg-surface text-ink-2";

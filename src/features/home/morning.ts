@@ -5,25 +5,22 @@ import type { Service } from "@/api/homelab";
 import type { JobSummary } from "@/api/jobs";
 import type { Note } from "@/api/notes";
 import type { Project, ProjectCard } from "@/api/projects";
-import { buildBrief, type Ask, type Brief } from "@/features/home/brief";
-import { askBody } from "@/features/home/phoneBrief";
 import { statusOf } from "@/features/homelab/format";
 
-import type { PlannedDayNote } from "./data";
-
-const PRIORITIES = 3;
+import { buildBrief, type Ask, type Brief } from "./brief";
+import { askBody, askTotal, confirmationsTitle } from "./phoneBrief";
 
 export interface Sources {
   command: CommandSummary | null;
   cards: ProjectCard[] | null;
   tasks: Task[] | null;
   events: CalendarEvent[] | null;
-  dayNotes: PlannedDayNote[] | null;
   services: Service[] | null;
   held: Approval[] | null;
   notes: Note[] | null;
   projects: Project[] | null;
   jobs: Pick<JobSummary, "id" | "error">[] | null;
+  confirmations: number | null;
 }
 
 export interface Priority {
@@ -33,16 +30,19 @@ export interface Priority {
   due: string | null;
   why: string;
   nextStep: string | null;
+  card?: ProjectCard;
 }
 
-export type Waiting = { kind: "question"; id: string; ask: Ask } | { kind: "held"; id: string; held: Approval };
+export type Waiting =
+  | { kind: "question"; id: string; ask: Ask }
+  | { kind: "held"; id: string; held: Approval }
+  | { kind: "confirmations"; id: string; count: number };
 
 export interface DatedEvent {
   id: string;
   title: string;
   clock: string;
-  leave: string | null;
-  note: string | null;
+  place: string | null;
 }
 
 export interface Missing {
@@ -110,6 +110,7 @@ const eventPriority = (event: CalendarEvent): Priority => ({
 const cardPriority = (card: ProjectCard): Priority => ({
   key: card.id,
   kind: "card",
+  card,
   title: card.title,
   due: null,
   why: card.rank === 1 ? "Top of your board" : `Number ${card.rank} on your board`,
@@ -128,23 +129,12 @@ function candidatesOf({ command, cards, tasks, events }: Sources, now: Date): Pr
   ];
 }
 
-function datedOf(events: CalendarEvent[], notes: PlannedDayNote[], now: Date): DatedEvent[] {
+function datedOf(events: CalendarEvent[], now: Date): DatedEvent[] {
   return events
     .filter((e) => !e.all_day && Date.parse(e.start) > now.getTime())
     .sort((a, b) => a.start.localeCompare(b.start))
-    .map((e) => {
-      const prepared = notes.find((n) => n.event_id === e.id);
-      return {
-        id: e.id,
-        title: e.title,
-        clock: hhmm(e.start),
-        leave: prepared?.leave_by ? hhmm(prepared.leave_by) : null,
-        note: prepared?.text ?? null,
-      };
-    });
+    .map((e) => ({ id: e.id, title: e.title, clock: hhmm(e.start), place: e.location?.trim() || null }));
 }
-
-export const datedDetail = ({ leave, note }: DatedEvent) => [leave && `Leave by ${leave}.`, note].filter(Boolean).join(" ");
 
 const both = (first: boolean, second: boolean, words: [string, string, string]) =>
   first && second ? words[2] : first ? words[0] : second ? words[1] : null;
@@ -177,21 +167,39 @@ export function linesOf(sources: Sources, now: Date, since: Date): Lines {
     waiting: [
       ...brief.asks.map((ask): Waiting => ({ kind: "question", id: ask.id, ask })),
       ...(sources.held ?? []).map((held): Waiting => ({ kind: "held", id: held.id, held })),
+      ...(sources.confirmations
+        ? [{ kind: "confirmations", id: "confirmations", count: sources.confirmations } as const]
+        : []),
     ],
-    dated: datedOf(sources.events ?? [], sources.dayNotes ?? [], now),
+    dated: datedOf(sources.events ?? [], now),
     down: (sources.services ?? []).filter((s) => !s.private && statusOf(s) === "down"),
     complete: sources.command !== null && sources.cards !== null && sources.tasks !== null && sources.events !== null,
     missing: missingOf(sources),
   };
 }
 
-export const waitingTitle = (w: Waiting) => (w.kind === "held" ? `${w.held.title}?` : askBody(w.ask));
-export const waitingFrom = (w: Waiting) => (w.kind === "held" ? "Sazed asks before it does this" : w.ask.title);
+export function waitingTitle(w: Waiting): string {
+  if (w.kind === "confirmations") return confirmationsTitle(w.count);
+  return w.kind === "held" ? `${w.held.title}?` : askBody(w.ask);
+}
+
+export function waitingFrom(w: Waiting): string {
+  if (w.kind === "confirmations") return "Chat";
+  return w.kind === "held" ? "Sazed asks before it does this" : w.ask.title;
+}
+
+export function waitingCount(waiting: Waiting[]): number {
+  const confirmations = waiting.reduce((sum, w) => sum + (w.kind === "confirmations" ? w.count : 0), 0);
+  const askCount = waiting.filter((w) => w.kind === "question").length;
+  const held = waiting.filter((w) => w.kind === "held").length;
+  return askTotal({ askCount }, confirmations, held);
+}
 
 export function waitingLine(waiting: Waiting[]): { title: string; description: string } {
   const [first] = waiting;
-  if (waiting.length === 1) return { title: waitingTitle(first), description: `Waiting for your answer: ${waitingFrom(first)}` };
-  return { title: `${waiting.length} things wait for your answer`, description: `First: ${waitingTitle(first)}` };
+  const count = waitingCount(waiting);
+  if (count === 1) return { title: waitingTitle(first), description: `Waiting for your answer: ${waitingFrom(first)}` };
+  return { title: `${count} things wait for your answer`, description: `First: ${waitingTitle(first)}` };
 }
 
 export function downLine(down: Service[]): { title: string; description: string } {
@@ -210,47 +218,9 @@ export function missedLine(brief: Brief): { title: string; failed: number; any: 
   return { title: parts.join(", ") || "Nothing new", failed, any: parts.length > 0 };
 }
 
-export function sinceText(since: Date, now: Date): string {
+export function sinceText(since: Date, marked: boolean, now: Date): string {
+  if (!marked) return "In the last 24 hours";
   const days = Math.round((startOfDay(now) - startOfDay(since)) / 86_400_000);
   const day = days === 0 ? "today" : days === 1 ? "yesterday" : since.toLocaleDateString("en-GB", { weekday: "long" });
   return `Since you last looked, ${day} at ${hhmm(since.toISOString())}`;
-}
-
-export interface Swap {
-  out: Priority;
-  before: Priority[];
-}
-
-export interface Picks {
-  shown: Priority[];
-  skipped: string[];
-  last: Swap | null;
-}
-
-export const firstPicks = (candidates: Priority[]): Picks => ({ shown: candidates.slice(0, PRIORITIES), skipped: [], last: null });
-
-export function nextCandidate(picks: Picks, candidates: Priority[]): Priority | null {
-  const used = new Set([...picks.skipped, ...picks.shown.map((p) => p.key)]);
-  return candidates.find((c) => !used.has(c.key)) ?? null;
-}
-
-export function swapPick(picks: Picks, candidates: Priority[], index: number, othersMoveUp: boolean): Picks {
-  const next = nextCandidate(picks, candidates);
-  const out = picks.shown[index];
-  if (!next || !out) return picks;
-  return {
-    shown: othersMoveUp ? [...picks.shown.filter((_, i) => i !== index), next] : picks.shown.map((p, i) => (i === index ? next : p)),
-    skipped: [...picks.skipped, out.key],
-    last: { out, before: picks.shown },
-  };
-}
-
-export function undoSwap(picks: Picks): Picks {
-  const { last } = picks;
-  if (!last) return picks;
-  return {
-    shown: last.before,
-    skipped: picks.skipped.filter((key) => key !== last.out.key),
-    last: null,
-  };
 }
