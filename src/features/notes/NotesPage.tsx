@@ -118,7 +118,7 @@ export function NotesPage() {
         );
         for await (const { result, meaning } of steps) {
           if (!current) return;
-          if (meaning) foundByMeaning.current = search;
+          foundByMeaning.current = meaning ? search : "";
           setLoaded({ ...result, chip, q });
           setError(null);
         }
