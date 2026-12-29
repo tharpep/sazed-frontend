@@ -9,7 +9,7 @@ const BARE_PAREN_LINK = /(?<!\][ \t]*)[ \t]*\((https?:\/\/[^)\s]+)\)/g;
 const ANY_LINK = /[ \t]*\(?https?:\/\/[^\s)]*\)?/g;
 const SEARCH_LINK = /^https?:\/\/(www\.)?google\.[a-z.]+\/search/;
 export const WORD_LINK = "↗";
-const LINK_ONLY = /^https?:\/\/\S+$/;
+const LINK_ONLY = /^(https?:\/\/\S+|<https?:\/\/[^\s<>]+>)$/i;
 const SENTENCE_END = /[.?!](\s|$)/;
 const IMAGE_LINE = /^\s*!\[[^\]]*\]\(\/?(attachments\/[^)\s]+)\)\s*$/;
 
@@ -70,6 +70,11 @@ export function linkCitations(text: string): string {
 
 export function isLinkOnly(text: string): boolean {
   return LINK_ONLY.test(text.trim());
+}
+
+/** The address of a text that is only a link, without the angle brackets some apps add. */
+export function onlyLink(text: string): string {
+  return text.trim().replace(/^<|>$/g, "");
 }
 
 export function titleAndRest(text: string): { title: string; rest: string } {

@@ -1,4 +1,5 @@
-import type { NoteFolder } from "@/api/notes";
+import type { NoteFolder, SavedLink } from "@/api/notes";
+import { noteTitle } from "./links";
 
 /** The notes service refuses a merged note longer than this, the same cap a rewrite has. */
 export const MERGE_MAX_CHARS = 100_000;
@@ -17,6 +18,8 @@ export interface DocNote {
   excerpt?: string;
   version?: string;
   image_text?: string | null;
+  images?: string[];
+  links?: SavedLink[];
 }
 
 export function oldestFirst<T extends DocNote>(notes: T[]): T[] {
@@ -60,7 +63,7 @@ export function askText(topic: string | null, document: string): string {
 }
 
 export function mergeTitle(topic: string | null, notes: DocNote[]): string {
-  return topic ?? notes[0]?.title ?? "";
+  return topic ?? (notes[0] ? noteTitle(notes[0]) : "");
 }
 
 export function canMerge(notes: DocNote[]): boolean {

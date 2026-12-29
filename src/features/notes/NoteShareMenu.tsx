@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { noteText } from "./document";
+import { noteTitle } from "./links";
 import { askSazed, canShare, copyText, shareText } from "./share";
 
 const ITEM = "min-h-11 desk:min-h-0";
@@ -33,7 +34,7 @@ export function NoteShareMenu({ full, className, onAsked }: { full: FullNote; cl
   }
 
   function share() {
-    shareText(full.title, text).catch(() => setStatus("Couldn't share"));
+    shareText(noteTitle({ ...full, excerpt: full.text }), text).catch(() => setStatus("Couldn't share"));
   }
 
   return (

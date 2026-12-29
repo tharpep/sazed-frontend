@@ -82,13 +82,14 @@ describe("captureQueue", () => {
     );
     await act(async () => {
       q.addCapture("https://a.example/");
+      q.addCapture("https://a.example/?utm_source=x");
       await q.flushCaptures();
     });
     const repeat = { path: "notes/a.md", captured: "2026-12-02T12:00:00Z", topic: "Games list" };
-    expect(seen).toMatchObject({ items: [], repeat });
+    expect(seen).toMatchObject({ items: [], repeats: [repeat, repeat] });
     expect(fileNote).not.toHaveBeenCalled();
     act(() => q.dismissRepeat());
-    expect(seen).toMatchObject({ repeat: null });
+    expect(seen).toMatchObject({ repeats: [repeat] });
     act(() => root.unmount());
     vi.unstubAllGlobals();
   });

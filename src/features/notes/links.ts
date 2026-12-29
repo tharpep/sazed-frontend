@@ -10,16 +10,17 @@ export interface Repeat {
   topic: string | null;
 }
 
-type Linked = Pick<Note, "excerpt" | "links" | "images" | "list">;
+type Linked = Pick<Note, "links" | "images"> & { excerpt?: string };
 
 /** The page behind a note that is only a link, once Sazed has looked at it. */
 export function linkOf(note: Linked): SavedLink | null {
   const link = note.links?.[0];
-  return link && link.state !== "new" && isLinkOnly(note.excerpt) ? link : null;
+  if (!link || link.state === "new" || note.images?.length) return null;
+  return isLinkOnly(note.excerpt ?? "") ? link : null;
 }
 
 /** The picture beside a note's own words, for one with no photo of its own. */
-export function sidePicture(note: Linked): string | null {
+export function sidePicture(note: Note): string | null {
   if (note.list || note.images?.length || isLinkOnly(note.excerpt)) return null;
   return note.links?.find((link) => link.picture)?.picture ?? null;
 }
@@ -50,6 +51,16 @@ export function linkNotice(link: SavedLink): string | null {
 export function noteTitle(note: Linked & Pick<Note, "title">): string {
   const link = linkOf(note);
   return link ? linkName(link) : note.title;
+}
+
+/** The links a note's text still holds, for one whose text was just changed. */
+export function linksLeft(text: string, links: SavedLink[] | undefined): SavedLink[] | undefined {
+  return links?.filter((link) => text.includes(link.url));
+}
+
+/** What tells two readings of a note's links apart. */
+export function linksKey(links: SavedLink[] | undefined): string {
+  return (links ?? []).map((link) => `${link.state} ${link.url}`).join("\n");
 }
 
 /** The one page an opened note shows: its only link, unless the note is a list. */

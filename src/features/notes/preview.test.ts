@@ -7,6 +7,7 @@ import {
   isAttachment,
   isLinkOnly,
   linkCitations,
+  onlyLink,
   sourcesOf,
   stripCitations,
   titleAndRest,
@@ -107,6 +108,8 @@ describe("flatten", () => {
 describe("links", () => {
   it("knows a note that is only a link", () => {
     expect(isLinkOnly("  https://www.theverge.com/a/b  ")).toBe(true);
+    expect(isLinkOnly("<Https://www.theverge.com/a/b>")).toBe(true);
+    expect(onlyLink(" <https://www.theverge.com/a/b> ")).toBe("https://www.theverge.com/a/b");
     expect(isLinkOnly("read https://www.theverge.com/a/b")).toBe(false);
   });
 

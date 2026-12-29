@@ -18,8 +18,8 @@ export interface PendingCapture {
 interface Snapshot {
   items: PendingCapture[];
   version: number;
-  /** The first save of a link that was just captured again. */
-  repeat: Repeat | null;
+  /** The first save of each link just captured again, oldest first. */
+  repeats: Repeat[];
 }
 
 export const QUEUE_KEY = "sazed-capture-queue";
@@ -41,7 +41,7 @@ function load(): PendingCapture[] {
   }
 }
 
-let snapshot: Snapshot = { items: load(), version: 0, repeat: null };
+let snapshot: Snapshot = { items: load(), version: 0, repeats: [] };
 const listeners = new Set<() => void>();
 let running: Promise<void> | null = null;
 let again = false;
@@ -67,7 +67,7 @@ function show(next: Snapshot) {
 }
 
 export function dismissRepeat() {
-  if (snapshot.repeat) show({ ...snapshot, repeat: null });
+  show({ ...snapshot, repeats: snapshot.repeats.slice(1) });
 }
 
 function bump() {
@@ -146,7 +146,7 @@ async function sendAll() {
       const { path, captured, repeat, topic } = await captureNote(content, pending.id);
       publish(snapshot.items.filter((p) => p.id !== pending.id));
       if (pending.images) store.remove(pending.id, pending.images).catch(() => undefined);
-      if (repeat) show({ ...snapshot, repeat: { path, captured, topic: topic ?? null } });
+      if (repeat) show({ ...snapshot, repeats: [...snapshot.repeats, { path, captured, topic: topic ?? null }] });
       else fileNote(path).then(bump, () => undefined);
     } catch (err) {
       if (err instanceof MissingImage) markProblem(pending.id, MISSING_IMAGE);

@@ -16,7 +16,7 @@ export async function loadFullNotes(query: NotesQuery): Promise<Note[]> {
 }
 
 function asCard(full: FullNote): Note {
-  return { ...full, excerpt: "", match: null, body: full.text };
+  return { ...full, excerpt: full.text, match: null, body: full.text };
 }
 
 /** Just the picked notes, read one by one, so Select never loads a whole wall's bodies. */

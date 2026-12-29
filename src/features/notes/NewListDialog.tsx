@@ -48,7 +48,13 @@ export function NewListDialog({ open, onClose, onCreated }: Props) {
     let saved = path;
     try {
       if (saved === null) {
-        saved = (await captureNote(newListText(name, items))).path;
+        const { path: kept, repeat } = await captureNote(newListText(name, items));
+        if (repeat) {
+          setProblem("That link is already a note. Give the list a name.");
+          setBusy(false);
+          return;
+        }
+        saved = kept;
         setPath(saved);
       }
     } catch (err) {

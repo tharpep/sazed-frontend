@@ -29,7 +29,7 @@ import { makeSaver } from "./listSaver";
 import { asList, countItems, listTitle } from "./lists";
 import { MoveDialog } from "./MoveDialog";
 import { LinkPage } from "./LinkPage";
-import { shownLink } from "./links";
+import { linksKey, linksLeft, shownLink } from "./links";
 import { isLinkOnly } from "./preview";
 import { ImageTextFold } from "./ImageTextFold";
 import { canFix, canSave, imageTextToAdd, isDirty, noteFacts, saveError, withImageText } from "./noteEdit";
@@ -44,13 +44,15 @@ interface Props {
   onKeep: (note: Note) => void;
   topics: Topic[];
   onMoved: (note: Note) => void;
+  /** The wall's copy of this note, which hears first when Sazed has read its link. */
+  latest?: Note;
 }
 
 type Leave = "cancel" | "close" | "switch";
 
 const FOOTER_BUTTON = "h-11 px-3 sm:h-8";
 
-export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics, onMoved }: Props) {
+export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics, onMoved, latest }: Props) {
   const [note, setNote] = useState<Note | null>(requested);
   const path = note?.path ?? null;
   const [full, setFull] = useState<FullNote | null>(null);
@@ -120,6 +122,24 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
     };
   }, [path]);
 
+  const latestLinks = latest?.path === path ? linksKey(latest?.links) : null;
+  const loadedPath = full?.path ?? null;
+  const behind = latestLinks !== null && full !== null && latestLinks !== linksKey(full.links);
+
+  useEffect(() => {
+    if (!behind || loadedPath === null) return;
+    let current = true;
+    readNote(loadedPath).then(
+      (f) => {
+        if (current) setFull((now) => (now?.path === f.path ? { ...now, links: linksLeft(now.text, f.links) } : now));
+      },
+      () => undefined
+    );
+    return () => {
+      current = false;
+    };
+  }, [behind, latestLinks, loadedPath]);
+
   const dirty = fixing && full !== null && isDirty(full.text, draft);
 
   useEffect(() => {
@@ -164,7 +184,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
     try {
       const saved = await saveNote(path, text, full.version);
       version.current = saved.version;
-      setFull({ ...full, text, version: saved.version });
+      setFull({ ...full, text, version: saved.version, links: linksLeft(text, full.links) });
       setFixing(false);
       onChanged();
     } catch (err) {

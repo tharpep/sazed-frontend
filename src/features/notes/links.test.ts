@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Note, SavedLink } from "@/api/notes";
-import { isFillingIn, linkName, linkNotice, linkOf, noteTitle, repeatText, shownLink, sidePicture } from "./links";
+import { isFillingIn, linkName, linkNotice, linkOf, linksKey, linksLeft, noteTitle, repeatText, shownLink, sidePicture } from "./links";
 
 const URL = "https://www.shop.example/products/28l-blast-travel-backpack";
 const PICTURE = "links/0123456789abcdef0123.webp";
@@ -36,6 +36,8 @@ describe("a note that is only a link", () => {
     expect(noteTitle(note(URL, [link({ state: "new", title: null })]))).toBe(URL);
     expect(linkOf(note(`${URL} for mum`, [link()]))).toBeNull();
     expect(linkOf(note(URL, []))).toBeNull();
+    expect(linkOf(note(URL, [link()], { images: ["attachments/x.webp"] }))).toBeNull();
+    expect(linkOf(note(`<${URL}>`, [link()]))).toEqual(link());
     expect(linkOf({ ...note(URL, []), links: undefined })).toBeNull();
   });
 });
@@ -80,6 +82,14 @@ describe("shownLink", () => {
     expect(shownLink(URL, [link()], true)).toBeNull();
     expect(shownLink("two", [link(), link()], false)).toBeNull();
     expect(shownLink("none", undefined, false)).toBeNull();
+  });
+});
+
+describe("linksLeft", () => {
+  it("drops a page whose link the text no longer holds", () => {
+    const other = link({ url: "https://b.example/" });
+    expect(linksLeft(`now ${URL}`, [other, link()])).toEqual([link()]);
+    expect(linksKey([link()])).not.toBe(linksKey([link({ state: "new" })]));
   });
 });
 

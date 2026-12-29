@@ -10,6 +10,7 @@ import {
   flatten,
   imageTitle,
   isLinkOnly,
+  onlyLink,
   sourcesOf,
   titleAndRest,
   withoutImages,
@@ -77,7 +78,7 @@ function SourceTags({ sources }: { sources: Source[] }) {
 
 function TextBody({ excerpt }: { excerpt: string }) {
   if (isLinkOnly(excerpt)) {
-    const url = excerpt.trim();
+    const url = onlyLink(excerpt);
     return (
       <>
         <span className="text-body flex items-center gap-1.5 font-medium text-ink">
