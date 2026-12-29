@@ -119,13 +119,19 @@ describe("the words under a priority", () => {
   });
 
   it("says a step that needs a person before what the card is", () => {
-    expect(under({ next: "Checks failing", about: "Arm one adapter." })).toBe("Its checks fail. Choose a fix.");
+    expect(under({ next: "Plan changed since approval", about: "Arm one adapter." })).toBe("Plan changed since approval");
     expect(under({ next: "Ready to merge", about: "Arm one adapter." })).toBe("Ready to merge");
   });
 
   it("falls back to the card's place on the board", () => {
     expect(under({ next: "Plan to approve", about: null })).toBe("Number 2 on your board");
     expect(under({ next: "Plan to approve" })).toBe("Number 2 on your board");
+  });
+
+  it("keeps the step a ready card waits for, for its panel", () => {
+    const [ready] = lines({ cards: [card("a", { next: "Ready to start", about: "Arm one adapter." })] }).candidates;
+    expect(ready.nextStep).toBe("Ready to start");
+    expect(under({ next: "Ready to start" })).toBe("Ready to start");
   });
 
   it("does not repeat the title", () => {

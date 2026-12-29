@@ -650,6 +650,18 @@ describe("Home's panel titles", () => {
     expect(text(panel())).not.toContain("Nothing waits for you");
   });
 
+  it("says what a card is under its title, and the step it waits for", async () => {
+    server = {
+      "/tasks/lists/l1/tasks": { tasks: [] },
+      "/board": { cards: [{ id: "item:c1", title: "Wake the PC", stage: "next", next: "Ready to start", rank: 1, about: "Arm one adapter." }] },
+    };
+    await openHome();
+    await press(buttons(host).find((b) => text(b).includes("Wake the PC")) ?? null, "the card's row");
+
+    expect(text(panel())).toContain("Arm one adapter.");
+    expect(text(panel())).toContain("Ready to start");
+  });
+
   it("titles a priority that left the list No longer on your list", async () => {
     await openHome();
     await press(buttons(host).find((b) => text(b).includes(DENTIST)) ?? null, "the second priority row");

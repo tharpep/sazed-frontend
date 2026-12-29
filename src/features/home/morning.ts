@@ -77,11 +77,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 const startOfDay = (d: Date) => new Date(d).setHours(0, 0, 0, 0);
 
-const NEXT_STEP: Record<string, string | null> = {
-  "Plan to approve": null,
-  "Ready to start": null,
-  "Checks failing": "Its checks fail. Choose a fix.",
-};
+const READY = "Ready to start";
 
 const plain = (text: string) => text.trim().toLowerCase().replace(/[.!?]+$/, "");
 
@@ -90,7 +86,7 @@ function stepUnlessRepeated(step: string | null | undefined, title: string): str
 }
 
 export const secondLine = ({ due, why, nextStep, about }: Priority) =>
-  due ? [due, nextStep].filter(Boolean).join(". ") : (nextStep ?? about ?? why);
+  due ? [due, nextStep].filter(Boolean).join(". ") : ((about && nextStep === READY ? null : nextStep) ?? about ?? why);
 
 function taskPriority(task: Task, now: Date): Priority {
   const due = calendarDay(task.due!) ?? now;
@@ -122,7 +118,7 @@ const cardPriority = (card: BoardCard): Priority => ({
   title: card.title,
   due: null,
   why: card.rank === 1 ? "Top of your board" : `Number ${card.rank} on your board`,
-  nextStep: stepUnlessRepeated(card.next in NEXT_STEP ? NEXT_STEP[card.next] : card.next, card.title),
+  nextStep: card.next === "Plan to approve" ? null : stepUnlessRepeated(card.next, card.title),
   about: stepUnlessRepeated(card.about, card.title),
 });
 

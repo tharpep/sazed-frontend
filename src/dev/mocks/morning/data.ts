@@ -61,7 +61,7 @@ const RANKED = [
     rank: 1,
     about: "Arm one Wi-Fi adapter in Windows, sleep the PC, and wake it from another machine.",
   }),
-  card("snip", "Save a page or a screen snip to Notes with one key", { rank: 2, next: "Checks failing" }),
+  card("snip", "Save a page or a screen snip to Notes with one key", { rank: 2, next: "Plan changed since approval" }),
   card("return", "Bring this back: notes and cards that return on a date", { rank: 3, about: "Any note gets a chip for this weekend, a date or later." }),
   card("running", "Running now says working, waiting on you or closed", { rank: 4 }),
   card("steps", "One way to show steps in chat, Home and jobs", { rank: 5 }),
@@ -378,7 +378,7 @@ const worst = (): Fixture => {
       },
     },
     cards: [
-      card("w-long", LONG, { rank: 1, about: LONG.repeat(2) }),
+      card("w-long", LONG, { rank: 1, about: LONG.slice(0, 160) }),
       ...RANKED.map((c) => ({ ...c, rank: c.rank! + 1 })),
       ...STALE,
       ...Array.from({ length: 21 }, (_, i) => shipped(`w-s${i}`, i ? `Finished change number ${i}` : LONG, `0${(i % 6) + 1}:30`)),
