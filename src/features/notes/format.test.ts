@@ -164,6 +164,8 @@ describe("splitMatch", () => {
   it("leaves a mark inside a longer word alone when a word starts with it", () => {
     expect(hits("restart the art café", ["art", "café"])).toEqual(["art", "café"]);
     expect(hits("restart it", ["art"])).toEqual(["art"]);
+    expect(hits("Vitamin C can help colds", ["C"])).toEqual(["C"]);
+    expect(hits("philosophies", ["philosophi"])).toEqual(["philosophi"]);
   });
 });
 
@@ -172,6 +174,8 @@ describe("hitText", () => {
     const hit = (title: string, match: string) => hitText({ ...note(NOW, "", title), match });
     expect(hit("Trips", "Berlin hotels")).toEqual({ title: "Trips", line: "Berlin hotels" });
     expect(hit("Trips", "# Trips")).toEqual({ title: null, line: "Trips" });
+    expect(hit("Thor", "Thor Pro dock")).toEqual({ title: "Thor", line: "Thor Pro dock" });
+    expect(hit("## Groceries", "## Groceries")).toEqual({ title: null, line: "Groceries" });
     expect(hit("A long first…", "A long first line of a note")).toEqual({ title: null, line: "A long first line of a note" });
   });
 });

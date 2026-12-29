@@ -114,7 +114,7 @@ export function cardText(note: Note): string {
     : note.excerpt;
 }
 
-/** Splits a text on its marked words, matching word starts, or anywhere when no word starts with one. */
+/** Splits a text on its marks: as whole words, else at word starts, else anywhere. */
 export function splitMatch(text: string, marks: string[]): MatchPiece[] {
   if (!text) return [];
   const words = marks
@@ -123,16 +123,17 @@ export function splitMatch(text: string, marks: string[]): MatchPiece[] {
     .map((mark) => mark.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   if (words.length === 0) return [{ text, hit: false }];
   const anywhere = `(${words.join("|")})`;
-  const atStart = new RegExp(`(?<![\\p{L}\\p{N}])${anywhere}`, "giu");
+  const atStart = `(?<![\\p{L}\\p{N}])${anywhere}`;
+  const patterns = [`${atStart}(?![\\p{L}\\p{N}])`, atStart, anywhere].map((p) => new RegExp(p, "giu"));
   return text
-    .split(text.search(atStart) >= 0 ? atStart : new RegExp(anywhere, "giu"))
+    .split(patterns.find((p) => text.search(p) >= 0) ?? patterns[0])
     .map((piece, i) => ({ text: piece, hit: i % 2 === 1 }))
     .filter((piece) => piece.text !== "");
 }
 
 /** A search result's title and matching line, without the title when the line already says it. */
 export function hitText(note: Note): { title: string | null; line: string } {
-  const line = (note.match ?? cardText(note)).replace(/^#{1,6}\s+/, "");
-  const repeats = line.startsWith(note.title.replace(/…$/, ""));
-  return { title: repeats ? null : note.title, line };
+  const [title, line] = [note.title, note.match ?? cardText(note)].map((s) => s.replace(/^#{1,6}\s+/, ""));
+  const repeats = title.endsWith("…") ? line.startsWith(title.slice(0, -1)) : line === title;
+  return { title: repeats ? null : title, line };
 }

@@ -57,13 +57,13 @@ export function NoteHits({ q, notes, total, close, onOpen }: HitsProps) {
       <p className="text-meta break-words text-muted-foreground">
         {close ? (
           <>
-            No note has every word of <span className="text-ink">{q}</span>. {total === 1 ? "This is" : "These are"} the
+            No note here has every word of <span className="text-ink">{q}</span>. {total === 1 ? "This is" : "These are"} the
             closest.
           </>
         ) : (
           <>
             {total} of your notes {total === 1 ? "matches" : "match"} <span className="text-ink">{q}</span>
-            {total > 1 && ", best match first"}.
+            {total > 1 && notes[0].marks && ", best match first"}.
           </>
         )}
       </p>
