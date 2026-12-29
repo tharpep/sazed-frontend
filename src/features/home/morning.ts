@@ -122,6 +122,11 @@ const cardPriority = (card: BoardCard): Priority => ({
   about: stepUnlessRepeated(card.about, card.title),
 });
 
+function isOver(event: CalendarEvent, now: Date): boolean {
+  const today = startOfDay(now);
+  return (calendarDay(event.start)?.getTime() ?? today) < today && (calendarDay(event.end)?.getTime() ?? 0) <= today;
+}
+
 function candidatesOf({ command, cards, tasks, events }: Sources, now: Date): Priority[] {
   const waiting = new Set((command?.needs ?? []).map((n) => n.id));
   const ranked = (cards ?? [])
@@ -129,7 +134,7 @@ function candidatesOf({ command, cards, tasks, events }: Sources, now: Date): Pr
     .sort((a, b) => a.rank! - b.rank!);
   return [
     ...[...(tasks ?? [])].sort((a, b) => a.due!.localeCompare(b.due!) || a.id.localeCompare(b.id)).map((t) => taskPriority(t, now)),
-    ...(events ?? []).filter((e) => e.all_day).map(eventPriority),
+    ...(events ?? []).filter((e) => e.all_day && !isOver(e, now)).map(eventPriority),
     ...ranked.map(cardPriority),
   ];
 }
@@ -247,9 +252,18 @@ export function missedSince(brief: Brief, digest: Digest | null, since: Date, ma
   return sinceText(since, marked, now);
 }
 
+function dayOf(d: Date, now: Date): string {
+  const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000);
+  if (days < 2) return days < 1 ? "today" : "yesterday";
+  return d.toLocaleDateString("en-GB", days < 7 ? { weekday: "long" } : { day: "numeric", month: "long" });
+}
+
 export function sinceText(since: Date, marked: boolean, now: Date): string {
   if (!marked) return "In the last 24 hours";
-  const days = Math.round((startOfDay(now) - startOfDay(since)) / 86_400_000);
-  const day = days === 0 ? "today" : days === 1 ? "yesterday" : since.toLocaleDateString("en-GB", { weekday: "long" });
-  return `Since you last looked, ${day} at ${hhmm(since.toISOString())}`;
+  return `Since you last looked, ${dayOf(since, now)} at ${hhmm(since.toISOString())}`;
+}
+
+export function staleText(from: string, now: Date): string {
+  const day = dayOf(new Date(from), now);
+  return `Couldn't refresh. Some lines are from ${day === "today" ? "" : `${day} at `}${hhmm(from)}.`;
 }

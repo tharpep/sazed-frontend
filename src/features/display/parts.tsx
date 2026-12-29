@@ -73,7 +73,14 @@ export function Card({ title, children, className }: { title: string; children: 
   );
 }
 
-export function Row({ item, size = "md" }: { item: Item; size?: "sm" | "md" }) {
+const ROW_CLASS = {
+  sm: "grid-cols-[3.5rem_minmax(0,1fr)] gap-2 py-1.5",
+  md: "grid-cols-[6.25rem_minmax(0,1fr)_auto] gap-3 py-2.5",
+  line: "grid-cols-[3.5rem_minmax(0,1fr)_auto] gap-x-3 py-1.5",
+  stacked: "grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3 py-1.5",
+};
+
+export function Row({ item, size = "md", oneLine = false }: { item: Item; size?: keyof typeof ROW_CLASS; oneLine?: boolean }) {
   const onTap = useContext(RowTapContext);
   const onTapRef = useRef(onTap);
   onTapRef.current = onTap;
@@ -85,7 +92,7 @@ export function Row({ item, size = "md" }: { item: Item; size?: "sm" | "md" }) {
   );
   useEffect(() => hold.cancel, [hold]);
   const timeLike = /\d/.test(item.when);
-  const tappable = size === "md" && onTap !== null;
+  const tappable = size !== "sm" && onTap !== null;
   const Tag = tappable ? "button" : "div";
   return (
     <Tag
@@ -104,24 +111,24 @@ export function Row({ item, size = "md" }: { item: Item; size?: "sm" | "md" }) {
           }
         : {})}
       className={cn(
-        "grid w-full items-baseline gap-3 border-t border-line text-left first:border-t-0",
-        size === "md" ? "grid-cols-[6.25rem_minmax(0,1fr)_auto] py-2.5" : "grid-cols-[3.5rem_minmax(0,1fr)] gap-2 py-1.5"
+        "grid w-full items-baseline border-t border-line text-left first:border-t-0",
+        ROW_CLASS[size]
       )}
     >
       <span
         className={cn(
           "truncate text-ink-2",
-          size === "md" ? "text-[15px]" : "text-[13px]",
+          size === "md" ? "text-[15px]" : size === "sm" ? "text-[13px]" : "text-body",
           timeLike && "font-mono tabular-nums",
           TONE_TEXT[item.tone]
         )}
       >
         {item.when}
       </span>
-      <span className={cn("line-clamp-2 text-ink", size === "md" ? "text-[18px] leading-6" : "text-[14px] leading-[19px]")}>
+      <span className={cn(oneLine ? "line-clamp-1" : "line-clamp-2", "text-ink", size === "sm" ? "text-[14px] leading-[19px]" : "text-[18px] leading-6")}>
         {item.title}
       </span>
-      {size === "md" && item.meta && <span className="text-[14px] text-muted-foreground">{item.meta}</span>}
+      {size !== "sm" && item.meta && <span className={cn("text-body text-muted-foreground", size === "stacked" && "col-start-2")}>{item.meta}</span>}
     </Tag>
   );
 }

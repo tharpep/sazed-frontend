@@ -2,19 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "@/api/client";
 import {
-  fetchTasksDueToday,
   fetchUnreadEmail,
   fetchUpcomingCalendar,
   fetchWeather,
   type CalendarEvent,
   type EmailData,
-  type Task,
   type WeatherData,
 } from "@/api/display";
-import { getActivitySummary } from "@/api/activity";
-import { listAutomations, type Automation } from "@/api/automations";
 import { fetchServices, fetchStorage, type Service } from "@/api/homelab";
-import { listWaitingJobs, type JobSummary } from "@/api/jobs";
 
 const MIN = 60_000;
 const COORDS_KEY = "sazed-display-coords";
@@ -72,41 +67,29 @@ async function sazedOnline(): Promise<boolean> {
 
 export interface DisplayFeed {
   events: CalendarEvent[] | null;
-  tasksDue: Task[] | null;
   mail: EmailData | null;
-  waiting: JobSummary[] | null;
-  approvals: number;
   services: Service[] | null;
   mediaFree: number | null;
-  automations: Automation[] | null;
   weather: WeatherData | null;
   online: boolean;
 }
 
 export function useDisplayFeed(): DisplayFeed {
   const events = usePolled(() => fetchUpcomingCalendar().then((d) => d.events), 5 * MIN);
-  const tasksDue = usePolled(() => fetchTasksDueToday().then((d) => d.tasks), 10 * MIN);
   const mail = usePolled(fetchUnreadEmail, 5 * MIN);
-  const waiting = usePolled(listWaitingJobs, MIN);
-  const summary = usePolled(getActivitySummary, MIN);
   const services = usePolled(() => fetchServices().then((d) => d.services), MIN);
   const storage = usePolled(fetchStorage, 15 * MIN);
-  const automations = usePolled(listAutomations, 15 * MIN);
   const weather = usePolled(weatherHere, 30 * MIN);
   const online = usePolled(sazedOnline, MIN);
 
   return {
     events,
-    tasksDue,
     mail,
-    waiting,
-    approvals: summary ? (summary.now.confirmations_pending ?? 0) + (summary.now.held_pending ?? 0) : 0,
     services:
       services
         ?.filter((s) => s.lifecycle !== "planned")
         .map((s) => (s.private ? { ...s, name: "A private service" } : s)) ?? null,
     mediaFree: storage?.media.free_bytes ?? null,
-    automations,
     weather,
     online: online ?? true,
   };

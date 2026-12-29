@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Check, Loader2 } from "lucide-react";
 
+import { hhmm } from "@/features/home/morning";
 import { cn } from "@/lib/utils";
 import { WidgetRenderer } from "@/widgets/WidgetRenderer";
 import type { Exchange } from "./turns";
@@ -20,7 +21,7 @@ const md = {
 const CUT_LABEL = { spoke: "Sazed, cut off when you spoke", stopped: "Sazed, stopped" } as const;
 
 function timeOf(at: number | null): string {
-  return at === null ? "" : `, ${new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+  return at === null ? "" : `, ${hhmm(new Date(at).toISOString())}`;
 }
 
 function Caret() {

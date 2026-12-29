@@ -2,17 +2,20 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { hhmm, waitingCount } from "@/features/home/morning";
+import { useMorning, WALL, type Morning } from "@/features/home/useMorning";
 import { cn } from "@/lib/utils";
 import { describeWidget } from "@/widgets/catalog";
 import { EdgeGlow } from "./EdgeGlow";
 import { Card, Carousel, Chips, Empty, FarRow, Row, RowTapContext } from "./parts";
-import { chips, firstThing, homelabRows, mailFrom, mailRows, nextUp, screenLines, week, type Item, type ScreenLine } from "./items";
+import { chips, firstThing, homelabRows, mailFrom, mailRows, screenLines, week, type Item, type ScreenLine } from "./items";
 import { screenClass, showsNightFace, statusLine, TURN_LINGER_MS } from "./status";
 import { TalkBar } from "./TalkBar";
 import { Thread } from "./Thread";
 import { useDisplayFeed, type DisplayFeed } from "./useDisplayFeed";
 import { usePresence } from "./usePresence";
 import { useVoice } from "./useVoice";
+import { EMPTY_WALL, farItems, isIncomplete, lastLine, nearItems, warning } from "./wallItems";
 
 type Mode = "landscape" | "portrait" | "wide" | "widget" | "tiny";
 type Pane = "thread" | "today";
@@ -29,9 +32,9 @@ function modeFor(w: number, h: number): Mode {
 
 function clockPx(mode: Mode, w: number, h: number): number {
   const px = {
-    landscape: Math.min(h * 0.25, w * 0.12),
+    landscape: Math.min(h * 0.25, w * 0.12, 120),
     portrait: Math.min(w * 0.14, h * 0.07),
-    wide: Math.min(h * 0.21, w * 0.12),
+    wide: Math.min(h * 0.21, w * 0.12, 150),
     widget: Math.min(h * 0.32, w * 0.17),
     tiny: Math.min(h * 0.29, w * 0.29),
   }[mode];
@@ -126,11 +129,11 @@ function isNight(now: Date): boolean {
 }
 
 function clockText(now: Date): string {
-  return now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/, "");
+  return hhmm(now.toISOString());
 }
 
 function dateText(now: Date, short = false): string {
-  return now.toLocaleDateString("en-US", short ? { weekday: "short", month: "short", day: "numeric" } : { weekday: "long", month: "long", day: "numeric" });
+  return now.toLocaleDateString("en-GB", short ? { weekday: "short", month: "short", day: "numeric" } : { weekday: "long", month: "long", day: "numeric" });
 }
 
 function weatherText(feed: DisplayFeed, short = false): string | null {
@@ -139,10 +142,37 @@ function weatherText(feed: DisplayFeed, short = false): string | null {
   return short ? `${w.temp}°` : `${w.temp}° ${w.condition.toLowerCase()}, high ${w.high}`;
 }
 
-function NextUpCard({ items }: { items: Item[] }) {
+const SHORT_PX = 500;
+const ROOMY_LINES = 4;
+
+function TodayCard({ morning, short, portrait }: { morning: Morning; short: boolean; portrait: boolean }) {
+  const items = nearItems(morning);
+  const oneLine = short && items.length > ROOMY_LINES;
+  const last = lastLine(morning);
   return (
-    <Card title="Next up">
-      {items.length ? items.map((i) => <Row key={i.key} item={i} />) : <Empty>Nothing coming up this week.</Empty>}
+    <Card title="Today">
+      {morning.lines ? (
+        <>
+          {items.length === 0 && <Empty>{EMPTY_WALL.ready}</Empty>}
+          {items.map((item) => (
+            <Row key={item.key} item={item} size={portrait ? "stacked" : "line"} oneLine={oneLine} />
+          ))}
+          {last && (
+            <p data-fit className={cn("border-t border-line py-1.5 text-body", oneLine && "truncate", last.warn ? "text-warn" : "text-ink-2")}>
+              {last.text}
+            </p>
+          )}
+        </>
+      ) : morning.status === "error" ? (
+        <>
+          <Empty>Couldn't load today. Sazed didn't answer.</Empty>
+          <Button variant="outline" className="h-11 text-body" disabled={morning.trying} onClick={() => void morning.load()}>
+            Try again
+          </Button>
+        </>
+      ) : (
+        <Empty>{EMPTY_WALL.loading}</Empty>
+      )}
     </Card>
   );
 }
@@ -163,7 +193,7 @@ function WeekCard({ feed, now }: { feed: DisplayFeed; now: Date }) {
           </div>
         ))
       ) : (
-        <Empty>Nothing on the calendar this week.</Empty>
+        <Empty>{feed.events ? "Nothing on the calendar this week." : EMPTY_WALL.loading}</Empty>
       )}
     </Card>
   );
@@ -215,9 +245,10 @@ function QuietFace({ now, px, line, night }: { now: Date; px: number; line: stri
   );
 }
 
-function FarFace({ now, feed, portrait, clockOnRight, w, h }: { now: Date; feed: DisplayFeed; portrait: boolean; clockOnRight: boolean; w: number; h: number }) {
-  const items = nextUp(feed, now, 3);
-  const day = [now.toLocaleDateString("en-US", { weekday: "long" }), feed.weather && `${feed.weather.temp}° ${feed.weather.condition.toLowerCase()}`]
+function FarFace({ now, feed, morning, portrait, clockOnRight, w, h }: { now: Date; feed: DisplayFeed; morning: Morning; portrait: boolean; clockOnRight: boolean; w: number; h: number }) {
+  const items = farItems(morning);
+  const warn = warning(morning);
+  const day = [dateText(now), feed.weather && `${feed.weather.temp}° ${feed.weather.condition.toLowerCase()}`]
     .filter(Boolean)
     .join(" · ");
   const lines = (
@@ -226,9 +257,10 @@ function FarFace({ now, feed, portrait, clockOnRight, w, h }: { now: Date; feed:
         items.map((i) => <FarRow key={i.key} item={i} />)
       ) : (
         <div className="text-ink-2 text-d-far">
-          Nothing coming up.
+          {EMPTY_WALL[morning.status]}
         </div>
       )}
+      {warn && <div className="text-warn text-d-row">{warn}</div>}
     </div>
   );
   const clock = (
@@ -245,7 +277,10 @@ function FarFace({ now, feed, portrait, clockOnRight, w, h }: { now: Date; feed:
       {lines}
     </div>
   ) : (
-    <div className="grid h-full grid-cols-[auto_minmax(0,1fr)] items-center gap-12 px-12" data-face="far">
+    <div
+      className={cn("grid h-full items-center gap-12 px-12", clockOnRight ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-[auto_minmax(0,1fr)]")}
+      data-face="far"
+    >
       {clock}
       {lines}
     </div>
@@ -303,6 +338,7 @@ export function DisplayPage() {
   const mode = modeFor(w, h);
   const now = useNow(10_000);
   const feed = useDisplayFeed();
+  const morning = useMorning(WALL);
   const touchKiosk = useRef(window.matchMedia("(pointer: coarse)").matches).current;
   const kiosk = touchKiosk && (mode === "landscape" || mode === "portrait");
   const markedRef = useRef<string | null>(null);
@@ -317,7 +353,7 @@ export function DisplayPage() {
     return [...kept.map((l) => (l.key === marked ? `* ${l.text}` : l.text)), ...blocks];
   }, []);
   const voice = useVoice({ kiosk, screen: getScreen });
-  const [visibleCard, setVisibleCard] = useState("Next up");
+  const [visibleCard, setVisibleCard] = useState("Today");
   const presence = usePresence(now);
   const drift = useDrift();
   const [wokeAt, setWokeAt] = useState(0);
@@ -373,24 +409,25 @@ export function DisplayPage() {
   // Odd hours put the clock on the right, so its big digits don't sit on the same OLED pixels all day.
   const clockOnRight = now.getHours() % 2 === 1;
   const compact = mode === "widget" || mode === "tiny";
-  const chipList = chips(feed, compact);
-  const items = nextUp(feed, now, mode === "widget" ? 2 : 8);
+  const chipList = chips(feed, waitingCount(morning.lines?.waiting ?? []), warning(morning) !== null || isIncomplete(morning), compact);
+  const items = nearItems(morning).slice(0, mode === "widget" ? 2 : undefined);
+  const portrait = mode === "portrait";
 
   const cards = [
-    { key: "Next up", node: <NextUpCard items={items} /> },
+    { key: "Today", node: <TodayCard morning={morning} short={h < SHORT_PX} portrait={portrait} /> },
     { key: "This week", node: <WeekCard feed={feed} now={now} /> },
     { key: "Mail", node: <MailCard feed={feed} /> },
     { key: "Homelab", node: <HomelabCard feed={feed} /> },
   ];
   const cardRows: Record<string, Item[]> = {
-    "Next up": items,
+    Today: tier === "far" ? farItems(morning) : items,
     "This week": week(feed, now).flatMap((g) => g.items.map((i) => ({ ...i, when: `${g.label} ${i.when}` }))),
     Mail: mailRows(feed),
     Homelab: homelabRows(feed),
   };
   const nearLayout = mode === "landscape" || mode === "portrait" || mode === "wide";
   const shownCards =
-    night || tier === "idle" ? [] : tier === "far" || compact ? ["Next up"] : shownPane === "thread" ? [] : mode === "wide" ? Object.keys(cardRows) : [visibleCard];
+    night || tier === "idle" ? [] : tier === "far" || compact ? ["Today"] : shownPane === "thread" ? [] : mode === "wide" ? Object.keys(cardRows) : [visibleCard];
   const threadShown = !night && tier === "near" && nearLayout && shownPane === "thread";
   // Screen context is read when a turn is sent, after Whisper; what was on screen when the turn
   // began is what the question is about, so it holds still until the turn ends.
@@ -402,15 +439,14 @@ export function DisplayPage() {
     };
   });
 
-  const next = items.find((i) => i.tone === "normal") ?? items[0];
-  const hint = next ? `Next up: ${next.title}` : "Today and cards";
-  const portrait = mode === "portrait";
+  const first = morning.priorities[0];
+  const hint = first ? `First: ${first.title}` : "Today and cards";
 
   const todayPane =
     mode === "wide" ? (
-      <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-4">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,1fr)] grid-rows-3 gap-4">
         {cards.map((c) => (
-          <div key={c.key} className="min-h-0 [&>*]:h-full">
+          <div key={c.key} className="min-h-0 first:row-span-3 [&>*]:h-full">
             {c.node}
           </div>
         ))}
@@ -455,9 +491,9 @@ export function DisplayPage() {
   } else if (tier === "idle") {
     face = <QuietFace now={now} px={bigClockPx(portrait, w, h)} line={null} night={false} />;
   } else if (tier === "far") {
-    face = <FarFace now={now} feed={feed} portrait={portrait} clockOnRight={clockOnRight} w={w} h={h} />;
+    face = <FarFace now={now} feed={feed} morning={morning} portrait={portrait} clockOnRight={clockOnRight} w={w} h={h} />;
   } else if (mode === "tiny") {
-    const waiting = chipList.find((c) => c.key === "waiting");
+    const alerts = chipList.filter((c) => c.key === "waiting" || c.key === "outdated");
     face = (
       <div className="flex h-full flex-col p-4">
         <Clock now={now} px={px} />
@@ -465,12 +501,10 @@ export function DisplayPage() {
           {[dateText(now, true), weatherText(feed, true)].filter(Boolean).join(" · ")}
         </div>
         <div className="mt-auto text-body">
-          {waiting && <div className="text-warn">{waiting.label}</div>}
-          {next && (
-            <div className="truncate text-muted-foreground">
-              {next.when === "Now" ? "Now" : "Next"}: {next.title}
-            </div>
-          )}
+          {alerts.length > 0 && <div className="truncate text-warn">{alerts.map((c) => c.label).join(", ")}</div>}
+          <div className="truncate text-muted-foreground">
+            {first ? `First: ${first.title}` : items.length ? `${items[0].when}: ${items[0].title}` : EMPTY_WALL[morning.status]}
+          </div>
         </div>
       </div>
     );
@@ -482,15 +516,16 @@ export function DisplayPage() {
           <div className="mt-2 text-ink-2 text-body">
             {[dateText(now, true), weatherText(feed, true)].filter(Boolean).join(" · ")}
           </div>
-          <div className="mt-auto">
+          <div className="mt-auto w-0 min-w-full">
             <Chips chips={chipList.filter((c) => c.key !== "lab")} small />
           </div>
         </div>
         <div className="min-w-0 pt-0.5">
-          <div className="text-meta text-muted-foreground">Next up</div>
+          <div className="text-meta text-muted-foreground">Today</div>
           {items.map((i) => (
             <Row key={i.key} item={i} size="sm" />
           ))}
+          {items.length === 0 && <div className="mt-1.5 text-body text-ink-2">{EMPTY_WALL[morning.status]}</div>}
         </div>
       </div>
     );

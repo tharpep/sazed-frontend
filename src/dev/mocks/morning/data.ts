@@ -501,6 +501,9 @@ export function createAnswers(set: DataSet, fail: Fail) {
       "/board": { stages: [], counts: {}, cards: f.cards },
       "/board/projects": { projects: f.projects },
       "/calendar/today": { events: f.events, count: f.events.length },
+      "/email/unread": { messages: [], count: 0 },
+      "/calendar/events": { events: f.events, count: f.events.length },
+      "/health": { status: "ok" },
       "/tasks/lists": { lists: [{ id: "my", title: "My tasks" }], count: 1 },
       "/tasks/lists/my/tasks": { tasks: f.tasks, count: f.tasks.length },
       "/homelab/services": {

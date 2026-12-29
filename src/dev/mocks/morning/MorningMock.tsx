@@ -1,10 +1,9 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { useMorning } from "@/features/home/useMorning";
+import { DisplayPage } from "@/features/display/DisplayPage";
 
-import { at, createAnswers, DATA_SETS, FAILS, type DataSet, type Fail } from "./data";
-import { WallMorning } from "./WallMorning";
+import { createAnswers, DATA_SETS, FAILS, type DataSet, type Fail } from "./data";
 
 function FakeAnswers({ set, fail, children }: { set: DataSet; fail: Fail; children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -25,26 +24,13 @@ function FakeAnswers({ set, fail, children }: { set: DataSet; fail: Fail; childr
   return ready ? children : null;
 }
 
-function mockClock(startClock: string) {
-  const openedAt = Date.now();
-  return () => new Date(Date.parse(at(0, startClock)) + Date.now() - openedAt);
-}
-
-function WallPage({ startClock, far }: { startClock: string; far: boolean }) {
-  const [clock] = useState(() => mockClock(startClock));
-  return <WallMorning morning={useMorning(clock)} startFar={far} />;
-}
-
 export function MorningMock() {
   const [search] = useSearchParams();
   const set = DATA_SETS.find((s) => s === search.get("data")) ?? "real";
   const fail = FAILS.find((f) => f === search.get("fail")) ?? null;
-  const time = search.get("now");
-  const startClock = time && /^\d\d:\d\d$/.test(time) ? time : "07:40";
-  const far = search.get("step") === "far";
   return (
-    <FakeAnswers key={`${set}:${fail}:${startClock}:${far}`} set={set} fail={fail}>
-      <WallPage startClock={startClock} far={far} />
+    <FakeAnswers key={`${set}:${fail}`} set={set} fail={fail}>
+      <DisplayPage />
     </FakeAnswers>
   );
 }

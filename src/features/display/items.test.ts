@@ -1,54 +1,42 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { nextUp } from "./items";
+import type { CalendarEvent } from "@/api/display";
+
+import { chips, firstThing, week } from "./items";
 import type { DisplayFeed } from "./useDisplayFeed";
 
-const NOW = new Date("2026-12-19T09:00:00");
+const NOW = new Date(2026, 11, 19, 9);
 
-function feed(approvals: number): DisplayFeed {
-  return {
-    events: [],
-    tasksDue: [],
-    mail: null,
-    waiting: [],
-    approvals,
-    services: [],
-    mediaFree: null,
-    automations: [],
-    weather: null,
-    online: true,
-  };
+const event = (id: string, start: Date): CalendarEvent => ({
+  id,
+  title: id,
+  start: start.toISOString(),
+  end: new Date(start.getTime() + 3_600_000).toISOString(),
+  all_day: false,
+});
+
+function feed(over: Partial<DisplayFeed> = {}): DisplayFeed {
+  return { events: [], mail: null, services: [], mediaFree: null, weather: null, online: true, ...over };
 }
 
-const approvalRows = (approvals: number) => nextUp(feed(approvals), NOW, 10).filter((i) => i.key === "approvals");
-
-describe("nextUp approvals row", () => {
-  it("reads 1 to approve for one", () => {
-    expect(approvalRows(1)).toEqual([{ key: "approvals", when: "Approve", title: "1 to approve", tone: "attention" }]);
+describe("the waiting chip", () => {
+  it("counts what waits for an answer", () => {
+    expect(chips(feed(), 3, false, false)[0]).toMatchObject({ key: "waiting", label: "3 waiting on you" });
   });
 
-  it("reads N to approve for several", () => {
-    expect(approvalRows(3).map((i) => i.title)).toEqual(["3 to approve"]);
-  });
-
-  it("draws no row when nothing waits", () => {
-    expect(approvalRows(0)).toEqual([]);
+  it("is absent when nothing waits", () => {
+    expect(chips(feed(), 0, false, false).some((c) => c.key === "waiting")).toBe(false);
   });
 });
 
-describe("nextUp tasks west of UTC", () => {
-  afterEach(() => vi.unstubAllEnvs());
+describe("times on the Display", () => {
+  const events = [event("Dentist", new Date(2026, 11, 20, 14, 5))];
 
-  it("calls today's task due and yesterday's overdue", () => {
-    vi.stubEnv("TZ", "America/New_York");
-    const task = (id: string, due: string) => ({ id, title: id, status: "needsAction", due, list_name: "Tasks" });
-    const tasksDue = [task("today", "2026-12-19T00:00:00.000Z"), task("late", "2026-12-18T00:00:00.000Z")];
+  it("are 24-hour in the week's rows", () => {
+    expect(week(feed({ events }), NOW)[0].items[0].when).toBe("14:05");
+  });
 
-    const rows = nextUp({ ...feed(0), tasksDue }, new Date(2026, 11, 19, 9), 10);
-
-    expect(rows.map((r) => [r.title, r.when])).toEqual([
-      ["today", "Due"],
-      ["late", "Overdue"],
-    ]);
+  it("are 24-hour on the night face", () => {
+    expect(firstThing(feed({ events }), NOW)).toBe("Dentist at 14:05 tomorrow");
   });
 });

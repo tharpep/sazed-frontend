@@ -12,19 +12,20 @@ const DIGEST_DAYS = 2;
 
 export type FineNote = "failed" | "running" | "gone";
 
-export function useDigest() {
+export function useDigest(wanted: boolean) {
   const [digest, setDigest] = useState<Digest | null>(null);
   const [note, setNote] = useState<FineNote | null>(null);
   const [failed, setFailed] = useState(false);
   const marks = useRef({ inflight: 0, version: 0, conflicted: false });
 
   const loadDigest = useCallback(() => {
+    if (!wanted) return;
     const sentAt = marks.current.version;
     giveUp(getDigest(DIGEST_DAYS)).then(
       (d) => marks.current.inflight === 0 && marks.current.version === sentAt && setDigest(d),
       () => setFailed(true)
     );
-  }, []);
+  }, [wanted]);
   useVisiblePoll(loadDigest, DIGEST_POLL_MS);
 
   const fine = (line: DigestLine) => {
