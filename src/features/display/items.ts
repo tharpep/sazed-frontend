@@ -1,6 +1,6 @@
 import type { CalendarEvent, EmailMessage } from "@/api/display";
+import { hhmm } from "@/features/home/morning";
 import { gib, statusOf } from "@/features/homelab/format";
-import { calendarDay } from "@/lib/calendarDay";
 import type { DisplayFeed } from "./useDisplayFeed";
 
 export type Tone = "normal" | "attention" | "problem";
@@ -25,20 +25,6 @@ function dayOffset(d: Date, now: Date): number {
   return Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / DAY);
 }
 
-/** "7 AM", "8:30 AM" */
-export function shortTime(d: Date): string {
-  return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "");
-}
-
-/** "8:30 AM" today, "Sat 7 AM" later in the week. */
-export function when(iso: string, now: Date, allDay = false): string {
-  const d = new Date(iso);
-  const offset = dayOffset(d, now);
-  if (offset <= 0) return allDay ? "All day" : shortTime(d);
-  const day = d.toLocaleDateString("en-US", { weekday: "short" });
-  return allDay ? day : `${day} ${shortTime(d)}`;
-}
-
 export function dayLabel(d: Date, now: Date): string {
   const offset = dayOffset(d, now);
   if (offset <= 0) return "Today";
@@ -61,63 +47,6 @@ function upcomingEvents(events: CalendarEvent[] | null, now: Date): CalendarEven
     .sort((a, b) => a.start.localeCompare(b.start));
 }
 
-/** What needs Pryce first (jobs waiting, approvals, services down), then what's coming by time. */
-export function nextUp(feed: DisplayFeed, now: Date, limit: number): Item[] {
-  const alerts: Item[] = [];
-  for (const job of feed.waiting ?? []) {
-    alerts.push({
-      key: `job-${job.id}`,
-      when: job.status === "needs_approval" ? "Approve" : "Question",
-      title: job.title,
-      tone: "attention",
-    });
-  }
-  if (feed.approvals > 0) {
-    alerts.push({
-      key: "approvals",
-      when: "Approve",
-      title: feed.approvals === 1 ? "1 to approve" : `${feed.approvals} to approve`,
-      tone: "attention",
-    });
-  }
-  for (const s of feed.services ?? []) {
-    if (statusOf(s) === "down") alerts.push({ key: `down-${s.id}`, when: "Down", title: s.name, tone: "problem" });
-  }
-
-  const timed: { at: number; item: Item }[] = [];
-  for (const e of upcomingEvents(feed.events, now)) {
-    const started = !e.all_day && new Date(e.start) <= now;
-    timed.push({
-      at: new Date(e.start).getTime(),
-      item: {
-        key: `ev-${e.id}-${e.start}`,
-        when: started ? "Now" : when(e.start, now, e.all_day),
-        title: eventTitle(e),
-        meta: started ? `until ${shortTime(new Date(e.end))}` : undefined,
-        tone: "normal",
-      },
-    });
-  }
-  const tasks = (feed.tasksDue ?? []).map((t) => ({
-    key: `task-${t.id}`,
-    when: t.due && dayOffset(calendarDay(t.due) ?? now, now) < 0 ? "Overdue" : "Due",
-    title: t.title,
-    tone: "normal" as const,
-  }));
-  const nextRun = (feed.automations ?? [])
-    .filter((a) => a.enabled && a.next_run_at)
-    .sort((a, b) => a.next_run_at!.localeCompare(b.next_run_at!))[0];
-  if (nextRun && new Date(nextRun.next_run_at!).getTime() - now.getTime() < 7 * DAY) {
-    timed.push({
-      at: new Date(nextRun.next_run_at!).getTime(),
-      item: { key: `auto-${nextRun.id}`, when: when(nextRun.next_run_at!, now), title: nextRun.name, tone: "normal" },
-    });
-  }
-  timed.sort((a, b) => a.at - b.at);
-
-  return [...alerts, ...tasks, ...timed.map((t) => t.item)].slice(0, limit);
-}
-
 export interface DayGroup {
   label: string;
   items: Item[];
@@ -131,7 +60,7 @@ export function week(feed: DisplayFeed, now: Date): DayGroup[] {
     if (!group) groups.push((group = { label, items: [] }));
     group.items.push({
       key: `wk-${e.id}-${e.start}`,
-      when: e.all_day ? "All day" : shortTime(new Date(e.start)),
+      when: e.all_day ? "All day" : hhmm(e.start),
       title: eventTitle(e),
       tone: "normal",
     });
@@ -168,10 +97,9 @@ export function mailFrom(messages: EmailMessage[]): string | null {
   return n / messages.length >= 0.5 ? top : null;
 }
 
-export function chips(feed: DisplayFeed, compact: boolean): Chip[] {
+export function chips(feed: DisplayFeed, waiting: number, compact: boolean): Chip[] {
   const out: Chip[] = [];
   if (!feed.online) out.push({ key: "offline", label: "Sazed offline", tone: "problem" });
-  const waiting = (feed.waiting?.length ?? 0) + feed.approvals;
   if (waiting > 0) out.push({ key: "waiting", label: compact ? `${waiting} waiting` : `${waiting} waiting on you`, tone: "attention" });
   if (feed.mail) out.push({ key: "mail", label: feed.mail.count ? `${feed.mail.count} unread` : "Inbox clear", tone: "normal" });
   if (feed.services) {
@@ -194,7 +122,7 @@ export function firstThing(feed: DisplayFeed, now: Date): string | null {
   const d = new Date(e.start);
   const offset = dayOffset(d, now);
   const day = offset === 0 ? "" : offset === 1 ? " tomorrow" : ` ${d.toLocaleDateString("en-US", { weekday: "long" })}`;
-  return `${eventTitle(e).split(",")[0]} at ${shortTime(d)}${day}`;
+  return `${eventTitle(e).split(",")[0]} at ${hhmm(e.start)}${day}`;
 }
 
 export function mailRows(feed: DisplayFeed): Item[] {

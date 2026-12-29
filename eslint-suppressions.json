@@ -289,7 +289,7 @@
   },
   "src/features/display/parts.tsx": {
     "better-tailwindcss/no-restricted-classes": {
-      "count": 10
+      "count": 9
     },
     "no-restricted-syntax": {
       "count": 1

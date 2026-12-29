@@ -40,12 +40,30 @@ const FETCH: Record<Key, () => Promise<Partial<Sources>>> = {
   confirmations: () => getActivitySummary().then((s) => ({ confirmations: s.now.confirmations_pending ?? 0 })),
 };
 
-const QUICK: readonly Key[] = ["command", "held"];
-const SLOW: readonly Key[] = ["cards", "events", "tasks", "services", "notes", "jobs", "projects", "confirmations"];
-const EVERY: readonly Key[] = [...QUICK, ...SLOW];
 const CORE: readonly Key[] = ["command", "cards", "events", "tasks"];
+const NOTHING = Object.fromEntries(Object.keys(FETCH).map((key) => [key, null])) as unknown as Sources;
+const DAY_MS = 86_400_000;
 
-const NOTHING = Object.fromEntries(EVERY.map((key) => [key, null])) as unknown as Sources;
+interface Place {
+  quick: readonly Key[];
+  slow: readonly Key[];
+  quickMs: number;
+  someoneLooks: boolean;
+}
+
+const HOME: Place = {
+  quick: ["command", "held"],
+  slow: ["cards", "events", "tasks", "services", "notes", "jobs", "projects", "confirmations"],
+  quickMs: COMMAND_POLL_MS,
+  someoneLooks: true,
+};
+
+export const WALL: Place = {
+  quick: ["command", "held"],
+  slow: ["cards", "events", "tasks", "services", "confirmations"],
+  quickMs: REFRESH_MS,
+  someoneLooks: false,
+};
 
 interface Loaded {
   data: Sources;
@@ -76,19 +94,18 @@ function applied(prev: Loaded, results: Result[], seq: number, askedAt: number, 
   return next;
 }
 
-const wallClock = () => new Date();
-
-export function useMorning(clock: () => Date = wallClock) {
-  const [loaded, setLoaded] = useState<Loaded>(() => ({ data: NOTHING, answered: {}, askedAt: {}, failed: {}, now: clock() }));
+export function useMorning({ quick, slow, quickMs, someoneLooks }: Place = HOME) {
+  const every = useMemo(() => [...quick, ...slow], [quick, slow]);
+  const [loaded, setLoaded] = useState<Loaded>(() => ({ data: NOTHING, answered: {}, askedAt: {}, failed: {}, now: new Date() }));
   const [trying, setTrying] = useState(false);
   const sent = useRef(0);
   const swappedAt = useRef(-SECOND_TAP_MS);
   const swaps = useSwaps(REFRESH_MS);
-  const record = useDigest();
+  const record = useDigest(someoneLooks);
   const { data, now } = loaded;
-  const settled = swaps.settled && EVERY.every((key) => loaded.answered[key] !== undefined);
+  const settled = swaps.settled && every.every((key) => loaded.answered[key] !== undefined);
   const status: "loading" | "error" | "ready" = !settled ? "loading" : CORE.every((key) => data[key] === null) ? "error" : "ready";
-  const { since, marked } = useSince(status === "ready" ? loaded.askedAt : {});
+  const { since, marked } = useSince(status === "ready" ? loaded.askedAt : {}, someoneLooks, now);
 
   const load = useCallback(
     async (keys: readonly Key[]) => {
@@ -97,19 +114,18 @@ export function useMorning(clock: () => Date = wallClock) {
       const results = await Promise.all(
         keys.map(async (key): Promise<Result> => [key, await giveUp(FETCH[key]()).catch(() => null)])
       );
-      const now = clock();
-      setLoaded((prev) => applied(prev, results, seq, askedAt, now));
+      setLoaded((prev) => applied(prev, results, seq, askedAt, new Date()));
     },
-    [clock]
+    []
   );
-  const loadQuick = useCallback(() => void load(QUICK), [load]);
-  const loadSlow = useCallback(() => void load(SLOW), [load]);
-  useVisiblePoll(loadQuick, COMMAND_POLL_MS);
+  const loadQuick = useCallback(() => void load(quick), [load, quick]);
+  const loadSlow = useCallback(() => void load(slow), [load, slow]);
+  useVisiblePoll(loadQuick, quickMs);
   useVisiblePoll(loadSlow, REFRESH_MS);
 
   const lines = useMemo(() => (status === "ready" ? linesOf(data, now, since) : null), [status, data, now, since]);
 
-  const stale = EVERY.filter((key) => loaded.failed[key] && data[key] !== null);
+  const stale = every.filter((key) => loaded.failed[key] && data[key] !== null);
   const staleSince = stale.length ? new Date(Math.min(...stale.map((key) => loaded.askedAt[key]!))).toISOString() : null;
 
   const today = swaps.loaded?.day === localDay(now) ? swaps.loaded.swaps : null;
@@ -127,14 +143,14 @@ export function useMorning(clock: () => Date = wallClock) {
 
   const retry = async () => {
     setTrying(true);
-    await Promise.all([load(EVERY), swaps.load()]);
+    await Promise.all([load(every), swaps.load()]);
     setTrying(false);
   };
 
   const answer = async (waiting: Waiting, text: string, onSent: () => void) => {
     await giveUp(runAction(waiting.id, "answer", text));
     onSent();
-    await load(QUICK);
+    await load(quick);
   };
 
   return {
@@ -168,10 +184,11 @@ export function useMorning(clock: () => Date = wallClock) {
   };
 }
 
-function useSince(askedAt: Loaded["askedAt"]) {
-  const { sinceEpochMs, marked } = useLastLooked(shownAt(askedAt.command ?? null, askedAt.cards ?? null));
+function useSince(askedAt: Loaded["askedAt"], someoneLooks: boolean, now: Date) {
+  const looked = useLastLooked(someoneLooks ? shownAt(askedAt.command ?? null, askedAt.cards ?? null) : null);
+  const sinceEpochMs = someoneLooks ? looked.sinceEpochMs : now.getTime() - DAY_MS;
   const since = useMemo(() => new Date(sinceEpochMs), [sinceEpochMs]);
-  return { since, marked };
+  return { since, marked: someoneLooks && looked.marked };
 }
 
 export type Morning = ReturnType<typeof useMorning>;

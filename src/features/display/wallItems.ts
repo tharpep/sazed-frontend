@@ -1,6 +1,7 @@
-import type { Item } from "@/features/display/items";
-import { missedLine, waitingCount, waitingTitle, type Lines, type Priority } from "@/features/home/morning";
+import { hhmm, missedLine, sinceText, waitingCount, waitingTitle, type Lines, type Priority } from "@/features/home/morning";
 import type { Morning } from "@/features/home/useMorning";
+
+import type { Item } from "./items";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -23,6 +24,10 @@ function downItem(lines: Lines): Item | null {
   if (lines.missing.services) return { key: "down", when: "Check", title: lines.missing.services, tone: "attention" };
   if (lines.down.length === 0) return null;
   return { key: "down", when: "Down", title: lines.down.map((s) => s.name).join(", "), tone: "problem" };
+}
+
+function unloadedItem(lines: Lines): Item | null {
+  return lines.missing.priorities ? { key: "priorities", when: "Check", title: lines.missing.priorities, tone: "attention" } : null;
 }
 
 function waitingItem(lines: Lines): Item | null {
@@ -54,7 +59,7 @@ export function nearItems({ lines, priorities }: Morning): Item[] {
     downItem(lines),
     waitingItem(lines),
     ...priorities.map(priorityItem),
-    lines.missing.priorities ? { key: "priorities", when: "Check", title: lines.missing.priorities, tone: "attention" } : null,
+    unloadedItem(lines),
     datedItem(lines),
   ]);
 }
@@ -62,7 +67,13 @@ export function nearItems({ lines, priorities }: Morning): Item[] {
 export function farItems({ lines, priorities }: Morning): Item[] {
   if (!lines) return [];
   const [first, second] = priorities.map(priorityItem);
-  return present([first, datedItem(lines), farAlert(lines) ?? second]);
+  return present([first ?? unloadedItem(lines), datedItem(lines), farAlert(lines) ?? second]);
 }
 
-export const wallSince = ({ missing, brief }: Lines) => missing.since ?? `Since you last looked: ${missedLine(brief).title.replace(/^N/, "n")}`;
+export const EMPTY_WALL = { ready: "Nothing is lined up for today.", loading: "Loading…", error: "Couldn't load today." };
+
+export function lastLine({ lines, since, marked, now, staleSince }: Pick<Morning, "lines" | "since" | "marked" | "now" | "staleSince">): string {
+  if (staleSince) return `Couldn't refresh. Some lines are from ${hhmm(staleSince)}.`;
+  if (!lines) return "";
+  return lines.missing.since ?? `${sinceText(since, marked, now)}: ${missedLine(lines.brief).title.replace(/^N/, "n")}`;
+}
