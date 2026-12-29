@@ -15,7 +15,7 @@ import { Thread } from "./Thread";
 import { useDisplayFeed, type DisplayFeed } from "./useDisplayFeed";
 import { usePresence } from "./usePresence";
 import { useVoice } from "./useVoice";
-import { EMPTY_WALL, farItems, lastLine, nearItems, warning } from "./wallItems";
+import { EMPTY_WALL, farItems, isIncomplete, lastLine, nearItems, warning } from "./wallItems";
 
 type Mode = "landscape" | "portrait" | "wide" | "widget" | "tiny";
 type Pane = "thread" | "today";
@@ -409,7 +409,7 @@ export function DisplayPage() {
   // Odd hours put the clock on the right, so its big digits don't sit on the same OLED pixels all day.
   const clockOnRight = now.getHours() % 2 === 1;
   const compact = mode === "widget" || mode === "tiny";
-  const chipList = chips(feed, waitingCount(morning.lines?.waiting ?? []), warning(morning) !== null, compact);
+  const chipList = chips(feed, waitingCount(morning.lines?.waiting ?? []), warning(morning) !== null || isIncomplete(morning), compact);
   const items = nearItems(morning).slice(0, mode === "widget" ? 2 : undefined);
   const portrait = mode === "portrait";
 

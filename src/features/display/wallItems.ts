@@ -27,7 +27,7 @@ function downItem(lines: Lines): Item | null {
 }
 
 function unloadedItem(lines: Lines): Item | null {
-  return lines.missing.priorities ? { key: "priorities", when: "Check", title: lines.missing.priorities, tone: "attention" } : null;
+  return lines.missing.priorities && lines.candidates.length === 0 ? { key: "priorities", when: "Check", title: lines.missing.priorities, tone: "attention" } : null;
 }
 
 function waitingItem(lines: Lines): Item | null {
@@ -47,9 +47,10 @@ function waitingItem(lines: Lines): Item | null {
 function farAlert(lines: Lines): Item | null {
   const down = downItem(lines);
   const waiting = waitingItem(lines);
-  if (!down || !waiting || lines.waiting.length === 0) return down ?? waiting;
+  if (!down || !waiting) return down ?? waiting;
   const names = lines.down.length > 1 ? `${lines.down.length} services` : down.title;
-  return { ...down, title: `${names}. ${plural(waitingCount(lines.waiting), "thing waits", "things wait")} for you` };
+  const rest = lines.waiting.length ? `${plural(waitingCount(lines.waiting), "thing waits", "things wait")} for you` : waiting.title;
+  return { ...down, title: `${names}. ${rest}` };
 }
 
 const present = (items: (Item | null | undefined)[]) => items.filter((item): item is Item => Boolean(item));
@@ -75,20 +76,22 @@ export const EMPTY_WALL = { ready: "Nothing is lined up for today.", loading: "L
 
 type Loaded = Pick<Morning, "lines" | "since" | "marked" | "now" | "staleSince">;
 
-function unseen({ lines, now, staleSince }: Loaded): string | null {
-  if (staleSince) return staleText(staleSince, now);
-  return lines && lines.waiting.length > 0 && lines.missing.waiting ? `${lines.missing.waiting}.` : null;
+export function warning({ lines, now, staleSince }: Loaded): string | null {
+  const said = [
+    staleSince && staleText(staleSince, now),
+    lines?.missing.priorities && lines.candidates.length > 0 && `${lines.missing.priorities}.`,
+    lines?.missing.waiting && lines.waiting.length > 0 && `${lines.missing.waiting}.`,
+  ].filter(Boolean);
+  return said.join(" ") || null;
 }
 
-export function warning(morning: Loaded): string | null {
-  const { lines } = morning;
-  return unseen(morning) ?? (lines && lines.candidates.length > 0 && lines.missing.priorities ? `${lines.missing.priorities}.` : null);
-}
+export const isIncomplete = ({ lines }: Pick<Morning, "lines">) =>
+  Boolean(lines && (lines.missing.priorities ?? lines.missing.dated ?? lines.missing.waiting));
 
 export function lastLine(morning: Loaded): { text: string; warn: boolean } | null {
   const { lines, since, marked, now } = morning;
   if (!lines) return null;
-  const text = unseen(morning);
+  const text = warning(morning);
   return text ? { text, warn: true } : { text: changes(lines, since, marked, now), warn: false };
 }
 

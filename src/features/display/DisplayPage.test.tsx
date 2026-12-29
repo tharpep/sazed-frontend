@@ -11,8 +11,12 @@ vi.mock("@/api/client", async (importOriginal) => ({
 vi.mock("./useDisplayFeed", () => ({
   useDisplayFeed: () => ({ events: [], mail: null, services: [], mediaFree: null, weather: null, online: true }),
 }));
+const voice = vi.hoisted(() => ({ screen: (): string[] => [] }));
 vi.mock("./useVoice", () => ({
-  useVoice: () => ({ phase: "idle", exchanges: [], exchange: null, engaged: false, turnEndedAt: 0, canListen: false, tapMic: () => undefined }),
+  useVoice: ({ screen }: { screen: () => string[] }) => {
+    voice.screen = screen;
+    return { phase: "idle", exchanges: [], exchange: null, engaged: false, turnEndedAt: 0, canListen: false, tapMic: () => undefined };
+  },
 }));
 vi.mock("./TalkBar", () => ({ TalkBar: () => null }));
 
@@ -50,6 +54,10 @@ const words = () => host.textContent ?? "";
 const asked = () => [...vi.mocked(apiFetch).mock.calls, ...vi.mocked(gatewayFetch).mock.calls].map(([path]) => path.split("?")[0]);
 
 const far = () => host.querySelector('[data-face="far"]')!;
+const BOXES: [string, [number, number]][] = [
+  ["widget", [480, 260]],
+  ["tiny", [260, 160]],
+];
 const OLD = "Couldn't refresh. Some lines are from ";
 
 async function open(kiosk = false, [innerWidth, innerHeight] = [869, 411]) {
@@ -193,6 +201,21 @@ describe("the Display from across the room", () => {
     expect(host.querySelector('[data-face="far"]')!.className).toContain("grid-cols-[minmax(0,1fr)_auto]");
   });
 
+  it("gives a spoken question the three lines on the screen", async () => {
+    await open(true);
+    expect(voice.screen()).toHaveLength(4);
+    await wait(130_000);
+    expect(voice.screen()).toEqual(["Today: First Pay the rent", "Today: 14:00 Haircut", "Today: Then Book the dentist"]);
+  });
+
+  it("names a waiting list that did not load beside a service that is down", async () => {
+    down.add("/approvals");
+    server["/homelab/services"] = { services: [{ id: "kb", name: "Knowledge base", live: { up: false } }] };
+    await open(true);
+    await wait(130_000);
+    expect(far().textContent).toContain("DownKnowledge base. Couldn't load approvals");
+  });
+
   it("says when its lines are old", async () => {
     await open(true);
     down.add("/calendar/today");
@@ -222,10 +245,14 @@ describe("the Display from across the room", () => {
 });
 
 describe("the Display in a small box", () => {
-  it.each([
-    ["widget", [480, 260] as [number, number]],
-    ["tiny", [260, 160] as [number, number]],
-  ])("says so in the %s when nothing loads, and when its lines are old", async (_, box) => {
+  it.each(BOXES)("says it is not up to date in the %s when only the calendar did not load", async (_, box) => {
+    down.add("/calendar/today");
+    await open(false, box);
+    expect(words()).toContain("Pay the rent");
+    expect(words()).toContain("Not up to date");
+  });
+
+  it.each(BOXES)("says so in the %s when nothing loads, and when its lines are old", async (_, box) => {
     down.add("everything");
     await open(false, box);
     expect(words()).toContain("Couldn't load today.");
