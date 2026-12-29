@@ -3,9 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { Digest, DigestLine, DigestOutcome } from "@/api/record";
 import {
   askedWord,
-  briefLine,
-  briefTitle,
-  briefTone,
   canMarkFine,
   groupLines,
   isRunLine,
@@ -191,57 +188,6 @@ describe("unreviewedLines", () => {
       asked("waits", "2026-12-10T10:00:00Z", { outcome: "waiting" }),
     ];
     expect(ids(unreviewedLines(lines))).toEqual(["keep"]);
-  });
-});
-
-describe("briefTitle", () => {
-  const dids = (n: number) => Array.from({ length: n }, (_, i) => did(`d${i}`, "2026-12-10T08:00:00Z"));
-
-  it("counts the unreviewed lines per kind and drops zeros", () => {
-    expect(briefTitle([...dids(6), failed("f", "2026-12-10T09:00:00Z")])).toBe("6 done on its own · 1 failed");
-    expect(briefTitle([...dids(6), asked("a", "2026-12-10T09:00:00Z"), failed("f", "2026-12-10T09:00:00Z")])).toBe(
-      "6 done on its own · 1 asked · 1 failed"
-    );
-    expect(briefTitle([asked("a", "2026-12-10T09:00:00Z")])).toBe("1 asked");
-  });
-
-  it("leaves out lines already marked fine and asks still waiting", () => {
-    const lines = [
-      ...dids(2),
-      did("seen", "2026-12-10T09:00:00Z", { verdict: "fine" }),
-      asked("waits", "2026-12-10T09:00:00Z", { outcome: "waiting" }),
-    ];
-    expect(briefTitle(lines)).toBe("2 done on its own");
-  });
-
-  it("is empty when nothing is unreviewed", () => {
-    expect(briefTitle([])).toBe("");
-  });
-});
-
-describe("briefLine", () => {
-  it("shows the newest unreviewed failed line first, then asked, then did", () => {
-    const f = failed("f", "2026-12-10T09:00:00Z");
-    const a = asked("a", "2026-12-10T10:00:00Z");
-    const d = did("d", "2026-12-10T11:00:00Z");
-    expect(briefLine([d, a, f])?.id).toBe("f");
-    expect(briefLine([d, a])?.id).toBe("a");
-    expect(briefLine([d])?.id).toBe("d");
-    expect(briefLine([])).toBeNull();
-  });
-
-  it("skips a failed line already marked fine", () => {
-    const seen = failed("f", "2026-12-10T09:00:00Z", { verdict: "fine" });
-    expect(briefLine([seen, did("d", "2026-12-10T11:00:00Z")])?.id).toBe("d");
-  });
-});
-
-describe("briefTone", () => {
-  it("is err while a failed line is unreviewed, else ok", () => {
-    expect(briefTone([did("d", "2026-12-10T08:00:00Z"), failed("f", "2026-12-10T09:00:00Z")])).toBe("err");
-    expect(briefTone([did("d", "2026-12-10T08:00:00Z"), failed("f", "2026-12-10T09:00:00Z", { verdict: "fine" })])).toBe("ok");
-    expect(briefTone([did("d", "2026-12-10T08:00:00Z")])).toBe("ok");
-    expect(briefTone([])).toBe("ok");
   });
 });
 

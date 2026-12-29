@@ -97,16 +97,6 @@ export function removeNotice(notices: Notice[], id: number): Notice[] {
   return notices.filter((n) => n.id !== id);
 }
 
-/** "in 3d", or "expired" once the time has passed; empty when the row never expires. */
-export function expiresIn(iso: string | null, now = new Date()): string {
-  if (!iso) return "";
-  if (Date.parse(iso) <= now.getTime()) return "expired";
-  const mins = Math.round((Date.parse(iso) - now.getTime()) / 60_000);
-  if (mins < 60) return `in ${mins}m`;
-  const hours = Math.round(mins / 60);
-  return hours < 48 ? `in ${hours}h` : `in ${Math.round(hours / 24)}d`;
-}
-
 /** The ids that now sit where a different row, or none, sat before. */
 export function movedIds(prev: string[], next: string[]): string[] {
   return next.filter((id, i) => prev[i] !== id);

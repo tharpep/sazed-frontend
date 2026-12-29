@@ -7,7 +7,6 @@ import {
   agentLine,
   heardOf,
   listSome,
-  orderSessions,
   sessionTitle,
   span,
   staleSessions,
@@ -77,18 +76,6 @@ describe("session rows", () => {
     expect(sessionTitle(session("s", { branch: "feature/fix" }))).toBe("feature/fix");
     expect(sessionTitle(session("s", { branch: "main" }))).toBe("sazed");
     expect(sessionTitle(session("7c0e5a7e-2b1f-4f57-9a43-3d0f2f1a9c11", { branch: null, repo: null }))).toBe("Session 7c0e5a7e");
-  });
-
-  it("puts a question first, then running, quiet and idle, keeping Sazed's order within each", () => {
-    const q = { text: "Allow Bash?", agent_id: null, asked_at: "2026-11-21T11:59:00Z" };
-    const list = [
-      session("idle", { status: "idle" }),
-      session("run1"),
-      session("quiet", { status: "not_heard_from" }),
-      session("ask", { status: "idle", question: q }),
-      session("run2"),
-    ];
-    expect(orderSessions(list).map((s) => s.session_id)).toEqual(["ask", "run1", "run2", "quiet", "idle"]);
   });
 });
 

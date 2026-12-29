@@ -1,3 +1,5 @@
+import { calendarDay } from "@/lib/calendarDay";
+
 import { gatewayFetch } from "./client";
 
 // --- Types (mirror gateway Pydantic models) ---
@@ -28,6 +30,7 @@ export interface Task {
 export interface TasksData {
   tasks: Task[];
   count: number;
+  partial?: boolean;
 }
 
 export interface EmailMessage {
@@ -78,6 +81,7 @@ export async function fetchTasksDueToday(): Promise<TasksData> {
   const todayTs = todayEnd.getTime();
 
   const allTasks: Task[] = [];
+  let partial = false;
   await Promise.all(
     lists.map(async (list) => {
       try {
@@ -86,17 +90,17 @@ export async function fetchTasksDueToday(): Promise<TasksData> {
         )) as { tasks: Task[]; count: number };
         allTasks.push(...(res.tasks ?? []));
       } catch {
-        // individual list failure — skip
+        partial = true;
       }
     })
   );
 
   const due = allTasks.filter((t) => {
-    if (!t.due) return false;
-    return new Date(t.due).getTime() <= todayTs;
+    const day = t.due ? calendarDay(t.due) : null;
+    return day !== null && day.getTime() <= todayTs;
   });
 
-  return { tasks: due, count: due.length };
+  return { tasks: due, count: due.length, partial };
 }
 
 export async function fetchUnreadEmail(): Promise<EmailData> {

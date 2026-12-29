@@ -323,7 +323,7 @@
   },
   "src/features/home/HomeSide.tsx": {
     "no-restricted-syntax": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/home/SessionHealth.tsx": {
