@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SquareCheck } from "lucide-react";
 
 import { errorText } from "@/api/homelab";
@@ -14,6 +14,7 @@ import { NewListDialog } from "./NewListDialog";
 import { clearNoteRequest, filedCopy, readFiled, useNoteRequest } from "./noteRequest";
 import { NoteSheet } from "./NoteSheet";
 import { NoteHits, NotesSearch } from "./NotesSearch";
+import { searchNotes } from "./search";
 import { NoteWall } from "./NoteWall";
 import { PendingCaptures } from "./PendingCaptures";
 import { PinnedBlock } from "./PinnedBlock";
@@ -65,6 +66,7 @@ export function NotesPage() {
   const [error, setError] = useState<string | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
   const asked = useNoteRequest((s) => s.path);
+  const foundByMeaning = useRef("");
 
   const topic = topicOf(chosen);
   const chip = topic !== undefined && !topics.some((t) => t.name === topic) ? ALL : chosen;
@@ -109,10 +111,17 @@ export function NotesPage() {
     let current = true;
     async function load() {
       try {
-        const result = await listNotes({ ...queryFor(chip), q, limit: LIMIT });
-        if (!current) return;
-        setLoaded({ ...result, chip, q });
-        setError(null);
+        const search = `${chip}\n${q}`;
+        const steps = searchNotes(
+          { ...queryFor(chip), q, limit: LIMIT },
+          { meaningKnown: foundByMeaning.current === search, wanted: () => current }
+        );
+        for await (const { result, meaning } of steps) {
+          if (!current) return;
+          foundByMeaning.current = meaning ? search : "";
+          setLoaded({ ...result, chip, q });
+          setError(null);
+        }
       } catch (err) {
         if (current) setError(errorText(err));
       }

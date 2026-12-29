@@ -41,6 +41,16 @@ describe("NoteHits", () => {
     expect(text(render([HIT], true))).toContain("No note here has every word of hotel berlin. This is the closest.");
   });
 
+  it("says which notes are close in meaning, and marks nothing in them", () => {
+    const near = { ...HIT, match: "a travel backpack", marks: [], near: true, match_from_page: true };
+    const html = render([near, { ...HIT, path: "b" }]);
+    expect(text(html)).toContain("2 notes, best match first.");
+    expect(text(html).match(/close in meaning/g)).toHaveLength(1);
+    expect(text(html)).not.toContain("on the page it links to");
+    expect(marked(html)).toEqual(["Berlin", "hotels"]);
+    expect(text(render([near]))).toContain("1 note.");
+  });
+
   it("marks the whole search and claims no order for an older notes service", () => {
     const old = { ...HIT, marks: undefined, match: "a hotel berlin list" };
     const html = render([old, { ...old, path: "b" }]);

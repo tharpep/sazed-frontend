@@ -36,6 +36,8 @@ export interface Note {
   match: string | null;
   marks?: string[];
   match_from_page?: boolean;
+  /** Found because it means the same, not because it holds the words. */
+  near?: boolean;
   topic: string | null;
   filed: Filed | null;
   pinned: boolean;
@@ -61,6 +63,7 @@ export interface NotesQuery {
   topic?: string;
   pinned?: boolean;
   full?: boolean;
+  meaning?: boolean;
 }
 
 export interface CaptureResult {
@@ -79,6 +82,7 @@ export async function listNotes(query: NotesQuery = {}): Promise<NotesResult> {
   if (query.topic) params.set("topic", query.topic);
   if (query.pinned) params.set("pinned", "true");
   if (query.full) params.set("full", "true");
+  if (query.meaning) params.set("meaning", "true");
   const qs = params.toString();
   return gatewayFetch(`/vault/notes${qs ? `?${qs}` : ""}`) as Promise<NotesResult>;
 }
