@@ -17,10 +17,6 @@ export function shownAt(commandAskedAt: number | null, cardsAskedAt: number | nu
   return commandAskedAt === null || cardsAskedAt === null ? null : Math.min(commandAskedAt, cardsAskedAt);
 }
 
-export function countsLine(running: number, asks: number): string {
-  return asks > 0 ? `${running} running · ${asks} asks you` : `${running} running`;
-}
-
 export function jobLine(job: WorkingJob): string {
   if (job.kind === "dispatch" && job.line) return job.line;
   return job.steps[0] ?? [job.repo, job.plan && `plan ${job.plan}`].filter(Boolean).join(" · ");

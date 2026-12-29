@@ -128,7 +128,7 @@ function candidatesOf({ command, cards, tasks, events }: Sources, now: Date): Pr
     .filter((c) => c.rank !== null && c.tier !== "parked" && !waiting.has(c.id) && (c.stage === "next" || c.stage === "needs_me"))
     .sort((a, b) => a.rank! - b.rank!);
   return [
-    ...[...(tasks ?? [])].sort((a, b) => a.due!.localeCompare(b.due!)).map((t) => taskPriority(t, now)),
+    ...[...(tasks ?? [])].sort((a, b) => a.due!.localeCompare(b.due!) || a.id.localeCompare(b.id)).map((t) => taskPriority(t, now)),
     ...(events ?? []).filter((e) => e.all_day).map(eventPriority),
     ...ranked.map(cardPriority),
   ];

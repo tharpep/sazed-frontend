@@ -1,5 +1,6 @@
 import type { CalendarEvent, EmailMessage } from "@/api/display";
 import { gib, statusOf } from "@/features/homelab/format";
+import { calendarDay } from "@/lib/calendarDay";
 import type { DisplayFeed } from "./useDisplayFeed";
 
 export type Tone = "normal" | "attention" | "problem";
@@ -99,7 +100,7 @@ export function nextUp(feed: DisplayFeed, now: Date, limit: number): Item[] {
   }
   const tasks = (feed.tasksDue ?? []).map((t) => ({
     key: `task-${t.id}`,
-    when: t.due && dayOffset(new Date(t.due), now) < 0 ? "Overdue" : "Due",
+    when: t.due && dayOffset(calendarDay(t.due) ?? now, now) < 0 ? "Overdue" : "Due",
     title: t.title,
     tone: "normal" as const,
   }));

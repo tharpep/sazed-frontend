@@ -56,7 +56,8 @@ function stuckPage(card: NeedsCard): Target {
   return target === "plan" && plan ? { kind: "dispatch", plan } : { kind: "card", card };
 }
 
-type Send = "sending" | { problem: string };
+type Problem = { lead: string; words: string };
+type Send = "sending" | Problem;
 
 const questionKey = (item: Waiting) => `${item.id}\n${waitingTitle(item)}`;
 
@@ -65,7 +66,10 @@ function without<T>(all: Record<string, T>, key: string): Record<string, T> {
   return rest;
 }
 
-const problemOf = (err: unknown) => (wasRefused(err) ? `Sazed refused it: ${errorText(err)}` : "Sazed didn't answer. Try again.");
+const UNANSWERED: Problem = { lead: "Sazed didn't answer.", words: "It may have been sent. If the question stays here, send it again." };
+
+const problemOf = (err: unknown): Problem =>
+  wasRefused(err) ? { lead: "That wasn't sent.", words: `Sazed refused it: ${errorText(err)}` } : UNANSWERED;
 
 export function MorningPanel({ morning, panel, onOpen, onClose }: MorningPanelProps) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -84,7 +88,7 @@ export function MorningPanel({ morning, panel, onOpen, onClose }: MorningPanelPr
         setDrafts((all) => without(all, key));
       });
     } catch (err) {
-      setSends((all) => ({ ...all, [key]: { problem: problemOf(err) } }));
+      setSends((all) => ({ ...all, [key]: problemOf(err) }));
       return;
     }
     if (alone && latest.current === opened) onClose();
@@ -363,8 +367,8 @@ function CardReply({ ask, draft, send, guard, onDraft, onOpen, onSend, onDone }:
     return (
       <>
         {typeof send === "object" && (
-          <Note tone="err" lead="That wasn't sent." role="alert" className="wrap-anywhere">
-            {send.problem}
+          <Note tone="err" lead={send.lead} role="alert" className="wrap-anywhere">
+            {send.words}
           </Note>
         )}
         <Textarea

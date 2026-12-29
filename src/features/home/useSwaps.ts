@@ -17,7 +17,7 @@ const ELSEWHERE = "Your swaps changed on another device. This is the latest.";
 const NOT_UNDONE = "Couldn't undo that swap. It is still in place.";
 const UNANSWERED = "Sazed didn't answer, so that change may or may not be saved.";
 
-const conflicts = (err: unknown, ...statuses: number[]) => err instanceof ApiError && statuses.includes(err.status);
+const conflicts = (err: unknown, status: number) => err instanceof ApiError && err.status === status;
 
 export function useSwaps(pollMs: number) {
   const [loaded, setLoaded] = useState<Day | null>(null);
@@ -33,35 +33,44 @@ export function useSwaps(pollMs: number) {
     try {
       const swaps = await giveUp(listSwaps(day));
       if (sent === version.current && !busy.current) setLoaded({ day, swaps });
+      return swaps;
     } catch {
-      return;
+      return null;
     } finally {
       setSettled(true);
     }
   }, []);
   useVisiblePoll(load, pollMs);
 
-  const save = async (before: Day, after: Swap[], send: () => Promise<Swap[]>, failed: string, stale: number[]) => {
+  const save = async (
+    before: Day,
+    after: Swap[],
+    send: () => Promise<Swap[]>,
+    failed: string,
+    isSaved: (swaps: Swap[]) => boolean
+  ) => {
     busy.current = true;
     version.current += 1;
     setSaving(true);
     setProblem(null);
     setLoaded({ day: before.day, swaps: after });
-    let reload = false;
+    let conflict = false;
+    let unanswered = false;
     try {
       setLoaded({ day: before.day, swaps: await giveUp(send()) });
     } catch (err) {
-      const conflict = conflicts(err, ...stale);
-      const refused = wasRefused(err);
-      reload = conflict || !refused;
+      conflict = conflicts(err, 409);
+      unanswered = !wasRefused(err);
       setLoaded(before);
-      setProblem(conflict ? ELSEWHERE : refused ? failed : UNANSWERED);
+      setProblem(conflict ? ELSEWHERE : unanswered ? UNANSWERED : failed);
     } finally {
       version.current += 1;
       busy.current = false;
       setSaving(false);
     }
-    if (reload) await load();
+    if (!conflict && !unanswered) return;
+    const swaps = await load();
+    if (unanswered && swaps) setProblem((shown) => (shown !== UNANSWERED ? shown : isSaved(swaps) ? null : failed));
   };
 
   const add = (out_key: string, in_key: string) => {
@@ -73,7 +82,7 @@ export function useSwaps(pollMs: number) {
       const stored = await addSwap(day, out_key, in_key);
       return [...swaps.filter((s) => s.id !== stored.id), stored];
     };
-    void save(loaded, [...swaps, unsaved], send, UNSAVED, [409]);
+    void save(loaded, [...swaps, unsaved], send, UNSAVED, (now) => now.some((s) => s.out_key === out_key && s.in_key === in_key));
   };
 
   const undo = () => {
@@ -86,7 +95,7 @@ export function useSwaps(pollMs: number) {
       });
       return rest;
     };
-    void save(loaded, rest, send, NOT_UNDONE, [409]);
+    void save(loaded, rest, send, NOT_UNDONE, (now) => now.every((s) => s.id !== last.id));
   };
 
   return { loaded, settled, saving, problem, load, add, undo };

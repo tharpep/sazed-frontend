@@ -132,7 +132,7 @@ export function useMorning(clock: () => Date = wallClock) {
   };
 
   const answer = async (waiting: Waiting, text: string, onSent: () => void) => {
-    await runAction(waiting.id, "answer", text);
+    await giveUp(runAction(waiting.id, "answer", text));
     onSent();
     await load(QUICK);
   };
