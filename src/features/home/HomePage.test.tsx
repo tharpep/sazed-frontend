@@ -734,7 +734,8 @@ describe("Home swap saves that get no answer", () => {
     expect(calls("GET")).toHaveLength(loads);
 
     await wait(1);
-    expect(alert()).toBeNull();
+    expect(pageHas(UNANSWERED)).toBe(false);
+    expect(pageHas("Couldn't save that swap")).toBe(false);
     expect(calls("GET")).toHaveLength(loads + 1);
     expect(shown()).toEqual([PASS, DENTIST, PLANTS]);
     expect(button("Undo")!.disabled).toBe(false);
@@ -760,8 +761,37 @@ describe("Home swap saves that get no answer", () => {
     down.add("/home/swaps");
 
     await wait(10_000);
-
     expect(pageHas(UNANSWERED)).toBe(true);
+
+    down.clear();
+    await comeBack();
+    expect(pageHas(UNANSWERED)).toBe(false);
+  });
+
+  it("says nothing about an undo that was stored after all", async () => {
+    swaps = [stored("s1", 1, 4)];
+    await openHome();
+    hold("delete");
+    await press(button("Undo"), "Undo");
+    swaps = [];
+
+    await wait(10_000);
+
+    expect(pageHas(UNANSWERED)).toBe(false);
+    expect(pageHas(NOT_UNDONE)).toBe(false);
+    expect(button("Undo")).toBeNull();
+  });
+
+  it("does not call the old list the latest when the reload after a conflict fails", async () => {
+    await openHome();
+    const post = hold("post");
+    await press(swapButton(RENT));
+    down.add("/home/swaps");
+    post.reject(new ApiError("taken", 409));
+    await settle();
+
+    expect(pageHas(ELSEWHERE)).toBe(false);
+    expect(pageHas("Couldn't save that swap, so it was put back.")).toBe(true);
   });
 
   it("says the swap is still in place when an undo was never stored", async () => {

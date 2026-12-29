@@ -40,7 +40,10 @@ export function useSwaps(pollMs: number) {
       setSettled(true);
     }
   }, []);
-  useVisiblePoll(load, pollMs);
+  const refresh = useCallback(async () => {
+    if (await load()) setProblem((shown) => (shown === UNANSWERED ? null : shown));
+  }, [load]);
+  useVisiblePoll(refresh, pollMs);
 
   const save = async (
     before: Day,
@@ -70,6 +73,7 @@ export function useSwaps(pollMs: number) {
     }
     if (!conflict && !unanswered) return;
     const swaps = await load();
+    if (conflict && !swaps) setProblem((shown) => (shown === ELSEWHERE ? failed : shown));
     if (unanswered && swaps) setProblem((shown) => (shown !== UNANSWERED ? shown : isSaved(swaps) ? null : failed));
   };
 
