@@ -33,7 +33,8 @@ function heading(panel: Panel, morning: Morning): { title: string; description?:
   const { lines } = morning;
   if (!lines) return { title: "" };
   if (panel.kind === "priority") {
-    return { title: lines.candidates.find((c) => c.key === panel.key)?.title ?? "No longer on your list" };
+    const found = lines.candidates.find((c) => c.key === panel.key);
+    return { title: found?.title ?? "No longer on your list", description: found?.about ?? undefined };
   }
   if (panel.kind === "stale") return { title: "Cards with no session" };
   if (panel.kind === "missed") {

@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Approval } from "@/api/approvals";
+import type { BoardCard } from "@/api/board";
 import type { CommandSummary, DoneJob, NeedsCard } from "@/api/command";
 import type { CalendarEvent, Task } from "@/api/display";
-import type { ProjectCard } from "@/api/projects";
 import type { Digest, DigestLine } from "@/api/record";
 import type { Session } from "@/api/sessions";
 
-import { linesOf, missedLine, missedSince, waitingCount, waitingFrom, waitingLine, waitingTitle, type Missing, type Sources } from "./morning";
+import { linesOf, missedLine, missedSince, secondLine, waitingCount, waitingFrom, waitingLine, waitingTitle, type Missing, type Sources } from "./morning";
 
 const at = (hour: number, minute = 0, day = 10) => new Date(2026, 11, day, hour, minute);
 const iso = (hour: number, minute = 0, day = 10) => at(hour, minute, day).toISOString();
@@ -49,8 +49,8 @@ const event = (id: string, start: string, over: Partial<CalendarEvent> = {}): Ca
   ...over,
 });
 
-const card = (id: string, over: Partial<ProjectCard> = {}) =>
-  ({ id, title: `Card ${id}`, stage: "next", next: "", rank: 1, done_at: null, ...over }) as ProjectCard;
+const card = (id: string, over: Partial<BoardCard> = {}) =>
+  ({ id, title: `Card ${id}`, stage: "next", next: "", rank: 1, done_at: null, ...over }) as BoardCard;
 
 const needs = (id: string, over: Partial<NeedsCard> = {}) =>
   ({ id, title: `Card ${id}`, next: "", actions: [], question: null, job_status: null, job_id: null, ...over }) as NeedsCard;
@@ -108,6 +108,34 @@ describe("the order of priorities", () => {
 
   it("does not list a timed appointment as a priority", () => {
     expect(lines({ events: [event("call", iso(15))] }).candidates).toEqual([]);
+  });
+});
+
+describe("the words under a priority", () => {
+  const under = (over: Partial<BoardCard>) => secondLine(lines({ cards: [card("a", { rank: 2, ...over })] }).candidates[0]);
+
+  it.each(["Plan to approve", "Ready to start"])("says what the card is while the board reads %s", (next) => {
+    expect(under({ next, about: "Arm one adapter." })).toBe("Arm one adapter.");
+  });
+
+  it("says a step that needs a person before what the card is", () => {
+    expect(under({ next: "Plan changed since approval", about: "Arm one adapter." })).toBe("Plan changed since approval");
+    expect(under({ next: "Ready to merge", about: "Arm one adapter." })).toBe("Ready to merge");
+  });
+
+  it("falls back to the card's place on the board", () => {
+    expect(under({ next: "Plan to approve", about: null })).toBe("Number 2 on your board");
+    expect(under({ next: "Plan to approve" })).toBe("Number 2 on your board");
+  });
+
+  it("keeps the step a ready card waits for, for its panel", () => {
+    const [ready] = lines({ cards: [card("a", { next: "Ready to start", about: "Arm one adapter." })] }).candidates;
+    expect(ready.nextStep).toBe("Ready to start");
+    expect(under({ next: "Ready to start" })).toBe("Ready to start");
+  });
+
+  it("does not repeat the title", () => {
+    expect(under({ next: "Plan to approve", about: "Card a." })).toBe("Number 2 on your board");
   });
 });
 
