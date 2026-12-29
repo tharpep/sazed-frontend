@@ -36,18 +36,6 @@ export function sessionTitle(s: Pick<Session, "card" | "branch" | "repo" | "sess
   return `Session ${sessionLabel(s.session_id)}`;
 }
 
-const RANK: Record<string, number> = { running: 1, [NOT_HEARD]: 2, idle: 3 };
-
-/** A session asking a question first, then running, gone quiet and idle; Sazed's newest-heard
- * order holds within each. */
-export function orderSessions(sessions: readonly Session[]): Session[] {
-  const rank = (s: Session) => (s.question ? 0 : (RANK[s.status] ?? 4));
-  return sessions
-    .map((s, i) => ({ s, i }))
-    .sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i)
-    .map(({ s }) => s);
-}
-
 /** "3h 50m" or "12m" since an ISO time. */
 export function span(iso: string | null | undefined, now = Date.now()): string {
   const age = ageSince(iso, now);

@@ -65,26 +65,6 @@ export function unreviewedLines(lines: readonly DigestLine[]): DigestLine[] {
   return lines.filter(canMarkFine);
 }
 
-export function briefTitle(lines: readonly DigestLine[]): string {
-  const open = groupLines(unreviewedLines(lines));
-  return [
-    open.did.length > 0 && `${open.did.length} done on its own`,
-    open.asked.length > 0 && `${open.asked.length} asked`,
-    open.failed.length > 0 && `${open.failed.length} failed`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-export function briefLine(lines: readonly DigestLine[]): DigestLine | null {
-  const open = groupLines(unreviewedLines(lines));
-  return open.failed[0] ?? open.asked[0] ?? open.did[0] ?? null;
-}
-
-export function briefTone(lines: readonly DigestLine[]): Tone {
-  return unreviewedLines(lines).some((line) => line.kind === "failed") ? "err" : "ok";
-}
-
 function withVerdict(digest: Digest, id: string, verdict: "fine" | null): Digest {
   const line = digest.lines.find((l) => l.id === id);
   if (!line || line.verdict === verdict || line.outcome === "waiting") return digest;
