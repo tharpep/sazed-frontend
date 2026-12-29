@@ -127,18 +127,19 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
   const behind = latestLinks !== null && full !== null && latestLinks !== linksKey(full.links);
 
   useEffect(() => {
-    if (!behind || loadedPath === null) return;
-    let current = true;
-    readNote(loadedPath).then(
-      (f) => {
-        if (current) setFull((now) => (now?.path === f.path ? { ...now, links: linksLeft(now.text, f.links) } : now));
-      },
+    if (behind && loadedPath !== null) refreshLinks(loadedPath);
+  }, [behind, latestLinks, loadedPath]);
+
+  function refreshLinks(target: string) {
+    readNote(target).then(
+      (f) => setFull((now) => (now?.path === target && now.text === f.text ? { ...now, links: f.links } : now)),
       () => undefined
     );
-    return () => {
-      current = false;
-    };
-  }, [behind, latestLinks, loadedPath]);
+  }
+
+  useEffect(() => {
+    if (latest && !fixing && !listSaving && path === requested?.path && latest.path !== path) onMoved(latest);
+  }, [latest, fixing, listSaving, path, requested, onMoved]);
 
   const dirty = fixing && full !== null && isDirty(full.text, draft);
 
@@ -186,6 +187,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
       version.current = saved.version;
       setFull({ ...full, text, version: saved.version, links: linksLeft(text, full.links) });
       setFixing(false);
+      refreshLinks(path);
       onChanged();
     } catch (err) {
       setError(saveError(err));

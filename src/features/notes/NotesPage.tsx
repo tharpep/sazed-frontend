@@ -11,7 +11,7 @@ import { useCaptureQueue } from "./captureQueue";
 import { isFillingIn } from "./links";
 import { MoveDialog } from "./MoveDialog";
 import { NewListDialog } from "./NewListDialog";
-import { clearNoteRequest, readFiled, useNoteRequest } from "./noteRequest";
+import { clearNoteRequest, filedCopy, readFiled, useNoteRequest } from "./noteRequest";
 import { NoteSheet } from "./NoteSheet";
 import { NoteHits, NotesSearch } from "./NotesSearch";
 import { NoteWall } from "./NoteWall";
@@ -61,6 +61,7 @@ export function NotesPage() {
   const [pinned, setPinned] = useState<Note[] | null>(null);
   const [topics, setTopics] = useState<Topic[]>(NO_TOPICS);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [settled, setSettled] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
   const asked = useNoteRequest((s) => s.path);
@@ -115,6 +116,7 @@ export function NotesPage() {
       } catch (err) {
         if (current) setError(errorText(err));
       }
+      if (current) setSettled((n) => n + 1);
     }
     load();
     return () => {
@@ -126,9 +128,9 @@ export function NotesPage() {
 
   useEffect(() => {
     if (!fillingIn) return;
-    const timer = window.setInterval(reload, FILL_IN_POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [fillingIn]);
+    const timer = window.setTimeout(reload, FILL_IN_POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [fillingIn, settled]);
 
   useEffect(() => {
     if (!asked) return;
@@ -239,7 +241,7 @@ export function NotesPage() {
       <NoteSheet
         note={open}
         onClose={() => setOpen(null)}
-        latest={open ? loaded?.notes.find((n) => n.path === open.path) : undefined}
+        latest={open && loaded ? filedCopy(open.path, loaded.notes) : undefined}
         topics={topics}
         onChanged={reload}
         onKeep={setOpen}
