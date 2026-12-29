@@ -122,6 +122,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
     };
   }, [path]);
 
+  const inUse = fixing || listSaving || busy || moving || confirmDelete;
   const latestLinks = latest?.path === path ? linksKey(latest?.links) : null;
   const loadedPath = full?.path ?? null;
   const behind = latestLinks !== null && full !== null && latestLinks !== linksKey(full.links);
@@ -138,8 +139,9 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
   }
 
   useEffect(() => {
-    if (latest && !fixing && !listSaving && path === requested?.path && latest.path !== path) onMoved(latest);
-  }, [latest, fixing, listSaving, path, requested, onMoved]);
+    if (inUse || !latest || path !== requested?.path || latest.path === path) return;
+    onMoved(latest);
+  }, [latest, inUse, path, requested, onMoved]);
 
   const dirty = fixing && full !== null && isDirty(full.text, draft);
 
