@@ -22,5 +22,6 @@ describe("followNoteLink", () => {
     const { hub, view } = useNavStore.getState();
     expect([hub, view.library, useNoteRequest.getState().path]).toEqual(["library", "notes", "inbox/a.md"]);
     expect(window.history.length).toBe(entries + 1);
+    expect(window.history.state.sazed.below.hub).toBe("home");
   });
 });
