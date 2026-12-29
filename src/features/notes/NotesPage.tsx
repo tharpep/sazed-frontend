@@ -227,8 +227,8 @@ interface BodyProps extends Loaded {
   selected?: ReadonlySet<string>;
 }
 
-function NotesBody({ chip, q, notes, total, pinnedCount, onOpen, onMove, selected }: BodyProps) {
-  if (q) return <NoteHits q={q} notes={notes} total={total} onOpen={onOpen} />;
+function NotesBody({ chip, q, notes, total, close, pinnedCount, onOpen, onMove, selected }: BodyProps) {
+  if (q) return <NoteHits q={q} notes={notes} total={total} close={Boolean(close)} onOpen={onOpen} />;
   const wall = chip === ALL ? notes.filter((note) => !note.pinned) : notes;
   if (wall.length > 0) return <NoteWall notes={wall} onOpen={onOpen} onMove={onMove} selected={selected} />;
   if (chip === ALL && pinnedCount > 0) return null;
