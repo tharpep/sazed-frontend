@@ -14,6 +14,7 @@ export type ItemKind =
   | "service"
   | "source"
   | "journal"
+  | "note"
   | "session";
 
 export interface ItemRef {
@@ -36,6 +37,7 @@ const ITEM_PLACE: Record<ItemKind, NavTarget & { slot: Slot }> = {
   service: { hub: "system", view: "homelab", slot: "open" },
   source: { hub: "library", view: "knowledge", slot: "open" },
   journal: { hub: "library", view: "journal", slot: "read" },
+  note: { hub: "library", view: "notes", slot: "open" },
   session: { hub: "chat", view: "conversation", slot: "open" },
 };
 

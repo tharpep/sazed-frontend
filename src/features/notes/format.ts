@@ -1,4 +1,5 @@
 import type { Note } from "@/api/notes";
+import { linkOf, noteTitle } from "./links";
 
 export interface DayGroup {
   key: string;
@@ -30,6 +31,7 @@ const MONTHS = [
 const CHARS_PER_LINE = 32;
 const CHROME_LINES = 2;
 const MAX_LINES = 7;
+const PICTURE_LINES = 9;
 const CARD_CHARS = 280;
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -97,6 +99,8 @@ export function splitColumns<T>(
 }
 
 export function noteWeight(note: Note): number {
+  const link = linkOf(note);
+  if (link) return CHROME_LINES + 2 + (link.picture ? PICTURE_LINES : 0);
   return Math.min(
     MAX_LINES,
     Math.ceil(note.excerpt.length / CHARS_PER_LINE) + CHROME_LINES,
@@ -133,7 +137,7 @@ export function splitMatch(text: string, marks: string[]): MatchPiece[] {
 
 /** A search result's title and matching line, without the title when the line already says it. */
 export function hitText(note: Note): { title: string | null; line: string } {
-  const [title, line] = [note.title, note.match ?? cardText(note)].map((s) => s.replace(/^#{1,6}\s+/, ""));
+  const [title, line] = [noteTitle(note), note.match ?? cardText(note)].map((s) => s.replace(/^#{1,6}\s+/, ""));
   const repeats = title.endsWith("…") ? line.startsWith(title.slice(0, -1)) : line === title;
   return { title: repeats ? null : title, line };
 }

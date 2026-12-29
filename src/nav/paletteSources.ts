@@ -91,6 +91,7 @@ export function httpUrl(raw: string): string | null {
 
 const KIND_LABEL: Record<ItemKind, string> = {
   backlog: "Board card",
+  note: "Note",
   project: "Project",
   plan: "Plan",
   dispatch: "Dispatch run",
@@ -157,7 +158,8 @@ export function buildEntries({ recent: opened, services, privateRevealed, items,
   const known = new Map(items.map((i) => [`${i.ref.kind}:${i.ref.id}`, i]));
   const entries: PaletteEntry[] = recent.map((ref) => {
     const item = known.get(`${ref.kind}:${ref.id}`);
-    const label = item?.label ?? (ref.kind === "session" ? KIND_LABEL.session : ref.id);
+    const plain = ref.kind === "note" ? ref.id.replace(/^.*\/|\.md$/g, "") : ref.id;
+    const label = item?.label ?? (ref.kind === "session" ? KIND_LABEL.session : plain);
     return itemEntry("Recent", { ref, label, hint: item?.hint ?? refHint(ref) });
   });
   for (const hub of HUBS) {

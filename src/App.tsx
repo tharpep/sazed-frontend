@@ -7,6 +7,7 @@ import { ChatHub } from "./features/chat/ChatHub";
 import { Composer } from "./features/chat/Composer";
 import { askFromHome } from "./features/home/homeNav";
 import { startCaptureQueue } from "./features/notes/captureQueue";
+import { RepeatToast } from "./features/notes/RepeatToast";
 import { useIsMobile } from "./hooks/useIsMobile";
 import { parseDeepLink, parseOpenLink } from "./nav/deepLinks";
 import { followOpenLink } from "./nav/openLink";
@@ -85,6 +86,7 @@ function App() {
       <HubContent key={`${hub}:${view}:${retaps}`} scrollKey={hub === "chat" ? null : `${hub}:${view}`}>
         <HubPage />
       </HubContent>
+      <RepeatToast />
     </AppShell>
   );
 }

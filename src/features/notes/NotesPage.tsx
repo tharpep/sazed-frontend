@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { SquareCheck } from "lucide-react";
 
 import { errorText } from "@/api/homelab";
-import { fileNote, listNotes, listTopics, type Note, type NoteFolder, type NotesResult, type Topic } from "@/api/notes";
+import { fileNote, listNotes, listTopics, readNote, type Note, type NoteFolder, type NotesResult, type Topic } from "@/api/notes";
+import { useNavStore } from "@/store/navStore";
 import { ToolsRow } from "@/components/shell/ToolsRow";
 import { EmptyState } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { CaptureBox } from "./CaptureBox";
 import { useCaptureQueue } from "./captureQueue";
+import { isFillingIn } from "./links";
 import { MoveDialog } from "./MoveDialog";
 import { NewListDialog } from "./NewListDialog";
 import { NoteSheet } from "./NoteSheet";
@@ -19,6 +21,7 @@ import { NotesMerge, useNotesMerge } from "./NotesMerge";
 import { TopicBar } from "./TopicBar";
 
 const LIMIT = 100;
+const FILL_IN_POLL_MS = 5000;
 const ALL = "all";
 const AGENTS = "agents";
 const TOPIC_PREFIX = "topic:";
@@ -59,6 +62,7 @@ export function NotesPage() {
   const [topics, setTopics] = useState<Topic[]>(NO_TOPICS);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const asked = useNavStore((s) => s.open["library:notes"]?.id ?? null);
 
   const topic = topicOf(chosen);
   const chip = topic !== undefined && !topics.some((t) => t.name === topic) ? ALL : chosen;
@@ -116,6 +120,35 @@ export function NotesPage() {
       current = false;
     };
   }, [chip, q, reloads]);
+
+  useEffect(() => {
+    if (!loaded?.notes.some((note) => isFillingIn(note, Date.now()))) return;
+    const timer = window.setTimeout(reload, FILL_IN_POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [loaded]);
+
+  useEffect(() => {
+    if (!asked) return;
+    let current = true;
+    readNote(asked).then(
+      (note) => {
+        if (current) setOpen({ ...note, excerpt: note.text, match: null });
+      },
+      (err) => {
+        if (!current) return;
+        setError(errorText(err));
+        useNavStore.getState().closeItem("note");
+      }
+    );
+    return () => {
+      current = false;
+    };
+  }, [asked]);
+
+  function closeNote() {
+    setOpen(null);
+    useNavStore.getState().closeItem("note");
+  }
 
   const shown = loaded?.chip === chip && Boolean(loaded.q) === Boolean(q) ? loaded : null;
   const merge = useNotesMerge({
@@ -197,7 +230,7 @@ export function NotesPage() {
       <NotesMerge merge={merge} />
       <NoteSheet
         note={open}
-        onClose={() => setOpen(null)}
+        onClose={closeNote}
         topics={topics}
         onChanged={reload}
         onKeep={setOpen}

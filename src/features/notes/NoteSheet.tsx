@@ -28,6 +28,9 @@ import { ListView } from "./ListView";
 import { makeSaver } from "./listSaver";
 import { asList, countItems, listTitle } from "./lists";
 import { MoveDialog } from "./MoveDialog";
+import { LinkPage } from "./LinkPage";
+import { shownLink } from "./links";
+import { isLinkOnly } from "./preview";
 import { ImageTextFold } from "./ImageTextFold";
 import { canFix, canSave, imageTextToAdd, isDirty, noteFacts, saveError, withImageText } from "./noteEdit";
 import { NoteShareMenu } from "./NoteShareMenu";
@@ -357,6 +360,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
 
   const listed = full !== null && full.list !== null && !fixing;
   const imageText = full ? imageTextToAdd(full.text, full.image_text) : "";
+  const page = full ? shownLink(full.text, full.links, listed) : null;
   let title = "Note";
   let description = note ? noteFacts(note, new Date()) : undefined;
   if (listed) {
@@ -390,9 +394,8 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
           {listed && note && (
             <ListView text={full.text} disabled={!canFix(note.folder) || busy} onText={onListText} />
           )}
-          {full !== null && !listed && (
-            <NoteText text={full.text} />
-          )}
+          {full !== null && !listed && !(page && isLinkOnly(full.text)) && <NoteText text={full.text} />}
+          {page && <LinkPage link={page} />}
           {imageText && note && (
             <ImageTextFold
               text={imageText}

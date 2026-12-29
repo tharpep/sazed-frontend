@@ -170,6 +170,13 @@ describe("splitMatch", () => {
 });
 
 describe("hitText", () => {
+  it("names a saved link by its page's title", () => {
+    const url = "https://a.example/x";
+    const saved = { url, state: "ok" as const, title: "Comet", line: null, picture: null, has_words: true };
+    const hit = hitText({ ...note(NOW, url, url), links: [saved], match: "Runs Linux" });
+    expect(hit).toEqual({ title: "Comet", line: "Runs Linux" });
+  });
+
   it("shows the title above the line, unless the line is the title", () => {
     const hit = (title: string, match: string) => hitText({ ...note(NOW, "", title), match });
     expect(hit("Trips", "Berlin hotels")).toEqual({ title: "Trips", line: "Berlin hotels" });

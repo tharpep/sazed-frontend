@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { noteTitle } from "./links";
 import { cleanTitle, MERGE_MAX_CHARS, MERGE_MAX_NOTES, mergeTitle, noteDocument, oldestFirst } from "./document";
 import { mergeError } from "./mergeErrors";
 
@@ -112,13 +113,13 @@ export function MergeSheet({ request, onClose, onMerged }: Props) {
             <Checkbox
               checked={!left.has(note.path)}
               onCheckedChange={(on) => include(note.path, on)}
-              aria-label={`Include ${note.title}`}
+              aria-label={`Include ${noteTitle(note)}`}
             />
-            <span className="text-body min-w-0 flex-1 truncate text-ink">{note.title}</span>
+            <span className="text-body min-w-0 flex-1 truncate text-ink">{noteTitle(note)}</span>
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Move ${note.title} up`}
+              aria-label={`Move ${noteTitle(note)} up`}
               disabled={i === 0}
               className="min-h-11 min-w-11"
               onClick={() => shift(i, -1)}
@@ -128,7 +129,7 @@ export function MergeSheet({ request, onClose, onMerged }: Props) {
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Move ${note.title} down`}
+              aria-label={`Move ${noteTitle(note)} down`}
               disabled={i === order.length - 1}
               className="min-h-11 min-w-11"
               onClick={() => shift(i, 1)}

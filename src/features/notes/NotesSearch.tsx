@@ -88,6 +88,7 @@ export function NoteHits({ q, notes, total, close, onOpen }: HitsProps) {
                 )}
                 <span className="text-caption block text-muted-foreground">
                   {groupByDay([note], now)[0].label} · {note.topic ?? note.folder}
+                  {note.match_from_page && " · on the page it links to"}
                 </span>
               </button>
             </li>

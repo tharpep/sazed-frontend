@@ -1,8 +1,9 @@
 import { Check, Link2 } from "lucide-react";
 
-import { attachmentUrl, type Note } from "@/api/notes";
+import { attachmentUrl, type Note, type SavedLink } from "@/api/notes";
 import { Badge } from "@/components/ui/badge";
 import { timeLabel } from "./format";
+import { linkName, linkNotice, linkOf, sidePicture } from "./links";
 import { cardItems, listTitle } from "./lists";
 import {
   domainOf,
@@ -121,13 +122,33 @@ function More({ count }: { count: number }) {
   );
 }
 
-function Meta({ note, showTopic }: { note: Note; showTopic: boolean }) {
+function Meta({ note, showTopic, site }: { note: Note; showTopic: boolean; site?: string }) {
+  const lead = site ?? (showTopic ? note.topic : null);
   return (
     <span className="text-caption flex items-baseline gap-2 text-muted-foreground">
-      {note.topic && showTopic && <span className="min-w-0 truncate">{note.topic}</span>}
+      {lead && <span className="min-w-0 truncate">{lead}</span>}
       <time dateTime={note.time} className="ml-auto shrink-0 font-mono">
         {timeLabel(note.time)}
       </time>
+    </span>
+  );
+}
+
+function LinkBody({ note, link, showTopic }: { note: Note; link: SavedLink; showTopic: boolean }) {
+  const site = domainOf(link.url);
+  const notice = linkNotice(link);
+  return (
+    <span className="flex flex-col">
+      {link.picture && (
+        <span className="block aspect-video w-full overflow-hidden rounded-t-[10px] bg-raised">
+          <img src={attachmentUrl(link.picture, 1080)} alt="" loading="lazy" className="size-full object-cover" />
+        </span>
+      )}
+      <span className="flex flex-col gap-1.5 p-2.5">
+        <span className="text-body line-clamp-3 break-words font-medium text-ink">{linkName(link)}</span>
+        <span className={`text-meta ${link.state === "gone" ? "text-warn" : "text-ink-2"}`}>{notice ?? site}</span>
+        <Meta note={note} showTopic={showTopic} site={notice ? site : undefined} />
+      </span>
     </span>
   );
 }
@@ -145,7 +166,10 @@ function Body({ note, showTopic }: { note: Note; showTopic: boolean }) {
       </span>
     );
   }
-  if (images.length === 0) {
+  const link = linkOf(note);
+  if (link) return <LinkBody note={note} link={link} showTopic={showTopic} />;
+  const beside = images[0] ?? sidePicture(note);
+  if (!beside) {
     return (
       <span className="flex flex-col gap-1.5 p-2.5">
         <TextBody excerpt={text} />
@@ -180,7 +204,7 @@ function Body({ note, showTopic }: { note: Note; showTopic: boolean }) {
         {meta}
       </span>
       <span className="relative size-14 shrink-0 overflow-hidden rounded-[8px] border border-line bg-raised">
-        <img src={attachmentUrl(images[0], 180)} alt="" loading="lazy" className="size-full object-cover object-top" />
+        <img src={attachmentUrl(beside, 180)} alt="" loading="lazy" className="size-full object-cover object-top" />
         <More count={images.length} />
       </span>
     </span>
