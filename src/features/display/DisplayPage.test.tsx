@@ -154,6 +154,14 @@ describe("the Display from across the room", () => {
     expect(far).toContain("FirstPay the rent14:00HaircutThenBook the dentist");
   });
 
+  it("gives the clock its own width on the side it sits on", async () => {
+    vi.setSystemTime(new Date(2026, 11, 10, 9, 0));
+    await open(true);
+    await wait(130_000);
+
+    expect(host.querySelector('[data-face="far"]')!.className).toContain("grid-cols-[minmax(0,1fr)_auto]");
+  });
+
   it("says what did not load, never that nothing is lined up", async () => {
     server["/tasks/lists/l1/tasks"] = { tasks: [] };
     server["/calendar/today"] = { events: [] };

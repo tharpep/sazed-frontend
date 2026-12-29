@@ -32,9 +32,9 @@ function modeFor(w: number, h: number): Mode {
 
 function clockPx(mode: Mode, w: number, h: number): number {
   const px = {
-    landscape: Math.min(h * 0.25, w * 0.12),
+    landscape: Math.min(h * 0.25, w * 0.12, 120),
     portrait: Math.min(w * 0.14, h * 0.07),
-    wide: Math.min(h * 0.21, w * 0.12),
+    wide: Math.min(h * 0.21, w * 0.12, 150),
     widget: Math.min(h * 0.32, w * 0.17),
     tiny: Math.min(h * 0.29, w * 0.29),
   }[mode];
@@ -190,7 +190,7 @@ function WeekCard({ feed, now }: { feed: DisplayFeed; now: Date }) {
           </div>
         ))
       ) : (
-        <Empty>Nothing on the calendar this week.</Empty>
+        <Empty>{feed.events ? "Nothing on the calendar this week." : EMPTY_WALL.loading}</Empty>
       )}
     </Card>
   );
@@ -272,7 +272,10 @@ function FarFace({ now, feed, morning, portrait, clockOnRight, w, h }: { now: Da
       {lines}
     </div>
   ) : (
-    <div className="grid h-full grid-cols-[auto_minmax(0,1fr)] items-center gap-12 px-12" data-face="far">
+    <div
+      className={cn("grid h-full items-center gap-12 px-12", clockOnRight ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-[auto_minmax(0,1fr)]")}
+      data-face="far"
+    >
       {clock}
       {lines}
     </div>

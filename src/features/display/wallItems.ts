@@ -75,5 +75,6 @@ export const EMPTY_WALL = { ready: "Nothing is lined up for today.", loading: "L
 export function lastLine({ lines, since, marked, now, staleSince }: Pick<Morning, "lines" | "since" | "marked" | "now" | "staleSince">): string {
   if (staleSince) return `Couldn't refresh. Some lines are from ${hhmm(staleSince)}.`;
   if (!lines) return "";
-  return lines.missing.since ?? `${sinceText(since, marked, now)}: ${missedLine(lines.brief).title.replace(/^N/, "n")}`;
+  if (lines.missing.since) return "Couldn't load the last 24 hours.";
+  return `${sinceText(since, marked, now)}: ${missedLine(lines.brief).title.replace(/^N/, "n")}`;
 }
