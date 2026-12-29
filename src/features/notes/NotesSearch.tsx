@@ -52,6 +52,7 @@ export function NoteHits({ q, notes, total, close, onOpen }: HitsProps) {
   if (notes.length === 0) return <p className="text-meta text-muted-foreground">No notes of yours match {q}.</p>;
 
   const now = new Date();
+  const byMeaning = notes.some((note) => note.near);
   return (
     <section aria-label="Matches" className="flex flex-col gap-2">
       <p className="text-meta break-words text-muted-foreground">
@@ -59,6 +60,10 @@ export function NoteHits({ q, notes, total, close, onOpen }: HitsProps) {
           <>
             No note here has every word of <span className="text-ink">{q}</span>. {total === 1 ? "This is" : "These are"} the
             closest.
+          </>
+        ) : byMeaning ? (
+          <>
+            {total} {total === 1 ? "note" : "notes, best match first"}.
           </>
         ) : (
           <>
@@ -88,7 +93,14 @@ export function NoteHits({ q, notes, total, close, onOpen }: HitsProps) {
                 )}
                 <span className="text-caption block text-muted-foreground">
                   {groupByDay([note], now)[0].label} · {note.topic ?? note.folder}
-                  {note.match_from_page && " · on the page it links to"}
+                  {note.near ? (
+                    <>
+                      {" · "}
+                      <span className="text-primary">close in meaning</span>
+                    </>
+                  ) : (
+                    note.match_from_page && " · on the page it links to"
+                  )}
                 </span>
               </button>
             </li>
