@@ -7,11 +7,10 @@ import { ChatHub } from "./features/chat/ChatHub";
 import { Composer } from "./features/chat/Composer";
 import { askFromHome } from "./features/home/homeNav";
 import { startCaptureQueue } from "./features/notes/captureQueue";
-import { requestNote } from "./features/notes/noteRequest";
 import { RepeatToast } from "./features/notes/RepeatToast";
 import { useIsMobile } from "./hooks/useIsMobile";
 import { parseDeepLink, parseNoteLink, parseOpenLink } from "./nav/deepLinks";
-import { followOpenLink } from "./nav/openLink";
+import { followNoteLink, followOpenLink } from "./nav/openLink";
 import { viewDef } from "./nav/hubs";
 import { useUiStore } from "./store/uiStore";
 import { useNavStore } from "./store/navStore";
@@ -45,7 +44,7 @@ function App() {
       void followOpenLink(open);
     } else if (note) {
       useNavStore.getState().go("home");
-      requestNote(note);
+      followNoteLink(note);
     }
   }, []);
 

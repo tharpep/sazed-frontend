@@ -3,6 +3,7 @@ import { getBacklogItem } from "@/api/backlog";
 import { getDispatchPlan } from "@/api/dispatch";
 import { fetchService } from "@/api/homelab";
 import { getJob } from "@/api/jobs";
+import { requestNote } from "@/features/notes/noteRequest";
 import { useNavStore } from "@/store/navStore";
 import type { OpenKind } from "./deepLinks";
 
@@ -24,4 +25,9 @@ export async function followOpenLink(link: { kind: OpenKind; id: string }): Prom
   }
   useNavStore.getState().openItem(link);
   return true;
+}
+
+/** Opens a linked note a moment after the console has landed on Home, so Back returns there. */
+export function followNoteLink(path: string) {
+  queueMicrotask(() => requestNote(path));
 }
