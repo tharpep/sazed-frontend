@@ -161,6 +161,16 @@ describe("the Display's morning", () => {
     expect(words()).not.toContain("Book fair");
   });
 
+  it("says the board did not load when a swap took out the only task", async () => {
+    server["/tasks/lists/l1/tasks"] = { tasks: [TASKS[0]] };
+    server["/calendar/today"] = { events: [] };
+    server["/home/swaps"] = { day: "2026-12-10", swaps: [{ id: "s1", out_key: "task:t1", in_key: "item:c1", at: at(8) }] };
+    down.add("/board");
+    await open();
+    expect(words()).toContain("CheckCouldn't load your board");
+    expect(words()).not.toContain("Nothing is lined up");
+  });
+
   it("asks for nothing it does not show", async () => {
     await open();
     expect(asked()).not.toEqual(expect.arrayContaining(["/vault/notes"]));

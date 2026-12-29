@@ -26,8 +26,8 @@ function downItem(lines: Lines): Item | null {
   return { key: "down", when: "Down", title: lines.down.map((s) => s.name).join(", "), tone: "problem" };
 }
 
-function unloadedItem(lines: Lines): Item | null {
-  return lines.missing.priorities && lines.candidates.length === 0 ? { key: "priorities", when: "Check", title: lines.missing.priorities, tone: "attention" } : null;
+function unloadedItem({ missing }: Lines): Item | null {
+  return missing.priorities ? { key: "priorities", when: "Check", title: missing.priorities, tone: "attention" } : null;
 }
 
 function waitingItem(lines: Lines): Item | null {
@@ -61,7 +61,7 @@ export function nearItems({ lines, priorities }: Morning): Item[] {
     downItem(lines),
     waitingItem(lines),
     ...priorities.map(priorityItem),
-    unloadedItem(lines),
+    priorities.length === 0 ? unloadedItem(lines) : null,
     datedItem(lines),
   ]);
 }
@@ -74,12 +74,12 @@ export function farItems({ lines, priorities }: Morning): Item[] {
 
 export const EMPTY_WALL = { ready: "Nothing is lined up for today.", loading: "Loading…", error: "Couldn't load today." };
 
-type Loaded = Pick<Morning, "lines" | "since" | "marked" | "now" | "staleSince">;
+type Loaded = Pick<Morning, "priorities" | "lines" | "since" | "marked" | "now" | "staleSince">;
 
-export function warning({ lines, now, staleSince }: Loaded): string | null {
+export function warning({ priorities, lines, now, staleSince }: Loaded): string | null {
   const said = [
     staleSince && staleText(staleSince, now),
-    lines?.missing.priorities && lines.candidates.length > 0 && `${lines.missing.priorities}.`,
+    lines?.missing.priorities && priorities.length > 0 && `${lines.missing.priorities}.`,
     lines?.missing.waiting && lines.waiting.length > 0 && `${lines.missing.waiting}.`,
   ].filter(Boolean);
   return said.join(" ") || null;

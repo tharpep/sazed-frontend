@@ -158,7 +158,7 @@ function TodayCard({ morning, short, portrait }: { morning: Morning; short: bool
             <Row key={item.key} item={item} size={portrait ? "stacked" : "line"} oneLine={oneLine} />
           ))}
           {last && (
-            <p data-fit className={cn("border-t border-line py-1.5 text-body", last.warn ? "text-warn" : "text-ink-2")}>
+            <p data-fit className={cn("border-t border-line py-1.5 text-body", oneLine && "truncate", last.warn ? "text-warn" : "text-ink-2")}>
               {last.text}
             </p>
           )}
