@@ -9,8 +9,8 @@ import { askFromHome } from "./features/home/homeNav";
 import { startCaptureQueue } from "./features/notes/captureQueue";
 import { RepeatToast } from "./features/notes/RepeatToast";
 import { useIsMobile } from "./hooks/useIsMobile";
-import { parseDeepLink, parseOpenLink } from "./nav/deepLinks";
-import { followOpenLink } from "./nav/openLink";
+import { parseDeepLink, parseNoteLink, parseOpenLink } from "./nav/deepLinks";
+import { followNoteLink, followOpenLink } from "./nav/openLink";
 import { viewDef } from "./nav/hubs";
 import { useUiStore } from "./store/uiStore";
 import { useNavStore } from "./store/navStore";
@@ -31,6 +31,7 @@ function App() {
   useEffect(() => {
     const link = parseDeepLink(window.location.search);
     const open = parseOpenLink(window.location.search);
+    const note = parseNoteLink(window.location.search);
     if (link || new URLSearchParams(window.location.search).has("open")) {
       window.history.replaceState(null, "", window.location.pathname);
     }
@@ -41,6 +42,9 @@ function App() {
     } else if (open) {
       useNavStore.getState().go("home");
       void followOpenLink(open);
+    } else if (note) {
+      useNavStore.getState().go("home");
+      followNoteLink(note);
     }
   }, []);
 

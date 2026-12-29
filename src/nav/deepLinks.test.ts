@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseDeepLink, parseOpenLink } from "./deepLinks";
+import { parseDeepLink, parseNoteLink, parseOpenLink } from "./deepLinks";
 
 describe("parseDeepLink: the old links in the build plan's table", () => {
   it.each([
@@ -104,6 +104,22 @@ describe("parseDeepLink: a view's picker choice", () => {
     "%s falls back to Home",
     (search) => {
       expect(parseDeepLink(search)).toEqual({ hub: "home" });
+    },
+  );
+});
+
+describe("parseNoteLink: the form the PC app's save message links to", () => {
+  it.each([
+    ["?open=note:inbox/2026-12-28-a.md", "inbox/2026-12-28-a.md"],
+    ["?open=note%3Anotes%2FGames%20list%2Fa%20%26%20b.md", "notes/Games list/a & b.md"],
+  ])("%s", (search, path) => {
+    expect(parseNoteLink(search)).toBe(path);
+  });
+
+  it.each(["", "?open=note:", "?open=job:inbox/a.md", "?open=note:claude/a.md", "?open=note:notes/../a.md", "?open=note:notes/a"])(
+    "%j is not a note link",
+    (search) => {
+      expect(parseNoteLink(search)).toBeNull();
     },
   );
 });
