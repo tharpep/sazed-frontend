@@ -45,7 +45,7 @@ function ItemRow({ item, link, disabled, onToggle }: RowProps) {
   }
   return (
     <div className={row}>
-      <label className="relative z-10 -mr-4 flex min-w-11 shrink-0 items-center self-stretch sm:mr-0 sm:min-w-7">{box}</label>
+      <label className="relative z-10 -mr-4 flex min-w-11 shrink-0 items-center self-stretch desk:mr-0 desk:min-w-7">{box}</label>
       <a href={link.url} target="_blank" rel="noreferrer" className="group min-w-0 flex-1 py-2">
         <span className={cn(words, "block group-hover:underline")}>{linkName(link)}</span>
         <span className="block text-meta text-muted-foreground">{domainOf(link.url)} {WORD_LINK}</span>

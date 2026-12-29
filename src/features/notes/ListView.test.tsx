@@ -39,8 +39,8 @@ describe("ListView", () => {
   });
 
   it("ticks a link from its box and keeps the address in the text", () => {
-    act(() => host.querySelector<HTMLElement>('[aria-label="Backpack"]')!.click());
-    expect(onText).toHaveBeenLastCalledWith(`Shopping\n- [x] ${URL}\n- [ ] milk`);
+    act(() => host.querySelector('[aria-label="Backpack"]')!.closest("label")!.click());
+    expect(onText).toHaveBeenCalledExactlyOnceWith(`Shopping\n- [x] ${URL}\n- [ ] milk`);
   });
 
   it("ticks an ordinary item from its words", () => {
