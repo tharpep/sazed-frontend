@@ -10,7 +10,6 @@ import {
   askTotal,
   badgeCount,
   confirmationsTitle,
-  countsLine,
   failedWord,
   prLink,
   shownAt,
@@ -79,15 +78,6 @@ describe("askBody", () => {
   it("shows a session's question, or says one waits in the terminal", () => {
     expect(askBody(sessionAsk("Proceed?"))).toBe("Proceed?");
     expect(askBody(sessionAsk(""))).toBe("A question is waiting in the terminal.");
-  });
-});
-
-describe("countsLine", () => {
-  it("omits the asks part at zero and counts them otherwise", () => {
-    expect(countsLine(3, 0)).toBe("3 running");
-    expect(countsLine(0, 0)).toBe("0 running");
-    expect(countsLine(2, 1)).toBe("2 running · 1 asks you");
-    expect(countsLine(0, 4)).toBe("0 running · 4 asks you");
   });
 });
 

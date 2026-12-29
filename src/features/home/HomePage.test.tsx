@@ -551,9 +551,9 @@ describe("Home answers", () => {
   });
 
   it.each<[string, Error, string]>([
-    ["a 409", new ApiError(JSON.stringify({ detail: "Already answered." }), 409), "Sazed refused it: Already answered."],
-    ["a network failure", new TypeError("Failed to fetch"), "Sazed didn't answer. Try again."],
-    ["a 502", new ApiError("Bad Gateway", 502), "Sazed didn't answer. Try again."],
+    ["a 409", new ApiError(JSON.stringify({ detail: "Already answered." }), 409), "That wasn't sent. Sazed refused it: Already answered."],
+    ["a network failure", new TypeError("Failed to fetch"), "Sazed didn't answer. It may have been sent."],
+    ["a 502", new ApiError("Bad Gateway", 502), "Sazed didn't answer. It may have been sent."],
   ])("shows the note on reopening when a send fails after the panel closed: %s", async (_name, error, note) => {
     serveCommand({ needs: [asking("Which branch?")] });
     await openHome();
@@ -570,6 +570,23 @@ describe("Home answers", () => {
 
     expect(text(alert())).toContain(note);
     expect(inPanel("Sending…")).toBeNull();
+  });
+
+  it("stops waiting for a send that never answers after 10 seconds", async () => {
+    serveCommand({ needs: [asking("Which branch?")] });
+    await openHome();
+    await openWaiting();
+    await type(answerBox("Which branch?"), "main");
+    hold("action");
+    await press(inPanel("Send answer"), "Send answer");
+
+    await wait(9_999);
+    expect(inPanel("Sending…")).not.toBeNull();
+    await wait(1);
+
+    expect(inPanel("Sending…")).toBeNull();
+    expect(text(alert())).toContain("Sazed didn't answer. It may have been sent.");
+    expect(answerBox("Which branch?")!.value).toBe("main");
   });
 });
 
@@ -717,13 +734,37 @@ describe("Home swap saves that get no answer", () => {
     expect(calls("GET")).toHaveLength(loads);
 
     await wait(1);
-    expect(pageHas(UNANSWERED)).toBe(true);
+    expect(alert()).toBeNull();
     expect(calls("GET")).toHaveLength(loads + 1);
     expect(shown()).toEqual([PASS, DENTIST, PLANTS]);
     expect(button("Undo")!.disabled).toBe(false);
   });
 
-  it("does the same for an undo", async () => {
+  it("says the swap was put back when the reload shows it was never stored", async () => {
+    await openHome();
+    const before = shown();
+    hold("post");
+    await press(swapButton(RENT));
+
+    await wait(10_000);
+
+    expect(pageHas(UNANSWERED)).toBe(false);
+    expect(pageHas("Couldn't save that swap, so it was put back.")).toBe(true);
+    expect(shown()).toEqual(before);
+  });
+
+  it("says it does not know when the reload fails too", async () => {
+    await openHome();
+    hold("post");
+    await press(swapButton(RENT));
+    down.add("/home/swaps");
+
+    await wait(10_000);
+
+    expect(pageHas(UNANSWERED)).toBe(true);
+  });
+
+  it("says the swap is still in place when an undo was never stored", async () => {
     swaps = [stored("s1", 1, 4)];
     await openHome();
     hold("delete");
@@ -732,7 +773,7 @@ describe("Home swap saves that get no answer", () => {
 
     await wait(10_000);
 
-    expect(pageHas(UNANSWERED)).toBe(true);
+    expect(pageHas(NOT_UNDONE)).toBe(true);
     expect(calls("GET")).toHaveLength(loads + 1);
     expect(shown()).toEqual([PASS, DENTIST, PLANTS]);
     expect(button("Undo")!.disabled).toBe(false);

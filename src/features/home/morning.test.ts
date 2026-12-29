@@ -75,6 +75,14 @@ describe("the order of priorities", () => {
     expect(candidates.map((c) => c.key)).toEqual(["task:late", "task:today", "event:fair", "first", "second"]);
   });
 
+  it("keeps tasks due the same day in one order, whichever list answers first", () => {
+    const [a, b] = [task("a", iso(12)), task("b", iso(12))];
+    const keys = (tasks: Task[]) => lines({ tasks }).candidates.map((c) => c.key);
+
+    expect(keys([b, a])).toEqual(["task:a", "task:b"]);
+    expect(keys([a, b])).toEqual(["task:a", "task:b"]);
+  });
+
   it("says a task is due today, or which day it was due", () => {
     const { candidates } = lines({ tasks: [task("today", iso(12)), task("late", iso(12, 0, 8))] });
 

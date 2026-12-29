@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { nextUp } from "./items";
 import type { DisplayFeed } from "./useDisplayFeed";
@@ -33,5 +33,22 @@ describe("nextUp approvals row", () => {
 
   it("draws no row when nothing waits", () => {
     expect(approvalRows(0)).toEqual([]);
+  });
+});
+
+describe("nextUp tasks west of UTC", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("calls today's task due and yesterday's overdue", () => {
+    vi.stubEnv("TZ", "America/New_York");
+    const task = (id: string, due: string) => ({ id, title: id, status: "needsAction", due, list_name: "Tasks" });
+    const tasksDue = [task("today", "2026-12-19T00:00:00.000Z"), task("late", "2026-12-18T00:00:00.000Z")];
+
+    const rows = nextUp({ ...feed(0), tasksDue }, new Date(2026, 11, 19, 9), 10);
+
+    expect(rows.map((r) => [r.title, r.when])).toEqual([
+      ["today", "Due"],
+      ["late", "Overdue"],
+    ]);
   });
 });
