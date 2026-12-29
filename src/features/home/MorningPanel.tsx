@@ -131,6 +131,7 @@ export function MorningPanel({ morning, panel, onOpen, onClose }: MorningPanelPr
       {priority && (
         <Facts
           rows={[
+            ...(priority.about ? [["What it is", priority.about] as [string, string]] : []),
             ["Why it is here", priority.why],
             ...(priority.nextStep ? [["Next step", priority.nextStep] as [string, string]] : []),
             ...(next ? [["Swap brings in", next.title] as [string, string]] : []),

@@ -1,10 +1,14 @@
 import { apiFetch } from "./client";
 import type { CardStage, ProjectCard } from "./projects";
 
+export interface BoardCard extends ProjectCard {
+  about?: string | null;
+}
+
 export interface Board {
   stages: CardStage[];
   counts: Record<CardStage, number>;
-  cards: ProjectCard[];
+  cards: BoardCard[];
   next_ready?: number;
 }
 

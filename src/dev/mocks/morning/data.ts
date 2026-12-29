@@ -1,11 +1,12 @@
 import type { Approval } from "@/api/approvals";
 import type { ActivitySummary } from "@/api/activity";
+import type { BoardCard } from "@/api/board";
 import type { CommandSummary, DoneJob, NeedsCard, WorkingJob } from "@/api/command";
 import type { CalendarEvent, Task } from "@/api/display";
 import type { Service } from "@/api/homelab";
 import type { JobSummary } from "@/api/jobs";
 import type { Note } from "@/api/notes";
-import type { Project, ProjectCard, WorkstreamStatus } from "@/api/projects";
+import type { Project, WorkstreamStatus } from "@/api/projects";
 import type { Session } from "@/api/sessions";
 
 export const DATA_SETS = ["real", "worst", "empty", "error", "loading", "broken"] as const;
@@ -19,7 +20,7 @@ export function at(dayOffset: number, clock: string): string {
   return d.toISOString();
 }
 
-function card(id: string, title: string, over: Partial<ProjectCard> = {}): ProjectCard {
+function card(id: string, title: string, over: Partial<BoardCard> = {}): BoardCard {
   return {
     id: `item:${id}`,
     kind: "item",
@@ -56,9 +57,12 @@ const shipped = (id: string, title: string, clock: string, repo: string | null =
   card(id, title, { stage: "done", next: "Done", done_at: at(0, clock), repo });
 
 const RANKED = [
-  card("wake", "Wake the PC over Wi-Fi, and keep its screen dark while it sleeps", { rank: 1 }),
+  card("wake", "Wake the PC over Wi-Fi, and keep its screen dark while it sleeps", {
+    rank: 1,
+    about: "Arm one Wi-Fi adapter in Windows, sleep the PC, and wake it from another machine.",
+  }),
   card("snip", "Save a page or a screen snip to Notes with one key", { rank: 2, next: "Checks failing" }),
-  card("return", "Bring this back: notes and cards that return on a date", { rank: 3 }),
+  card("return", "Bring this back: notes and cards that return on a date", { rank: 3, about: "Any note gets a chip for this weekend, a date or later." }),
   card("running", "Running now says working, waiting on you or closed", { rank: 4 }),
   card("steps", "One way to show steps in chat, Home and jobs", { rank: 5 }),
   card("three", "Three lines for every project: landed, half done, next", { rank: 6 }),
@@ -287,7 +291,7 @@ const NOTES = [
 
 export interface Fixture {
   command: CommandSummary;
-  cards: ProjectCard[];
+  cards: BoardCard[];
   tasks: Task[];
   events: CalendarEvent[];
   services: Service[];
@@ -374,7 +378,7 @@ const worst = (): Fixture => {
       },
     },
     cards: [
-      card("w-long", LONG, { rank: 1, next: "Checks failing" }),
+      card("w-long", LONG, { rank: 1, about: LONG.repeat(2) }),
       ...RANKED.map((c) => ({ ...c, rank: c.rank! + 1 })),
       ...STALE,
       ...Array.from({ length: 21 }, (_, i) => shipped(`w-s${i}`, i ? `Finished change number ${i}` : LONG, `0${(i % 6) + 1}:30`)),

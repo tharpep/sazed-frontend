@@ -1,10 +1,11 @@
 import type { Approval } from "@/api/approvals";
+import type { BoardCard } from "@/api/board";
 import type { CommandSummary } from "@/api/command";
 import type { CalendarEvent, Task } from "@/api/display";
 import type { Service } from "@/api/homelab";
 import type { JobSummary } from "@/api/jobs";
 import type { Note } from "@/api/notes";
-import type { Project, ProjectCard } from "@/api/projects";
+import type { Project } from "@/api/projects";
 import type { Digest } from "@/api/record";
 import { statusOf } from "@/features/homelab/format";
 import { calendarDay } from "@/lib/calendarDay";
@@ -16,7 +17,7 @@ import { listSome } from "./sessions";
 
 export interface Sources {
   command: CommandSummary | null;
-  cards: ProjectCard[] | null;
+  cards: BoardCard[] | null;
   tasks: Task[] | null;
   tasksPartial?: boolean;
   events: CalendarEvent[] | null;
@@ -35,7 +36,8 @@ export interface Priority {
   due: string | null;
   why: string;
   nextStep: string | null;
-  card?: ProjectCard;
+  about?: string | null;
+  card?: BoardCard;
 }
 
 export type Waiting =
@@ -75,8 +77,9 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 const startOfDay = (d: Date) => new Date(d).setHours(0, 0, 0, 0);
 
-const NEXT_STEP: Record<string, string> = {
-  "Plan to approve": "Read its plan and approve it.",
+const NEXT_STEP: Record<string, string | null> = {
+  "Plan to approve": null,
+  "Ready to start": null,
   "Checks failing": "Its checks fail. Choose a fix.",
 };
 
@@ -86,8 +89,8 @@ function stepUnlessRepeated(step: string | null | undefined, title: string): str
   return step?.trim() && plain(step) !== plain(title) ? step.trim() : null;
 }
 
-export const secondLine = ({ due, why, nextStep }: Priority) =>
-  due ? [due, nextStep].filter(Boolean).join(". ") : (nextStep ?? why);
+export const secondLine = ({ due, why, nextStep, about }: Priority) =>
+  due ? [due, nextStep].filter(Boolean).join(". ") : (nextStep ?? about ?? why);
 
 function taskPriority(task: Task, now: Date): Priority {
   const due = calendarDay(task.due!) ?? now;
@@ -112,14 +115,15 @@ const eventPriority = (event: CalendarEvent): Priority => ({
   nextStep: null,
 });
 
-const cardPriority = (card: ProjectCard): Priority => ({
+const cardPriority = (card: BoardCard): Priority => ({
   key: card.id,
   kind: "card",
   card,
   title: card.title,
   due: null,
   why: card.rank === 1 ? "Top of your board" : `Number ${card.rank} on your board`,
-  nextStep: stepUnlessRepeated(NEXT_STEP[card.next] ?? card.next, card.title),
+  nextStep: stepUnlessRepeated(card.next in NEXT_STEP ? NEXT_STEP[card.next] : card.next, card.title),
+  about: stepUnlessRepeated(card.about, card.title),
 });
 
 function candidatesOf({ command, cards, tasks, events }: Sources, now: Date): Priority[] {
