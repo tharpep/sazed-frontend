@@ -18,6 +18,7 @@ import { PlansPage } from "@/features/plans/PlansPage";
 import { RunsPage } from "@/features/plans/RunsPage";
 import { ProfilesPage } from "@/features/profiles/ProfilesPage";
 import { ProjectsPage } from "@/features/projects/ProjectsPage";
+import { ReturnsPage } from "@/features/returns/ReturnsPage";
 import { HUB_VIEWS, type HubId, type ViewKey } from "./hubViews";
 
 const COMPONENTS: Record<ViewKey, ComponentType> = {
@@ -37,6 +38,7 @@ const COMPONENTS: Record<ViewKey, ComponentType> = {
   "system:usage": ClaudeUsagePage,
   "system:integrations": IntegrationsPage,
   "library:notes": NotesPage,
+  "library:returns": ReturnsPage,
   "library:knowledge": KnowledgePage,
   "library:journal": JournalPage,
   "apps:finance": FinancePage,

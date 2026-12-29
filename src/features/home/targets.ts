@@ -15,6 +15,7 @@ export type Panel =
   | { kind: "down" }
   | { kind: "missed" }
   | { kind: "dated" }
+  | { kind: "back" }
   | { kind: "stale" };
 
 export type Away =

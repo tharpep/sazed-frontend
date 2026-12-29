@@ -54,6 +54,7 @@ export const HUB_VIEWS = [
     label: "Library",
     views: [
       { id: "notes", label: "Notes" },
+      { id: "returns", label: "Coming back" },
       { id: "knowledge", label: "Knowledge" },
       { id: "journal", label: "Journal" },
     ],

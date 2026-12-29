@@ -45,6 +45,7 @@ export interface Note {
   images?: string[];
   image_text?: string | null;
   links?: SavedLink[];
+  back_on?: string | null;
   version?: string;
   body?: string;
 }
@@ -131,6 +132,7 @@ export interface FullNote {
   images?: string[];
   image_text?: string | null;
   links?: SavedLink[];
+  back_on?: string | null;
 }
 
 export interface SavedNote {
@@ -151,6 +153,14 @@ export async function saveNote(path: string, content: string, version: string): 
 
 export async function deleteNote(path: string): Promise<void> {
   await gatewayFetch(`/vault/note?path=${encodeURIComponent(path)}`, { method: "DELETE" });
+}
+
+export async function setNoteBack(path: string, on: string | null): Promise<{ path: string; back_on: string | null; version: string }> {
+  return gatewayFetch("/vault/back", { method: "POST", body: JSON.stringify({ path, on }) }) as Promise<{
+    path: string;
+    back_on: string | null;
+    version: string;
+  }>;
 }
 
 export interface Topic {

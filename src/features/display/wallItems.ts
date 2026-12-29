@@ -1,6 +1,9 @@
 import { missedLine, sinceText, staleText, waitingCount, waitingTitle, type Lines, type Priority } from "@/features/home/morning";
 import type { Morning } from "@/features/home/useMorning";
 
+import { localDay } from "@/features/home/swaps";
+import { backToday, dayWord } from "@/features/returns/returns";
+
 import type { Item } from "./items";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -53,9 +56,23 @@ function farAlert(lines: Lines): Item | null {
   return { ...down, title: `${names}. ${rest}` };
 }
 
+function backItem({ back, now }: Pick<Morning, "back" | "now">): Item | null {
+  if (back.returns === null) return back.failed ? { key: "back", when: "Check", title: "Couldn't load what comes back", tone: "attention" } : null;
+  const today = localDay(now);
+  const [first, ...more] = backToday(back.returns, today);
+  if (!first) return null;
+  return {
+    key: "back",
+    when: first.kind === "note" ? "Back" : "Due",
+    title: first.title,
+    meta: [dayWord(first, today), more.length > 0 && `${more.length} more`].filter(Boolean).join(" · ") || undefined,
+    tone: "normal",
+  };
+}
+
 const present = (items: (Item | null | undefined)[]) => items.filter((item): item is Item => Boolean(item));
 
-export function nearItems({ lines, priorities }: Morning): Item[] {
+export function nearItems({ lines, priorities, back, now }: Morning): Item[] {
   if (!lines) return [];
   return present([
     downItem(lines),
@@ -63,6 +80,7 @@ export function nearItems({ lines, priorities }: Morning): Item[] {
     ...priorities.map(priorityItem),
     priorities.length === 0 ? unloadedItem(lines) : null,
     datedItem(lines),
+    backItem({ back, now }),
   ]);
 }
 
