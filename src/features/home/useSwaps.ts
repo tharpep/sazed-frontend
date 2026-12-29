@@ -77,10 +77,12 @@ export function useSwaps(pollMs: number) {
     if (!loaded || !last || busy.current) return;
     const rest = loaded.swaps.slice(0, -1);
     const send = async () => {
-      await deleteSwap(last.id);
+      await deleteSwap(last.id).catch((err: unknown) => {
+        if (!conflicts(err, 404)) throw err;
+      });
       return rest;
     };
-    void save(loaded, rest, send, NOT_UNDONE, [404, 409]);
+    void save(loaded, rest, send, NOT_UNDONE, [409]);
   };
 
   return { loaded, settled, saving, problem, load, add, undo };

@@ -111,7 +111,8 @@ export function useMorning(clock: () => Date = wallClock) {
   const today = swaps.loaded?.day === localDay(now) ? swaps.loaded.swaps : null;
   const candidates = lines?.candidates ?? [];
   const arranged = arrange(candidates, today ?? []);
-  const next = today && lines?.complete ? (arranged[PRIORITIES] ?? null) : null;
+  const used = new Set((today ?? []).flatMap((s) => [s.out_key, s.in_key]));
+  const next = today && lines?.complete ? (arranged.slice(PRIORITIES).find((c) => !used.has(c.key)) ?? null) : null;
   const last = today?.[today.length - 1];
   const lastSwap = last ? { title: candidates.find((c) => c.key === last.out_key)?.title ?? null } : null;
 
