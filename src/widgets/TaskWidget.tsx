@@ -1,4 +1,5 @@
 import type { Task } from "@/api/display";
+import { calendarDay } from "@/lib/calendarDay";
 import { cn } from "@/lib/utils";
 
 import { CardAnswer, CardFrame, CardHeader, MoreLine, Num } from "./card/frame";
@@ -22,10 +23,8 @@ const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDat
 
 /** Whole days from today to a Google Tasks due date, whose time part is always midnight UTC and means nothing. */
 export function daysUntil(due: string, now: Date): number | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(due);
-  if (!m) return null;
-  const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return Math.round((day.getTime() - startOfDay(now).getTime()) / DAY);
+  const day = calendarDay(due);
+  return day && Math.round((day.getTime() - startOfDay(now).getTime()) / DAY);
 }
 
 export function bucketOf(task: Pick<Task, "due">, now: Date): Bucket {

@@ -4,7 +4,7 @@ import { ApiError } from "@/api/client";
 import { addSwap, deleteSwap, listSwaps, type Swap } from "@/api/home";
 import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 
-import { giveUp } from "./giveUp";
+import { giveUp, wasRefused } from "./giveUp";
 import { localDay } from "./swaps";
 
 interface Day {
@@ -15,6 +15,7 @@ interface Day {
 const UNSAVED = "Couldn't save that swap, so it was put back.";
 const ELSEWHERE = "Your swaps changed on another device. This is the latest.";
 const NOT_UNDONE = "Couldn't undo that swap. It is still in place.";
+const UNANSWERED = "Sazed didn't answer, so that change may or may not be saved.";
 
 const conflicts = (err: unknown, ...statuses: number[]) => err instanceof ApiError && statuses.includes(err.status);
 
@@ -46,18 +47,21 @@ export function useSwaps(pollMs: number) {
     setSaving(true);
     setProblem(null);
     setLoaded({ day: before.day, swaps: after });
-    let conflict = false;
+    let reload = false;
     try {
-      setLoaded({ day: before.day, swaps: await send() });
+      setLoaded({ day: before.day, swaps: await giveUp(send()) });
     } catch (err) {
-      conflict = conflicts(err, ...stale);
+      const conflict = conflicts(err, ...stale);
+      const refused = wasRefused(err);
+      reload = conflict || !refused;
       setLoaded(before);
-      setProblem(conflict ? ELSEWHERE : failed);
+      setProblem(conflict ? ELSEWHERE : refused ? failed : UNANSWERED);
     } finally {
+      version.current += 1;
       busy.current = false;
       setSaving(false);
     }
-    if (conflict) await load();
+    if (reload) await load();
   };
 
   const add = (out_key: string, in_key: string) => {

@@ -26,11 +26,11 @@ import {
   type HeldApproval,
   type Notice,
 } from "./held";
+import { SETTLE_MS, useSettleWhen } from "./useSettleWhen";
 
 type Verdict = "approve" | "deny";
 
 const NOTE_SHOWN_MS = 10_000;
-const SETTLE_MS = 450;
 const REFUSED_NOTE = "Didn't run.";
 
 const TOOL_ICON: Record<string, ReactNode> = {
@@ -63,18 +63,6 @@ function useSettling(ids: string[], failed: Record<string, string>): ReadonlySet
     previousFailed.current = failed;
     settle(changed === null ? [] : [changed, ...shifted]);
   }, [failed]);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return settling;
-}
-
-function useSettleWhen(key: string): boolean {
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [settling, setSettling] = useState(false);
-  useLayoutEffect(() => {
-    setSettling(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setSettling(false), SETTLE_MS);
-  }, [key]);
   useEffect(() => () => clearTimeout(timer.current), []);
   return settling;
 }

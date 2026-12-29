@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { useHomeFolds } from "./folds";
 import { StillLine } from "./Group";
 import { ProjectsBox } from "./HomeSide";
-import { openWork, sectionsOf } from "./MorningRest";
+import { openWork, quietWarning, sectionsOf } from "./MorningRest";
 import { TryAgain } from "./MorningRows";
 import { jobLine } from "./phoneBrief";
 import { sessionTitle, span } from "./sessions";
@@ -42,17 +42,20 @@ function Running({ morning, onOpen }: SideProps) {
             onClick={() => openWork(job, onOpen)}
           />
         ))}
-        {sessions.map((session) => (
-          <ListRow
-            key={session.session_id}
-            wrap
-            leading={<Dot tone={session.question ? "warn" : session.status === "running" ? "accent" : "neutral"} />}
-            title={sessionTitle(session)}
-            description={session.question ? "Waiting for your answer" : (session.doing ?? undefined)}
-            meta={span(session.started_at, now.getTime())}
-            onClick={() => onOpen({ kind: "session", session })}
-          />
-        ))}
+        {sessions.map((session) => {
+          const quiet = quietWarning(session, now);
+          return (
+            <ListRow
+              key={session.session_id}
+              wrap
+              leading={<Dot tone={session.question || quiet ? "warn" : session.status === "running" ? "accent" : "neutral"} />}
+              title={sessionTitle(session)}
+              description={quiet ?? (session.question ? "Waiting for your answer" : (session.doing ?? undefined))}
+              meta={span(session.started_at, now.getTime())}
+              onClick={() => onOpen({ kind: "session", session })}
+            />
+          );
+        })}
         {stale > 0 && (
           <ListRow
             wrap

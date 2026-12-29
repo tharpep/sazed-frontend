@@ -7,15 +7,18 @@ import type { Note } from "@/api/notes";
 import type { Project, ProjectCard } from "@/api/projects";
 import type { Digest } from "@/api/record";
 import { statusOf } from "@/features/homelab/format";
+import { calendarDay } from "@/lib/calendarDay";
 
 import { buildBrief, type Ask, type Brief } from "./brief";
 import { unreviewedLines } from "./digest";
 import { askBody, askTotal, confirmationsTitle } from "./phoneBrief";
+import { listSome } from "./sessions";
 
 export interface Sources {
   command: CommandSummary | null;
   cards: ProjectCard[] | null;
   tasks: Task[] | null;
+  tasksPartial?: boolean;
   events: CalendarEvent[] | null;
   services: Service[] | null;
   held: Approval[] | null;
@@ -87,7 +90,7 @@ export const secondLine = ({ due, why, nextStep }: Priority) =>
   due ? [due, nextStep].filter(Boolean).join(". ") : (nextStep ?? why);
 
 function taskPriority(task: Task, now: Date): Priority {
-  const due = new Date(task.due!);
+  const due = calendarDay(task.due!) ?? now;
   const late = startOfDay(due) < startOfDay(now);
   const dueText = late ? `Was due on ${due.toLocaleDateString("en-GB", { weekday: "long" })}` : "Due today";
   return {
@@ -133,7 +136,7 @@ function candidatesOf({ command, cards, tasks, events }: Sources, now: Date): Pr
 
 function datedOf(events: CalendarEvent[], now: Date): DatedEvent[] {
   return events
-    .filter((e) => !e.all_day && Date.parse(e.start) > now.getTime())
+    .filter((e) => !e.all_day && Date.parse(e.end) > now.getTime())
     .sort((a, b) => a.start.localeCompare(b.start))
     .map((e) => ({ id: e.id, title: e.title, clock: hhmm(e.start), place: e.location?.trim() || null }));
 }
@@ -141,15 +144,20 @@ function datedOf(events: CalendarEvent[], now: Date): DatedEvent[] {
 const both = (first: boolean, second: boolean, words: [string, string, string]) =>
   first && second ? words[2] : first ? words[0] : second ? words[1] : null;
 
-function missingOf({ command, cards, tasks, events, services, held }: Sources): Missing {
+function waitingMissing({ command, held, confirmations }: Sources): string | null {
+  const unloaded = [command === null && "questions", held === null && "approvals", confirmations === null && "chat confirmations"].filter(
+    (name): name is string => name !== false
+  );
+  if (unloaded.length === 0) return null;
+  return command === null && unloaded.length === 1 ? "Couldn't load questions for you" : `Couldn't load ${listSome(unloaded)}`;
+}
+
+function missingOf(sources: Sources): Missing {
+  const { command, cards, tasks, tasksPartial, events, services } = sources;
   return {
     services: services === null ? "Couldn't check your services" : null,
-    waiting: both(command === null, held === null, [
-      "Couldn't load questions for you",
-      "Couldn't load approvals",
-      "Couldn't load questions and approvals",
-    ]),
-    priorities: both(cards === null, tasks === null, [
+    waiting: waitingMissing(sources),
+    priorities: both(cards === null, tasks === null || !!tasksPartial, [
       "Couldn't load your board",
       "Couldn't load your tasks",
       "Couldn't load your priorities",
@@ -175,7 +183,8 @@ export function linesOf(sources: Sources, now: Date, since: Date): Lines {
     ],
     dated: datedOf(sources.events ?? [], now),
     down: (sources.services ?? []).filter((s) => !s.private && statusOf(s) === "down"),
-    complete: sources.command !== null && sources.cards !== null && sources.tasks !== null && sources.events !== null,
+    complete:
+      sources.command !== null && sources.cards !== null && sources.tasks !== null && !sources.tasksPartial && sources.events !== null,
     missing: missingOf(sources),
   };
 }

@@ -1,13 +1,16 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import type { NeedsCard } from "@/api/command";
+import { errorText } from "@/api/homelab";
 import { DetailPanel } from "@/components/shell/DetailPanel";
 import { Facts, ListRow, ListSection, Note, SectionHead } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 import { CardActions } from "./CardActions";
 import { DigestList } from "./DigestList";
+import { wasRefused } from "./giveUp";
 import { HeldActions } from "./HeldActions";
 import { downLine, missedLine, missedSince, waitingFrom, waitingLine, waitingTitle, type Waiting } from "./morning";
 import { TAP_CLASS } from "./MorningRows";
@@ -17,6 +20,7 @@ import { StaleBanner } from "./SessionHealth";
 import { ago } from "./summary";
 import { PLACE, priorityPage, type Open, type Panel, type Target } from "./targets";
 import type { Morning } from "./useMorning";
+import { useSettleWhen } from "./useSettleWhen";
 
 interface MorningPanelProps {
   morning: Morning;
@@ -28,7 +32,9 @@ interface MorningPanelProps {
 function heading(panel: Panel, morning: Morning): { title: string; description?: string } {
   const { lines } = morning;
   if (!lines) return { title: "" };
-  if (panel.kind === "priority") return { title: lines.candidates.find((c) => c.key === panel.key)?.title ?? "Done" };
+  if (panel.kind === "priority") {
+    return { title: lines.candidates.find((c) => c.key === panel.key)?.title ?? "No longer on your list" };
+  }
   if (panel.kind === "stale") return { title: "Cards with no session" };
   if (panel.kind === "missed") {
     const { digest } = morning.record;
@@ -39,7 +45,7 @@ function heading(panel: Panel, morning: Morning): { title: string; description?:
   }
   if (panel.kind === "dated") return { title: "Today" };
   if (panel.kind === "down") return { title: lines.down.length ? downLine(lines.down).title : "All services are up" };
-  if (lines.waiting.length === 0) return { title: "Nothing waits for you" };
+  if (lines.waiting.length === 0) return { title: lines.missing.waiting ?? "Nothing waits for you" };
   return { title: lines.waiting.length === 1 ? waitingFrom(lines.waiting[0]) : waitingLine(lines.waiting).title };
 }
 
@@ -50,8 +56,39 @@ function stuckPage(card: NeedsCard): Target {
   return target === "plan" && plan ? { kind: "dispatch", plan } : { kind: "card", card };
 }
 
+type Send = "sending" | { problem: string };
+
+const questionKey = (item: Waiting) => `${item.id}\n${waitingTitle(item)}`;
+
+function without<T>(all: Record<string, T>, key: string): Record<string, T> {
+  const { [key]: _gone, ...rest } = all;
+  return rest;
+}
+
+const problemOf = (err: unknown) => (wasRefused(err) ? `Sazed refused it: ${errorText(err)}` : "Sazed didn't answer. Try again.");
+
 export function MorningPanel({ morning, panel, onOpen, onClose }: MorningPanelProps) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [sends, setSends] = useState<Record<string, Send>>({});
+  const latest = useRef(panel);
+  useLayoutEffect(() => {
+    latest.current = panel;
+  }, [panel]);
+  const send = async (item: Waiting, text: string, alone: boolean) => {
+    const key = questionKey(item);
+    const opened = latest.current;
+    setSends((all) => ({ ...all, [key]: "sending" }));
+    try {
+      await morning.answer(item, text, () => {
+        setSends((all) => without(all, key));
+        setDrafts((all) => without(all, key));
+      });
+    } catch (err) {
+      setSends((all) => ({ ...all, [key]: { problem: problemOf(err) } }));
+      return;
+    }
+    if (alone && latest.current === opened) onClose();
+  };
   const shown = panel?.panel;
   const { lines, next } = morning;
   const { digest, note, fine } = morning.record;
@@ -99,8 +136,11 @@ export function MorningPanel({ morning, panel, onOpen, onClose }: MorningPanelPr
       {shown?.kind === "waiting" && (
         <WaitingList
           morning={morning}
+          open={panel?.open ?? false}
           drafts={drafts}
-          onDraft={(id, text) => setDrafts((all) => ({ ...all, [id]: text }))}
+          sends={sends}
+          onDraft={(key, text) => setDrafts((all) => ({ ...all, [key]: text }))}
+          onSend={send}
           onOpen={onOpen}
           onClose={onClose}
         />
@@ -195,41 +235,53 @@ export function MorningPanel({ morning, panel, onOpen, onClose }: MorningPanelPr
 
 interface WaitingListProps {
   morning: Morning;
+  open: boolean;
   drafts: Record<string, string>;
-  onDraft: (id: string, text: string) => void;
+  sends: Record<string, Send>;
+  onDraft: (key: string, text: string) => void;
+  onSend: (item: Waiting, text: string, alone: boolean) => void;
   onOpen: Open;
   onClose: () => void;
 }
 
-function WaitingList({ morning, drafts, onDraft, onOpen, onClose }: WaitingListProps) {
+function WaitingList({ morning, open, drafts, sends, onDraft, onSend, onOpen, onClose }: WaitingListProps) {
   const waiting = morning.lines?.waiting ?? [];
+  const asked = waiting.filter((w) => w.kind !== "held");
   const holds = waiting.some((w) => w.kind === "held");
   const [hadHeld, setHadHeld] = useState(holds);
   if (holds && !hadHeld) setHadHeld(true);
+  const settling = useSettleWhen(
+    JSON.stringify([open, waiting.length, asked.map((item) => [questionKey(item), typeof sends[questionKey(item)]])])
+  );
+  const guard = settling ? "pointer-events-none" : undefined;
 
   return (
     <>
-      {waiting
-        .filter((w) => w.kind !== "held")
-        .map((item) => (
+      {asked.map((item) => {
+        const key = questionKey(item);
+        return (
           <WaitingItem
-            key={item.id}
+            key={key}
             waiting={item}
             named={waiting.length > 1}
-            draft={drafts[item.id] ?? ""}
-            onDraft={(text) => onDraft(item.id, text)}
+            draft={drafts[key] ?? ""}
+            send={sends[key]}
+            guard={guard}
+            onDraft={(text) => onDraft(key, text)}
             onOpen={onOpen}
-            onAnswer={async (text) => {
-              await morning.answer(item, text);
-              if (waiting.length === 1) onClose();
-            }}
+            onSend={(text) => onSend(item, text, waiting.length === 1)}
             onDone={() => {
               morning.refresh();
               if (waiting.length === 1) onClose();
             }}
           />
-        ))}
-      {hadHeld && <HeldActions onCount={morning.refresh} />}
+        );
+      })}
+      {hadHeld && (
+        <div className={cn("contents", guard)}>
+          <HeldActions onCount={morning.refresh} />
+        </div>
+      )}
     </>
   );
 }
@@ -238,13 +290,15 @@ interface WaitingItemProps {
   waiting: Waiting;
   named: boolean;
   draft: string;
+  send: Send | undefined;
+  guard: string | undefined;
   onDraft: (text: string) => void;
   onOpen: Open;
-  onAnswer: (text: string) => Promise<void>;
+  onSend: (text: string) => void;
   onDone: () => void;
 }
 
-function WaitingItem({ waiting, named, draft, onDraft, onOpen, onAnswer, onDone }: WaitingItemProps) {
+function WaitingItem({ waiting, named, draft, send, guard, onDraft, onOpen, onSend, onDone }: WaitingItemProps) {
   return (
     <section className="flex flex-col gap-2.5 not-first:border-t not-first:border-line not-first:pt-4">
       {named && <p className="text-meta text-muted-foreground">{waitingFrom(waiting)}</p>}
@@ -256,7 +310,16 @@ function WaitingItem({ waiting, named, draft, onDraft, onOpen, onAnswer, onDone 
       )}
       {waiting.kind === "question" && waiting.ask.reply === "session" && <OpenSession ask={waiting.ask} onOpen={onOpen} />}
       {waiting.kind === "question" && waiting.ask.reply !== "session" && (
-        <CardReply ask={waiting.ask} draft={draft} onDraft={onDraft} onOpen={onOpen} onAnswer={onAnswer} onDone={onDone} />
+        <CardReply
+          ask={waiting.ask}
+          draft={draft}
+          send={send}
+          guard={guard}
+          onDraft={onDraft}
+          onOpen={onOpen}
+          onSend={onSend}
+          onDone={onDone}
+        />
       )}
     </section>
   );
@@ -275,15 +338,15 @@ function OpenSession({ ask, onOpen }: { ask: Extract<Ask, { reply: "session" }>;
 interface CardReplyProps {
   ask: Exclude<Ask, { reply: "session" }>;
   draft: string;
+  send: Send | undefined;
+  guard: string | undefined;
   onDraft: (text: string) => void;
   onOpen: Open;
-  onAnswer: (text: string) => Promise<void>;
+  onSend: (text: string) => void;
   onDone: () => void;
 }
 
-function CardReply({ ask, draft, onDraft, onOpen, onAnswer, onDone }: CardReplyProps) {
-  const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+function CardReply({ ask, draft, send, guard, onDraft, onOpen, onSend, onDone }: CardReplyProps) {
   const { card } = ask;
   const sheet = askSheet(ask);
   const plan = dispatchPlan(card);
@@ -296,20 +359,12 @@ function CardReply({ ask, draft, onDraft, onOpen, onAnswer, onDone }: CardReplyP
     );
   }
   if (sheet === "answer" && card.actions.some((a) => a.id === "answer")) {
-    const send = () => {
-      if (sending) return;
-      setSending(true);
-      setFailed(false);
-      onAnswer(draft.trim()).catch(() => {
-        setSending(false);
-        setFailed(true);
-      });
-    };
+    const sending = send === "sending";
     return (
       <>
-        {failed && (
-          <Note tone="err" lead="That wasn't sent." role="alert">
-            Sazed didn't answer. Try again.
+        {typeof send === "object" && (
+          <Note tone="err" lead="That wasn't sent." role="alert" className="wrap-anywhere">
+            {send.problem}
           </Note>
         )}
         <Textarea
@@ -318,13 +373,19 @@ function CardReply({ ask, draft, onDraft, onOpen, onAnswer, onDone }: CardReplyP
           value={draft}
           onChange={(e) => onDraft(e.target.value)}
         />
-        <Button className={`${TAP_CLASS} self-start`} disabled={draft.trim() === "" || sending} onClick={send}>
+        <Button
+          className={`${TAP_CLASS} self-start`}
+          disabled={draft.trim() === "" || sending}
+          onClick={() => onSend(draft.trim())}
+        >
           {sending ? "Sending…" : "Send answer"}
         </Button>
       </>
     );
   }
-  if (card.actions.length > 0) return <CardActions cardId={card.id} actions={card.actions} onDone={onDone} touch />;
+  if (card.actions.length > 0) {
+    return <CardActions cardId={card.id} actions={card.actions} onDone={onDone} className={guard} touch />;
+  }
   if (card.job_id) {
     const id = card.job_id;
     return (

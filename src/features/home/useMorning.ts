@@ -25,19 +25,19 @@ const REFRESH_MS = 60_000;
 const SECOND_TAP_MS = 500;
 const NOTES_SHOWN = 3;
 
-type Key = keyof Sources;
+type Key = Exclude<keyof Sources, "tasksPartial">;
 
-const FETCH: { [K in Key]: () => Promise<NonNullable<Sources[K]>> } = {
-  command: getCommand,
-  held: () => listPendingApprovals().then(heldRows),
-  cards: () => getBoard().then((r) => r.cards),
-  events: () => fetchCalendarToday().then((r) => r.events),
-  tasks: () => fetchTasksDueToday().then((r) => r.tasks),
-  services: () => fetchServices().then((r) => r.services),
-  notes: () => listNotes({ limit: NOTES_SHOWN }).then((r) => r.notes),
-  jobs: listJobs,
-  projects: () => listProjects().then((all) => projectsByRank(all)),
-  confirmations: () => getActivitySummary().then((s) => s.now.confirmations_pending ?? 0),
+const FETCH: Record<Key, () => Promise<Partial<Sources>>> = {
+  command: () => getCommand().then((command) => ({ command })),
+  held: () => listPendingApprovals().then((all) => ({ held: heldRows(all) })),
+  cards: () => getBoard().then((r) => ({ cards: r.cards })),
+  events: () => fetchCalendarToday().then((r) => ({ events: r.events })),
+  tasks: () => fetchTasksDueToday().then((r) => ({ tasks: r.tasks, tasksPartial: r.partial })),
+  services: () => fetchServices().then((r) => ({ services: r.services })),
+  notes: () => listNotes({ limit: NOTES_SHOWN }).then((r) => ({ notes: r.notes })),
+  jobs: () => listJobs().then((jobs) => ({ jobs })),
+  projects: () => listProjects().then((all) => ({ projects: projectsByRank(all) })),
+  confirmations: () => getActivitySummary().then((s) => ({ confirmations: s.now.confirmations_pending ?? 0 })),
 };
 
 const QUICK: readonly Key[] = ["command", "held"];
@@ -55,7 +55,9 @@ interface Loaded {
   now: Date;
 }
 
-function applied(prev: Loaded, results: [Key, unknown][], seq: number, askedAt: number, now: Date): Loaded {
+type Result = [Key, Partial<Sources> | null];
+
+function applied(prev: Loaded, results: Result[], seq: number, askedAt: number, now: Date): Loaded {
   const next = {
     data: { ...prev.data },
     answered: { ...prev.answered },
@@ -68,7 +70,7 @@ function applied(prev: Loaded, results: [Key, unknown][], seq: number, askedAt: 
     next.answered[key] = seq;
     next.failed[key] = value === null;
     if (value === null) continue;
-    Object.assign(next.data, { [key]: value });
+    Object.assign(next.data, value);
     next.askedAt[key] = askedAt;
   }
   return next;
@@ -93,7 +95,7 @@ export function useMorning(clock: () => Date = wallClock) {
       const seq = ++sent.current;
       const askedAt = Date.now();
       const results = await Promise.all(
-        keys.map(async (key): Promise<[Key, unknown]> => [key, await giveUp<unknown>(FETCH[key]()).catch(() => null)])
+        keys.map(async (key): Promise<Result> => [key, await giveUp(FETCH[key]()).catch(() => null)])
       );
       const now = clock();
       setLoaded((prev) => applied(prev, results, seq, askedAt, now));
@@ -129,8 +131,9 @@ export function useMorning(clock: () => Date = wallClock) {
     setTrying(false);
   };
 
-  const answer = async (waiting: Waiting, text: string) => {
+  const answer = async (waiting: Waiting, text: string, onSent: () => void) => {
     await runAction(waiting.id, "answer", text);
+    onSent();
     await load(QUICK);
   };
 

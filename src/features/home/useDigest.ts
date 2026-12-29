@@ -5,6 +5,7 @@ import { getDigest, markFine, type Digest, type DigestLine } from "@/api/record"
 import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 
 import { withFine, withoutFine } from "./digest";
+import { giveUp } from "./giveUp";
 
 const DIGEST_POLL_MS = 60_000;
 const DIGEST_DAYS = 2;
@@ -14,13 +15,14 @@ export type FineNote = "failed" | "running" | "gone";
 export function useDigest() {
   const [digest, setDigest] = useState<Digest | null>(null);
   const [note, setNote] = useState<FineNote | null>(null);
+  const [failed, setFailed] = useState(false);
   const marks = useRef({ inflight: 0, version: 0, conflicted: false });
 
   const loadDigest = useCallback(() => {
     const sentAt = marks.current.version;
-    getDigest(DIGEST_DAYS).then(
+    giveUp(getDigest(DIGEST_DAYS)).then(
       (d) => marks.current.inflight === 0 && marks.current.version === sentAt && setDigest(d),
-      () => undefined
+      () => setFailed(true)
     );
   }, []);
   useVisiblePoll(loadDigest, DIGEST_POLL_MS);
@@ -50,5 +52,5 @@ export function useDigest() {
   };
   const clearNote = useCallback(() => setNote(null), []);
 
-  return { digest, note, fine, clearNote };
+  return { digest, unloaded: failed && digest === null, note, fine, clearNote };
 }

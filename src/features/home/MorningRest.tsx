@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 
 import type { WorkingJob } from "@/api/command";
+import type { Session } from "@/api/sessions";
 import { Fold, ListRow, ListSection } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { noteTitle } from "@/features/notes/links";
 
 import { TAP_CLASS } from "./MorningRows";
 import { jobLine } from "./phoneBrief";
-import { sessionTitle } from "./sessions";
+import { heardOf, isWarn, sessionTitle, statusWord } from "./sessions";
 import { ago } from "./summary";
 import type { Open } from "./targets";
 import type { Morning } from "./useMorning";
@@ -21,6 +22,16 @@ interface RestSection {
 export function openWork(job: WorkingJob, onOpen: Open) {
   if (job.job_id) onOpen({ kind: "job", id: job.job_id });
   else if (job.plan) onOpen({ kind: "dispatch", plan: job.plan });
+}
+
+export function quietWarning(session: Session, now: Date): ReactNode {
+  if (!isWarn(session.status)) return null;
+  const heard = heardOf(session.last_heard_at, session.status, now.getTime());
+  return (
+    <span className="text-warn">
+      {statusWord(session.status)} · {heard.text}
+    </span>
+  );
 }
 
 export function sectionsOf(morning: Morning, onOpen: Open): RestSection[] {
@@ -51,7 +62,7 @@ export function sectionsOf(morning: Morning, onOpen: Open): RestSection[] {
                 flush
                 wrap
                 title={sessionTitle(session)}
-                description={session.doing ?? undefined}
+                description={quietWarning(session, morning.now) ?? session.doing ?? undefined}
                 onClick={() => onOpen({ kind: "session", session })}
               />
             ))}
