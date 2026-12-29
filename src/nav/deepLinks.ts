@@ -5,6 +5,15 @@ export type DeepLink = NavTarget & { items?: ItemRef[]; sub?: { key: SubKey; val
 
 export { OPEN_KINDS, parseOpenLink, type OpenKind } from "./openRef";
 
+const NOTE_PATH = /^(?!.*\.\.)(inbox|notes)\/.+\.md$/;
+
+/** The note in `?open=note:<path>`, the form the PC app's "Saved to Notes" message links to, or null. */
+export function parseNoteLink(search: string): string | null {
+  const raw = new URLSearchParams(search).get("open");
+  const path = raw?.startsWith("note:") ? raw.slice("note:".length) : "";
+  return NOTE_PATH.test(path) ? path : null;
+}
+
 const LEGACY_PAGES = new Map<string, NavTarget>(Object.entries({
   backlog: { hub: "work", view: "board" },
   projects: { hub: "work", view: "projects" },
