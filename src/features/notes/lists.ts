@@ -102,7 +102,7 @@ export function extraText(text: string): string {
     .trim();
 }
 
-export function openPreview(text: string, links?: SavedLink[]): string {
+export function openPreview(text: string, links: SavedLink[] | undefined): string {
   const items = listItems(text);
   const open = items.filter((item) => !item.done);
   if (open.length > 0) return open.map((item) => itemName(item.text, links)).join(", ");

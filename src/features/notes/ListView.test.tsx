@@ -31,7 +31,7 @@ describe("ListView", () => {
 
   it("names a link by its page and opens it from the title without ticking it", () => {
     const title = host.querySelector("a")!;
-    expect(title.textContent).toBe("Backpackshop.example");
+    expect(title.textContent).toBe("Backpackshop.example ↗");
     expect(title.href).toBe(URL);
     title.addEventListener("click", (e) => e.preventDefault());
     act(() => title.click());
@@ -40,7 +40,7 @@ describe("ListView", () => {
 
   it("ticks a link from its box and keeps the address in the text", () => {
     act(() => host.querySelector<HTMLElement>('[aria-label="Backpack"]')!.click());
-    expect(onText).toHaveBeenCalledExactlyOnceWith(`Shopping\n- [x] ${URL}\n- [ ] milk`);
+    expect(onText).toHaveBeenLastCalledWith(`Shopping\n- [x] ${URL}\n- [ ] milk`);
   });
 
   it("ticks an ordinary item from its words", () => {

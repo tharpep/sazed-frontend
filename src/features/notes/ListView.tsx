@@ -7,11 +7,11 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { itemLink, linkName } from "./links";
 import { addItem, clearChecked, extraText, listItems, shownItems, toggleItem, type ListItem } from "./lists";
-import { domainOf } from "./preview";
+import { domainOf, WORD_LINK } from "./preview";
 
 interface Props {
   text: string;
-  links?: SavedLink[];
+  links: SavedLink[] | undefined;
   disabled: boolean;
   onText: (next: string) => void;
 }
@@ -45,10 +45,10 @@ function ItemRow({ item, link, disabled, onToggle }: RowProps) {
   }
   return (
     <div className={row}>
-      <label className="flex shrink-0 items-center self-stretch pr-3">{box}</label>
+      <label className="flex min-w-11 shrink-0 items-center self-stretch sm:min-w-7">{box}</label>
       <a href={link.url} target="_blank" rel="noreferrer" className="group min-w-0 flex-1 py-2">
         <span className={cn(words, "block group-hover:underline")}>{linkName(link)}</span>
-        <span className="block text-meta text-muted-foreground">{domainOf(link.url)}</span>
+        <span className="block text-meta text-muted-foreground">{domainOf(link.url)} {WORD_LINK}</span>
       </a>
     </div>
   );
