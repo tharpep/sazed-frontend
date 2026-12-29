@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { DetailSlotContext } from "@/components/shell/detailSlot";
@@ -46,6 +46,22 @@ function MorningPage({ version, set, startClock }: { version: Version; set: Data
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const open: OpenPanel = (next) => setPanel({ panel: next, open: true });
   const close = () => setPanel((p) => p && { ...p, open: false });
+
+  const latest = useRef({ open, projects: morning.projects });
+  useEffect(() => {
+    latest.current = { open, projects: morning.projects };
+  });
+  const staysHome = version === "h" && !isMobile;
+  useEffect(() => {
+    if (!staysHome) return;
+    return useNavStore.subscribe((nav) => {
+      if (nav.hub === "home") return;
+      const slug = Object.values(nav.open).find((item) => item?.kind === "project")?.id;
+      const project = latest.current.projects?.find((p) => p.slug === slug);
+      useNavStore.setState({ hub: "home", open: {}, sheet: {} });
+      latest.current.open({ kind: "place", title: project?.title ?? "Another page", place: project ? "the project" : "that page" });
+    });
+  }, [staysHome]);
 
   const lines = <MorningLines version={version} morning={morning} onOpen={open} />;
   const details = <MorningPanel morning={morning} panel={panel} onOpen={open} onClose={close} />;

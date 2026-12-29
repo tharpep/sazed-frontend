@@ -17,7 +17,7 @@ interface RestSection {
   body: ReactNode;
 }
 
-function sectionsOf(morning: Morning, onOpen: OpenPanel): RestSection[] {
+export function sectionsOf(morning: Morning, onOpen: OpenPanel): RestSection[] {
   const merges = morning.lines?.brief.waiting.readyToMerge ?? [];
   const running = morning.working.length + morning.sessions.length;
   const toPlace = (title: string, place: string) => () => onOpen({ kind: "place", title, place });

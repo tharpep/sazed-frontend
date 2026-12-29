@@ -5,7 +5,7 @@ import type { CalendarEvent, Task } from "@/api/display";
 import type { Service } from "@/api/homelab";
 import type { JobSummary } from "@/api/jobs";
 import type { Note } from "@/api/notes";
-import type { ProjectCard } from "@/api/projects";
+import type { Project, ProjectCard, WorkstreamStatus } from "@/api/projects";
 import type { Session } from "@/api/sessions";
 
 export const DATA_SETS = ["real", "worst", "empty", "error", "loading", "broken"] as const;
@@ -195,6 +195,74 @@ const task = (id: string, title: string, due: string, notes: string | null = nul
   list_name: "My tasks",
 });
 
+const NO_BAR = { done: 0, in_flight: 0, needs_me: 0, next: 0 };
+
+type StepSpec = [title: string, status: WorkstreamStatus, done: number, total: number];
+
+function project(slug: string, title: string, rank: number, specs: StepSpec[]): Project {
+  const workstreams = specs.map(([stepTitle, status, done, total], i) => ({
+    id: `${slug}-${i + 1}`,
+    title: stepTitle,
+    summary: "",
+    position: i + 1,
+    state: status === "done" ? ("done" as const) : ("open" as const),
+    status,
+    depends_on: [],
+    progress: { ...NO_BAR, done, total },
+    bar: { ...NO_BAR, done },
+  }));
+  const current = workstreams.find((w) => w.state === "open") ?? null;
+  const total = (key: "done" | "total") => workstreams.reduce((sum, w) => sum + w.progress[key], 0);
+  return {
+    id: slug,
+    slug,
+    title,
+    summary: "",
+    state: "active",
+    rank,
+    repos: [],
+    plan: null,
+    latest_update: null,
+    latest_update_at: null,
+    updated_at: at(-1, "18:00"),
+    headline: "",
+    progress: { ...NO_BAR, done: total("done"), total: total("total") },
+    bar: { ...NO_BAR, done: total("done") },
+    steps_done: workstreams.filter((w) => w.state === "done").length,
+    steps_total: workstreams.length,
+    current: current && { id: current.id, title: current.title, status: current.status },
+    workstreams,
+    tier: "active",
+  };
+}
+
+const PROJECTS = [
+  project("board", "The board", 1, [
+    ["Cards stay true", "done", 8, 8],
+    ["Plans on the board", "done", 6, 6],
+    ["Stage columns", "in_flight", 5, 9],
+    ["Maps", "next", 1, 6],
+    ["Weekly review", "planned", 0, 4],
+  ]),
+  project("chat", "Sazed chat", 2, [
+    ["One long conversation", "done", 7, 7],
+    ["Reach what Claude can", "in_flight", 2, 8],
+    ["Wake word", "next", 0, 3],
+    ["Better memory", "blocked", 0, 5],
+  ]),
+  project("notes", "Notes", 3, [
+    ["Capture anywhere", "done", 5, 5],
+    ["Search by meaning", "done", 4, 4],
+    ["Notes that return", "needs_me", 1, 4],
+    ["Links between notes", "planned", 0, 3],
+  ]),
+  project("console", "The console", 4, [
+    ["Phone first", "done", 9, 9],
+    ["Home in the morning", "in_flight", 3, 5],
+    ["Live on every page", "planned", 0, 6],
+  ]),
+];
+
 const event = (id: string, title: string, start: string, end: string, over: Partial<CalendarEvent> = {}): CalendarEvent => ({
   id,
   title,
@@ -235,6 +303,7 @@ export interface Fixture {
   held: Approval[];
   confirmations: number;
   notes: Note[];
+  projects: Project[];
 }
 
 function command(over: Partial<CommandSummary> = {}): CommandSummary {
@@ -265,10 +334,17 @@ const real = (): Fixture => ({
   held: [],
   confirmations: 0,
   notes: NOTES,
+  projects: PROJECTS,
 });
 
 const LONG =
   "Move every saved search, its results and the notes that point to them into one place, keep the old links working, and show which ones have not been opened since the summer";
+
+const STALE = [
+  card("stale-1", "Show a plan beside its card", { stage: "doing", next: "Being built", workstream_id: "board-3" }),
+  card("stale-2", "Drag a card to another column", { stage: "doing", next: "Being built", workstream_id: "board-3" }),
+  card("stale-3", "Send a file from chat", { stage: "doing", next: "Being built", workstream_id: "chat-2" }),
+];
 
 const worst = (): Fixture => {
   const base = real();
@@ -288,6 +364,16 @@ const worst = (): Fixture => {
           question: { text: "Which name should the page have: Maps or Plans?", agent_id: null, asked_at: at(0, "07:10") },
         }),
       ],
+      working: [
+        RUNNING,
+        { ...RUNNING, job_id: "j-long", title: LONG, steps: [`Opening the notes that point to them. ${LONG}`], elapsed_s: 5_460 },
+      ],
+      session_health: {
+        silent_after_s: 1800,
+        idle_silent_after_s: 7200,
+        last_heard_at: at(0, "07:38"),
+        stale_card_ids: STALE.map((c) => c.id),
+      },
       done: {
         succeeded: 9,
         failed: 6,
@@ -300,6 +386,7 @@ const worst = (): Fixture => {
     cards: [
       card("w-long", LONG, { rank: 1, next: "Checks failing" }),
       ...RANKED.map((c) => ({ ...c, rank: c.rank! + 1 })),
+      ...STALE,
       ...Array.from({ length: 21 }, (_, i) => shipped(`w-s${i}`, i ? `Finished change number ${i}` : LONG, `0${(i % 6) + 1}:30`)),
     ],
     tasks: [
@@ -321,6 +408,11 @@ const worst = (): Fixture => {
       KB_DOWN,
       service("automations", "Automations", false, at(0, "05:12"), "Nothing runs on its schedule until it is back."),
       service("sazed-worker", "Sazed worker", false, at(-1, "23:50"), "Jobs wait until it is back."),
+    ],
+    projects: [
+      ...PROJECTS,
+      project("searches", LONG, 5, [[LONG, "in_flight", 1, 24], ...Array.from({ length: 13 }, (_, i): StepSpec => [`Part ${i + 2}`, "planned", 0, 2])]),
+      project("shelf", "The shelf page", 6, [["Collect the links", "done", 3, 3]]),
     ],
     held: [
       {
@@ -347,6 +439,7 @@ const empty = (): Fixture => ({
   held: [],
   confirmations: 0,
   notes: [],
+  projects: [],
 });
 
 const broken = (): Fixture => {
@@ -371,9 +464,10 @@ const FAILING_PATH = {
   board: "/board",
   command: "/board/command",
   notes: "/vault/notes",
+  projects: "/board/projects",
 };
 
-export const FAILS = ["calendar", "tasks", "services", "approvals", "board", "command", "notes", "refresh", "send"] as const;
+export const FAILS = ["calendar", "tasks", "services", "approvals", "board", "command", "notes", "projects", "refresh", "send"] as const;
 export type Fail = (typeof FAILS)[number] | null;
 
 const FAIL_REASONS = ["It could not reach the search service.", "It ran out of time after 30 minutes."];
@@ -416,6 +510,7 @@ export function createAnswers(set: DataSet, fail: Fail) {
       "/board/command": f.command,
       "/jobs": { jobs: jobErrors(f) },
       "/board": { stages: [], counts: {}, cards: f.cards },
+      "/board/projects": { projects: f.projects },
       "/calendar/today": { events: f.events, count: f.events.length },
       "/tasks/lists": { lists: [{ id: "my", title: "My tasks" }], count: 1 },
       "/tasks/lists/my/tasks": { tasks: f.tasks, count: f.tasks.length },

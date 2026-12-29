@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { approveApproval, denyApproval, listPendingApprovals } from "@/api/approvals";
 import { getBoard } from "@/api/board";
-import { gatewayFetch } from "@/api/client";
+import { apiFetch, gatewayFetch } from "@/api/client";
 import { getCommand, runAction } from "@/api/command";
 import { fetchCalendarToday, fetchTasksDueToday } from "@/api/display";
 import { fetchServices } from "@/api/homelab";
 import { listJobs } from "@/api/jobs";
 import { listNotes } from "@/api/notes";
+import type { Project } from "@/api/projects";
 import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 
 import { at, lastLooked, type DataSet, type PlannedDayNote } from "./data";
@@ -37,7 +38,7 @@ function send(waiting: Waiting, reply: Reply): Promise<unknown> {
 
 async function loadSources(): Promise<Sources> {
   const orNull = <T,>(request: Promise<T>): Promise<T | null> => request.catch(() => null);
-  const [command, cards, events, tasks, dayNotes, services, held, notes, jobs] = await Promise.all([
+  const [command, cards, events, tasks, dayNotes, services, held, notes, jobs, projects] = await Promise.all([
     orNull(getCommand()),
     orNull(getBoard().then((r) => r.cards)),
     orNull(fetchCalendarToday().then((r) => r.events)),
@@ -47,8 +48,9 @@ async function loadSources(): Promise<Sources> {
     orNull(listPendingApprovals()),
     orNull(listNotes({ limit: 3 }).then((r) => r.notes)),
     orNull(listJobs()),
+    orNull(apiFetch("/board/projects").then((r) => (r as { projects: Project[] }).projects)),
   ]);
-  return { command, cards, events, tasks, dayNotes, services, held, notes, jobs };
+  return { command, cards, events, tasks, dayNotes, services, held, notes, jobs, projects };
 }
 
 const keys = (sources: Sources) => Object.keys(sources) as (keyof Sources)[];
@@ -125,6 +127,9 @@ export function useMorning(set: DataSet, startClock: string) {
     working: sources?.command?.working ?? [],
     sessions: sources?.command?.sessions ?? [],
     notes: sources?.notes ?? null,
+    projects: sources?.projects ?? null,
+    cards: sources?.cards ?? null,
+    sessionHealth: sources?.command?.session_health ?? null,
     runningKnown: sources?.command != null,
     failReasons: new Map((sources?.jobs ?? []).map((job) => [job.id, job.error])),
     load,

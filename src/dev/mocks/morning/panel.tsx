@@ -4,6 +4,7 @@ import { DetailPanel } from "@/components/shell/DetailPanel";
 import { Facts, ListRow, ListSection, Note } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { StaleBanner } from "@/features/home/SessionHealth";
 import { ago } from "@/features/home/summary";
 
 import { datedDetail, downLine, missedLine, sinceText, waitingFrom, waitingLine, waitingTitle, type Priority, type Waiting } from "./model";
@@ -16,6 +17,7 @@ export type Panel =
   | { kind: "down" }
   | { kind: "missed" }
   | { kind: "dated" }
+  | { kind: "stale" }
   | { kind: "place"; title: string; place: string };
 
 export type OpenPanel = (panel: Panel) => void;
@@ -34,6 +36,7 @@ function heading(panel: Panel, morning: Morning): { title: string; description?:
   if (panel.kind === "place") return { title: panel.title };
   if (panel.kind === "priority") return { title: morning.priorities[panel.index]?.title ?? "" };
   if (!lines) return { title: "" };
+  if (panel.kind === "stale") return { title: "Cards with no session" };
   if (panel.kind === "missed") return { title: missedLine(lines.brief).title, description: sinceText(morning.since, morning.now) };
   if (panel.kind === "dated") return { title: "Today" };
   if (panel.kind === "down") return { title: lines.down.length ? downLine(lines.down).title : "All services are up" };
@@ -146,6 +149,9 @@ export function MorningPanel({ morning, panel, onOpen, onClose }: MorningPanelPr
             </ListSection>
           )}
         </>
+      )}
+      {shown?.kind === "stale" && morning.sessionHealth && (
+        <StaleBanner health={morning.sessionHealth} cards={morning.cards} projects={morning.projects} />
       )}
       {shown?.kind === "dated" && (
         <ListSection>

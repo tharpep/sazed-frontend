@@ -4,7 +4,7 @@ import type { CalendarEvent, Task } from "@/api/display";
 import type { Service } from "@/api/homelab";
 import type { JobSummary } from "@/api/jobs";
 import type { Note } from "@/api/notes";
-import type { ProjectCard } from "@/api/projects";
+import type { Project, ProjectCard } from "@/api/projects";
 import { buildBrief, type Ask, type Brief } from "@/features/home/brief";
 import { askBody } from "@/features/home/phoneBrief";
 import { statusOf } from "@/features/homelab/format";
@@ -22,6 +22,7 @@ export interface Sources {
   services: Service[] | null;
   held: Approval[] | null;
   notes: Note[] | null;
+  projects: Project[] | null;
   jobs: Pick<JobSummary, "id" | "error">[] | null;
 }
 

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { PLACE, type OpenPanel } from "./panel";
+import { DesktopSide } from "./DesktopSide";
 import { RestInFolds, RestInOne } from "./rest";
 import {
   DatedRow,
@@ -74,10 +75,10 @@ function FirstPriority({ morning, onOpen, slot }: VersionProps & { slot?: boolea
   const [first] = morning.priorities;
   if (!first) return <EmptyMorning morning={morning} />;
   return (
-    <section aria-label="First priority" className={cn("flex flex-col gap-3 rounded-lg border border-line bg-surface p-4", slot && "h-[178px]")}>
+    <section aria-label="First priority" className={cn("flex flex-col gap-3 rounded-lg border border-line bg-surface p-4", slot && "h-[158px]")}>
       <div className="flex flex-col gap-1">
         <h1 className={cn("text-heading font-medium text-ink", slot ? "line-clamp-2" : "line-clamp-3")}>{first.title}</h1>
-        <p className="line-clamp-2 text-body text-ink-2">{secondLine(first)}</p>
+        <p className={cn("text-body text-ink-2", slot ? "truncate" : "line-clamp-2")}>{secondLine(first)}</p>
       </div>
       <div className="mt-auto flex gap-2">
         <Button
@@ -154,10 +155,10 @@ function PhoneH({ morning, onOpen }: VersionProps) {
 
 function DesktopH({ morning, onOpen }: VersionProps) {
   return (
-    <div className="grid gap-x-8 gap-y-3 @[760px]:grid-cols-[minmax(0,1fr)_260px]">
+    <div className="grid items-start gap-x-8 gap-y-3 @[760px]:grid-cols-[minmax(0,1fr)_280px] @[1000px]:grid-cols-[minmax(0,1fr)_380px]">
       <div className="flex min-w-0 flex-col gap-3">
         {morning.status === "loading" ? (
-          <LoadingLines first="h-44" />
+          <LoadingLines first="h-[158px]" />
         ) : (
           <>
             {hasAlerts(morning) && (
@@ -178,7 +179,7 @@ function DesktopH({ morning, onOpen }: VersionProps) {
         )}
         <SwapNote morning={morning} />
       </div>
-      {morning.status === "ready" && <RestInFolds morning={morning} onOpen={onOpen} />}
+      {morning.status === "ready" && <DesktopSide morning={morning} onOpen={onOpen} />}
     </div>
   );
 }
@@ -195,7 +196,7 @@ export function MorningLines({ version, ...props }: VersionProps & { version: Ve
   const Lines = VERSIONS[version];
   return (
     <div className="@container min-h-0 flex-1 overflow-y-auto">
-      <div className={cn(COLUMN_CLASS, version === "h" && "desk:max-w-5xl")}>
+      <div className={cn(COLUMN_CLASS, version === "h" && "desk:max-w-[1344px]")}>
         <Lines {...props} />
       </div>
     </div>
