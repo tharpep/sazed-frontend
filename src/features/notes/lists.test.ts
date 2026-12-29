@@ -180,6 +180,8 @@ describe("extraText", () => {
 describe("openPreview", () => {
   it("joins the open labels", () => {
     expect(openPreview(TEXT)).toBe("milk, tea");
+    const page = { url: "https://shop.example/bag", state: "ok" as const, title: "Backpack", line: null, picture: null, has_words: false };
+    expect(openPreview(`T\n- [ ] ${page.url}\n- [ ] tea`, [page])).toBe("Backpack, tea");
   });
 
   it("says All done when every item is checked", () => {

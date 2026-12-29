@@ -416,7 +416,12 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
         <>
           {!error && full === null && <p className="text-sm text-muted-foreground">Loading…</p>}
           {listed && note && (
-            <ListView text={full.text} disabled={!canFix(note.folder) || busy} onText={onListText} />
+            <ListView
+              text={full.text}
+              links={full.links}
+              disabled={!canFix(note.folder) || busy}
+              onText={onListText}
+            />
           )}
           {full !== null && !listed && !(page && isLinkOnly(full.text)) && <NoteText text={full.text} />}
           {page && <LinkPage link={page} />}

@@ -1,18 +1,60 @@
 import { useRef, useState } from "react";
 
+import type { SavedLink } from "@/api/notes";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { addItem, clearChecked, extraText, listItems, shownItems, toggleItem } from "./lists";
+import { itemLink, linkName } from "./links";
+import { addItem, clearChecked, extraText, listItems, shownItems, toggleItem, type ListItem } from "./lists";
+import { domainOf } from "./preview";
 
 interface Props {
   text: string;
+  links?: SavedLink[];
   disabled: boolean;
   onText: (next: string) => void;
 }
 
-export function ListView({ text, disabled, onText }: Props) {
+interface RowProps {
+  item: ListItem;
+  link: SavedLink | null;
+  disabled: boolean;
+  onToggle: () => void;
+}
+
+/** One item. The whole row ticks it, except that a page's title opens the page. */
+function ItemRow({ item, link, disabled, onToggle }: RowProps) {
+  const row = "flex min-h-11 w-full items-center sm:min-h-0";
+  const words = cn("text-body break-words text-ink", item.done && "text-muted-foreground line-through");
+  const box = (
+    <Checkbox
+      checked={item.done}
+      disabled={disabled}
+      aria-label={link ? linkName(link) : undefined}
+      onCheckedChange={onToggle}
+    />
+  );
+  if (!link) {
+    return (
+      <label className={cn(row, "gap-3 py-2")}>
+        {box}
+        <span className={cn(words, "min-w-0 flex-1")}>{item.text}</span>
+      </label>
+    );
+  }
+  return (
+    <div className={row}>
+      <label className="flex shrink-0 items-center self-stretch pr-3">{box}</label>
+      <a href={link.url} target="_blank" rel="noreferrer" className="group min-w-0 flex-1 py-2">
+        <span className={cn(words, "block group-hover:underline")}>{linkName(link)}</span>
+        <span className="block text-meta text-muted-foreground">{domainOf(link.url)}</span>
+      </a>
+    </div>
+  );
+}
+
+export function ListView({ text, links, disabled, onText }: Props) {
   const [value, setValue] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const items = listItems(text);
@@ -32,16 +74,13 @@ export function ListView({ text, disabled, onText }: Props) {
       {items.length > 0 && (
         <div className="flex flex-col divide-y divide-line">
           {shownItems(items).map((item) => (
-            <label key={item.line} className="flex min-h-11 w-full items-center gap-3 py-2 sm:min-h-0">
-              <Checkbox
-                checked={item.done}
-                disabled={disabled}
-                onCheckedChange={() => onText(toggleItem(text, item.line))}
-              />
-              <span className={cn("min-w-0 flex-1 text-body text-ink", item.done && "text-muted-foreground line-through")}>
-                {item.text}
-              </span>
-            </label>
+            <ItemRow
+              key={item.line}
+              item={item}
+              link={itemLink(item.text, links)}
+              disabled={disabled}
+              onToggle={() => onText(toggleItem(text, item.line))}
+            />
           ))}
         </div>
       )}

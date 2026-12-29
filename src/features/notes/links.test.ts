@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Note, SavedLink } from "@/api/notes";
-import { isFillingIn, linkName, linkNotice, linkOf, linksKey, linksLeft, noteTitle, repeatText, shownLink, sidePicture } from "./links";
+import { isFillingIn, itemLink, itemName, linkName, linkNotice, linkOf, linksKey, linksLeft, noteTitle, repeatText, shownLink, sidePicture } from "./links";
 
 const URL = "https://www.shop.example/products/28l-blast-travel-backpack";
 const PICTURE = "links/0123456789abcdef0123.webp";
@@ -27,6 +27,21 @@ function note(excerpt: string, links: SavedLink[], over: Partial<Note> = {}): No
     ...over,
   };
 }
+
+describe("a list item that is only a link", () => {
+  it("is called by its page once Sazed has looked at it", () => {
+    expect(itemLink(URL, [link()])).toEqual(link());
+    expect(itemName(`<${URL}>`, [link()])).toBe("Backpack");
+    expect(itemName(URL, [link({ state: "unknown", title: null })])).toBe("28l blast travel backpack");
+    expect(itemName(URL, [link({ state: "new", title: null })])).toBe(URL);
+    expect(itemName(URL, undefined)).toBe(URL);
+  });
+
+  it("keeps the user's own words, and never takes another page's name", () => {
+    expect(itemName(`${URL} for mum`, [link()])).toBe(`${URL} for mum`);
+    expect(itemName(`${URL}?variant=2`, [link()])).toBe(`${URL}?variant=2`);
+  });
+});
 
 describe("a note that is only a link", () => {
   it("is shown as its page once Sazed has looked at it", () => {
