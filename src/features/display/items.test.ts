@@ -21,11 +21,11 @@ function feed(over: Partial<DisplayFeed> = {}): DisplayFeed {
 
 describe("the waiting chip", () => {
   it("counts what waits for an answer", () => {
-    expect(chips(feed(), 3, false)[0]).toMatchObject({ key: "waiting", label: "3 waiting on you" });
+    expect(chips(feed(), 3, false, false)[0]).toMatchObject({ key: "waiting", label: "3 waiting on you" });
   });
 
   it("is absent when nothing waits", () => {
-    expect(chips(feed(), 0, false).some((c) => c.key === "waiting")).toBe(false);
+    expect(chips(feed(), 0, false, false).some((c) => c.key === "waiting")).toBe(false);
   });
 });
 

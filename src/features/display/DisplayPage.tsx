@@ -15,7 +15,7 @@ import { Thread } from "./Thread";
 import { useDisplayFeed, type DisplayFeed } from "./useDisplayFeed";
 import { usePresence } from "./usePresence";
 import { useVoice } from "./useVoice";
-import { EMPTY_WALL, farItems, lastLine, nearItems } from "./wallItems";
+import { EMPTY_WALL, farItems, lastLine, nearItems, warning } from "./wallItems";
 
 type Mode = "landscape" | "portrait" | "wide" | "widget" | "tiny";
 type Pane = "thread" | "today";
@@ -148,17 +148,20 @@ const ROOMY_LINES = 4;
 function TodayCard({ morning, short, portrait }: { morning: Morning; short: boolean; portrait: boolean }) {
   const items = nearItems(morning);
   const oneLine = short && items.length > ROOMY_LINES;
+  const last = lastLine(morning);
   return (
     <Card title="Today">
       {morning.lines ? (
         <>
-          {morning.priorities.length === 0 && morning.lines.complete && <Empty>{EMPTY_WALL.ready}</Empty>}
+          {items.length === 0 && <Empty>{EMPTY_WALL.ready}</Empty>}
           {items.map((item) => (
             <Row key={item.key} item={item} size={portrait ? "stacked" : "line"} oneLine={oneLine} />
           ))}
-          <p data-fit className={cn("border-t border-line py-1.5 text-body", morning.staleSince ? "text-warn" : "text-ink-2")}>
-            {lastLine(morning)}
-          </p>
+          {last && (
+            <p data-fit className={cn("border-t border-line py-1.5 text-body", last.warn ? "text-warn" : "text-ink-2")}>
+              {last.text}
+            </p>
+          )}
         </>
       ) : morning.status === "error" ? (
         <>
@@ -244,6 +247,7 @@ function QuietFace({ now, px, line, night }: { now: Date; px: number; line: stri
 
 function FarFace({ now, feed, morning, portrait, clockOnRight, w, h }: { now: Date; feed: DisplayFeed; morning: Morning; portrait: boolean; clockOnRight: boolean; w: number; h: number }) {
   const items = farItems(morning);
+  const warn = warning(morning);
   const day = [dateText(now), feed.weather && `${feed.weather.temp}° ${feed.weather.condition.toLowerCase()}`]
     .filter(Boolean)
     .join(" · ");
@@ -256,6 +260,7 @@ function FarFace({ now, feed, morning, portrait, clockOnRight, w, h }: { now: Da
           {EMPTY_WALL[morning.status]}
         </div>
       )}
+      {warn && <div className="text-warn text-d-row">{warn}</div>}
     </div>
   );
   const clock = (
@@ -404,7 +409,7 @@ export function DisplayPage() {
   // Odd hours put the clock on the right, so its big digits don't sit on the same OLED pixels all day.
   const clockOnRight = now.getHours() % 2 === 1;
   const compact = mode === "widget" || mode === "tiny";
-  const chipList = chips(feed, waitingCount(morning.lines?.waiting ?? []), compact);
+  const chipList = chips(feed, waitingCount(morning.lines?.waiting ?? []), warning(morning) !== null, compact);
   const items = nearItems(morning).slice(0, mode === "widget" ? 2 : undefined);
   const portrait = mode === "portrait";
 
@@ -415,7 +420,7 @@ export function DisplayPage() {
     { key: "Homelab", node: <HomelabCard feed={feed} /> },
   ];
   const cardRows: Record<string, Item[]> = {
-    Today: items,
+    Today: tier === "far" ? farItems(morning) : items,
     "This week": week(feed, now).flatMap((g) => g.items.map((i) => ({ ...i, when: `${g.label} ${i.when}` }))),
     Mail: mailRows(feed),
     Homelab: homelabRows(feed),
@@ -488,7 +493,7 @@ export function DisplayPage() {
   } else if (tier === "far") {
     face = <FarFace now={now} feed={feed} morning={morning} portrait={portrait} clockOnRight={clockOnRight} w={w} h={h} />;
   } else if (mode === "tiny") {
-    const waiting = chipList.find((c) => c.key === "waiting");
+    const alerts = chipList.filter((c) => c.key === "waiting" || c.key === "outdated");
     face = (
       <div className="flex h-full flex-col p-4">
         <Clock now={now} px={px} />
@@ -496,8 +501,10 @@ export function DisplayPage() {
           {[dateText(now, true), weatherText(feed, true)].filter(Boolean).join(" · ")}
         </div>
         <div className="mt-auto text-body">
-          {waiting && <div className="text-warn">{waiting.label}</div>}
-          {first && <div className="truncate text-muted-foreground">First: {first.title}</div>}
+          {alerts.length > 0 && <div className="truncate text-warn">{alerts.map((c) => c.label).join(", ")}</div>}
+          <div className="truncate text-muted-foreground">
+            {first ? `First: ${first.title}` : items.length ? `${items[0].when}: ${items[0].title}` : EMPTY_WALL[morning.status]}
+          </div>
         </div>
       </div>
     );
@@ -509,7 +516,7 @@ export function DisplayPage() {
           <div className="mt-2 text-ink-2 text-body">
             {[dateText(now, true), weatherText(feed, true)].filter(Boolean).join(" · ")}
           </div>
-          <div className="mt-auto">
+          <div className="mt-auto w-0 min-w-full">
             <Chips chips={chipList.filter((c) => c.key !== "lab")} small />
           </div>
         </div>
@@ -518,6 +525,7 @@ export function DisplayPage() {
           {items.map((i) => (
             <Row key={i.key} item={i} size="sm" />
           ))}
+          {items.length === 0 && <div className="mt-1.5 text-body text-ink-2">{EMPTY_WALL[morning.status]}</div>}
         </div>
       </div>
     );

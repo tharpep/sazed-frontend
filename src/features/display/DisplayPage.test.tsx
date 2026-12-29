@@ -49,8 +49,11 @@ const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeA
 const words = () => host.textContent ?? "";
 const asked = () => [...vi.mocked(apiFetch).mock.calls, ...vi.mocked(gatewayFetch).mock.calls].map(([path]) => path.split("?")[0]);
 
-async function open(kiosk = false) {
-  Object.assign(window, { innerWidth: 869, innerHeight: 411 });
+const far = () => host.querySelector('[data-face="far"]')!;
+const OLD = "Couldn't refresh. Some lines are from ";
+
+async function open(kiosk = false, [innerWidth, innerHeight] = [869, 411]) {
+  Object.assign(window, { innerWidth, innerHeight });
   window.matchMedia = ((query: string) => ({
     matches: kiosk && query === "(pointer: coarse)",
     addEventListener: () => undefined,
@@ -122,6 +125,34 @@ describe("the Display's morning", () => {
     expect(words()).toContain("In the last 24 hours: ");
   });
 
+  it("says nothing is lined up only when no line is", async () => {
+    server["/tasks/lists/l1/tasks"] = { tasks: [] };
+    await open();
+    expect(words()).toContain("14:00Haircut");
+    expect(words()).not.toContain("Nothing is lined up");
+  });
+
+  it("keeps a loaded question when approvals did not load, and says so", async () => {
+    down.add("/approvals");
+    server["/activity/summary"] = { now: { confirmations_pending: 2 } };
+    await open();
+    expect(words()).toContain("Answer2 things wait for you");
+    expect(words()).toContain("Couldn't load approvals.");
+  });
+
+  it("names the day its old lines are from, and drops yesterday's all-day event", async () => {
+    server["/calendar/today"] = { events: [{ id: "e2", title: "Book fair", start: "2026-12-10", end: "2026-12-11", all_day: true }] };
+    server["/tasks/lists/l1/tasks"] = { tasks: [] };
+    await open();
+    expect(words()).toContain("FirstBook fair");
+
+    down.add("/calendar/today");
+    vi.setSystemTime(new Date(2026, 11, 11, 8, 0));
+    await wait(60_000);
+    expect(words()).toContain(`${OLD}yesterday at 08:00.`);
+    expect(words()).not.toContain("Book fair");
+  });
+
   it("asks for nothing it does not show", async () => {
     await open();
     expect(asked()).not.toEqual(expect.arrayContaining(["/vault/notes"]));
@@ -162,6 +193,21 @@ describe("the Display from across the room", () => {
     expect(host.querySelector('[data-face="far"]')!.className).toContain("grid-cols-[minmax(0,1fr)_auto]");
   });
 
+  it("says when its lines are old", async () => {
+    await open(true);
+    down.add("/calendar/today");
+    await wait(130_000);
+    expect(far().textContent).toContain(`${OLD}08:00.`);
+  });
+
+  it("says the board did not load beside a task that did", async () => {
+    down.add("/board");
+    await open(true);
+    await wait(130_000);
+    expect(far().textContent).toContain("FirstPay the rent");
+    expect(far().textContent).toContain("Couldn't load your board.");
+  });
+
   it("says what did not load, never that nothing is lined up", async () => {
     server["/tasks/lists/l1/tasks"] = { tasks: [] };
     server["/calendar/today"] = { events: [] };
@@ -172,5 +218,25 @@ describe("the Display from across the room", () => {
     const far = host.querySelector('[data-face="far"]')!.textContent!;
     expect(far).toContain("Check");
     expect(far).not.toContain("Nothing is lined up");
+  });
+});
+
+describe("the Display in a small box", () => {
+  it.each([
+    ["widget", [480, 260] as [number, number]],
+    ["tiny", [260, 160] as [number, number]],
+  ])("says so in the %s when nothing loads, and when its lines are old", async (_, box) => {
+    down.add("everything");
+    await open(false, box);
+    expect(words()).toContain("Couldn't load today.");
+
+    down.clear();
+    await wait(60_000);
+    expect(words()).toContain("Pay the rent");
+    expect(words()).not.toContain("Not up to date");
+
+    down.add("everything");
+    await wait(60_000);
+    expect(words()).toContain("Not up to date");
   });
 });

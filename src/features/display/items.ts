@@ -97,10 +97,11 @@ export function mailFrom(messages: EmailMessage[]): string | null {
   return n / messages.length >= 0.5 ? top : null;
 }
 
-export function chips(feed: DisplayFeed, waiting: number, compact: boolean): Chip[] {
+export function chips(feed: DisplayFeed, waiting: number, outdated: boolean, compact: boolean): Chip[] {
   const out: Chip[] = [];
   if (!feed.online) out.push({ key: "offline", label: "Sazed offline", tone: "problem" });
   if (waiting > 0) out.push({ key: "waiting", label: compact ? `${waiting} waiting` : `${waiting} waiting on you`, tone: "attention" });
+  if (outdated) out.push({ key: "outdated", label: "Not up to date", tone: "attention" });
   if (feed.mail) out.push({ key: "mail", label: feed.mail.count ? `${feed.mail.count} unread` : "Inbox clear", tone: "normal" });
   if (feed.services) {
     const checked = feed.services.filter((s) => statusOf(s) !== "unknown");

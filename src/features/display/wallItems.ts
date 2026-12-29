@@ -1,4 +1,4 @@
-import { hhmm, missedLine, sinceText, waitingCount, waitingTitle, type Lines, type Priority } from "@/features/home/morning";
+import { missedLine, sinceText, staleText, waitingCount, waitingTitle, type Lines, type Priority } from "@/features/home/morning";
 import type { Morning } from "@/features/home/useMorning";
 
 import type { Item } from "./items";
@@ -32,8 +32,9 @@ function unloadedItem(lines: Lines): Item | null {
 
 function waitingItem(lines: Lines): Item | null {
   const { waiting, missing } = lines;
-  if (missing.waiting) return { key: "waiting", when: "Check", title: missing.waiting, tone: "attention" };
-  if (waiting.length === 0) return null;
+  if (waiting.length === 0) {
+    return missing.waiting ? { key: "waiting", when: "Check", title: missing.waiting, tone: "attention" } : null;
+  }
   const count = waitingCount(waiting);
   return {
     key: "waiting",
@@ -72,9 +73,26 @@ export function farItems({ lines, priorities }: Morning): Item[] {
 
 export const EMPTY_WALL = { ready: "Nothing is lined up for today.", loading: "Loading…", error: "Couldn't load today." };
 
-export function lastLine({ lines, since, marked, now, staleSince }: Pick<Morning, "lines" | "since" | "marked" | "now" | "staleSince">): string {
-  if (staleSince) return `Couldn't refresh. Some lines are from ${hhmm(staleSince)}.`;
-  if (!lines) return "";
+type Loaded = Pick<Morning, "lines" | "since" | "marked" | "now" | "staleSince">;
+
+function unseen({ lines, now, staleSince }: Loaded): string | null {
+  if (staleSince) return staleText(staleSince, now);
+  return lines && lines.waiting.length > 0 && lines.missing.waiting ? `${lines.missing.waiting}.` : null;
+}
+
+export function warning(morning: Loaded): string | null {
+  const { lines } = morning;
+  return unseen(morning) ?? (lines && lines.candidates.length > 0 && lines.missing.priorities ? `${lines.missing.priorities}.` : null);
+}
+
+export function lastLine(morning: Loaded): { text: string; warn: boolean } | null {
+  const { lines, since, marked, now } = morning;
+  if (!lines) return null;
+  const text = unseen(morning);
+  return text ? { text, warn: true } : { text: changes(lines, since, marked, now), warn: false };
+}
+
+function changes(lines: Lines, since: Date, marked: boolean, now: Date): string {
   if (lines.missing.since) return "Couldn't load the last 24 hours.";
   return `${sinceText(since, marked, now)}: ${missedLine(lines.brief).title.replace(/^N/, "n")}`;
 }
