@@ -1,4 +1,5 @@
-import type { ListCount } from "@/api/notes";
+import type { ListCount, SavedLink } from "@/api/notes";
+import { itemName } from "./links";
 
 export interface ListItem {
   line: number;
@@ -101,10 +102,10 @@ export function extraText(text: string): string {
     .trim();
 }
 
-export function openPreview(text: string): string {
+export function openPreview(text: string, links: SavedLink[] | undefined): string {
   const items = listItems(text);
   const open = items.filter((item) => !item.done);
-  if (open.length > 0) return open.map((item) => item.text).join(", ");
+  if (open.length > 0) return open.map((item) => itemName(item.text, links)).join(", ");
   return items.length > 0 ? "All done" : "No items yet";
 }
 

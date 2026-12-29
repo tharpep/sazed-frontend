@@ -3,7 +3,7 @@ import { Check, Link2 } from "lucide-react";
 import { attachmentUrl, type Note, type SavedLink } from "@/api/notes";
 import { Badge } from "@/components/ui/badge";
 import { timeLabel } from "./format";
-import { linkName, linkNotice, linkOf, sidePicture } from "./links";
+import { itemName, linkName, linkNotice, linkOf, sidePicture } from "./links";
 import { cardItems, listTitle } from "./lists";
 import {
   domainOf,
@@ -48,7 +48,7 @@ function ListBody({ note, list }: { note: Note; list: NonNullable<Note["list"]> 
           <span
             className={`text-body min-w-0 break-words ${item.done ? "text-muted-foreground line-through" : "text-ink"}`}
           >
-            {item.text}
+            {itemName(item.text, note.links)}
           </span>
         </span>
       ))}

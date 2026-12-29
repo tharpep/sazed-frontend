@@ -1,5 +1,5 @@
 import type { Note, SavedLink } from "@/api/notes";
-import { domainOf, isLinkOnly, withoutImages } from "./preview";
+import { domainOf, isLinkOnly, onlyLink, withoutImages } from "./preview";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const FILL_IN_MS = 3 * 60_000;
@@ -40,6 +40,19 @@ function nameFromAddress(url: string): string {
 
 export function linkName(link: SavedLink): string {
   return link.title ?? nameFromAddress(link.url);
+}
+
+/** The page behind a list item that is only a link, once Sazed has looked at it. */
+export function itemLink(text: string, links: SavedLink[] | undefined): SavedLink | null {
+  if (!isLinkOnly(text)) return null;
+  const url = onlyLink(text);
+  return links?.find((link) => link.url === url && link.state !== "new") ?? null;
+}
+
+/** What a list item is called: its page's name when it is only a link, else its own words. */
+export function itemName(text: string, links: SavedLink[] | undefined): string {
+  const link = itemLink(text, links);
+  return link ? linkName(link) : text;
 }
 
 export function linkNotice(link: SavedLink): string | null {

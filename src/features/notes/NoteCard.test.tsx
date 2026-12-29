@@ -54,6 +54,13 @@ describe("NoteCard", () => {
     expect(photo).not.toContain("links%2Fa.webp");
   });
 
+  it("names a link in a list by its page", () => {
+    const html = card({ excerpt: `Trip\n- [ ] ${URL}\n- [ ] milk`, list: { done: 0, total: 2 } });
+    expect(html).toContain("Backpack");
+    expect(html).toContain("milk");
+    expect(html).not.toContain("https://www.shop");
+  });
+
   it("shows the address until the page was opened", () => {
     const html = card({ links: [{ ...link, state: "new", title: null, picture: null }] });
     expect(html).toContain("28l-travel-backpack");

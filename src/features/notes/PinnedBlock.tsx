@@ -42,7 +42,7 @@ export function PinnedBlock({ notes, onOpen, onNewList }: Props) {
               key={note.path}
               leading={<ListChecks />}
               title={listTitle(note.excerpt)}
-              description={openPreview(note.excerpt)}
+              description={openPreview(note.excerpt, note.links)}
               meta={leftLabel(note.list)}
               onClick={() => onOpen(note)}
             />
