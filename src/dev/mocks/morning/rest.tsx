@@ -13,7 +13,7 @@ import type { Morning } from "./useMorning";
 
 interface RestSection {
   title: string;
-  count: number;
+  count: number | undefined;
   body: ReactNode;
 }
 
@@ -24,10 +24,10 @@ function sectionsOf(morning: Morning, onOpen: OpenPanel): RestSection[] {
   return [
     {
       title: "Running",
-      count: running,
+      count: morning.runningKnown ? running : undefined,
       body:
         running === 0 ? (
-          <p className="text-meta text-ink-2">Nothing is running.</p>
+          <p className="text-meta text-ink-2">{morning.runningKnown ? "Nothing is running." : "Couldn't load what is running."}</p>
         ) : (
           <ListSection>
             {morning.working.map((job) => (
@@ -52,11 +52,11 @@ function sectionsOf(morning: Morning, onOpen: OpenPanel): RestSection[] {
         ),
     },
     {
-      title: "To approve or merge",
-      count: morning.plansToApprove.length + merges.length,
+      title: "Approvals",
+      count: morning.runningKnown ? morning.plansToApprove.length + merges.length : undefined,
       body:
         morning.plansToApprove.length + merges.length === 0 ? (
-          <p className="text-meta text-ink-2">No plan to approve and nothing to merge.</p>
+          <p className="text-meta text-ink-2">{morning.runningKnown ? "No plan to approve and nothing to merge." : "Couldn't load approvals."}</p>
         ) : (
           <ListSection>
             {merges.map((card) => (
@@ -70,10 +70,11 @@ function sectionsOf(morning: Morning, onOpen: OpenPanel): RestSection[] {
     },
     {
       title: "Notes",
-      count: morning.notes.length,
+      count: morning.notes?.length,
       body: (
         <div className="flex flex-col gap-2">
-          {morning.notes.length > 0 && (
+          {morning.notes === null && <p className="text-meta text-ink-2">Couldn't load your notes.</p>}
+          {morning.notes && morning.notes.length > 0 && (
             <ListSection>
               {morning.notes.map((note) => (
                 <ListRow
@@ -102,13 +103,8 @@ interface RestProps {
 
 export function RestInOne({ morning, onOpen }: RestProps) {
   const sections = sectionsOf(morning, onOpen);
-  const summary = morning.lines && (
-    <span className="font-sans">
-      {sections[0].count} running, {sections[1].count} to approve or merge
-    </span>
-  );
   return (
-    <Fold title="Also on Home" summary={summary}>
+    <Fold title="Running, approvals, notes">
       <div className="flex flex-col gap-4 py-1">
         {sections.map((section) => (
           <section key={section.title} className="flex flex-col gap-1.5">
@@ -125,7 +121,7 @@ export function RestInFolds({ morning, onOpen }: RestProps) {
   return (
     <div className="flex flex-col gap-2">
       {sectionsOf(morning, onOpen).map((section) => (
-        <Fold key={section.title} title={section.title} summary={morning.lines ? section.count : undefined}>
+        <Fold key={section.title} title={section.title} summary={section.count}>
           {section.body}
         </Fold>
       ))}

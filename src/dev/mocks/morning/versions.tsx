@@ -12,12 +12,13 @@ import {
   LoadFailed,
   LoadingLines,
   MissedRow,
+  MissingRow,
   PriorityRow,
   SwapNote,
   TAP_CLASS,
-  UnknownRow,
   WaitingRow,
 } from "./rows";
+import { secondLine } from "./model";
 import type { Morning } from "./useMorning";
 
 export type Version = "a" | "b" | "h";
@@ -30,14 +31,15 @@ interface VersionProps {
 const COLUMN_CLASS = "flex w-full max-w-[680px] flex-col gap-3 px-4 pt-4 pb-6 desk:px-8 desk:pt-6";
 
 const hasAlerts = ({ lines }: Morning) =>
-  lines !== null && (lines.down.length > 0 || lines.waiting.length > 0 || lines.unknown !== null);
+  lines !== null && (lines.down.length > 0 || lines.waiting.length > 0 || lines.missing.services !== null || lines.missing.waiting !== null);
 
 function Alerts({ morning, onOpen }: VersionProps) {
   return (
     <>
       <DownRow morning={morning} onOpen={onOpen} />
-      <UnknownRow morning={morning} />
+      <MissingRow morning={morning} source="services" />
       <WaitingRow morning={morning} onOpen={onOpen} />
+      <MissingRow morning={morning} source="waiting" />
     </>
   );
 }
@@ -50,12 +52,13 @@ function VersionA({ morning, onOpen }: VersionProps) {
         <LoadingLines />
       ) : (
         <>
-          {morning.priorities.length === 0 && <EmptyMorning />}
+          {morning.priorities.length === 0 && <EmptyMorning morning={morning} />}
           <ListSection>
             <Alerts morning={morning} onOpen={onOpen} />
             {morning.priorities.map((p, i) => (
               <PriorityRow key={p.key} morning={morning} onOpen={onOpen} index={i} swap />
             ))}
+            <MissingRow morning={morning} source="priorities" />
             <MissedRow morning={morning} onOpen={onOpen} />
             <DatedRow morning={morning} onOpen={onOpen} />
           </ListSection>
@@ -67,20 +70,19 @@ function VersionA({ morning, onOpen }: VersionProps) {
   );
 }
 
-function FirstPriority({ morning, onOpen }: VersionProps) {
+function FirstPriority({ morning, onOpen, slot }: VersionProps & { slot?: boolean }) {
   const [first] = morning.priorities;
-  if (!first) return <EmptyMorning />;
+  if (!first) return <EmptyMorning morning={morning} />;
   return (
-    <section aria-label="First priority" className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
+    <section aria-label="First priority" className={cn("flex flex-col gap-3 rounded-lg border border-line bg-surface p-4", slot && "h-[178px]")}>
       <div className="flex flex-col gap-1">
-        <p className="text-meta text-muted-foreground">{first.why}</p>
-        <h1 className="line-clamp-3 text-heading font-medium text-ink">{first.title}</h1>
-        {first.nextStep && <p className="line-clamp-2 text-body text-ink-2">{first.nextStep}</p>}
+        <h1 className={cn("text-heading font-medium text-ink", slot ? "line-clamp-2" : "line-clamp-3")}>{first.title}</h1>
+        <p className="line-clamp-2 text-body text-ink-2">{secondLine(first)}</p>
       </div>
-      <div className="flex gap-2">
+      <div className="mt-auto flex gap-2">
         <Button
           variant={morning.lines?.waiting.length ? "outline" : "default"}
-          className={TAP_CLASS}
+          className={cn(TAP_CLASS, slot && "min-w-36")}
           onClick={() => onOpen({ kind: "place", title: first.title, place: PLACE[first.kind] })}
         >
           Open {PLACE[first.kind]}
@@ -113,6 +115,7 @@ function VersionB({ morning, onOpen }: VersionProps) {
             {morning.priorities.slice(1).map((p, i) => (
               <PriorityRow key={p.key} morning={morning} onOpen={onOpen} index={i + 1} swap={false} />
             ))}
+            <MissingRow morning={morning} source="priorities" />
             <MissedRow morning={morning} onOpen={onOpen} />
             <DatedRow morning={morning} onOpen={onOpen} />
           </ListSection>
@@ -124,9 +127,32 @@ function VersionB({ morning, onOpen }: VersionProps) {
   );
 }
 
-function VersionH({ morning, onOpen }: VersionProps) {
-  const isMobile = useIsMobile();
-  if (morning.status === "error") return <LoadFailed morning={morning} />;
+function PhoneH({ morning, onOpen }: VersionProps) {
+  return (
+    <>
+      {morning.status === "loading" ? (
+        <LoadingLines first="h-[104px]" />
+      ) : (
+        <>
+          {morning.priorities.length === 0 && <EmptyMorning morning={morning} />}
+          <ListSection>
+            <Alerts morning={morning} onOpen={onOpen} />
+            {morning.priorities.map((_, i) => (
+              <PriorityRow key={i} morning={morning} onOpen={onOpen} index={i} swap slot={i === 0 ? "first" : "small"} />
+            ))}
+            <MissingRow morning={morning} source="priorities" />
+            <DatedRow morning={morning} onOpen={onOpen} />
+            <MissedRow morning={morning} onOpen={onOpen} />
+          </ListSection>
+        </>
+      )}
+      <SwapNote morning={morning} />
+      {morning.status === "ready" && <RestInOne morning={morning} onOpen={onOpen} />}
+    </>
+  );
+}
+
+function DesktopH({ morning, onOpen }: VersionProps) {
   return (
     <div className="grid gap-x-8 gap-y-3 @[760px]:grid-cols-[minmax(0,1fr)_260px]">
       <div className="flex min-w-0 flex-col gap-3">
@@ -139,11 +165,12 @@ function VersionH({ morning, onOpen }: VersionProps) {
                 <Alerts morning={morning} onOpen={onOpen} />
               </ListSection>
             )}
-            <FirstPriority morning={morning} onOpen={onOpen} />
+            <FirstPriority morning={morning} onOpen={onOpen} slot />
             <ListSection>
-              {morning.priorities.slice(1).map((p, i) => (
-                <PriorityRow key={p.key} morning={morning} onOpen={onOpen} index={i + 1} swap />
+              {morning.priorities.slice(1).map((_, i) => (
+                <PriorityRow key={i} morning={morning} onOpen={onOpen} index={i + 1} swap slot="small" />
               ))}
+              <MissingRow morning={morning} source="priorities" />
               <DatedRow morning={morning} onOpen={onOpen} />
               <MissedRow morning={morning} onOpen={onOpen} />
             </ListSection>
@@ -151,10 +178,15 @@ function VersionH({ morning, onOpen }: VersionProps) {
         )}
         <SwapNote morning={morning} />
       </div>
-      {morning.status === "ready" &&
-        (isMobile ? <RestInOne morning={morning} onOpen={onOpen} /> : <RestInFolds morning={morning} onOpen={onOpen} />)}
+      {morning.status === "ready" && <RestInFolds morning={morning} onOpen={onOpen} />}
     </div>
   );
+}
+
+function VersionH(props: VersionProps) {
+  const isMobile = useIsMobile();
+  if (props.morning.status === "error") return <LoadFailed morning={props.morning} />;
+  return isMobile ? <PhoneH {...props} /> : <DesktopH {...props} />;
 }
 
 const VERSIONS = { a: VersionA, b: VersionB, h: VersionH };

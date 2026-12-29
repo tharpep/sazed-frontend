@@ -3,6 +3,7 @@ import type { ActivitySummary } from "@/api/activity";
 import type { CommandSummary, DoneJob, NeedsCard, WorkingJob } from "@/api/command";
 import type { CalendarEvent, Task } from "@/api/display";
 import type { Service } from "@/api/homelab";
+import type { JobSummary } from "@/api/jobs";
 import type { Note } from "@/api/notes";
 import type { ProjectCard } from "@/api/projects";
 import type { Session } from "@/api/sessions";
@@ -24,7 +25,6 @@ export function at(dayOffset: number, clock: string): string {
   return d.toISOString();
 }
 
-export const morningNow = () => new Date(at(0, "07:40"));
 export const lastLooked = () => new Date(at(-1, "21:30"));
 
 function card(id: string, title: string, over: Partial<ProjectCard> = {}): ProjectCard {
@@ -158,7 +158,7 @@ const MERGES = [
 const QUESTION = asking(
   "scout",
   "Tidy the old project folders",
-  "Two folders have the same name. Keep the newer one and archive the other?"
+  "Archive “Reading list” (3 March) and keep “Reading list 2” (12 November)?"
 );
 
 function service(id: string, name: string, up: boolean, since: string, detail: string | null = null): Service {
@@ -363,7 +363,23 @@ const FIXTURES: Record<DataSet, () => Fixture> = { real, worst, empty, broken, e
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-export type Fail = "calendar" | "refresh" | "send" | null;
+const FAILING_PATH = {
+  calendar: "/calendar/today",
+  tasks: "/tasks/lists",
+  services: "/homelab/services",
+  approvals: "/approvals",
+  board: "/board",
+  command: "/board/command",
+  notes: "/vault/notes",
+};
+
+export const FAILS = ["calendar", "tasks", "services", "approvals", "board", "command", "notes", "refresh", "send"] as const;
+export type Fail = (typeof FAILS)[number] | null;
+
+const FAIL_REASONS = ["It could not reach the search service.", "It ran out of time after 30 minutes."];
+
+const jobErrors = (f: Fixture): Pick<JobSummary, "id" | "error">[] =>
+  f.command.done.latest.map((job) => ({ id: job.job_id, error: FAIL_REASONS[job.status === "timed_out" ? 1 : 0] }));
 
 const activity = (f: Fixture): Pick<ActivitySummary, "now"> => ({
   now: {
@@ -393,9 +409,12 @@ export function createAnswers(set: DataSet, fail: Fail) {
       f.held = f.held.filter((h) => h.id !== target);
       return json({ status: "ok" });
     }
-    if (fail === "calendar" && path === "/calendar/today") return json({ detail: "not answering" }, 503);
+    if (fail && fail in FAILING_PATH && path === FAILING_PATH[fail as keyof typeof FAILING_PATH]) {
+      return json({ detail: "not answering" }, 503);
+    }
     const answers: Record<string, unknown> = {
       "/board/command": f.command,
+      "/jobs": { jobs: jobErrors(f) },
       "/board": { stages: [], counts: {}, cards: f.cards },
       "/calendar/today": { events: f.events, count: f.events.length },
       "/tasks/lists": { lists: [{ id: "my", title: "My tasks" }], count: 1 },

@@ -2,6 +2,7 @@ import type { Approval } from "@/api/approvals";
 import type { CommandSummary } from "@/api/command";
 import type { CalendarEvent, Task } from "@/api/display";
 import type { Service } from "@/api/homelab";
+import type { JobSummary } from "@/api/jobs";
 import type { Note } from "@/api/notes";
 import type { ProjectCard } from "@/api/projects";
 import { buildBrief, type Ask, type Brief } from "@/features/home/brief";
@@ -13,20 +14,22 @@ import type { PlannedDayNote } from "./data";
 const PRIORITIES = 3;
 
 export interface Sources {
-  command: CommandSummary;
-  cards: ProjectCard[];
+  command: CommandSummary | null;
+  cards: ProjectCard[] | null;
   tasks: Task[] | null;
   events: CalendarEvent[] | null;
-  dayNotes: PlannedDayNote[];
+  dayNotes: PlannedDayNote[] | null;
   services: Service[] | null;
-  held: Approval[];
-  notes: Note[];
+  held: Approval[] | null;
+  notes: Note[] | null;
+  jobs: Pick<JobSummary, "id" | "error">[] | null;
 }
 
 export interface Priority {
   key: string;
   kind: "task" | "event" | "card";
   title: string;
+  due: string | null;
   why: string;
   nextStep: string | null;
 }
@@ -37,8 +40,16 @@ export interface DatedEvent {
   id: string;
   title: string;
   clock: string;
-  line: string;
+  leave: string | null;
   note: string | null;
+}
+
+export interface Missing {
+  services: string | null;
+  waiting: string | null;
+  priorities: string | null;
+  dated: string | null;
+  since: string | null;
 }
 
 export interface Lines {
@@ -47,7 +58,8 @@ export interface Lines {
   waiting: Waiting[];
   dated: DatedEvent[];
   down: Service[];
-  unknown: string | null;
+  complete: boolean;
+  missing: Missing;
 }
 
 export const hhmm = (iso: string) =>
@@ -59,18 +71,29 @@ const startOfDay = (d: Date) => new Date(d).setHours(0, 0, 0, 0);
 
 const NEXT_STEP: Record<string, string> = {
   "Plan to approve": "Read its plan and approve it.",
-  "Checks failing": "Its checks fail. Open it and choose a fix.",
+  "Checks failing": "Its checks fail. Choose a fix.",
 };
+
+const plain = (text: string) => text.trim().toLowerCase().replace(/[.!?]+$/, "");
+
+function stepUnlessRepeated(step: string | null | undefined, title: string): string | null {
+  return step?.trim() && plain(step) !== plain(title) ? step.trim() : null;
+}
+
+export const secondLine = ({ due, why, nextStep }: Priority) =>
+  due ? [due, nextStep].filter(Boolean).join(". ") : (nextStep ?? why);
 
 function taskPriority(task: Task, now: Date): Priority {
   const due = new Date(task.due!);
   const late = startOfDay(due) < startOfDay(now);
+  const dueText = late ? `Was due on ${due.toLocaleDateString("en-GB", { weekday: "long" })}` : "Due today";
   return {
     key: `task:${task.id}`,
     kind: "task",
     title: task.title,
-    why: late ? `Was due on ${due.toLocaleDateString("en-GB", { weekday: "long" })}` : "Due today",
-    nextStep: task.notes?.trim() || null,
+    due: dueText,
+    why: dueText,
+    nextStep: stepUnlessRepeated(task.notes, task.title),
   };
 }
 
@@ -78,6 +101,7 @@ const eventPriority = (event: CalendarEvent): Priority => ({
   key: `event:${event.id}`,
   kind: "event",
   title: event.title,
+  due: null,
   why: "On your calendar for today",
   nextStep: null,
 });
@@ -86,13 +110,14 @@ const cardPriority = (card: ProjectCard): Priority => ({
   key: card.id,
   kind: "card",
   title: card.title,
+  due: null,
   why: card.rank === 1 ? "Top of your board" : `Number ${card.rank} on your board`,
-  nextStep: NEXT_STEP[card.next] ?? card.next,
+  nextStep: stepUnlessRepeated(NEXT_STEP[card.next] ?? card.next, card.title),
 });
 
 function candidatesOf({ command, cards, tasks, events }: Sources, now: Date): Priority[] {
-  const waiting = new Set(command.needs.map((n) => n.id));
-  const ranked = cards
+  const waiting = new Set((command?.needs ?? []).map((n) => n.id));
+  const ranked = (cards ?? [])
     .filter((c) => c.rank !== null && c.tier !== "parked" && !waiting.has(c.id) && (c.stage === "next" || c.stage === "needs_me"))
     .sort((a, b) => a.rank! - b.rank!);
   return [
@@ -104,38 +129,58 @@ function candidatesOf({ command, cards, tasks, events }: Sources, now: Date): Pr
 
 function datedOf(events: CalendarEvent[], notes: PlannedDayNote[], now: Date): DatedEvent[] {
   return events
-    .filter((e) => !e.all_day && Date.parse(e.end) > now.getTime())
+    .filter((e) => !e.all_day && Date.parse(e.start) > now.getTime())
     .sort((a, b) => a.start.localeCompare(b.start))
     .map((e) => {
       const prepared = notes.find((n) => n.event_id === e.id);
-      const leave = prepared?.leave_by ? `, leave by ${hhmm(prepared.leave_by)}` : "";
       return {
         id: e.id,
         title: e.title,
         clock: hhmm(e.start),
-        line: `${e.title} at ${hhmm(e.start)}${leave}`,
+        leave: prepared?.leave_by ? hhmm(prepared.leave_by) : null,
         note: prepared?.text ?? null,
       };
     });
 }
 
-function unknownOf({ events, tasks, services }: Sources): string | null {
-  const missing = [events === null && "your calendar", tasks === null && "your tasks", services === null && "your services"].filter(Boolean);
-  return missing.length ? `Couldn't check ${missing.join(" or ")}` : null;
+export const datedDetail = ({ leave, note }: DatedEvent) => [leave && `Leave by ${leave}.`, note].filter(Boolean).join(" ");
+
+const both = (first: boolean, second: boolean, words: [string, string, string]) =>
+  first && second ? words[2] : first ? words[0] : second ? words[1] : null;
+
+function missingOf({ command, cards, tasks, events, services, held }: Sources): Missing {
+  return {
+    services: services === null ? "Couldn't check your services" : null,
+    waiting: both(command === null, held === null, [
+      "Couldn't load questions for you",
+      "Couldn't load approvals",
+      "Couldn't load questions and approvals",
+    ]),
+    priorities: both(cards === null, tasks === null, [
+      "Couldn't load your board",
+      "Couldn't load your tasks",
+      "Couldn't load your priorities",
+    ]),
+    dated: events === null ? "Couldn't load today's appointments" : null,
+    since: command === null || cards === null ? "Couldn't load what happened since you last looked" : null,
+  };
 }
 
+const NO_COMMAND: CommandSummary = { needs: [], working: [], done: { succeeded: 0, failed: 0, latest: [], window_hours: 24 } };
+
 export function linesOf(sources: Sources, now: Date, since: Date): Lines {
-  const brief = buildBrief(sources.command, sources.cards, since.getTime());
+  const brief = buildBrief(sources.command ?? NO_COMMAND, sources.cards ?? [], since.getTime());
   return {
     candidates: candidatesOf(sources, now),
     brief,
     waiting: [
       ...brief.asks.map((ask): Waiting => ({ kind: "question", id: ask.id, ask })),
-      ...sources.held.map((held): Waiting => ({ kind: "held", id: held.id, held })),
+      ...(sources.held ?? []).map((held): Waiting => ({ kind: "held", id: held.id, held })),
     ],
-    dated: datedOf(sources.events ?? [], sources.dayNotes, now),
+    dated: datedOf(sources.events ?? [], sources.dayNotes ?? [], now),
     down: (sources.services ?? []).filter((s) => !s.private && statusOf(s) === "down"),
-    unknown: unknownOf(sources),
+    complete: sources.command !== null && sources.cards !== null && sources.tasks !== null && sources.events !== null,
+    missing: missingOf(sources),
   };
 }
 
@@ -167,7 +212,7 @@ export function missedLine(brief: Brief): { title: string; failed: number; any: 
 export function sinceText(since: Date, now: Date): string {
   const days = Math.round((startOfDay(now) - startOfDay(since)) / 86_400_000);
   const day = days === 0 ? "today" : days === 1 ? "yesterday" : since.toLocaleDateString("en-GB", { weekday: "long" });
-  return `Since you looked ${day} at ${hhmm(since.toISOString())}`;
+  return `Since you last looked, ${day} at ${hhmm(since.toISOString())}`;
 }
 
 export interface Swap {

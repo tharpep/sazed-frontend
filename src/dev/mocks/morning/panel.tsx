@@ -4,10 +4,9 @@ import { DetailPanel } from "@/components/shell/DetailPanel";
 import { Facts, ListRow, ListSection, Note } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { failedWord } from "@/features/home/phoneBrief";
 import { ago } from "@/features/home/summary";
 
-import { downLine, missedLine, sinceText, waitingFrom, waitingLine, waitingTitle, type Priority, type Waiting } from "./model";
+import { datedDetail, downLine, missedLine, sinceText, waitingFrom, waitingLine, waitingTitle, type Priority, type Waiting } from "./model";
 import { TAP_CLASS } from "./rows";
 import type { Morning, Reply } from "./useMorning";
 
@@ -125,7 +124,7 @@ export function MorningPanel({ morning, panel, onOpen, onClose }: MorningPanelPr
                   key={job.job_id}
                   flush
                   title={job.title}
-                  description={failedWord(job)}
+                  description={morning.failReasons.get(job.job_id) ?? "No reason was saved."}
                   meta={ago(job.finished_at, morning.now)}
                   onClick={() => toPlace(job.title, "the job, with what went wrong")}
                 />
@@ -155,8 +154,8 @@ export function MorningPanel({ morning, panel, onOpen, onClose }: MorningPanelPr
               key={event.id}
               flush
               wrap
-              title={event.line}
-              description={event.note ?? undefined}
+              title={`${event.clock} ${event.title}`}
+              description={datedDetail(event) || undefined}
               onClick={() => toPlace(event.title, "the calendar")}
             />
           ))}

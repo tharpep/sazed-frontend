@@ -11,7 +11,7 @@ import { AskField } from "@/features/home/AskField";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useNavStore } from "@/store/navStore";
 
-import { createAnswers, DATA_SETS, type DataSet, type Fail } from "./data";
+import { createAnswers, DATA_SETS, FAILS, type DataSet, type Fail } from "./data";
 import { MorningPanel, type OpenPanel, type Panel } from "./panel";
 import { useMorning } from "./useMorning";
 import { MorningLines, type Version } from "./versions";
@@ -39,9 +39,9 @@ function FakeAnswers({ set, fail, children }: { set: DataSet; fail: Fail; childr
   return ready ? children : null;
 }
 
-function MorningPage({ version, set }: { version: Version; set: DataSet }) {
+function MorningPage({ version, set, startClock }: { version: Version; set: DataSet; startClock: string }) {
   const isMobile = useIsMobile();
-  const morning = useMorning(set);
+  const morning = useMorning(set, startClock);
   const [panel, setPanel] = useState<{ panel: Panel; open: boolean } | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const open: OpenPanel = (next) => setPanel({ panel: next, open: true });
@@ -85,19 +85,20 @@ function MorningPage({ version, set }: { version: Version; set: DataSet }) {
   );
 }
 
-function WallPage({ set }: { set: DataSet }) {
-  return <WallMorning morning={useMorning(set)} />;
+function WallPage({ set, startClock, far }: { set: DataSet; startClock: string; far: boolean }) {
+  return <WallMorning morning={useMorning(set, startClock)} startFar={far} />;
 }
-
-const FAILS = ["calendar", "refresh", "send"] as const;
 
 export function MorningMock({ version }: { version: Version | "display" }) {
   const [search] = useSearchParams();
   const set = DATA_SETS.find((s) => s === search.get("data")) ?? "real";
   const fail = FAILS.find((f) => f === search.get("fail")) ?? null;
+  const clock = search.get("now");
+  const startClock = clock && /^\d\d:\d\d$/.test(clock) ? clock : "07:40";
+  const far = search.get("step") === "far";
   return (
-    <FakeAnswers key={`${set}:${fail}`} set={set} fail={fail}>
-      {version === "display" ? <WallPage set={set} /> : <MorningPage version={version} set={set} />}
+    <FakeAnswers key={`${set}:${fail}:${startClock}:${far}`} set={set} fail={fail}>
+      {version === "display" ? <WallPage set={set} startClock={startClock} far={far} /> : <MorningPage version={version} set={set} startClock={startClock} />}
     </FakeAnswers>
   );
 }

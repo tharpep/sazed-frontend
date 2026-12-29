@@ -6,7 +6,7 @@ import { toneDot, type Tone } from "@/components/system/tone";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { downLine, hhmm, missedLine, sinceText, waitingLine } from "./model";
+import { datedDetail, downLine, hhmm, missedLine, secondLine, sinceText, waitingLine, type Missing } from "./model";
 import type { OpenPanel } from "./panel";
 import type { Morning } from "./useMorning";
 
@@ -30,15 +30,14 @@ export function DownRow({ morning, onOpen }: RowProps) {
   return <ListRow wrap leading={<Dot tone="err" />} title={line.title} description={line.description} onClick={() => onOpen({ kind: "down" })} />;
 }
 
-export function UnknownRow({ morning }: { morning: Morning }) {
-  const unknown = morning.lines?.unknown;
-  if (!unknown) return null;
+export function MissingRow({ morning, source }: { morning: Morning; source: keyof Missing }) {
+  const title = morning.lines?.missing[source];
+  if (!title) return null;
   return (
     <ListRow
       wrap
       leading={<Dot tone="warn" />}
-      title={unknown}
-      description="Something may be missing from these lines."
+      title={title}
       action={
         <Button variant="outline" className={TAP_CLASS} disabled={morning.trying} onClick={() => void morning.load()}>
           Try again
@@ -57,8 +56,8 @@ export function WaitingRow({ morning, onOpen }: RowProps) {
     <ListRow
       wrap
       leading={<Dot tone="warn" />}
-      title={<Title>{line.title}</Title>}
-      description={line.description}
+      title={<span className="line-clamp-3">{line.title}</span>}
+      description={<span className="block truncate">{line.description}</span>}
       onClick={open}
       action={
         <Button className={TAP_CLASS} onClick={open}>
@@ -69,30 +68,49 @@ export function WaitingRow({ morning, onOpen }: RowProps) {
   );
 }
 
-export function PriorityRow({ morning, onOpen, index, swap }: RowProps & { index: number; swap: boolean }) {
+const SLOT = {
+  first: { box: "h-[104px]", title: "line-clamp-2 text-title font-semibold", second: "line-clamp-2" },
+  small: { box: "h-[82px] desk:h-[62px]", title: "line-clamp-2 desk:line-clamp-1", second: "block truncate" },
+};
+
+interface PriorityRowProps extends RowProps {
+  index: number;
+  swap: boolean;
+  slot?: keyof typeof SLOT;
+}
+
+export function PriorityRow({ morning, onOpen, index, swap, slot }: PriorityRowProps) {
   const priority = morning.priorities[index];
   if (!priority) return null;
   const Icon = KIND_ICON[priority.kind];
-  return (
+  const look = slot && SLOT[slot];
+  const row = (
     <ListRow
       wrap
       leading={<Icon aria-hidden="true" className="text-muted-foreground" />}
-      title={<Title>{priority.title}</Title>}
-      description={priority.why}
+      title={look ? <span className={look.title}>{priority.title}</span> : <Title>{priority.title}</Title>}
+      description={look ? <span className={look.second}>{secondLine(priority)}</span> : secondLine(priority)}
       onClick={() => onOpen({ kind: "priority", index })}
       action={
         swap && morning.next ? (
-          <Button variant="ghost" className={TAP_CLASS} aria-label={`Swap: ${priority.title}`} onClick={() => morning.swap(index)}>
+          <Button
+            variant="ghost"
+            className={TAP_CLASS}
+            aria-label={`Swap: ${priority.title}`}
+            onClick={() => morning.swap(index, slot === "first")}
+          >
             Swap
           </Button>
         ) : undefined
       }
     />
   );
+  return look ? <div className={cn("[&>*]:h-full [&>*]:items-center", look.box)}>{row}</div> : row;
 }
 
 export function MissedRow({ morning, onOpen }: RowProps) {
   if (!morning.lines) return null;
+  if (morning.lines.missing.since) return <MissingRow morning={morning} source="since" />;
   const line = missedLine(morning.lines.brief);
   return (
     <ListRow
@@ -107,14 +125,19 @@ export function MissedRow({ morning, onOpen }: RowProps) {
 
 export function DatedRow({ morning, onOpen }: RowProps) {
   const dated = morning.lines?.dated ?? [];
+  if (morning.lines?.missing.dated) return <MissingRow morning={morning} source="dated" />;
   if (dated.length === 0) return null;
   const [first, ...later] = dated;
   return (
     <ListRow
       wrap
       leading={<CalendarDays aria-hidden="true" className="text-muted-foreground" />}
-      title={<Title>{first.line}</Title>}
-      description={first.note ?? undefined}
+      title={
+        <Title>
+          <span className="tabular-nums">{first.clock}</span> {first.title}
+        </Title>
+      }
+      description={datedDetail(first) || undefined}
       meta={later.length > 0 ? `${later.length} more today` : undefined}
       onClick={() => onOpen({ kind: "dated" })}
     />
@@ -122,12 +145,12 @@ export function DatedRow({ morning, onOpen }: RowProps) {
 }
 
 export function SwapNote({ morning }: { morning: Morning }) {
-  const { lastSwap, stale } = morning;
+  const { lastSwap, staleSince } = morning;
   return (
     <div role="status" className="flex min-h-11 flex-col justify-center">
-      {stale && (
+      {staleSince && (
         <div className="flex min-h-11 items-center gap-2 pl-3 md:pl-4">
-          <span className="min-w-0 flex-1 text-meta text-warn">Couldn't refresh. These lines are from {hhmm(stale)}.</span>
+          <span className="min-w-0 flex-1 text-meta text-warn">Couldn't refresh. Some lines are from {hhmm(staleSince)}.</span>
           <Button variant="outline" className={TAP_CLASS} disabled={morning.trying} onClick={() => void morning.load()}>
             Try again
           </Button>
@@ -135,7 +158,7 @@ export function SwapNote({ morning }: { morning: Morning }) {
       )}
       {lastSwap && (
         <div className="flex min-h-11 items-center gap-2 pl-3 md:pl-4">
-          <span className="line-clamp-2 min-w-0 flex-1 text-meta text-ink-2">Swapped out: {lastSwap.out.title}</span>
+          <span className="line-clamp-2 min-w-0 flex-1 text-meta text-ink-2">Back tomorrow: {lastSwap.out.title}</span>
           <Button variant="outline" className={TAP_CLASS} onClick={morning.undo}>
             Undo
           </Button>
@@ -145,10 +168,12 @@ export function SwapNote({ morning }: { morning: Morning }) {
   );
 }
 
-export function EmptyMorning() {
+export function EmptyMorning({ morning }: { morning: Morning }) {
+  if (!morning.lines?.complete) return null;
   return (
     <EmptyState title="Nothing is lined up for today">
-      Three priorities show here once a card on the board has a number, or a task is due today.
+      Three priorities show here once you rank a card, or a task is due today.
+      {morning.lines.dated.length === 0 && " No appointments today."}
     </EmptyState>
   );
 }
@@ -174,8 +199,8 @@ export function LoadingLines({ first }: { first?: string }) {
 export function LoadFailed({ morning }: { morning: Morning }) {
   return (
     <div className="flex flex-col items-start gap-3">
-      <Note tone="err" lead="Couldn't load today's lines." role="alert" className="w-full">
-        Sazed didn't answer. Nothing is lost.
+      <Note tone="err" lead="Couldn't load today." role="alert" className="w-full">
+        Sazed didn't answer.
       </Note>
       <Button variant="outline" className={TAP_CLASS} disabled={morning.trying} onClick={() => void morning.load()}>
         {morning.trying ? "Trying…" : "Try again"}
