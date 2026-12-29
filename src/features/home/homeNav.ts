@@ -16,10 +16,6 @@ export function openProject(slug: string) {
   useNavStore.getState().openItem({ kind: "project", id: slug });
 }
 
-export function openBacklogItem(id: string) {
-  useNavStore.getState().openItem({ kind: "backlog", id });
-}
-
 export function openDispatch(plan: string) {
   useNavStore.getState().openItem({ kind: "dispatch", id: plan });
 }

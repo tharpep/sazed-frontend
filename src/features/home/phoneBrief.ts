@@ -76,10 +76,6 @@ export function shippedTitle(count: number, sinceEpochMs: number, nowEpochMs: nu
   return beyondBoard(sinceEpochMs, nowEpochMs) ? `${count} shipped in the last 14 days` : `${count} shipped`;
 }
 
-export function shippedHead(sinceEpochMs: number, nowEpochMs: number): string {
-  return beyondBoard(sinceEpochMs, nowEpochMs) ? "Shipped in the last 14 days" : "Shipped";
-}
-
 export function stuckCount(brief: Pick<Brief, "stuck" | "failedWithoutCard">): number {
   return brief.stuck.length + brief.failedWithoutCard.length;
 }

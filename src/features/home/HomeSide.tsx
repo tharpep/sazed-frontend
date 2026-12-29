@@ -8,7 +8,6 @@ import { MiniTrack } from "@/widgets/stepTrack";
 import type { FoldState } from "./folds";
 import { MoreLink, StillLine } from "./Group";
 import { goTo, openProject } from "./homeNav";
-import type { Today } from "./summary";
 
 const flush = "-mx-3 -my-2 md:-mx-4";
 
@@ -18,28 +17,6 @@ function Summary({ count, note }: { count: ReactNode; note?: ReactNode }) {
       <span className="tabular-nums">{count}</span>
       {note && <span className="font-sans"> · {note}</span>}
     </>
-  );
-}
-
-export function TodayLine({ today }: { today: Today }) {
-  const entries = today.entries ?? [];
-  if (entries.length === 0 && !today.note) return null;
-  return (
-    <p aria-label="Today" className="text-meta text-ink-2">
-      {entries.map((e, i) => (
-        <span key={i}>
-          {i > 0 && <span className="text-muted-foreground"> · </span>}
-          {e.timed && <span className="mr-1 font-mono text-muted-foreground tabular-nums">{e.when}</span>}
-          {e.text}
-        </span>
-      ))}
-      {today.note && (
-        <span className="text-muted-foreground">
-          {entries.length > 0 && " · "}
-          {today.note}
-        </span>
-      )}
-    </p>
   );
 }
 
