@@ -8,8 +8,10 @@ import { EmptyState } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { CaptureBox } from "./CaptureBox";
 import { useCaptureQueue } from "./captureQueue";
+import { isFillingIn } from "./links";
 import { MoveDialog } from "./MoveDialog";
 import { NewListDialog } from "./NewListDialog";
+import { clearNoteRequest, filedCopy, readFiled, useNoteRequest } from "./noteRequest";
 import { NoteSheet } from "./NoteSheet";
 import { NoteHits, NotesSearch } from "./NotesSearch";
 import { NoteWall } from "./NoteWall";
@@ -19,6 +21,7 @@ import { NotesMerge, useNotesMerge } from "./NotesMerge";
 import { TopicBar } from "./TopicBar";
 
 const LIMIT = 100;
+const FILL_IN_POLL_MS = 5000;
 const ALL = "all";
 const AGENTS = "agents";
 const TOPIC_PREFIX = "topic:";
@@ -58,7 +61,10 @@ export function NotesPage() {
   const [pinned, setPinned] = useState<Note[] | null>(null);
   const [topics, setTopics] = useState<Topic[]>(NO_TOPICS);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [settled, setSettled] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const asked = useNoteRequest((s) => s.path);
 
   const topic = topicOf(chosen);
   const chip = topic !== undefined && !topics.some((t) => t.name === topic) ? ALL : chosen;
@@ -110,12 +116,48 @@ export function NotesPage() {
       } catch (err) {
         if (current) setError(errorText(err));
       }
+      if (current) setSettled((n) => n + 1);
     }
     load();
     return () => {
       current = false;
     };
   }, [chip, q, reloads]);
+
+  const fillingIn = loaded?.notes.some((note) => isFillingIn(note, Date.now())) ?? false;
+
+  useEffect(() => {
+    if (!fillingIn) return;
+    const timer = window.setTimeout(reload, FILL_IN_POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [fillingIn, settled]);
+
+  useEffect(() => {
+    if (!asked) return;
+    let current = true;
+    setOpenError(null);
+    readFiled(asked).then(
+      (note) => {
+        if (!current) return;
+        setOpen({ ...note, excerpt: note.text, match: null });
+        clearNoteRequest();
+      },
+      (err) => {
+        if (!current) return;
+        setOpenError(errorText(err));
+        clearNoteRequest();
+      }
+    );
+    return () => {
+      current = false;
+    };
+  }, [asked]);
+
+  function openNote(note: Note) {
+    clearNoteRequest();
+    setOpenError(null);
+    setOpen(note);
+  }
 
   const shown = loaded?.chip === chip && Boolean(loaded.q) === Boolean(q) ? loaded : null;
   const merge = useNotesMerge({
@@ -177,16 +219,17 @@ export function NotesPage() {
           {merge.topicBar && <TopicBar {...merge.topicBar} />}
 
           {chip === ALL && !q && pinned && (
-            <PinnedBlock notes={pinned} onOpen={setOpen} onNewList={() => setNewList(true)} />
+            <PinnedBlock notes={pinned} onOpen={openNote} onNewList={() => setNewList(true)} />
           )}
 
+          {openError && <p className="text-meta text-destructive">Couldn't open that note: {openError}</p>}
           {error && <p className="text-sm text-destructive">Couldn't load notes: {error}</p>}
           {!shown && !error && <p className="text-sm text-muted-foreground">Loading…</p>}
           {shown && (
             <NotesBody
               {...shown}
               pinnedCount={pinned?.length ?? 0}
-              onOpen={merge.selecting ? merge.toggle : setOpen}
+              onOpen={merge.selecting ? merge.toggle : openNote}
               onMove={setMoving}
               selected={merge.selected}
             />
@@ -198,6 +241,7 @@ export function NotesPage() {
       <NoteSheet
         note={open}
         onClose={() => setOpen(null)}
+        latest={open && loaded ? filedCopy(open.path, loaded.notes) : undefined}
         topics={topics}
         onChanged={reload}
         onKeep={setOpen}

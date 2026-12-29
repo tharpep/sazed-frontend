@@ -5,6 +5,7 @@ import type { Note } from "@/api/notes";
 import type { Project } from "@/api/projects";
 import { Fold } from "@/components/system";
 import { Button } from "@/components/ui/button";
+import { noteTitle } from "@/features/notes/links";
 import { cn } from "@/lib/utils";
 import { stepNumbers } from "@/widgets/projectWork";
 import { MiniTrack } from "@/widgets/stepTrack";
@@ -95,7 +96,7 @@ export function NotesBox({ notes, onNew }: { notes: Note[] | null; onNew: () => 
                 className="h-9 w-full justify-start gap-2 rounded-none px-3.5 font-normal text-ink"
                 onClick={() => goTo({ hub: "library", view: "notes" })}
               >
-                <span className="min-w-0 flex-1 truncate text-left">{n.title}</span>
+                <span className="min-w-0 flex-1 truncate text-left">{noteTitle(n)}</span>
                 <span className="flex-none text-caption text-muted-foreground">{ago(n.time)}</span>
               </Button>
             </li>

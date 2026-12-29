@@ -3,6 +3,7 @@ import { ListChecks, Pin } from "lucide-react";
 import type { Note } from "@/api/notes";
 import { ListRow, ListSection } from "@/components/system";
 import { Button } from "@/components/ui/button";
+import { noteTitle } from "./links";
 import { leftLabel, listTitle, openPreview } from "./lists";
 
 interface Props {
@@ -49,7 +50,7 @@ export function PinnedBlock({ notes, onOpen, onNewList }: Props) {
             <ListRow
               key={note.path}
               leading={<Pin />}
-              title={note.title}
+              title={noteTitle(note)}
               description={note.topic ?? "Note"}
               onClick={() => onOpen(note)}
             />

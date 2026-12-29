@@ -3,7 +3,7 @@ import remarkGfm from "remark-gfm";
 
 import { ListRow, ListSection } from "@/components/system";
 import { NoteImage } from "./NoteImage";
-import { WORD_LINK, forReading, isLinkOnly, sourcesOf } from "./preview";
+import { WORD_LINK, forReading, isLinkOnly, onlyLink, sourcesOf } from "./preview";
 
 const MARKDOWN: Components = {
   a: ({ href, children }) => {
@@ -37,8 +37,8 @@ const MARKDOWN: Components = {
 export function NoteText({ text }: { text: string }) {
   if (isLinkOnly(text)) {
     return (
-      <a href={text.trim()} target="_blank" rel="noreferrer" className="text-body break-all text-primary underline">
-        {text.trim()}
+      <a href={onlyLink(text)} target="_blank" rel="noreferrer" className="text-body break-all text-primary underline">
+        {onlyLink(text)}
       </a>
     );
   }

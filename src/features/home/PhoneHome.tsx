@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { CardSheet, openCardSheet } from "@/features/backlog/CardSheet";
 import { openMainConversation } from "@/features/chat/openSession";
 import { JobSheet } from "@/features/jobs/JobSheet";
+import { noteTitle } from "@/features/notes/links";
 import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 import { cn } from "@/lib/utils";
 
@@ -368,7 +369,7 @@ export function PhoneHome() {
                   className="h-11 w-full justify-start gap-2 rounded-none px-3 font-normal text-ink"
                   onClick={() => goTo({ hub: "library", view: "notes" })}
                 >
-                  <span className="min-w-0 flex-1 truncate text-left">{n.title}</span>
+                  <span className="min-w-0 flex-1 truncate text-left">{noteTitle(n)}</span>
                   <span className="flex-none text-caption text-muted-foreground">{ago(n.time)}</span>
                 </Button>
               ))}

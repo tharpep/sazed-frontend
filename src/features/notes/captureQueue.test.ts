@@ -64,6 +64,36 @@ describe("captureQueue", () => {
     expect(JSON.parse(localStorage.getItem(q.QUEUE_KEY)!)).toEqual([]);
   });
 
+  it("says a link was saved before, and files nothing", async () => {
+    captureNote.mockResolvedValue({ path: "notes/a.md", captured: "2026-12-02T12:00:00Z", repeat: true, topic: "Games list" });
+    const q = await freshQueue();
+    const { act, createElement } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    let seen: ReturnType<typeof q.useCaptureQueue> | null = null;
+    const root = createRoot(document.createElement("div"));
+    act(() =>
+      root.render(
+        createElement(() => {
+          seen = q.useCaptureQueue();
+          return null;
+        })
+      )
+    );
+    await act(async () => {
+      q.addCapture("https://a.example/");
+      q.addCapture("https://a.example/?utm_source=x");
+      await q.flushCaptures();
+    });
+    const repeat = { path: "notes/a.md", captured: "2026-12-02T12:00:00Z", topic: "Games list" };
+    expect(seen).toMatchObject({ items: [], repeats: [repeat, repeat] });
+    expect(fileNote).not.toHaveBeenCalled();
+    act(() => q.dismissRepeat());
+    expect(seen).toMatchObject({ repeats: [repeat] });
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
   it("keeps a capture that failed, with the reason, and resends it with the same id", async () => {
     captureNote.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const q = await freshQueue();

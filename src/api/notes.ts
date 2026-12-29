@@ -15,6 +15,17 @@ export interface ListCount {
   total: number;
 }
 
+/** What is known of a page a note links to; `new` until Sazed has looked at it. */
+export interface SavedLink {
+  url: string;
+  state: "new" | "ok" | "unknown" | "gone";
+  title: string | null;
+  line: string | null;
+  picture: string | null;
+  has_words: boolean;
+  words?: string | null;
+}
+
 export interface Note {
   path: string;
   folder: NoteFolder;
@@ -24,12 +35,14 @@ export interface Note {
   excerpt: string;
   match: string | null;
   marks?: string[];
+  match_from_page?: boolean;
   topic: string | null;
   filed: Filed | null;
   pinned: boolean;
   list: ListCount | null;
   images?: string[];
   image_text?: string | null;
+  links?: SavedLink[];
   version?: string;
   body?: string;
 }
@@ -53,6 +66,8 @@ export interface NotesQuery {
 export interface CaptureResult {
   path: string;
   captured: string;
+  repeat?: boolean;
+  topic?: string | null;
 }
 
 export async function listNotes(query: NotesQuery = {}): Promise<NotesResult> {
@@ -111,6 +126,7 @@ export interface FullNote {
   list: ListCount | null;
   images?: string[];
   image_text?: string | null;
+  links?: SavedLink[];
 }
 
 export interface SavedNote {

@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { errorText } from "@/api/homelab";
 import { ApiError } from "@/api/client";
 import { captureNote, fileNote, uploadAttachment } from "@/api/notes";
+import type { Repeat } from "./links";
 import { blobToBase64 } from "./images";
 import { indexedDbStore, type ImageStore } from "./imageStore";
 
@@ -17,6 +18,8 @@ export interface PendingCapture {
 interface Snapshot {
   items: PendingCapture[];
   version: number;
+  /** The first save of each link just captured again, oldest first. */
+  repeats: Repeat[];
 }
 
 export const QUEUE_KEY = "sazed-capture-queue";
@@ -38,7 +41,7 @@ function load(): PendingCapture[] {
   }
 }
 
-let snapshot: Snapshot = { items: load(), version: 0 };
+let snapshot: Snapshot = { items: load(), version: 0, repeats: [] };
 const listeners = new Set<() => void>();
 let running: Promise<void> | null = null;
 let again = false;
@@ -55,8 +58,16 @@ function publish(items: PendingCapture[]) {
   } catch {
     /* storage full or blocked: the queue still holds the capture in memory */
   }
-  snapshot = { items, version: snapshot.version + 1 };
+  show({ ...snapshot, items, version: snapshot.version + 1 });
+}
+
+function show(next: Snapshot) {
+  snapshot = next;
   for (const listener of listeners) listener();
+}
+
+export function dismissRepeat() {
+  show({ ...snapshot, repeats: snapshot.repeats.slice(1) });
 }
 
 function bump() {
@@ -132,10 +143,11 @@ async function sendAll() {
     try {
       const lines = pending.images ? await uploadImages(pending) : [];
       const content = [pending.text, lines.join("\n")].filter(Boolean).join("\n\n");
-      const { path } = await captureNote(content, pending.id);
+      const { path, captured, repeat, topic } = await captureNote(content, pending.id);
       publish(snapshot.items.filter((p) => p.id !== pending.id));
       if (pending.images) store.remove(pending.id, pending.images).catch(() => undefined);
-      fileNote(path).then(bump, () => undefined);
+      if (repeat) show({ ...snapshot, repeats: [...snapshot.repeats, { path, captured, topic: topic ?? null }] });
+      else fileNote(path).then(bump, () => undefined);
     } catch (err) {
       if (err instanceof MissingImage) markProblem(pending.id, MISSING_IMAGE);
       else if (err instanceof RefusedImage) markProblem(pending.id, REFUSED_IMAGE);
