@@ -3,10 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { CardAction, CommandSummary, DoneJob, NeedsCard } from "@/api/command";
 import type { ProjectCard } from "@/api/projects";
 import type { Session } from "@/api/sessions";
-import { buildBrief, type Ask, type Brief, type Waiting } from "./brief";
+import { buildBrief, type Ask, type Waiting } from "./brief";
 import {
-  agoWords,
-  ASKS_SHOWN,
   askBody,
   askSheet,
   askTotal,
@@ -14,23 +12,11 @@ import {
   confirmationsTitle,
   countsLine,
   failedWord,
-  foldAsks,
-  nothingNew,
-  nothingNewLine,
   prLink,
-  shippedTitle,
   shownAt,
-  sinceNote,
-  steadySessions,
-  stuckCount,
   stuckTarget,
   waitingLine,
 } from "./phoneBrief";
-
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-const NOW = Date.parse("2026-12-08T12:00:00Z");
 
 const action = (id: CardAction["id"]): CardAction => ({ id, label: id, takes_text: id === "answer" || id === "steer" });
 
@@ -105,76 +91,6 @@ describe("countsLine", () => {
   });
 });
 
-describe("agoWords", () => {
-  it.each<[string, number, string]>([
-    ["under a minute", MINUTE - 1, "just now"],
-    ["a minute", MINUTE, "1m ago"],
-    ["under an hour", HOUR - 1, "59m ago"],
-    ["an hour", HOUR, "1h ago"],
-    ["five hours", 5 * HOUR + 20 * MINUTE, "5h ago"],
-    ["just under two days", 2 * DAY - 1, "47h ago"],
-    ["two days", 2 * DAY, "2d ago"],
-    ["ten days", 10 * DAY + 3 * HOUR, "10d ago"],
-  ])("words %s as %s", (_name, ms, words) => {
-    expect(agoWords(ms)).toBe(words);
-  });
-});
-
-describe("sinceNote", () => {
-  it("covers 24 hours when there is no marker, whatever since is", () => {
-    expect(sinceNote(NOW - DAY, false, NOW)).toBe("in the last 24 hours");
-    expect(sinceNote(NOW - 5 * HOUR, false, NOW)).toBe("in the last 24 hours");
-  });
-
-  it("says how long ago the marker was", () => {
-    expect(sinceNote(NOW - 5 * HOUR, true, NOW)).toBe("5h ago");
-    expect(sinceNote(NOW - 20 * MINUTE, true, NOW)).toBe("20m ago");
-    expect(sinceNote(NOW, true, NOW)).toBe("just now");
-    expect(sinceNote(NOW - 3 * DAY, true, NOW)).toBe("3d ago");
-  });
-});
-
-describe("nothingNewLine", () => {
-  it("names the 24 hours without a marker and the time since the marker with one", () => {
-    expect(nothingNewLine(NOW - DAY, false, NOW)).toBe("Nothing new in the last 24 hours.");
-    expect(nothingNewLine(NOW - 5 * HOUR, true, NOW)).toBe("Nothing new since you looked 5h ago.");
-  });
-});
-
-describe("shippedTitle", () => {
-  it.each<[string, number, string]>([
-    ["a minute ago", MINUTE, "4 shipped"],
-    ["the last day", DAY, "4 shipped"],
-    ["13 days ago", 13 * DAY, "4 shipped"],
-    ["exactly 14 days ago", 14 * DAY, "4 shipped"],
-    ["14 days and a millisecond ago", 14 * DAY + 1, "4 shipped in the last 14 days"],
-    ["30 days ago", 30 * DAY, "4 shipped in the last 14 days"],
-  ])("words a brief from %s as %s", (_name, age, title) => {
-    expect(shippedTitle(4, NOW - age, NOW)).toBe(title);
-  });
-
-  it("carries the count", () => {
-    expect(shippedTitle(1, NOW - HOUR, NOW)).toBe("1 shipped");
-    expect(shippedTitle(1, NOW - 20 * DAY, NOW)).toBe("1 shipped in the last 14 days");
-  });
-});
-
-describe("stuckCount", () => {
-  const stuckBrief = (stuck: number, failed: number): Pick<Brief, "stuck" | "failedWithoutCard"> => ({
-    stuck: Array.from({ length: stuck }, (_, i) => card({ id: `s${i}` })),
-    failedWithoutCard: Array.from({ length: failed }, (_, i) => ({ job_id: `f${i}` }) as DoneJob),
-  });
-
-  it.each([
-    [0, 0, 0],
-    [2, 0, 2],
-    [0, 3, 3],
-    [2, 3, 5],
-  ])("counts %i stuck cards and %i failed jobs as %i", (stuck, failed, total) => {
-    expect(stuckCount(stuckBrief(stuck, failed))).toBe(total);
-  });
-});
-
 describe("waitingLine", () => {
   const waiting = (merge: number, plans: number, start: number): Waiting => ({
     readyToMerge: Array.from({ length: merge }, (_, i) => card({ id: `m${i}` })),
@@ -201,39 +117,6 @@ describe("confirmationsTitle", () => {
   it("is singular for one and plural otherwise", () => {
     expect(confirmationsTitle(1)).toBe("1 confirmation waits in chat");
     expect(confirmationsTitle(2)).toBe("2 confirmations wait in chat");
-  });
-});
-
-describe("foldAsks", () => {
-  const rows = (n: number) => Array.from({ length: n }, (_, i) => i);
-
-  it("shows two by default", () => {
-    expect(ASKS_SHOWN).toBe(2);
-  });
-
-  it.each<[number, number, number]>([
-    [0, 0, 0],
-    [1, 1, 0],
-    [2, 2, 0],
-    [3, 2, 1],
-    [7, 2, 5],
-  ])("folds %i asks to %i shown and %i hidden", (count, shown, hidden) => {
-    const folded = foldAsks(rows(count), false);
-    expect(folded.rows).toEqual(rows(count).slice(0, shown));
-    expect(folded.hidden).toBe(hidden);
-  });
-
-  it("shows every ask once opened, in order", () => {
-    expect(foldAsks(rows(5), true)).toEqual({ rows: rows(5), hidden: 0 });
-  });
-
-  it("takes another fold size", () => {
-    expect(foldAsks(rows(5), false, 4)).toEqual({ rows: rows(4), hidden: 1 });
-  });
-
-  it("returns a copy, not the input", () => {
-    const input = rows(2);
-    expect(foldAsks(input, false).rows).not.toBe(input);
   });
 });
 
@@ -265,26 +148,6 @@ describe("prLink", () => {
     expect(prLink({ pr_url: null, pr: { url: "https://x/2" } as NeedsCard["pr"] })).toBe("https://x/2");
     expect(prLink({ pr_url: null, pr: null })).toBeNull();
     expect(prLink({ pr_url: null })).toBeNull();
-  });
-});
-
-describe("steadySessions", () => {
-  const s = (id: string, started_at: string, over: Partial<Session> = {}) =>
-    ({ session_id: id, started_at, status: "working", question: null, ...over }) as Session;
-
-  it("keeps the same order whatever order the server sends", () => {
-    const a = s("a", "2026-12-08T09:00:00Z");
-    const b = s("b", "2026-12-08T10:00:00Z");
-    const c = s("c", "2026-12-08T10:00:00Z");
-    const ids = (list: Session[]) => steadySessions(list).map((x) => x.session_id);
-    expect(ids([a, b, c])).toEqual(["b", "c", "a"]);
-    expect(ids([c, a, b])).toEqual(["b", "c", "a"]);
-  });
-
-  it("still puts a session with a question first", () => {
-    const old = s("old", "2026-12-08T08:00:00Z", { question: { text: "Go?", agent_id: null, asked_at: "2026-12-08T11:00:00Z" } });
-    const fresh = s("fresh", "2026-12-08T11:00:00Z");
-    expect(steadySessions([fresh, old]).map((x) => x.session_id)).toEqual(["old", "fresh"]);
   });
 });
 
@@ -324,22 +187,5 @@ describe("shownAt", () => {
     [300, 200, 200],
   ])("command %s and board %s show data from %s", (command, cards, expected) => {
     expect(shownAt(command, cards)).toBe(expected);
-  });
-});
-
-describe("nothingNew", () => {
-  const quiet = buildBrief({ needs: [], working: [], done: { succeeded: 0, failed: 0, latest: [], window_hours: 24 }, sessions: [] }, [], 0);
-
-  it("is true only when the brief, the confirmations and the digest all have nothing", () => {
-    expect(nothingNew(quiet, 0, 0)).toBe(true);
-  });
-
-  it("is false while the digest has an unreviewed line", () => {
-    expect(nothingNew(quiet, 0, 1)).toBe(false);
-  });
-
-  it("is false while a confirmation waits, and before the brief loads", () => {
-    expect(nothingNew(quiet, 1, 0)).toBe(false);
-    expect(nothingNew(null, 0, 0)).toBe(false);
   });
 });

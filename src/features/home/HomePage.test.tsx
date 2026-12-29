@@ -57,12 +57,13 @@ function deferred<T>(): Deferred<T> {
   return d;
 }
 
-type Call = "list" | "post" | "delete";
+type Call = "list" | "post" | "delete" | "action";
 
 let host: HTMLDivElement;
 let root: Root;
 let swaps: Swap[];
 let down: Set<string>;
+let server: Record<string, unknown>;
 let held: Partial<Record<Call, Deferred<unknown>>>;
 
 function hold(call: Call): Deferred<unknown> {
@@ -97,6 +98,7 @@ function answer(path: string, options?: RequestInit): Promise<unknown> {
     }
     return take("list", () => ({ day: DAY, swaps: structuredClone(swaps) }));
   }
+  if (options?.method === "POST") return take("action", () => ({}));
   const answers: Record<string, unknown> = {
     "/board/command": { needs: [], working: [], done: { succeeded: 0, failed: 0, latest: [], window_hours: 24 }, sessions: [] },
     "/board": { cards: [] },
@@ -111,6 +113,7 @@ function answer(path: string, options?: RequestInit): Promise<unknown> {
     "/homelab/services": { services: [] },
     "/vault/notes": { notes: [] },
   };
+  if (name in server) return Promise.resolve(structuredClone(server[name]));
   return name in answers ? Promise.resolve(answers[name]) : Promise.reject(new Error(`unmocked ${path}`));
 }
 
@@ -166,6 +169,7 @@ beforeEach(() => {
   localStorage.clear();
   swaps = [];
   down = new Set();
+  server = {};
   held = {};
   vi.mocked(apiFetch).mockImplementation(answer);
   vi.mocked(gatewayFetch).mockImplementation(answer);
@@ -446,5 +450,291 @@ describe("Home when loading fails", () => {
     await openHome();
 
     expect(text(host)).toMatch(/Couldn't (load|check)/);
+  });
+});
+
+const needing = (over: Record<string, unknown>) => ({
+  id: "item:1",
+  kind: "item",
+  title: "Ship the change",
+  stage: "needs_me",
+  next: "",
+  actions: [],
+  question: null,
+  job_status: null,
+  job_id: null,
+  ...over,
+});
+
+const asking = (question: string, id = "item:1") =>
+  needing({ id, question, actions: [{ id: "answer", label: "Answer", takes_text: true }] });
+
+const HELD = {
+  id: "h1",
+  kind: "held_action",
+  title: "Delete the file",
+  created_at: "2026-12-10T08:00:00Z",
+  expires_at: null,
+  tool: "delete_file",
+  actor: "chat",
+  reason: null,
+  args: {},
+};
+
+function serveCommand(over: Record<string, unknown>) {
+  server["/board/command"] = {
+    needs: [],
+    working: [],
+    done: { succeeded: 0, failed: 0, latest: [], window_hours: 24 },
+    sessions: [],
+    ...over,
+  };
+}
+
+const openWaiting = () => press(button("Answer"), "Answer on Home");
+const closePanel = () => press(document.body.querySelector('button[aria-label="Close"]'), "Close");
+const panelTitle = () => text(panel()?.querySelector("h2") ?? null);
+const inPanel = (label: string) => buttons(panel()!).find((b) => text(b).trim() === label) ?? null;
+const answerBox = (question: string) =>
+  document.body.querySelector<HTMLTextAreaElement>(`textarea[aria-label="Your answer to: ${question}"]`);
+const actionPosts = () =>
+  vi
+    .mocked(apiFetch)
+    .mock.calls.filter(([path, o]) => o?.method === "POST" && !path.startsWith("/home/swaps"))
+    .map(([path]) => path);
+
+async function type(box: HTMLTextAreaElement | null, words: string) {
+  expect(box, "the answer box").not.toBeNull();
+  const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+  act(() => {
+    set.call(box, words);
+    box!.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+}
+
+describe("Home answers", () => {
+  it("opens the same card's next question with an empty box after a send", async () => {
+    serveCommand({ needs: [asking("Which branch?")] });
+    await openHome();
+    await openWaiting();
+    await type(answerBox("Which branch?"), "main");
+    const post = hold("action");
+    await press(inPanel("Send answer"), "Send answer");
+
+    serveCommand({ needs: [asking("Which base?")] });
+    post.resolve({});
+    await settle();
+    await openWaiting();
+
+    expect(answerBox("Which base?")!.value).toBe("");
+    expect(inPanel("Send answer")).not.toBeNull();
+    expect(inPanel("Sending…")).toBeNull();
+  });
+
+  it("does the same in a panel that stays open because another question waits", async () => {
+    const other = asking("Which day?", "item:2");
+    serveCommand({ needs: [asking("Which branch?"), other] });
+    await openHome();
+    await openWaiting();
+    await type(answerBox("Which branch?"), "main");
+    const post = hold("action");
+    await press(inPanel("Send answer"), "Send answer");
+
+    serveCommand({ needs: [asking("Which base?"), other] });
+    post.resolve({});
+    await settle();
+
+    expect(answerBox("Which base?")!.value).toBe("");
+    expect(inPanel("Sending…")).toBeNull();
+    expect(buttons(panel()!).filter((b) => text(b).trim() === "Send answer")).toHaveLength(2);
+  });
+
+  it.each<[string, Error, string]>([
+    ["a 409", new ApiError(JSON.stringify({ detail: "Already answered." }), 409), "Sazed refused it: Already answered."],
+    ["a network failure", new TypeError("Failed to fetch"), "Sazed didn't answer. Try again."],
+    ["a 502", new ApiError("Bad Gateway", 502), "Sazed didn't answer. Try again."],
+  ])("shows the note on reopening when a send fails after the panel closed: %s", async (_name, error, note) => {
+    serveCommand({ needs: [asking("Which branch?")] });
+    await openHome();
+    await openWaiting();
+    await type(answerBox("Which branch?"), "main");
+    const post = hold("action");
+    await press(inPanel("Send answer"), "Send answer");
+    await closePanel();
+    expect(panel()).toBeNull();
+
+    post.reject(error);
+    await settle();
+    await openWaiting();
+
+    expect(text(alert())).toContain(note);
+    expect(inPanel("Sending…")).toBeNull();
+  });
+});
+
+const guarded = (el: Element) => el.parentElement!.closest(".pointer-events-none") !== null;
+const named = (label: string) => document.body.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+
+describe("Home's Approve and Deny while the panel settles", () => {
+  it("guards a card's buttons on opening, then lets a tap through", async () => {
+    const actions = [
+      { id: "approve", label: "Approve", takes_text: false },
+      { id: "decline", label: "Deny", takes_text: false },
+    ];
+    serveCommand({ needs: [needing({ actions, job_status: "needs_approval" })] });
+    await openHome();
+    await openWaiting();
+
+    expect(guarded(inPanel("Approve")!)).toBe(true);
+    expect(guarded(inPanel("Deny")!)).toBe(true);
+
+    await wait(1000);
+    expect(guarded(inPanel("Approve")!)).toBe(false);
+    expect(guarded(inPanel("Deny")!)).toBe(false);
+    await press(inPanel("Approve"), "Approve");
+    expect(actionPosts()).toEqual(["/board/item%3A1/actions/approve"]);
+  });
+
+  it("guards a held action's buttons again when a question arrives above them", async () => {
+    server["/approvals"] = { approvals: [HELD] };
+    await openHome();
+    await openWaiting();
+    await wait(1000);
+    expect(guarded(named("Approve Delete the file")!)).toBe(false);
+
+    serveCommand({ needs: [asking("Which branch?")] });
+    await comeBack();
+
+    expect(guarded(named("Approve Delete the file")!)).toBe(true);
+    expect(guarded(named("Deny Delete the file")!)).toBe(true);
+
+    await wait(1000);
+    expect(guarded(named("Approve Delete the file")!)).toBe(false);
+    await press(named("Approve Delete the file"), "Approve");
+    expect(actionPosts()).toEqual(["/approvals/h1/approve"]);
+  });
+});
+
+describe("Home's panel titles", () => {
+  it.each([
+    ["/board/command", "Couldn't load questions for you"],
+    ["/activity/summary", "Couldn't load chat confirmations"],
+  ])("says what did not load, never that nothing waits, when %s is down", async (source, title) => {
+    down.add(source);
+    server["/approvals"] = { approvals: [HELD] };
+    await openHome();
+    await openWaiting();
+
+    server["/approvals"] = { approvals: [] };
+    await comeBack();
+
+    expect(panelTitle()).toBe(title);
+    expect(text(panel())).not.toContain("Nothing waits for you");
+  });
+
+  it("titles a priority that left the list No longer on your list", async () => {
+    await openHome();
+    await press(buttons(host).find((b) => text(b).includes(DENTIST)) ?? null, "the second priority row");
+    expect(panelTitle()).toBe(DENTIST);
+
+    server["/tasks/lists/l1/tasks"] = { tasks: TASKS.filter((t) => t.title !== DENTIST) };
+    await comeBack();
+
+    expect(panelTitle()).toBe("No longer on your list");
+  });
+});
+
+describe("Home with one task list down", () => {
+  const TWO_LISTS = { lists: [{ id: "l1", title: "Tasks" }, { id: "l2", title: "More" }] };
+
+  it.each(["phone", "desktop"] as const)("says tasks did not load and shows the ones that did on a %s", async (layout) => {
+    server["/tasks/lists"] = TWO_LISTS;
+    down.add("/tasks/lists/l2/tasks");
+    await openHome(layout);
+
+    expect(pageHas("Couldn't load your tasks")).toBe(true);
+    expect(shown()).toEqual(NATURAL);
+  });
+
+  it("never says nothing is lined up when the list that loaded is empty", async () => {
+    server["/tasks/lists"] = TWO_LISTS;
+    server["/tasks/lists/l1/tasks"] = { tasks: [] };
+    down.add("/tasks/lists/l2/tasks");
+    await openHome();
+
+    expect(pageHas("Couldn't load your tasks")).toBe(true);
+    expect(pageHas("Nothing is lined up")).toBe(false);
+  });
+});
+
+describe("Home sessions not heard from", () => {
+  const quiet = {
+    session_id: "s1",
+    host: "laptop",
+    cwd: null,
+    repo: "app",
+    branch: "feature/quiet",
+    started_at: new Date(2026, 11, 10, 7, 0).toISOString(),
+    last_heard_at: new Date(2026, 11, 10, 8, 30).toISOString(),
+    ended_at: null,
+    state: "running",
+    status: "not_heard_from",
+    doing: "Writing the parser",
+    doing_source: null,
+    doing_at: null,
+    question: null,
+    link: { status: "none", card_id: null, candidates: [] },
+    card: null,
+    project: null,
+    pr: null,
+  };
+
+  it.each(["phone", "desktop"] as const)("shows the warning on a %s", async (layout) => {
+    serveCommand({ sessions: [quiet] });
+    await openHome(layout);
+    if (layout === "phone") {
+      await press(buttons(host).find((b) => text(b).includes("Running, approvals, notes")) ?? null, "the fold");
+    }
+
+    expect(pageHas("feature/quiet")).toBe(true);
+    expect(pageHas("not heard from · last heard 30 min ago")).toBe(true);
+  });
+});
+
+describe("Home swap saves that get no answer", () => {
+  const UNANSWERED = "Sazed didn't answer, so that change may or may not be saved.";
+
+  it("gives up after 10 seconds, loads the swaps again and shows what was stored", async () => {
+    await openHome();
+    hold("post");
+    await press(swapButton(RENT));
+    swaps = [stored("s1", 1, 4)];
+    const loads = calls("GET").length;
+
+    await wait(9_999);
+    expect(pageHas(UNANSWERED)).toBe(false);
+    expect(calls("GET")).toHaveLength(loads);
+
+    await wait(1);
+    expect(pageHas(UNANSWERED)).toBe(true);
+    expect(calls("GET")).toHaveLength(loads + 1);
+    expect(shown()).toEqual([PASS, DENTIST, PLANTS]);
+    expect(button("Undo")!.disabled).toBe(false);
+  });
+
+  it("does the same for an undo", async () => {
+    swaps = [stored("s1", 1, 4)];
+    await openHome();
+    hold("delete");
+    await press(button("Undo"), "Undo");
+    const loads = calls("GET").length;
+
+    await wait(10_000);
+
+    expect(pageHas(UNANSWERED)).toBe(true);
+    expect(calls("GET")).toHaveLength(loads + 1);
+    expect(shown()).toEqual([PASS, DENTIST, PLANTS]);
+    expect(button("Undo")!.disabled).toBe(false);
   });
 });

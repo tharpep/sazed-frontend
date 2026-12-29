@@ -277,15 +277,26 @@ describe("Home's last line with a digest", () => {
     expect(pageHas(BOTH)).toBe(true);
   });
 
-  it("is unchanged when the digest cannot be loaded", async () => {
+  it("keeps Nothing new and says the rest didn't load when the digest cannot be loaded", async () => {
     digestDown = true;
     await openHome();
 
     expect(pageHas("Nothing new")).toBe(true);
+    expect(pageHas("What Sazed did on its own didn't load.")).toBe(true);
+    expect(pageHas("In the last 24 hours")).toBe(false);
     expect(lastLine("Nothing new")).toBeNull();
-    expect(pageHas("on its own")).toBe(false);
     expect(redIcon()).toBeNull();
     expect(alert()).toBeNull();
+  });
+
+  it("leaves the second line alone when the digest cannot be loaded but a change went live", async () => {
+    cards = [SHIPPED];
+    digestDown = true;
+    await openHome();
+
+    expect(pageHas("1 change went live")).toBe(true);
+    expect(pageHas("In the last 24 hours")).toBe(true);
+    expect(pageHas("didn't load")).toBe(false);
   });
 
   it("asks for today and yesterday, and again when the tab becomes visible", async () => {

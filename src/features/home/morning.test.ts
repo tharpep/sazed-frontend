@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Approval } from "@/api/approvals";
 import type { CommandSummary, DoneJob, NeedsCard } from "@/api/command";
@@ -103,6 +103,27 @@ describe("the order of priorities", () => {
   });
 });
 
+describe("a due date west of UTC", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("reads a task due today as due today, and yesterday's as late", () => {
+    vi.stubEnv("TZ", "America/New_York");
+    const now = new Date(2026, 11, 10, 9);
+    expect(now.getTimezoneOffset()).toBe(300);
+
+    const { candidates } = linesOf(
+      sources({ tasks: [task("today", "2026-12-10T00:00:00.000Z"), task("late", "2026-12-09T00:00:00.000Z")] }),
+      now,
+      now
+    );
+
+    expect(candidates.map((c) => [c.key, c.why])).toEqual([
+      ["task:late", "Was due on Wednesday"],
+      ["task:today", "Due today"],
+    ]);
+  });
+});
+
 describe("what waits", () => {
   it("lists card and session questions, then held actions, then chat confirmations", () => {
     const session = { session_id: "s1", card: null, repo: "app", question: { text: "Allow it?" } } as unknown as Session;
@@ -158,6 +179,14 @@ describe("what is dated today", () => {
       { id: "dinner", title: "Event dinner", clock: "18:30", place: null },
     ]);
   });
+
+  it("keeps an appointment under way as the dated line until it ends", () => {
+    const events = [event("later", iso(15)), event("call", iso(11, 30), { end: iso(12, 30) })];
+    const datedAt = (now: Date) => linesOf(sources({ events }), now, SINCE).dated.map((e) => e.id);
+
+    expect(datedAt(at(12, 29))).toEqual(["call", "later"]);
+    expect(datedAt(at(12, 30))).toEqual(["later"]);
+  });
 });
 
 describe("a source that failed", () => {
@@ -187,6 +216,8 @@ describe("a source that failed", () => {
       { priorities: "Couldn't load your board", since: "Couldn't load what happened since you last looked" },
     ],
     ["tasks", { tasks: null }, { priorities: "Couldn't load your tasks" }],
+    ["one task list of several", { tasksPartial: true }, { priorities: "Couldn't load your tasks" }],
+    ["chat confirmations", { confirmations: null }, { waiting: "Couldn't load chat confirmations" }],
     [
       "the board and tasks",
       { cards: null, tasks: null },

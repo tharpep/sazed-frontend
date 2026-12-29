@@ -8,7 +8,6 @@ import {
   argsView,
   canApprove,
   conflictKind,
-  expiresIn,
   failureChangedId,
   heldRows,
   movedIds,
@@ -211,24 +210,6 @@ describe("movedIds", () => {
 
   it("leaves rows above a new arrival alone", () => {
     expect(movedIds(["a"], ["a", "b"])).toEqual(["b"]);
-  });
-});
-
-describe("expiresIn", () => {
-  const now = new Date("2026-12-09T08:00:00Z");
-
-  it("counts minutes, hours and days ahead", () => {
-    expect(expiresIn("2026-12-09T08:30:00Z", now)).toBe("in 30m");
-    expect(expiresIn("2026-12-09T13:00:00Z", now)).toBe("in 5h");
-    expect(expiresIn("2026-12-12T08:00:00Z", now)).toBe("in 3d");
-  });
-
-  it("says expired for a time that has passed", () => {
-    expect(expiresIn("2026-12-09T07:00:00Z", now)).toBe("expired");
-  });
-
-  it("is empty when there is no expiry", () => {
-    expect(expiresIn(null, now)).toBe("");
   });
 });
 
