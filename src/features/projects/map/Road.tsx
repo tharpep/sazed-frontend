@@ -29,7 +29,7 @@ function Line({ side, done, inset = 14 }: { side: "before" | "after"; done: bool
         side === "before" ? "rounded-r-sm" : "rounded-l-sm",
         done ? "bg-[color-mix(in_oklab,var(--color-ok)_45%,var(--color-bg))]" : "bg-line"
       )}
-      style={side === "before" ? { left: 0, right: gap } : { left: gap, right: 0 }}
+      style={side === "before" ? { left: -1, right: gap } : { left: gap, right: -1 }}
     />
   );
 }
@@ -185,7 +185,7 @@ export function Road({ data, selected, dim, onOpen }: RoadProps) {
           onOpen={onOpen}
         />
       ))}
-      <div ref={now} className="relative flex min-w-12 snap-center flex-col items-center gap-[5px] pt-px text-meta font-semibold">
+      <div ref={now} className="relative flex min-w-12 snap-center flex-col items-center gap-[5px] border border-transparent text-meta font-semibold">
         {data.past.length > 0 && <Line side="before" done inset={17} />}
         {steps.length > 0 && <Line side="after" done={false} inset={17} />}
         <span aria-hidden="true" className="relative grid size-[34px] place-items-center rounded-full border-3 border-ink bg-bg">
