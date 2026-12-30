@@ -10,8 +10,7 @@ const WORDS: Record<string, string> = {
 };
 
 export function waitWords(wait: Wait): string {
-  if (wait.kind === "say") return wait.text ?? "";
-  return Object.prototype.hasOwnProperty.call(WORDS, wait.kind) ? WORDS[wait.kind] : "";
+  return Object.prototype.hasOwnProperty.call(WORDS, wait.kind) ? WORDS[wait.kind] : (wait.text ?? "");
 }
 
 export const waitName = (wait: Wait) => wait.short ?? wait.title;

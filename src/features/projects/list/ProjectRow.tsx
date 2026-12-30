@@ -4,14 +4,22 @@ import { cn } from "@/lib/utils";
 
 import { COLUMNS_CLASS } from "./columns";
 import { LineCell } from "./LineCell";
-import { halfNote, halfSaid, halfTone, landedNote, moreWaiting } from "./model";
+import { datedNext, halfNote, halfSaid, halfTone, landedNote, moreWaiting, waitingElsewhere } from "./model";
 import { NextCell } from "./NextCell";
 import { Squares } from "./Squares";
 
 const NAME_CLASS =
   "h-auto min-h-10 w-full min-w-0 shrink justify-between gap-3 rounded-md border-0 p-0 text-left whitespace-normal after:absolute after:inset-0 hover:bg-transparent active:not-aria-[haspopup]:translate-y-0 phone:min-h-11 pointer-coarse:min-h-11 @min-[44rem]:min-h-11 @min-[44rem]:flex-col @min-[44rem]:items-start @min-[44rem]:justify-center @min-[44rem]:gap-1.5";
 
-function Lines({ lines, more, phone, onOpen }: { lines: ProjectLines; more: number; phone: boolean; onOpen: () => void }) {
+interface LinesProps {
+  lines: ProjectLines;
+  more: number;
+  elsewhere: string | null;
+  phone: boolean;
+  onOpen: () => void;
+}
+
+function Lines({ lines, more, elsewhere, phone, onOpen }: LinesProps) {
   const { landed, half, next } = lines;
   const tone = half && halfTone(half);
   return (
@@ -39,7 +47,7 @@ function Lines({ lines, more, phone, onOpen }: { lines: ProjectLines; more: numb
         )}
       </div>
       <div className="min-w-0">
-        <NextCell next={next} more={more} onOpenProject={onOpen} />
+        <NextCell next={next} more={more} elsewhere={elsewhere} onOpenProject={onOpen} />
       </div>
     </>
   );
@@ -59,7 +67,15 @@ export function ProjectRow({ project, phone, onOpen }: { project: Project; phone
         <b className="line-clamp-2 min-w-0 text-title font-semibold text-ink [overflow-wrap:anywhere]">{project.title}</b>
         <Squares project={project} />
       </Button>
-      {project.lines && <Lines lines={project.lines} more={moreWaiting(project)} phone={phone} onOpen={open} />}
+      {project.lines && (
+        <Lines
+          lines={{ ...project.lines, next: datedNext(project, project.lines.next) }}
+          more={moreWaiting(project)}
+          elsewhere={waitingElsewhere(project)}
+          phone={phone}
+          onOpen={open}
+        />
+      )}
     </li>
   );
 }

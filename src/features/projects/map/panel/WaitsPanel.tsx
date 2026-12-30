@@ -8,10 +8,10 @@ export function WaitsPanel({ data, onGo }: { data: ProjectMap; onGo: (target: Ta
   const { waits, plans } = splitWaits(data.waits);
   return (
     <>
-      {waits.length > 0 && <WaitRows waits={waits} onGo={onGo} />}
+      {waits.length > 0 && <WaitRows data={data} waits={waits} onGo={onGo} />}
       {plans.length > 0 && (
         <Section title="Plans to read">
-          <WaitRows waits={plans} onGo={onGo} />
+          <WaitRows data={data} waits={plans} onGo={onGo} />
         </Section>
       )}
       {waits.length + plans.length === 0 && <p className="text-body text-ink-2">Nothing waits for you.</p>}

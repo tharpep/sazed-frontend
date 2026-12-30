@@ -94,12 +94,18 @@ const ACT_WORDS = [
   ["say", "to say"],
 ] as const;
 
+function actOf(need: LiveNeed): string | null {
+  if (need.act === "plan" || ACT_WORDS.some(([act]) => act === need.act)) return need.act ?? null;
+  if (need.kind === "card") return "answer";
+  return need.kind === "plan" ? "plan" : null;
+}
+
 function actParts(waiting: LiveNeed[], nav: LiveNav): Part[] {
   const parts: Part[] = ACT_WORDS.flatMap(([act, words]) => {
-    const rows = waiting.filter((n) => n.act === act);
+    const rows = waiting.filter((n) => actOf(n) === act);
     return rows.length ? [{ key: act, label: `${rows.length} ${words}`, open: cardsOpener(rows, nav) }] : [];
   });
-  const plans = waiting.filter((n) => n.act === "plan").length;
+  const plans = waiting.filter((n) => actOf(n) === "plan").length;
   if (plans > 0)
     parts.push({ key: "plans", label: `${plural(plans, "plan", "plans")} to read`, open: () => nav.go("work", "plans") });
   return parts;
@@ -115,9 +121,10 @@ function kindParts(waiting: LiveNeed[], nav: LiveNav): Part[] {
   return parts;
 }
 
-function lineParts(waiting: LiveNeed[], nav: LiveNav): Part[] {
+function lineParts(needs: LiveNeed[], nav: LiveNav): Part[] {
+  const waiting = needs.filter((n) => !n.blocking);
   const confirmations = waiting.filter((n) => n.kind === "confirmations").reduce((sum, n) => sum + confirmationCount(n), 0);
-  const parts = waiting.some((n) => n.act) ? actParts(waiting, nav) : kindParts(waiting, nav);
+  const parts = needs.some((n) => n.act) ? actParts(waiting, nav) : kindParts(waiting, nav);
   if (confirmations > 0)
     parts.push({
       key: "confirmations",
@@ -151,7 +158,7 @@ function WaitingLine({ parts }: { parts: Part[] }) {
 export function NeedsYou({ needs, nowMs }: { needs: LiveNeed[]; nowMs: number }) {
   const nav = useLiveNav();
   const blocking = needs.filter((n) => n.blocking);
-  const parts = lineParts(needs.filter((n) => !n.blocking), nav);
+  const parts = lineParts(needs, nav);
   const box = blocking.length > 0 && (
     <div className="flex flex-col divide-y divide-warn/25 overflow-hidden rounded-lg border border-warn/40 bg-warn/10">
       {blocking.map((need, i) => (

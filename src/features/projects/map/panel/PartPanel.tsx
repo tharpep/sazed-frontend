@@ -5,10 +5,10 @@ import type { MapCardStatus, MapPart, ProjectMap } from "@/api/projectMap";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { childrenOf, neighbours, under } from "../model";
+import { childrenOf, neighbours, under, waitsIn } from "../model";
 import type { Target } from "../usePanelTrail";
 import { sentence } from "../words";
-import { CardRows, Fold, PartRows, Rows, Section, StepRows, newestFirst } from "./rows";
+import { CardRows, Fold, PartRows, Rows, Section, StepRows, WaitRows, newestFirst } from "./rows";
 
 function Facts({ part }: { part: MapPart }) {
   const [large, setLarge] = useState(false);
@@ -67,9 +67,12 @@ export function PartPanel({ data, part, onGo }: { data: ProjectMap; part: MapPar
   const steps = data.road.steps.filter((s) => s.parts.some((p) => inside.includes(p)));
   const coming = new Set(steps.map((s) => s.id));
   const cards = data.cards.filter((c) => c.part && inside.includes(c.part));
-  const loose = (status: MapCardStatus) => cards.filter((c) => c.status === status && !(c.step && coming.has(c.step)));
+  const yours = data.waits ? waitsIn(data, part.id) : [];
+  const listed = new Set(yours.map((w) => w.card_id));
+  const rest = cards.filter((c) => !listed.has(c.id));
+  const loose = (status: MapCardStatus) => rest.filter((c) => c.status === status && !(c.step && coming.has(c.step)));
   const [needs, building, stalled] = (["needs_me", "in_flight", "stalled"] as const).map(loose);
-  const waiting = cards.filter((c) => c.status === "next" && !c.step);
+  const waiting = rest.filter((c) => c.status === "next" && !c.step);
   const finished = newestFirst(cards.filter((c) => c.status === "done"));
   const kids = childrenOf(map, part.id);
   const linked = neighbours(map, part.id).flatMap((id) => map.parts.filter((p) => p.id === id));
@@ -100,7 +103,12 @@ export function PartPanel({ data, part, onGo }: { data: ProjectMap; part: MapPar
           <PartRows data={data} parts={linked} onGo={onGo} />
         </Section>
       )}
-      {needs.length > 0 && (
+      {yours.length > 0 && (
+        <Section title={`Needs you · ${yours.length}`}>
+          <WaitRows data={data} waits={yours} onGo={onGo} />
+        </Section>
+      )}
+      {!data.waits && needs.length > 0 && (
         <Section title={`Needs you · ${needs.length}`}>
           <CardRows cards={needs} />
         </Section>

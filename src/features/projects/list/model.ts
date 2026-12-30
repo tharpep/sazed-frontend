@@ -30,6 +30,17 @@ export function moreWaiting(project: Project): number {
   return Math.max(0, thingsWaiting(project) - 1);
 }
 
+export function waitingElsewhere(project: Project): string | null {
+  if (!project.waits || !project.lines || isMine(project.lines.next)) return null;
+  const things = thingsWaiting(project);
+  return things ? count(things, "thing waits for you", "things wait for you") : null;
+}
+
+export function datedNext(project: Project, next: NextLine): NextLine {
+  const named = project.waits?.find((w) => w.card_id !== null && w.card_id === next.card_id);
+  return named?.since ? { ...next, since: named.since } : next;
+}
+
 export const isPlain = (next: NextLine) => next.act === "wait";
 
 const byRank = (a: Project, b: Project) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER);

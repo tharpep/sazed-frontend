@@ -12,7 +12,7 @@ import { splitWaits, waitName } from "../waits";
 import { Head } from "./Head";
 import { MapKey } from "./MapKey";
 import { waitsOnYou, withWaits } from "./model";
-import { openWait } from "./openWait";
+import { canOpen, openWait } from "./openWait";
 import { looseCards } from "./panel/CardPanels";
 import { MapPanel } from "./panel/MapPanel";
 import { PartMap } from "./PartMap";
@@ -31,7 +31,10 @@ function pillOf(data: ProjectMap, open: (target: Target) => void) {
   }
   const { waits, plans } = splitWaits(data.waits);
   const all = () => open({ kind: "waits" });
-  if (waits.length === 1) return { text: `Waits for you: ${waitName(waits[0])}`, warn: true, open: () => openWait(waits[0], open) };
+  if (waits.length === 1) {
+    const [only] = waits;
+    return { text: `Waits for you: ${waitName(only)}`, warn: true, open: canOpen(only, data) ? () => openWait(only, open) : all };
+  }
   if (waits.length > 1) return { text: `${waits.length} wait for you`, warn: true, open: all };
   return plans.length ? { text: `${count(plans.length, "plan")} to read`, warn: false, open: all } : null;
 }

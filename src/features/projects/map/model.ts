@@ -31,22 +31,26 @@ export function withWaits(data: ProjectMap): ProjectMap {
   const { waits } = data;
   if (!waits) return data;
   const steps = data.road.steps.map((step): RoadStep => {
-    if (waitsOnYou(step, waits)) return { ...step, status: "needs_me", later: false };
+    if (waitsOnYou(step, waits)) {
+      const said = waits.some((w) => w.kind === "say" && w.step === step.id);
+      return { ...step, status: "needs_me", later: false, needs: step.later && !said ? null : step.needs };
+    }
     return step.status === "needs_me" && !step.later ? { ...step, status: "next" } : step;
   });
   return { ...data, road: { ...data.road, steps } };
 }
 
-function partWaits(data: ProjectMap, id: string): boolean {
-  if (!data.waits) return stepsOn(data, id).some((s) => waitsOnYou(s));
+export function waitsIn(data: ProjectMap, id: string): Wait[] {
   const inside = data.map ? under(data.map, id) : [id];
-  const onSteps = inside.flatMap((part) => stepsOn(data, part)).some((s) => waitsOnYou(s, data.waits));
-  return onSteps || splitWaits(data.waits).waits.some((w) => w.part !== null && inside.includes(w.part));
+  const onSteps = new Set(inside.flatMap((part) => stepsOn(data, part)).map((s) => s.id));
+  return splitWaits(data.waits).waits.filter(
+    (w) => (w.part !== null && inside.includes(w.part)) || (w.step !== null && onSteps.has(w.step))
+  );
 }
 
 export function partState(data: ProjectMap, id: string): PartState {
   const steps = stepsOn(data, id);
-  if (partWaits(data, id)) return "needs_me";
+  if (data.waits ? waitsIn(data, id).length > 0 : steps.some((s) => waitsOnYou(s))) return "needs_me";
   if (steps.some((s) => s.status === "in_flight")) return "in_flight";
   if (data.map?.parts.find((p) => p.id === id)?.now?.length) return "";
   const cards = data.cards.filter((c) => c.part === id);

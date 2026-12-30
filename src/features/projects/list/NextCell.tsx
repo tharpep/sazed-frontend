@@ -18,7 +18,14 @@ const TEXT_CLASS = "col-start-1 line-clamp-2 min-w-0 text-body font-medium text-
 
 const WORDS_CLASS = "col-start-1 min-w-0 text-meta";
 
-export function NextCell({ next, more, onOpenProject }: { next: NextLine; more: number; onOpenProject: () => void }) {
+interface NextCellProps {
+  next: NextLine;
+  more: number;
+  elsewhere: string | null;
+  onOpenProject: () => void;
+}
+
+export function NextCell({ next, more, elsewhere, onOpenProject }: NextCellProps) {
   const words = [actWords(next), more > 0 ? `and ${more} more` : null].filter(Boolean).join(" · ");
   const mine = isMine(next);
   const lines = (
@@ -27,7 +34,13 @@ export function NextCell({ next, more, onOpenProject }: { next: NextLine; more: 
         <span className="sr-only">Next: </span>
         {next.text}
       </span>
-      {words && <span className={cn(WORDS_CLASS, mine ? "text-warn" : "text-muted-foreground")}>{words}</span>}
+      {(words || elsewhere) && (
+        <span className={cn(WORDS_CLASS, mine ? "text-warn" : "text-muted-foreground")}>
+          {words}
+          {words && elsewhere && " · "}
+          {elsewhere && <span className="text-warn">{elsewhere}</span>}
+        </span>
+      )}
     </>
   );
   if (isPlain(next))
