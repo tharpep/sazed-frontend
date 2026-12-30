@@ -4,6 +4,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { hhmm, waitingCount } from "@/features/home/morning";
 import { useMorning, WALL, type Morning } from "@/features/home/useMorning";
+import { useWallOpens } from "@/features/use/countOpens";
 import { cn } from "@/lib/utils";
 import { describeWidget } from "@/widgets/catalog";
 import { EdgeGlow } from "./EdgeGlow";
@@ -404,6 +405,7 @@ export function DisplayPage() {
   const night = showsNightFace({ nightHours, engaged: voice.engaged, sinceTurnMs, sinceTapMs: now.getTime() - wokeAt });
   const talking = phase !== "idle" || voice.engaged || sinceTurnMs < TURN_LINGER_MS;
   const tier = kiosk && !talking ? presence.tier : "near";
+  useWallOpens(kiosk ? presence.tier : null, voice.engaged || sinceTurnMs < TURN_LINGER_MS);
   const glowing = !night && (!nightHours || voice.engaged);
 
   // Odd hours put the clock on the right, so its big digits don't sit on the same OLED pixels all day.

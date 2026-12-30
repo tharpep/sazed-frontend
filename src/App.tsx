@@ -8,6 +8,7 @@ import { Composer } from "./features/chat/Composer";
 import { askFromHome } from "./features/home/homeNav";
 import { startCaptureQueue } from "./features/notes/captureQueue";
 import { RepeatToast } from "./features/notes/RepeatToast";
+import { countConsoleOpens } from "./features/use/countOpens";
 import { useIsMobile } from "./hooks/useIsMobile";
 import { parseDeepLink, parseNoteLink, parseOpenLink } from "./nav/deepLinks";
 import { followNoteLink, followOpenLink } from "./nav/openLink";
@@ -57,6 +58,7 @@ function App() {
   }, [hidePrivate]);
 
   useEffect(() => startCaptureQueue(), []);
+  useEffect(() => countConsoleOpens(), []);
 
   const banner = sessionLoadError && (
     <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-destructive/10 px-3 py-2 text-sm text-destructive">

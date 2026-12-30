@@ -48,6 +48,7 @@ export const HUB_VIEWS = [
       { id: "buzzes", label: "Buzzes" },
       { id: "usage", label: "Usage" },
       { id: "integrations", label: "Integrations" },
+      { id: "counts", label: "Counts" },
     ],
   },
   {
