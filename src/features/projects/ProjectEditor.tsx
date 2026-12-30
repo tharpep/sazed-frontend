@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { STATUS_LABEL, STATUS_TEXT } from "@/widgets/projectParts";
 
 import { field } from "./fields";
+import { dayWithYear } from "./map/words";
 
 const STATES: ProjectState[] = ["active", "paused", "done", "dropped"];
 const MATCHES_SHOWN = 6;
@@ -88,7 +89,12 @@ function Details({ project, onChanged }: { project: Project; onChanged: () => vo
         <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={2} className="resize-y" />
       </label>
       <label className="flex flex-col gap-1 text-caption text-muted-foreground">
-        Latest update
+        <span>
+          Latest update
+          {project.latest_update && project.latest_update_at && (
+            <span className="ml-1.5 whitespace-nowrap">{dayWithYear(project.latest_update_at)}</span>
+          )}
+        </span>
         <Textarea value={update} onChange={(e) => setUpdate(e.target.value)} rows={2} className="resize-y" />
       </label>
       {error && <p className="text-caption text-err">{error}</p>}

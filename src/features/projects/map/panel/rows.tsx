@@ -2,12 +2,16 @@ import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 
 import type { MapCard, MapPart, ProjectMap, RoadStep } from "@/api/projectMap";
+import type { Wait } from "@/api/projects";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { openCardSheet } from "@/features/backlog/CardSheet";
+import { cn } from "@/lib/utils";
 
+import { waitName, waitSince, waitWords } from "../../waits";
 import { Glyph } from "../Glyph";
 import { partState, under } from "../model";
+import { canOpen, openWait } from "../openWait";
 import type { Target } from "../usePanelTrail";
 import { cardLook, day, stepLook, waitText } from "../words";
 
@@ -40,21 +44,31 @@ export function Fold({ title, aside, children }: { title: string; aside?: string
   );
 }
 
-function Row({ mark, title, small, end, onClick }: { mark: ReactNode; title: string; small?: string; end?: ReactNode; onClick: () => void }) {
+const ROW_CLASS = "grid min-h-11 w-full grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-[9px] px-0 py-1.5 text-left font-normal text-ink";
+
+function Row({ mark, title, small, end, onClick }: { mark: ReactNode; title: string; small?: string; end?: ReactNode; onClick?: () => void }) {
+  const text = (
+    <>
+      <span className="grid place-items-center">{mark}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        {title}
+        {small && <span className="block text-caption text-muted-foreground">{small}</span>}
+      </span>
+    </>
+  );
   return (
     <li>
-      <Button
-        variant="ghost"
-        onClick={onClick}
-        className="grid h-auto min-h-11 w-full shrink grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-[9px] px-0 py-1.5 text-left font-normal whitespace-normal text-ink"
-      >
-        <span className="grid place-items-center">{mark}</span>
-        <span className="min-w-0 [overflow-wrap:anywhere]">
-          {title}
-          {small && <span className="block text-caption text-muted-foreground">{small}</span>}
-        </span>
-        {end ?? <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />}
-      </Button>
+      {onClick ? (
+        <Button variant="ghost" onClick={onClick} className={cn(ROW_CLASS, "h-auto shrink whitespace-normal")}>
+          {text}
+          {end ?? <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />}
+        </Button>
+      ) : (
+        <div className={cn(ROW_CLASS, "text-body")}>
+          {text}
+          {end}
+        </div>
+      )}
     </li>
   );
 }
@@ -107,6 +121,26 @@ export function CardRows({ cards }: { cards: MapCard[] }) {
           onClick={() => openCardSheet({ id: c.id, kind: "item", job_id: null })}
         />
       ))}
+    </Rows>
+  );
+}
+
+export function WaitRows({ data, waits, onGo }: { data: ProjectMap; waits: Wait[]; onGo: (target: Target) => void }) {
+  return (
+    <Rows>
+      {waits.map((w) => {
+        const since = waitSince(w);
+        return (
+          <Row
+            key={w.card_id ?? `${w.kind}:${w.step}:${w.title}`}
+            mark={w.kind !== "plan" && <Glyph look="needs_me" size="sm" />}
+            title={waitName(w)}
+            small={waitWords(w)}
+            end={since ? <span className="text-caption whitespace-nowrap text-muted-foreground">{since}</span> : undefined}
+            onClick={canOpen(w, data) ? () => openWait(w, onGo) : undefined}
+          />
+        );
+      })}
     </Rows>
   );
 }

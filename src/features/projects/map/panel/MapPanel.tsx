@@ -9,6 +9,7 @@ import type { Target } from "../usePanelTrail";
 import { EarlierPanel, LoosePanel, PastPanel } from "./CardPanels";
 import { PartPanel } from "./PartPanel";
 import { StepPanel } from "./StepPanel";
+import { WaitsPanel } from "./WaitsPanel";
 
 const BESIDE_QUERY = "(min-width: 1400px)";
 
@@ -30,6 +31,8 @@ function content(data: ProjectMap, target: Target, onGo: (target: Target) => voi
       return { title: "How it got here", body: <EarlierPanel data={data} /> };
     case "loose":
       return { title: "Not planned yet", body: <LoosePanel data={data} /> };
+    case "waits":
+      return data.waits ? { title: "Waits for you", body: <WaitsPanel data={data} onGo={onGo} /> } : null;
   }
 }
 

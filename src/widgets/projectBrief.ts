@@ -42,6 +42,7 @@ const briefProject = z.object({
   rank: z.number().nullable(),
   headline: z.string(),
   latest_update: z.string().nullable(),
+  latest_update_at: z.string().nullable().optional(),
   steps: z.array(briefStep),
   // Marks a full project as the other shape, so the fallback reports the full branch's problems
   // (WidgetRenderer's leafProblems; pinned in projectBrief.test.ts).
@@ -125,7 +126,7 @@ function toProject(brief: BriefProject): Project {
     repos: [],
     plan: null,
     latest_update: brief.latest_update,
-    latest_update_at: null,
+    latest_update_at: brief.latest_update_at ?? null,
     updated_at: "",
     headline: brief.headline,
     progress: { done: sum("done"), in_flight: sum("in_flight"), needs_me: sum("needs_me"), next: sum("next"), total: sum("total") },

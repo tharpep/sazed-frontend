@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 
+import type { ProjectMap } from "@/api/projectMap";
 import { DetailOnTopContext } from "@/components/shell/detailSlot";
 import { EmptyState } from "@/components/system";
 import { Button } from "@/components/ui/button";
@@ -7,19 +8,36 @@ import { ago } from "@/features/automations/format";
 import { CardSheet } from "@/features/backlog/CardSheet";
 import { useIsMobile } from "@/hooks/useIsMobile";
 
+import { splitWaits, waitName } from "../waits";
 import { Head } from "./Head";
 import { MapKey } from "./MapKey";
-import { waitsOnYou } from "./model";
+import { waitsOnYou, withWaits } from "./model";
+import { canOpen, openWait } from "./openWait";
 import { looseCards } from "./panel/CardPanels";
 import { MapPanel } from "./panel/MapPanel";
 import { PartMap } from "./PartMap";
 import { Road } from "./Road";
 import { useLit } from "./useLit";
-import { usePanelTrail } from "./usePanelTrail";
+import { usePanelTrail, type Target } from "./usePanelTrail";
 import { useProjectMap } from "./useProjectMap";
 import { count } from "./words";
 
 const MORE_CLASS = "h-11 rounded-full px-3 text-meta font-normal desk:h-9";
+
+function pillOf(data: ProjectMap, open: (target: Target) => void) {
+  if (!data.waits) {
+    const step = data.road.steps.find((s) => waitsOnYou(s));
+    return step ? { text: `Needs you: ${step.needs ?? step.title}`, warn: true, open: () => open({ kind: "step", id: step.id }) } : null;
+  }
+  const { waits, plans } = splitWaits(data.waits);
+  const all = () => open({ kind: "waits" });
+  if (waits.length === 1) {
+    const [only] = waits;
+    return { text: `Waits for you: ${waitName(only)}`, warn: true, open: canOpen(only, data) ? () => openWait(only, open) : all };
+  }
+  if (waits.length > 1) return { text: `${waits.length} wait for you`, warn: true, open: all };
+  return plans.length ? { text: `${count(plans.length, "plan")} to read`, warn: false, open: all } : null;
+}
 
 interface ProjectMapPageProps {
   slug: string;
@@ -31,7 +49,7 @@ interface ProjectMapPageProps {
 
 export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap }: ProjectMapPageProps) {
   const { data: seen, readAt, failedAt, reload } = useProjectMap(slug);
-  const data = seen?.slug === slug ? seen : null;
+  const data = useMemo(() => (seen?.slug === slug ? withWaits(seen) : null), [seen, slug]);
   const { trail, opener, open, push, back, close } = usePanelTrail();
   const { dim, handlers } = useLit(data, useIsMobile());
 
@@ -44,7 +62,6 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap }: Proje
 
   const top = trail[trail.length - 1];
   const actions = { onLists, onEdit, onBack };
-  const waiting = data?.road.steps.find(waitsOnYou);
   const loose = data ? looseCards(data).length : 0;
   const finished = data ? data.cards.filter((c) => c.status === "done").length : 0;
   const road = !!data && (data.road.steps.length > 0 || data.past.length > 0);
@@ -58,7 +75,7 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap }: Proje
           title={data?.title ?? "Project"}
           summary={data?.summary}
           savedAt={data?.saved_at}
-          needs={waiting && { text: waiting.needs ?? waiting.title, open: () => open({ kind: "step", id: waiting.id }) }}
+          needs={data && pillOf(data, open)}
         />
         {!data && !failedAt && <p className="pt-3 text-meta text-muted-foreground">Loading…</p>}
         {!data && failedAt !== null && (

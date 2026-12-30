@@ -26,8 +26,9 @@ vi.mock("@/api/backlog", async (importOriginal) => ({
 
 import { getBacklogItem } from "@/api/backlog";
 import { getProjectMap } from "@/api/projectMap";
-import { getProject } from "@/api/projects";
+import { getProject, type Project } from "@/api/projects";
 import { useNavStore } from "@/store/navStore";
+import { ProjectsWidget } from "@/widgets/ProjectsWidget";
 
 import { PROJECT, WHAT, trail, unmapped } from "./map/mapFixtures";
 import {
@@ -35,6 +36,7 @@ import {
   box,
   button,
   buttons,
+  clean,
   hasBox,
   installHarness,
   nameOf,
@@ -112,5 +114,75 @@ describe.each(WIDTHS)("a project's page at %i px", (width) => {
 
     expect(getBacklogItem).toHaveBeenCalledWith("aaaa0005");
     expect(useNavStore.getState().sheet["work:projects"]).toEqual({ kind: "backlog", id: "aaaa0005" });
+  });
+});
+
+describe("a note's date", () => {
+  const NOTE = "The gate is hung.";
+  const ANY_DATE = /\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/;
+  const noted = (at: string | null, over: Partial<Project> = {}): Project => ({
+    ...PROJECT,
+    latest_update: NOTE,
+    latest_update_at: at,
+    ...over,
+  });
+
+  const holding = (words: string) =>
+    [...document.body.querySelectorAll("*")].filter(
+      (el) => clean(el).includes(words) && ![...el.children].some((child) => clean(child).includes(words)),
+    );
+
+  const lists = async (project: Project) => {
+    vi.mocked(getProject).mockResolvedValue(project);
+    await render(<ProjectsPage />);
+    await press(button("As lists"));
+  };
+
+  const places: [string, (project: Project) => Promise<unknown>][] = [
+    ["the project's card", lists],
+    [
+      "the editor",
+      async (project) => {
+        await lists(project);
+        await press(button("Edit"));
+      },
+    ],
+    [
+      "the projects card",
+      (project) => render(<ProjectsWidget projects={[{ ...project, workstreams: [], current: null, steps_total: 0 }]} />),
+    ],
+  ];
+
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2026-12-30T12:00:00"));
+  });
+
+  describe.each(places)("on %s", (_where, show) => {
+    it("goes with the note, quietly, with no year when recent", async () => {
+      await show(noted("2026-12-09T12:00:00Z"));
+
+      const [date] = holding("9 Dec");
+      expect(date).toBeDefined();
+      expect(date.closest(".text-muted-foreground, .text-card-ink-3")).not.toBeNull();
+      expect(pageText()).not.toContain("9 Dec 2026");
+    });
+
+    it("has its year when over half a year old", async () => {
+      await show(noted("2026-05-09T12:00:00Z"));
+
+      expect(pageText()).toMatch(/9 May,? 2026/);
+    });
+
+    it("is not there when the note has none", async () => {
+      await show(noted(null));
+
+      expect(pageText()).not.toMatch(ANY_DATE);
+    });
+
+    it("is not there when there is no note", async () => {
+      await show(noted("2026-12-09T12:00:00Z", { latest_update: null, headline: "Waymarks are next." }));
+
+      expect(pageText()).not.toMatch(ANY_DATE);
+    });
   });
 });

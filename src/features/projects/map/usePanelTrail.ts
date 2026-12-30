@@ -7,7 +7,8 @@ export type Target =
   | { kind: "step"; id: string }
   | { kind: "past"; id: string }
   | { kind: "earlier" }
-  | { kind: "loose" };
+  | { kind: "loose" }
+  | { kind: "waits" };
 
 const refOf = (t: Target) => ("id" in t ? `${t.kind}:${t.id}` : t.kind);
 

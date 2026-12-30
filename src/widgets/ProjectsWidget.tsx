@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 
 import type { Project, Workstream, WorkstreamStatus } from "@/api/projects";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { dayWithYear } from "@/features/projects/map/words";
 import { cn } from "@/lib/utils";
 
 import { CardAnswer, CardFrame, CardHeader, MoreLine, Num } from "./card/frame";
@@ -76,6 +77,7 @@ function stepLine(p: Project): string {
   const n = p.current ? stepNumbers(p.workstreams).get(p.current.id) : undefined;
   if (p.current && n) return `Step ${n}: ${p.current.title}`;
   if (p.steps_total && p.steps_done === p.steps_total) return `All ${p.steps_total} steps done`;
+  if (p.latest_update && p.latest_update_at) return `${dayWithYear(p.latest_update_at)} · ${p.latest_update}`;
   return p.latest_update ?? p.headline;
 }
 

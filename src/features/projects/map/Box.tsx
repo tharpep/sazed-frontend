@@ -107,6 +107,7 @@ export function Box(props: BoxProps) {
         className={cn(
           "flex flex-col gap-3 rounded-[14px] border-[1.5px] border-ink-2 bg-bg p-3 @max-[720px]:p-2.5",
           part.in && "basis-full! rounded-xl border-line bg-raised",
+          data.waits && partState(data, part.id) === "needs_me" && STATE_CLASS.needs_me,
           selected === part.id && SELECTED_CLASS
         )}
       >

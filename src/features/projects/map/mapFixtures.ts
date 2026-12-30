@@ -1,6 +1,18 @@
 import type { BacklogItem } from "@/api/backlog";
 import type { getProjectMap } from "@/api/projectMap";
-import type { Project } from "@/api/projects";
+import type { Project, Wait } from "@/api/projects";
+
+export const wait = (over: Partial<Wait> = {}): Wait => ({
+  kind: "merge",
+  card_id: "item:aaaa0013",
+  step: null,
+  part: null,
+  title: "Cut a new key",
+  short: null,
+  text: null,
+  since: null,
+  ...over,
+});
 
 const none = { done: 0, in_flight: 0, needs_me: 0, next: 0 };
 

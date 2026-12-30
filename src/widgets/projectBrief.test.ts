@@ -70,6 +70,20 @@ describe("ProjectsWidget on the gateway's summary payload", () => {
   });
 });
 
+describe("a brief's note date", () => {
+  const written = { ...brief("p", []), latest_update: "The gate is hung." };
+  const at = (payload: object) => (getWidget("ProjectWidget")!.props.parse(payload) as Project).latest_update_at;
+
+  it("is passed on when the gateway sends it", () => {
+    expect(at({ ...written, latest_update_at: "2026-12-09T12:00:00Z" })).toBe("2026-12-09T12:00:00Z");
+  });
+
+  it("is none when the gateway sends none", () => {
+    expect(at(written)).toBeNull();
+    expect(at({ ...written, latest_update_at: null })).toBeNull();
+  });
+});
+
 describe("current step", () => {
   const currentOf = (statuses: Status[]) =>
     (getWidget("ProjectWidget")!.props.parse(brief("p", statuses.map((s, i) => step(i + 1, s, i + 1, [0, 0, 1])))) as Project)

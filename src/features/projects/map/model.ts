@@ -1,4 +1,7 @@
 import type { MapList, MapPart, ProjectMap, RoadStep } from "@/api/projectMap";
+import type { Wait } from "@/api/projects";
+
+import { splitWaits } from "../waits";
 
 export type Zone = "left" | "middle" | "right" | "below";
 export type PartState = "needs_me" | "in_flight" | "none" | "";
@@ -19,13 +22,35 @@ export function stepsOn(data: ProjectMap, id: string): RoadStep[] {
   return data.road.steps.filter((s) => s.parts.includes(id));
 }
 
-export function waitsOnYou(step: RoadStep): boolean {
+export function waitsOnYou(step: RoadStep, waits?: readonly Wait[]): boolean {
+  if (waits) return splitWaits(waits).waits.some((w) => w.step === step.id);
   return step.status === "needs_me" && !step.later;
+}
+
+export function withWaits(data: ProjectMap): ProjectMap {
+  const { waits } = data;
+  if (!waits) return data;
+  const steps = data.road.steps.map((step): RoadStep => {
+    if (waitsOnYou(step, waits)) {
+      const said = waits.some((w) => w.kind === "say" && w.step === step.id);
+      return { ...step, status: "needs_me", later: false, needs: step.later && !said ? null : step.needs };
+    }
+    return step.status === "needs_me" && !step.later ? { ...step, status: "next" } : step;
+  });
+  return { ...data, road: { ...data.road, steps } };
+}
+
+export function waitsIn(data: ProjectMap, id: string): Wait[] {
+  const inside = data.map ? under(data.map, id) : [id];
+  const onSteps = new Set(inside.flatMap((part) => stepsOn(data, part)).map((s) => s.id));
+  return splitWaits(data.waits).waits.filter(
+    (w) => (w.part !== null && inside.includes(w.part)) || (w.step !== null && onSteps.has(w.step))
+  );
 }
 
 export function partState(data: ProjectMap, id: string): PartState {
   const steps = stepsOn(data, id);
-  if (steps.some(waitsOnYou)) return "needs_me";
+  if (data.waits ? waitsIn(data, id).length > 0 : steps.some((s) => waitsOnYou(s))) return "needs_me";
   if (steps.some((s) => s.status === "in_flight")) return "in_flight";
   if (data.map?.parts.find((p) => p.id === id)?.now?.length) return "";
   const cards = data.cards.filter((c) => c.part === id);

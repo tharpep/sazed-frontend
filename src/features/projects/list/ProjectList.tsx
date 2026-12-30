@@ -8,7 +8,7 @@ import { useNavStore } from "@/store/navStore";
 import { count } from "../map/words";
 import { ColumnHeads } from "./ColumnHeads";
 import { readMemory, remember } from "./memory";
-import { GROUPS, summaryLine, waitsForYou, type Grouped, type ListGroup } from "./model";
+import { GROUPS, summaryLine, thingsWaiting, type Grouped, type ListGroup } from "./model";
 import { ProjectRow } from "./ProjectRow";
 
 interface ProjectListProps {
@@ -61,7 +61,7 @@ export function ProjectList({ grouped, phone, onOpen }: ProjectListProps) {
               {rows(projects)}
             </section>
           );
-        const waiting = id === "rest" ? projects.filter(waitsForYou).length : 0;
+        const waiting = projects.reduce((n, p) => n + thingsWaiting(p), 0);
         return (
           <section key={id} aria-label={title} className="mt-3">
             <Collapsible open={folds[id] ?? false} onOpenChange={(value) => fold(id, value)}>

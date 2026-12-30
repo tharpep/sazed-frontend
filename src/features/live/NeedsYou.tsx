@@ -82,21 +82,49 @@ function confirmationCount(need: LiveNeed): number {
   return Number.isFinite(n) && n > 0 ? n : 1;
 }
 
-function lineParts(waiting: LiveNeed[], nav: LiveNav): Part[] {
+function cardsOpener(rows: LiveNeed[], nav: LiveNav): () => void {
+  const only = rows.length === 1 ? rows[0].ref.card_id : null;
+  return () => (only ? nav.openItem(cardRef(only)) : nav.go("work", "board"));
+}
+
+const ACT_WORDS = [
+  ["merge", "to merge"],
+  ["hand", "by hand"],
+  ["answer", "to answer"],
+  ["say", "to say"],
+] as const;
+
+function actOf(need: LiveNeed): string | null {
+  if (need.act === "plan" || ACT_WORDS.some(([act]) => act === need.act)) return need.act ?? null;
+  if (need.kind === "card") return "answer";
+  return need.kind === "plan" ? "plan" : null;
+}
+
+function actParts(waiting: LiveNeed[], nav: LiveNav): Part[] {
+  const parts: Part[] = ACT_WORDS.flatMap(([act, words]) => {
+    const rows = waiting.filter((n) => actOf(n) === act);
+    return rows.length ? [{ key: act, label: `${rows.length} ${words}`, open: cardsOpener(rows, nav) }] : [];
+  });
+  const plans = waiting.filter((n) => actOf(n) === "plan").length;
+  if (plans > 0)
+    parts.push({ key: "plans", label: `${plural(plans, "plan", "plans")} to read`, open: () => nav.go("work", "plans") });
+  return parts;
+}
+
+function kindParts(waiting: LiveNeed[], nav: LiveNav): Part[] {
   const plans = waiting.filter((n) => n.kind === "plan");
   const ready = waiting.filter((n) => n.kind === "card");
-  const confirmations = waiting.filter((n) => n.kind === "confirmations").reduce((sum, n) => sum + confirmationCount(n), 0);
   const parts: Part[] = [];
   if (plans.length > 0)
     parts.push({ key: "plans", label: `${plural(plans.length, "plan", "plans")} to approve`, open: () => nav.go("work", "plans") });
-  if (ready.length > 0) {
-    const only = ready.length === 1 ? ready[0].ref.card_id : null;
-    parts.push({
-      key: "ready",
-      label: `${ready.length} ready to merge`,
-      open: () => (only ? nav.openItem(cardRef(only)) : nav.go("work", "board")),
-    });
-  }
+  if (ready.length > 0) parts.push({ key: "ready", label: `${ready.length} ready to merge`, open: cardsOpener(ready, nav) });
+  return parts;
+}
+
+function lineParts(needs: LiveNeed[], nav: LiveNav): Part[] {
+  const waiting = needs.filter((n) => !n.blocking);
+  const confirmations = waiting.filter((n) => n.kind === "confirmations").reduce((sum, n) => sum + confirmationCount(n), 0);
+  const parts = needs.some((n) => n.act) ? actParts(waiting, nav) : kindParts(waiting, nav);
   if (confirmations > 0)
     parts.push({
       key: "confirmations",
@@ -130,7 +158,7 @@ function WaitingLine({ parts }: { parts: Part[] }) {
 export function NeedsYou({ needs, nowMs }: { needs: LiveNeed[]; nowMs: number }) {
   const nav = useLiveNav();
   const blocking = needs.filter((n) => n.blocking);
-  const parts = lineParts(needs.filter((n) => !n.blocking), nav);
+  const parts = lineParts(needs, nav);
   const box = blocking.length > 0 && (
     <div className="flex flex-col divide-y divide-warn/25 overflow-hidden rounded-lg border border-warn/40 bg-warn/10">
       {blocking.map((need, i) => (

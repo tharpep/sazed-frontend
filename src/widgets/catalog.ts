@@ -417,7 +417,7 @@ true satisfies Same<z.infer<typeof calendarEvent>, CalendarEvent>;
 true satisfies Same<z.infer<typeof task>, Task>;
 true satisfies Same<z.infer<typeof emailMessage>, EmailMessage>;
 true satisfies Same<z.infer<typeof upcomingPayment>, UpcomingPayment>;
-true satisfies Same<z.infer<typeof project>, Omit<Project, "lines">>;
+true satisfies Same<z.infer<typeof project>, Omit<Project, "lines" | "waits">>;
 true satisfies Same<z.infer<typeof needsYouItem>, NeedsYouItem>;
 true satisfies Same<z.infer<typeof needsYouView>, NeedsYouView>;
 true satisfies Same<z.infer<typeof cardPr>, CardPr>;

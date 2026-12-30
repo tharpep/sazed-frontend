@@ -11,7 +11,7 @@ interface HeadProps {
   title: string;
   summary?: string;
   savedAt?: string | null;
-  needs?: { text: string; open: () => void } | null;
+  needs?: { text: string; warn: boolean; open: () => void } | null;
   onBack?: () => void;
   onLists: () => void;
   onEdit: () => void;
@@ -36,8 +36,8 @@ export function Head({ title, summary, savedAt, needs, onBack, onLists, onEdit }
       )}
       <div className="ml-auto flex max-w-full flex-wrap gap-2 @max-[720px]:ml-0 @max-[720px]:w-full">
         {needs && (
-          <Button variant="outline" onClick={needs.open} className={cn(PILL_CLASS, WARN_CLASS)}>
-            <span className="truncate">Needs you: {needs.text}</span>
+          <Button variant="outline" onClick={needs.open} className={cn(PILL_CLASS, needs.warn && WARN_CLASS)}>
+            <span className="truncate">{needs.text}</span>
           </Button>
         )}
         <Button variant="outline" onClick={onLists} className={PILL_CLASS}>

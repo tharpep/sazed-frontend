@@ -29,6 +29,14 @@ export function day(iso: string | null): string {
   return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
 }
 
+const HALF_YEAR_MS = 183 * 86_400_000;
+
+export function dayWithYear(iso: string | null): string {
+  if (!iso) return "";
+  const recent = Date.now() - Date.parse(iso) < HALF_YEAR_MS;
+  return recent ? day(iso) : `${day(iso)} ${iso.slice(0, 4)}`;
+}
+
 export function count(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }

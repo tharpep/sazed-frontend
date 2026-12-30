@@ -122,6 +122,104 @@ describe.each(VIEWPORTS)("LivePanel needs you on a %s", (viewport: Viewport) => 
   });
 });
 
+const acting = (act: NonNullable<Parameters<typeof need>[0]>["act"], n: number) =>
+  Array.from({ length: n }, (_, i) =>
+    need({
+      kind: act === "plan" ? "plan" : "card",
+      act,
+      title: `${act} title ${i}`,
+      blocking: false,
+      ref: act === "say" ? {} : { card_id: `item:${act}-${i}` },
+    }),
+  );
+
+describe.each(VIEWPORTS)("LivePanel needs you, counted by act, on a %s", (viewport: Viewport) => {
+  installHarness(viewport);
+
+  it("counts to merge, by hand, to answer and to say, then the plans to read", async () => {
+    const needs = [
+      ...acting("plan", 12),
+      ...acting("say", 1),
+      ...acting("answer", 2),
+      ...acting("hand", 1),
+      ...acting("merge", 8),
+      CONFIRMATIONS,
+    ];
+    serve(payload({ needs_you: needs }));
+    await mount();
+
+    const counts = ["8 to merge", "1 by hand", "2 to answer", "1 to say", "12 plans to read"].map((part) => one(part));
+    expect(inOrder(...counts)).toBe(true);
+    expect(one(/3 confirmations/)).toBeTruthy();
+    expect(text()).not.toMatch(/ready to merge|to approve|title \d/);
+  });
+
+  it("counts a row with no act it knows by its kind, once any row carries an act", async () => {
+    const quiet = { blocking: false, ref: {} };
+    const needs = [
+      need({ kind: "card", act: "answer", title: "Pick a colour", ref: { card_id: "item:card-9" } }),
+      need({ ...quiet, kind: "card" }),
+      need({ ...quiet, kind: "card", act: "rehearse" as never }),
+      need({ ...quiet, kind: "plan", act: null }),
+    ];
+    serve(payload({ needs_you: needs }));
+    await mount();
+    expect(one("2 to answer")).toBeTruthy();
+    expect(one("1 plan to read")).toBeTruthy();
+    expect(text()).not.toMatch(/ready to merge|to approve/);
+  });
+
+  it("counts one plan in the singular", async () => {
+    serve(payload({ needs_you: acting("plan", 1) }));
+    await mount();
+    expect(one("1 plan to read")).toBeTruthy();
+  });
+
+  it("keeps a blocking entry in its row, out of the counts", async () => {
+    const row = need({ kind: "card", act: "answer", title: "Pick a colour", ref: { card_id: "item:card-9" } });
+    serve(payload({ needs_you: [row, ...acting("answer", 2)] }));
+    await mount();
+    expect(one("Pick a colour")).toBeTruthy();
+    expect(one("2 to answer")).toBeTruthy();
+  });
+
+  it.each([
+    ["merge", "1 to merge"],
+    ["hand", "1 by hand"],
+    ["answer", "1 to answer"],
+  ] as const)("opens the one card to %s", async (act, label) => {
+    serve(payload({ needs_you: acting(act, 1) }));
+    await mount();
+    press(one(label));
+    const nav = useNavStore.getState();
+    expect([nav.hub, nav.view.work]).toEqual(["work", "board"]);
+    expect(nav.open["work:board"]).toEqual({ kind: "backlog", id: `${act}-0` });
+  });
+
+  it.each([
+    ["merge", 2, "2 to merge"],
+    ["hand", 2, "2 by hand"],
+    ["answer", 2, "2 to answer"],
+    ["say", 2, "2 to say"],
+    ["say", 1, "1 to say"],
+  ] as const)("opens the board for %s when there is no one card (%i)", async (act, n, label) => {
+    serve(payload({ needs_you: acting(act, n) }));
+    await mount();
+    press(one(label));
+    const nav = useNavStore.getState();
+    expect([nav.hub, nav.view.work]).toEqual(["work", "board"]);
+    expect(nav.open["work:board"]).toBeUndefined();
+  });
+
+  it("opens the plans view from the plans to read", async () => {
+    serve(payload({ needs_you: acting("plan", 2) }));
+    await mount();
+    press(one("2 plans to read"));
+    const nav = useNavStore.getState();
+    expect([nav.hub, nav.view.work]).toEqual(["work", "plans"]);
+  });
+});
+
 describe.each(VIEWPORTS)("LivePanel needs you links on a %s", (viewport: Viewport) => {
   installHarness(viewport);
 

@@ -187,6 +187,19 @@ export interface ProjectLines {
   next: NextLine;
 }
 
+export type WaitKind = "merge" | "answer" | "hand" | "say" | "plan";
+
+export interface Wait {
+  kind: WaitKind | (string & {});
+  card_id: string | null;
+  step: string | null;
+  part: string | null;
+  title: string;
+  short: string | null;
+  text: string | null;
+  since: string | null;
+}
+
 export interface Project {
   id: string;
   slug: string;
@@ -211,6 +224,7 @@ export interface Project {
   last_activity_at?: string | null;
   affected_by?: AffectedBy[];
   lines?: ProjectLines;
+  waits?: Wait[];
 }
 
 const LIST_TIMEOUT_MS = 8_000;
