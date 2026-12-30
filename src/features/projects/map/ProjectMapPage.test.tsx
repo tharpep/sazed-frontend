@@ -1,7 +1,15 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/api/projectMap", async (importOriginal) => ({
+import { routeLinks } from "./wires";
+
+vi.mock("./wires", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./wires")>();
+  return { ...real, routeLinks: vi.fn(real.routeLinks) };
+});
+
+vi.mock("@/api/projectMap",async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/projectMap")>()),
   getProjectMap: vi.fn(),
 }));
@@ -737,6 +745,117 @@ describe("a part with nothing finished", () => {
     expect(dashed(box(WHAT.base))).toBe(false);
     expect(Object.values(WHAT).filter((what) => what !== WHAT.trail && dashed(box(what)))).toEqual([]);
     expect(pageText()).not.toContain(BARE);
+  });
+});
+
+describe("what lights the page", () => {
+  useWidth(1280);
+
+  let typed = false;
+  const note = (e: Event) => {
+    typed = e.type === "keydown";
+  };
+
+  beforeEach(() => {
+    typed = false;
+    for (const type of ["keydown", "pointerdown"]) document.addEventListener(type, note, true);
+    const real = Element.prototype.matches;
+    vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string) {
+      return selector === ":focus-visible" ? typed && this === document.activeElement : real.call(this, selector);
+    });
+  });
+
+  afterEach(() => {
+    for (const type of ["keydown", "pointerdown"]) document.removeEventListener(type, note, true);
+  });
+
+  const faded = (el: Element) => el.classList.contains("opacity-30");
+  const anyFaded = () => document.querySelectorAll(".opacity-30").length;
+  const mouse = (el: Element, type: string, over: PointerEventInit = {}) =>
+    el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse", ...over }));
+  const leave = async (el: Element) => act(async () => void mouse(el, "pointerout", { relatedTarget: document.body }));
+
+  async function click(el: HTMLElement) {
+    await act(async () => {
+      mouse(el, "pointerover");
+      mouse(el, "pointerdown");
+      el.focus();
+      mouse(el, "pointerup");
+    });
+    await press(el);
+  }
+
+  function expectPlacesLit() {
+    expect(faded(roadStep("Mend the stile"))).toBe(true);
+    expect(faded(roadStep("Open the gate"))).toBe(false);
+  }
+
+  it("is not faded after a box is clicked and its panel closed, though focus is back on the box", async () => {
+    await mount();
+    const pressed = box(WHAT.place);
+    await click(pressed);
+    await leave(pressed);
+    await click(closeButton());
+
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(pressed);
+    expect(anyFaded()).toBe(0);
+  });
+
+  it("lights a box that has the keyboard's focus", async () => {
+    await mount();
+    await act(async () => {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+      box(WHAT.place).focus();
+    });
+
+    expectPlacesLit();
+  });
+
+  it("lights a box under the mouse, and only while it is there", async () => {
+    await mount();
+    await act(async () => void mouse(box(WHAT.place), "pointerover"));
+    expectPlacesLit();
+
+    await leave(box(WHAT.place));
+    expect(anyFaded()).toBe(0);
+  });
+});
+
+describe("link routes", () => {
+  function measuredAt(wide: number) {
+    const rect = { left: 0, top: 0, x: 0, y: 0, right: wide, bottom: 100, width: wide, height: 100, toJSON: () => ({}) };
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(rect as DOMRect);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(wide);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(wide);
+    vi.mocked(routeLinks).mockClear();
+  }
+
+  describe("on a phone", () => {
+    useWidth(PHONE);
+
+    it("are not worked out", async () => {
+      measuredAt(358);
+      const hidden = document.createElement("style");
+      hidden.textContent = "svg { display: none; }";
+      document.head.appendChild(hidden);
+      await mount();
+      hidden.remove();
+
+      expect(box(WHAT.place)).toBeTruthy();
+      expect(routeLinks).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("on a desktop", () => {
+    useWidth(1280);
+
+    it("are worked out", async () => {
+      measuredAt(1100);
+      await mount();
+
+      expect(routeLinks).toHaveBeenCalled();
+    });
   });
 });
 

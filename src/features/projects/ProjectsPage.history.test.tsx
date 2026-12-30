@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { startSessionSync } from "@/features/chat/openSession";
+import { useChatStore } from "@/store/chatStore";
 
 vi.mock("@/api/projects", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/projects")>()),
@@ -298,6 +301,61 @@ describe.each([PHONE, WIDE])("after a reload with a panel open at %i px", (width
     expect(panelTitle()).toBe("Signs");
 
     await phoneBack();
+    expectDrawing();
+    expect(panel()).toBeNull();
+
+    await phoneBack();
+    expectProjects();
+  });
+});
+
+describe.each([PHONE, WIDE])("Chat naming its conversation while a panel is open at %i px", (width) => {
+  useWidth(width);
+  const chat = useChatStore.getInitialState();
+  let stop = () => {};
+
+  function syncChat(sessionId: string | null) {
+    useChatStore.setState({ ...chat, sessionId, loadCurrent: vi.fn(), loadSession: vi.fn() }, true);
+    stop = startSessionSync();
+  }
+
+  async function loadLandsAs(id: string) {
+    await act(async () => useChatStore.setState({ sessionId: id }));
+    await advance(500);
+    expect(useNavStore.getState().open["chat:conversation"]?.id).toBe(id);
+  }
+
+  afterEach(() => {
+    stop();
+    useChatStore.setState(chat, true);
+  });
+
+  it.each([
+    ["one panel", async () => press(box(WHAT.place))],
+    ["two panels", partThenStep],
+  ])("leaves the project on one Back after closing %s", async (_depth, open) => {
+    syncChat("chat-1");
+    await arrive();
+    await open();
+    await loadLandsAs("chat-2");
+    await press(closeButton());
+    expectDrawing();
+    expect(panel()).toBeNull();
+
+    await phoneBack();
+    expectProjects();
+  });
+
+  it("does the same after a reload with the panel open", async () => {
+    syncChat("chat-1");
+    await arrive();
+    await press(box(WHAT.place));
+    stop();
+    reload();
+    syncChat(null);
+    await load();
+    await loadLandsAs("chat-2");
+    if (panel()) await press(closeButton());
     expectDrawing();
     expect(panel()).toBeNull();
 
