@@ -2,6 +2,7 @@ import { apiFetch } from "./client";
 
 export type LiveNeedKind = "question" | "held" | "job" | "card" | "dispatch" | "plan" | "confirmations";
 export type LiveUnitKind = "session" | "job" | "dispatch" | "automation";
+export type LiveOpenState = "needs_you" | "working" | "your_turn";
 export type LiveOutcome = "done" | "failed" | "timed_out";
 export type LiveProjectState = "needs_you" | "running" | "ready" | "quiet";
 
@@ -14,18 +15,28 @@ export interface LiveNeed {
   blocking: boolean;
 }
 
-export interface LiveUnit {
+export interface LiveHelper {
+  name: string;
+  since: string;
+}
+
+export interface LiveOpenUnit {
   kind: LiveUnitKind;
   id: string;
   title: string;
-  project: string | null;
+  state: LiveOpenState;
+  since: string | null;
   doing: string | null;
-  elapsed_s: number;
-  quiet: boolean;
-  quiet_s: number;
-  status: string;
-  pulse: number[];
-  has_activity_data: boolean;
+  asks: string | null;
+  last_step_at: string | null;
+  helpers: LiveHelper[];
+  pulse: number[] | null;
+  computer: string | null;
+}
+
+export interface LiveComputer {
+  name: string;
+  heard_at: string;
 }
 
 export interface LiveDone {
@@ -62,8 +73,8 @@ export interface LivePayload {
   pulse_end: string;
   last_event_at: string | null;
   needs_you: LiveNeed[];
-  running: LiveUnit[];
-  paused_sessions: number;
+  open: LiveOpenUnit[];
+  computers: LiveComputer[];
   recent: LiveDone[];
   projects: LiveProject[];
   maps: LiveMap[];
@@ -73,5 +84,6 @@ export interface LivePayload {
 const TIMEOUT_MS = 10_000;
 
 export async function getLive(): Promise<LivePayload> {
-  return (await apiFetch("/board/live", { signal: AbortSignal.timeout(TIMEOUT_MS) })) as LivePayload;
+  const raw = (await apiFetch("/board/live", { signal: AbortSignal.timeout(TIMEOUT_MS) })) as LivePayload;
+  return { ...raw, open: raw.open ?? [], computers: raw.computers ?? [] };
 }
