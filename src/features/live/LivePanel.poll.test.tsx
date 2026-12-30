@@ -350,7 +350,9 @@ describe("the Now map after its first review", () => {
     expect(one("2 wait for you")).toBeTruthy();
     expect(text()).toContain(`Couldn't load ${words}.`);
     expect(text()).toContain("This is how it stood 2m ago.");
+    expect(one("incomplete")).toBeTruthy();
     await advance(5000);
+    expect(one("live")).toBeTruthy();
     expect(row("Fade the photo")).toBeTruthy();
     expect(text()).not.toContain("how it stood");
   });
@@ -369,6 +371,13 @@ describe("the Now map after its first review", () => {
     serve(feed({ needs_you: [question], open: [asking], degraded }));
     await mountNow();
     expect(one("1 waits for you")).toBeTruthy();
+  });
+
+  it.each([[[unit]], [[]]])("does not count a question once its session works again or has closed", async (open) => {
+    serve(feed({ needs_you: [question], open }));
+    await mountNow();
+    expect(one("Nothing waits for you")).toBeTruthy();
+    expect(text()).not.toContain("Which shelf");
   });
 
   it("opens the session's panel from a question row that stays", async () => {

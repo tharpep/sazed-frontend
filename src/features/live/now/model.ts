@@ -51,8 +51,9 @@ export function titleOf(projects: readonly LiveProject[], slug: string): string 
 }
 
 export function waitsOf(payload: LivePayload): Wait[] {
+  const unlisted = payload.degraded.includes("open_sessions");
   const asking = new Set(payload.open.filter((u) => u.kind === "session" && u.state === "needs_you").map((u) => u.id));
-  const needs = payload.needs_you.filter((need) => need.kind !== "question" || !asking.has(need.ref.session_id ?? ""));
+  const needs = payload.needs_you.filter((need) => need.kind !== "question" || (unlisted && !asking.has(need.ref.session_id ?? "")));
   const read = actReader(needs);
   return [...needs].sort((a, b) => Number(b.blocking) - Number(a.blocking)).map((need) => {
     const act = read(need);

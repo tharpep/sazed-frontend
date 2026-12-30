@@ -42,12 +42,13 @@ interface LiveStatusProps {
   silent: LiveComputer[];
   nowMs: number;
   failed: boolean;
+  partial?: boolean;
   retry: () => void;
 }
 
-export function LiveStatus({ payload, silent, nowMs, failed, retry }: LiveStatusProps) {
-  const unlisted = payload.degraded.includes("open_sessions");
-  const status = failed ? "old" : silent.length > 0 ? `${silent[0].name} silent` : unlisted ? "incomplete" : "live";
+export function LiveStatus({ payload, silent, nowMs, failed, partial, retry }: LiveStatusProps) {
+  const lacking = partial ?? payload.degraded.includes("open_sessions");
+  const status = failed ? "old" : silent.length > 0 ? `${silent[0].name} silent` : lacking ? "incomplete" : "live";
   return (
     <span className="flex items-center gap-2">
       {failed && (

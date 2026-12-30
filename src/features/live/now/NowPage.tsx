@@ -135,7 +135,7 @@ export function NowPage() {
               <p className="text-body text-ink-2">{runWords(working, unheard, listed)}</p>
             </div>
             <span className="ml-auto desk:order-last">
-              <LiveStatus payload={read} silent={silent} nowMs={nowMs} failed={failed} retry={retry} />
+              <LiveStatus payload={read} silent={silent} nowMs={nowMs} failed={failed} partial={lacksMap(read)} retry={retry} />
             </span>
             {(stopped > 0 || pills.length > 0) && (
               <div className="flex min-w-0 flex-wrap gap-2 phone:w-full">
