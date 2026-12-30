@@ -13,13 +13,15 @@ vi.mock("@/api/sessions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/sessions")>()),
   getSession: vi.fn(),
 }));
+vi.mock("@ricky0123/vad-web", () => ({ MicVAD: { new: vi.fn() } }));
 
 import { ApiError, apiFetch } from "@/api/client";
 import { getLive, type LivePayload } from "@/api/live";
 import { getSession, type SessionDetail, type SessionStep } from "@/api/sessions";
 import { useNavStore } from "@/store/navStore";
 
-import { computer, done, need, openUnit, payload, secondsAgo } from "./liveFixtures";
+import { RECIPES, TIDE, computer, done, need, on, openUnit, payload, secondsAgo, toMerge } from "./liveFixtures";
+import { button, frame, mountNow, panelText, panelTitle, tap } from "./nowHarness";
 import {
   VIEWPORTS,
   advance,
@@ -534,5 +536,77 @@ describe.each(VIEWPORTS)("Running now on a %s", (viewport: Viewport) => {
     press(one("Daily scout"));
     expect(useNavStore.getState().hub).toBe("home");
     expect(getSession).not.toHaveBeenCalled();
+  });
+});
+
+describe.each(VIEWPORTS)("running work on the Now map on a %s", (viewport: Viewport) => {
+  installHarness(viewport);
+
+  const PROJECTS = [RECIPES, TIDE];
+  const TITLES = ["Recipe box", "Tide clock"];
+  const merge = toMerge("m1", "Sort the suppers", on("recipes", "dishes"));
+  const QUESTION = "Which of the two shelves should the seed list go on first?";
+  const asking = (over = {}) =>
+    openUnit({ id: "a", title: "Seed list sorter", state: "needs_you", asks: QUESTION, project: "tide", ...over });
+
+  beforeEach(() => {
+    vi.mocked(getSession).mockResolvedValue(detail(agent(null, [step(1, "Read the drawing")])));
+  });
+
+  it("counts nothing on a silent computer as working or stopped, and says so", async () => {
+    const studio = computer({ name: "Studio", heard_at: secondsAgo(2) });
+    const open = [
+      asking(),
+      openUnit({ id: "b", title: "Harbor runner setup", project: "recipes" }),
+      openUnit({ id: "c", title: "Hallway screen setup", project: "recipes", computer: "Studio" }),
+    ];
+    serve(payload({ projects: PROJECTS, needs_you: [merge], open, computers: [silentPc(), studio] }));
+    await mountNow();
+    expect(text()).toContain(SILENT_LINE);
+    expect(pill().textContent).toContain("PC silent");
+    expect(one("1 waits for you")).toBeTruthy();
+    expect(one("1 working, 2 not heard from")).toBeTruthy();
+    expect(text()).not.toContain("Answer first");
+    expect(frame("Recipe box", TITLES).textContent).toContain("Was working");
+    expect(frame("Tide clock", TITLES).textContent).toContain("Needed you");
+    expect(frame("Tide clock", TITLES).textContent).not.toMatch(/\d+ waits?/);
+  });
+
+  it("counts an asking session in its project and at the top, and opens it from Answer first", async () => {
+    serve(payload({ projects: PROJECTS, needs_you: [merge], open: [asking()] }));
+    await mountNow();
+    expect(one("2 wait for you")).toBeTruthy();
+    expect(frame("Tide clock", TITLES).textContent).toContain("1 waits");
+    await tap(button(/^Answer first: Which of the two shelves/));
+    expect(panelTitle()).toBe("Seed list sorter");
+    expect(panelText()).toContain(QUESTION);
+    expect(panelText()).toContain("Read the drawing");
+  });
+
+  it("opens a running session from its row, with its last steps", async () => {
+    serve(payload({ projects: PROJECTS, needs_you: [merge], open: [openUnit({ title: TRAIL, project: "recipes" })] }));
+    await mountNow();
+    expect(frame("Recipe box", TITLES).textContent).toContain("Step 2 of 7: Try it");
+    await tap(tappable(one(TRAIL)) as HTMLElement);
+    expect(panelTitle()).toBe(TRAIL);
+    expect(panelText()).toContain("Read the drawing");
+  });
+
+  it("opens a running job from its row", async () => {
+    serve(payload({ projects: PROJECTS, open: [openUnit({ kind: "job", id: "j-5", title: "Tidy the digest", project: "tide", computer: null })] }));
+    await mountNow();
+    expect(one("1 working")).toBeTruthy();
+    await tap(tappable(one("Tidy the digest")) as HTMLElement);
+    expect(useNavStore.getState().sheet["work:now"]).toEqual({ kind: "job", id: "j-5" });
+  });
+
+  it("keeps an idle session out of the boxes, under Idle sessions", async () => {
+    const idle = openUnit({ title: ATLAS, state: "your_turn", project: "tide" });
+    serve(payload({ projects: PROJECTS, needs_you: [merge], open: [idle] }));
+    await mountNow();
+    expect(text()).toMatch(/Nothing going on in\s*Tide clock/);
+    expect(text()).not.toContain(ATLAS);
+    await tap(button(/^Idle sessions/));
+    expect(one(ATLAS)).toBeTruthy();
   });
 });
