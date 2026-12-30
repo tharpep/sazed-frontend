@@ -45,6 +45,7 @@ export const HUB_VIEWS = [
     views: [
       { id: "homelab", label: "Homelab" },
       { id: "activity", label: "Activity" },
+      { id: "buzzes", label: "Buzzes" },
       { id: "usage", label: "Usage" },
       { id: "integrations", label: "Integrations" },
     ],
