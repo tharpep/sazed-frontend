@@ -22,7 +22,7 @@ import { openNeed } from "./openNeed";
 import { useColumns, usePlaces } from "./usePlaces";
 
 const PILL_CLASS = "h-11 rounded-full px-3 text-meta font-normal desk:h-9";
-const WARN_CLASS = "max-w-full shrink desk:max-w-[26rem] border-warn/45bg-warn/10 font-medium text-warn hover:bg-warn/15 hover:text-warn";
+const WARN_CLASS = "max-w-full shrink desk:max-w-[26rem] border-warn/45 bg-warn/10 font-medium text-warn hover:bg-warn/15 hover:text-warn";
 
 const inPlace: LiveNav = {
   openItem: (ref) => (ref.kind === "job" ? useNavStore.getState().openSheet(ref) : useNavStore.getState().openItem(ref)),

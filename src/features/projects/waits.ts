@@ -15,7 +15,7 @@ export function waitWords(wait: Pick<Wait, "kind" | "text">): string {
 
 export const waitName = (wait: Wait) => wait.short ?? wait.title;
 
-export const waitSince = (wait: Pick<Wait, "since">) =>(wait.since ? `since ${dayWithYear(wait.since)}` : "");
+export const waitSince = (wait: Pick<Wait, "since">) => (wait.since ? `since ${dayWithYear(wait.since)}` : "");
 
 export function splitWaits(all: readonly Wait[] = []) {
   const waits = all.filter((w) => w.kind !== "plan");
