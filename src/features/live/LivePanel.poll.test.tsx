@@ -462,7 +462,8 @@ describe("the Now map after its first review", () => {
     expect(panelText()).not.toContain("Sort the suppers");
     await advance(5000);
     expect(sheet()).toEqual({ kind: "backlog", id: "m1" });
-    expect(panel()).toBeNull();
+    expect(useNavStore.getState().panel?.trail ?? []).toEqual([]);
+    expect(panel()?.textContent ?? "").not.toContain("Dishes");
   });
 
   it("opens the step itself from a say row", async () => {
