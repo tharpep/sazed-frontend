@@ -9,7 +9,7 @@ vi.mock("@/api/live", async (importOriginal) => ({
 
 import { getLive } from "@/api/live";
 
-import { done, openUnit, payload, secondsAgo } from "./liveFixtures";
+import { computer, done, openUnit, payload, secondsAgo } from "./liveFixtures";
 import { advance, installHarness, mount, one, pill, press, serve, tappable, text } from "./liveHarness";
 
 installHarness("phone");
@@ -83,7 +83,7 @@ describe("LivePanel on a slow feed", () => {
     await advance(60_000);
     hide(false);
     await advance(1000);
-    expect(pill().textContent).not.toContain("old");
+    expect(pill().textContent).toContain("live");
     await advance(16_000);
     expect(pill().textContent).toContain("old");
   });
@@ -93,7 +93,7 @@ describe("LivePanel on a slow feed", () => {
     await answer(0, "First answer");
     vi.setSystemTime(Date.now() + 60_000);
     await advance(1000);
-    expect(pill().textContent).not.toContain("old");
+    expect(pill().textContent).toContain("live");
   });
 
   it("reads how old it is once answers stop coming, and live when they resume", async () => {
@@ -172,12 +172,35 @@ describe("LivePanel pill", () => {
     expect(text()).toContain("Couldn't load running work and what needs you.");
   });
 
-  it("keeps the ticking age out of what a screen reader announces", async () => {
+  const announced = () => {
+    expect(pill().closest('[aria-live="off"]')).toBeNull();
+    const heard = pill().cloneNode(true) as HTMLElement;
+    heard.querySelectorAll('[aria-live="off"], [aria-hidden="true"]').forEach((el) => el.remove());
+    return heard.textContent?.trim();
+  };
+  const muted = () => [...pill().querySelectorAll('[aria-live="off"]')].map((el) => el.textContent).join("");
+
+  it.each([
+    ["live", () => payload()],
+    ["PC silent", () => payload({ computers: [computer({ heard_at: secondsAgo(61) })] })],
+  ])("announces the pill's word %j to a screen reader", async (word, feed) => {
+    serve(feed());
+    await mount();
+    expect(announced()).toBe(word);
+  });
+
+  it("announces that the page is old, and keeps only the ticking age quiet", async () => {
     serve(payload(), new Error("down"));
     await mount();
     await advance(5000);
-    expect(one(/old$/).closest('[aria-live="off"]')).not.toBeNull();
-    expect(pill().contains(one(/old$/))).toBe(true);
+    expect(muted()).toContain("5s");
+    expect(announced()).toBe("old");
+  });
+
+  it("does not read live while which sessions are open failed to load", async () => {
+    serve(payload({ degraded: ["open_sessions"] }));
+    await mount();
+    expect(pill().textContent).not.toContain("live");
   });
 
   it("says it couldn't load what is running when there is nothing to show", async () => {

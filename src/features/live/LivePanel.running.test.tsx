@@ -19,7 +19,7 @@ import { getLive, type LivePayload } from "@/api/live";
 import { getSession, type SessionDetail, type SessionStep } from "@/api/sessions";
 import { useNavStore } from "@/store/navStore";
 
-import { computer, done, openUnit, payload, secondsAgo } from "./liveFixtures";
+import { computer, done, need, openUnit, payload, secondsAgo } from "./liveFixtures";
 import {
   VIEWPORTS,
   advance,
@@ -281,16 +281,27 @@ describe.each(VIEWPORTS)("Running now on a %s", (viewport: Viewport) => {
     expect(text()).not.toContain(EMPTY);
   });
 
-  it("draws the page for a Sazed that sends no open or computers", async () => {
+  const serveOlderSazed = async (over: Partial<LivePayload>) => {
     const actual = await vi.importActual<typeof import("@/api/live")>("@/api/live");
     vi.mocked(getLive).mockImplementation(actual.getLive);
-    const older: Record<string, unknown> = { ...payload({ recent: [done()] }), running: [], paused_sessions: 2 };
+    const older: Record<string, unknown> = { ...payload(over), running: [], paused_sessions: 2 };
     delete older.open;
     delete older.computers;
     vi.mocked(apiFetch).mockResolvedValue(older as unknown as LivePayload);
+  };
+
+  it("says it couldn't load which sessions are open for a Sazed that sends no open or computers", async () => {
+    await serveOlderSazed({ recent: [done()] });
     await mount();
-    expect(text()).toContain("No open sessions and no jobs running.");
+    expect(text()).toContain("Couldn't load which sessions are open.");
+    expect(text()).not.toContain(EMPTY);
     expect(text()).toContain("Backfill the digest");
+  });
+
+  it("keeps a session's question in the top box for a Sazed that sends no open", async () => {
+    await serveOlderSazed({ needs_you: [need({ title: "Which branch should I use?" })] });
+    await mount();
+    expect(text()).toContain("Which branch should I use?");
   });
 
   it("opens a session on its last five main-thread steps, newest first, and closes it again", async () => {
@@ -370,6 +381,150 @@ describe.each(VIEWPORTS)("Running now on a %s", (viewport: Viewport) => {
     expect(nav.hub).toBe("agents");
     expect(nav.open["agents:runs"]).toEqual({ kind: "job", id: "j-5" });
     expect(getSession).not.toHaveBeenCalled();
+  });
+
+  const TEN_MINUTES = 10 * 60_000;
+
+  it("keeps a computer heard just before the payload current, however long the next payload takes", async () => {
+    const titles = [TRAIL, ATLAS, RECIPE];
+    const first = payload({
+      computers: [computer(), computer({ name: "Laptop", heard_at: secondsAgo(47 * 60) })],
+      open: [
+        openUnit({ id: "a", title: TRAIL, state: "needs_you", asks: "Wants your OK to go on" }),
+        openUnit({ id: "b", title: ATLAS }),
+        openUnit({ id: "c", title: RECIPE, state: "your_turn", computer: "Laptop" }),
+      ],
+    });
+    serve(first, new Error("down"));
+    await mount();
+    await advance(TEN_MINUTES);
+    expect(text()).not.toContain("No word from the PC");
+    const [needs, working] = titles.map((t) => rowOf(t, titles));
+    expect(needs.textContent).toContain("Needs you");
+    expect(needs.textContent).not.toContain("Needed you");
+    expect(working.textContent).toMatch(/Working\s*22m/);
+    expect(working.textContent).not.toContain("Was working");
+    expect(byText("1 needs you")).toHaveLength(1);
+    expect(text()).toContain("No word from the Laptop for 57m.");
+  });
+
+  it("does not call a computer silent on the line or the pill because the clock passed 60 seconds", async () => {
+    serve(payload({ open: [openUnit()], computers: [computer({ heard_at: secondsAgo(58) })] }));
+    await mount();
+    await advance(4000);
+    expect(getLive).toHaveBeenCalledTimes(1);
+    expect(text()).not.toContain("No word from");
+    expect(text()).not.toContain("Was working");
+    expect(pill().textContent?.trim()).toBe("live");
+  });
+
+  it.each([
+    ["10 minutes", 10 * 60, /No new step|May be stuck|No steps/],
+    ["1h 55m", 115 * 60, /May be stuck|No steps/],
+  ])("does not age a row last stepping %s before the payload into a worse claim", async (_name, seconds, claim) => {
+    const job = openUnit({ kind: "job", id: "j-5", title: "Compare note tools", computer: null, last_step_at: secondsAgo(seconds) });
+    serve(payload({ computers: [], open: [job] }), new Error("down"));
+    await mount();
+    await advance(TEN_MINUTES);
+    expect(text()).not.toMatch(claim);
+    expect(text()).toMatch(/Working\s*22m/);
+  });
+
+  const stalePc = () => computer({ heard_at: secondsAgo(47 * 60) });
+
+  it.each([
+    ["first", () => [computer(), stalePc()]],
+    ["last", () => [stalePc(), computer()]],
+  ])("takes the newest report of a name when it comes %s", async (_name, computers) => {
+    serve(payload({ computers: computers(), open: [openUnit({ id: "a", title: TRAIL }), openUnit({ id: "b", title: ATLAS, state: "needs_you" })] }));
+    await mount();
+    expect(text()).not.toContain("No word from");
+    expect(byText(TRAIL)).toHaveLength(1);
+    expect(byText(ATLAS)).toHaveLength(1);
+    expect(rowOf(TRAIL, [TRAIL, ATLAS]).textContent).toMatch(/Working\s*12m/);
+    expect(rowOf(ATLAS, [TRAIL, ATLAS]).textContent).toContain("Needs you");
+    expect(pill().textContent?.trim()).toBe("live");
+  });
+
+  it("draws a silent computer once when two of its name are both silent", async () => {
+    serve(
+      payload({
+        computers: [stalePc(), computer({ heard_at: secondsAgo(3 * 3600) })],
+        open: [openUnit({ id: "a", title: TRAIL, state: "needs_you" }), openUnit({ id: "b", title: ATLAS })],
+      }),
+    );
+    await mount();
+    expect(byText(/^No word from the PC/).map((el) => el.textContent)).toEqual([SILENT_LINE]);
+    expect(byText(TRAIL)).toHaveLength(1);
+    expect(byText(ATLAS)).toHaveLength(1);
+  });
+
+  it("says nothing is open from the newest report of a name alone", async () => {
+    serve(payload({ computers: [computer(), stalePc()] }));
+    await mount();
+    expect(text()).not.toContain("No word from");
+    expect(byText(/^No open sessions/).map((el) => el.textContent?.trim())).toEqual(["No open sessions and no jobs running. The PC reported 3s ago."]);
+  });
+
+  const expanded = () => tappable(one(TRAIL))!.getAttribute("aria-expanded");
+
+  const openThenPoll = async (next: LivePayload, first: LivePayload = payload({ open: [openUnit()] })) => {
+    serve(first, next);
+    await mount();
+    await open(TRAIL);
+    expect(expanded()).toBe("true");
+    await advance(5000);
+  };
+
+  it.each([
+    ["working", "needs_you", "Needs you"],
+    ["needs_you", "your_turn", "Idle"],
+  ] as const)("keeps an opened row open when it goes from %s to %s", async (from, to, word) => {
+    vi.mocked(getSession).mockResolvedValue(detail(agent(null, [step(1, "Ran a command")])));
+    await openThenPoll(payload({ open: [openUnit({ state: to })] }), payload({ open: [openUnit({ state: from })] }));
+    expect(tappable(one(TRAIL))!.textContent).toContain(word);
+    expect(expanded()).toBe("true");
+    expect(text()).toContain("Ran a command");
+  });
+
+  it("keeps an opened row open when its computer goes silent", async () => {
+    vi.mocked(getSession).mockResolvedValue(detail(agent(null, [step(1, "Ran a command")])));
+    await openThenPoll(payload({ computers: [silentPc()], open: [openUnit()] }));
+    expect(tappable(one(TRAIL))!.textContent).toContain("Was working");
+    expect(expanded()).toBe("true");
+    expect(text()).toContain("Ran a command");
+  });
+
+  it("fetches an opened row's steps again when its last step moves, and only then", async () => {
+    vi.mocked(getSession)
+      .mockResolvedValueOnce(detail(agent(null, [step(1, "Ran a command")])))
+      .mockResolvedValue(detail(agent(null, [step(1, "Ran a command"), step(2, "Edited a file")])));
+    const same = payload({ open: [openUnit({ last_step_at: secondsAgo(60) })] });
+    serve(same, same, payload({ open: [openUnit({ last_step_at: secondsAgo(2) })] }));
+    await mount();
+    await open(TRAIL);
+    await advance(5000);
+    expect(getSession).toHaveBeenCalledTimes(1);
+    await advance(5000);
+    expect(getSession).toHaveBeenCalledTimes(2);
+    expect(text()).toContain("Edited a file");
+  });
+
+  it("keeps the old steps on screen when fetching them again fails", async () => {
+    vi.mocked(getSession)
+      .mockResolvedValueOnce(detail(agent(null, [step(1, "Ran a command")])))
+      .mockRejectedValue(new ApiError("down", 503));
+    await openThenPoll(payload({ open: [openUnit({ last_step_at: secondsAgo(2) })] }), payload({ open: [openUnit({ last_step_at: secondsAgo(60) })] }));
+    expect(getSession).toHaveBeenCalledTimes(2);
+    expect(text()).toContain("Ran a command");
+  });
+
+  it("lists no helpers in an opened row on a silent computer", async () => {
+    serve(payload({ computers: [silentPc()], open: [openUnit({ helpers: [{ name: "review-deep", since: secondsAgo(180) }] })] }));
+    await mount();
+    await open(TRAIL);
+    expect(expanded()).toBe("true");
+    expect(text()).not.toContain("review-deep");
   });
 
   it.each(["dispatch", "automation"] as const)("does not open a %s row", async (kind) => {
