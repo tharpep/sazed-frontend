@@ -15,7 +15,6 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { ListFailed, ListLoading, ListSummary } from "./list/ListStates";
 import { groupProjects, summaryLine } from "./list/model";
 import { ProjectList } from "./list/ProjectList";
-import type { MapExtras } from "./map/extras";
 import { ProjectMapPage } from "./map/ProjectMapPage";
 import { useVisit } from "./map/useVisit";
 import { ProjectDispatchRuns } from "./ProjectDispatchRuns";
@@ -26,7 +25,7 @@ import { ProjectWidget } from "@/widgets/ProjectWidget";
 
 const REFRESH_MS = 10_000;
 
-export function ProjectsPage({ mapExtras }: { mapExtras?: MapExtras }) {
+export function ProjectsPage() {
   const navProject = useNavStore((s) => s.open["work:projects"]);
   const slug = navProject?.kind === "project" ? navProject.id : null;
   const [projects, setProjects] = useState<Project[] | null>(null);
@@ -124,7 +123,7 @@ export function ProjectsPage({ mapExtras }: { mapExtras?: MapExtras }) {
             onLists={() => setListsSlug(slug)}
             onEdit={() => setEditingSlug(slug)}
             onNoMap={() => setMapless(slug)}
-            extras={mapExtras}
+            onChanged={load}
           />
         </PageBody>
       </Page>

@@ -6,11 +6,11 @@ import type { Moved, ProjectMap } from "@/api/projectMap";
 import type { Project } from "@/api/projects";
 import { HubContent } from "@/components/shell/HubContent";
 import { HubFrame } from "@/components/shell/HubFrame";
-import type { MapExtras } from "@/features/projects/map/extras";
 import { ProjectsPage } from "@/features/projects/ProjectsPage";
 import { screenOf, useNavStore } from "@/store/navStore";
 
 import { DATA_SETS, PICTURE_SVG, projectMap, type DataSet } from "./data";
+import type { SayServer } from "./say/server";
 
 export const MOCK_FAILS = ["refresh"] as const;
 
@@ -83,10 +83,12 @@ function item(map: ProjectMap, id: string): BacklogItem | undefined {
   };
 }
 
-function createAnswers(set: DataSet, fail: string | null, read: () => ProjectMap, visit?: Visit) {
+function createAnswers(set: DataSet, fail: string | null, read: () => ProjectMap, visit?: Visit, said?: SayServer) {
   let reads = 0;
   return (url: URL, init?: RequestInit): Promise<Response> => {
     const path = url.pathname.replace(/^\/(api|gw)(?=\/)/, "").replace(/\/$/, "");
+    const comment = said?.answer(path, init);
+    if (comment) return Promise.resolve(comment);
     if (/^\/board\/projects\/[^/]+\/map$/.test(path)) {
       if (set === "loading") return new Promise(() => undefined);
       if (set === "error" || (fail === "refresh" && reads++ > 0)) return Promise.resolve(json({ detail: "offline" }, 500));
@@ -130,19 +132,18 @@ function drawPicture(): () => void {
 
 interface ProjectMapMockProps {
   visit?: Visit;
-  given?: () => ProjectMap;
-  extras?: MapExtras;
+  said?: SayServer;
   panel?: string | null;
 }
 
-export function ProjectMapMock({ visit, given, extras, panel }: ProjectMapMockProps) {
+export function ProjectMapMock({ visit, said, panel }: ProjectMapMockProps) {
   const [search] = useSearchParams();
-  const set = given ? "real" : (DATA_SETS.find((s) => s === search.get("data")) ?? "real");
+  const set = said ? "real" : (DATA_SETS.find((s) => s === search.get("data")) ?? "real");
   const fail = MOCK_FAILS.find((f) => f === search.get("fail")) ?? null;
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
     const original = window.fetch;
-    const answer = createAnswers(set, fail, visit?.map ?? given ?? (() => projectMap(set)), visit);
+    const answer = createAnswers(set, fail, visit?.map ?? said?.map ?? (() => projectMap(set)), visit, said);
     window.fetch = async (input, init) => {
       const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const url = new URL(raw, window.location.href);
@@ -164,12 +165,12 @@ export function ProjectMapMock({ visit, given, extras, panel }: ProjectMapMockPr
       restorePicture();
       setReady(false);
     };
-  }, [set, fail, visit, given, panel]);
+  }, [set, fail, visit, said, panel]);
   if (!ready) return null;
   return (
     <HubFrame>
       <HubContent scrollKey={null}>
-        <ProjectsPage mapExtras={extras} />
+        <ProjectsPage />
       </HubContent>
     </HubFrame>
   );

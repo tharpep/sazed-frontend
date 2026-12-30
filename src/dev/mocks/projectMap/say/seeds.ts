@@ -1,21 +1,31 @@
+import type { Comment, CommentState, Place } from "@/api/comments";
 import type { MapCard } from "@/api/projectMap";
-
-import type { Comment, Place, SayState } from "./comments";
 
 export const SAY_SETS = ["none", "one", "many", "long", "failed"] as const;
 export type SaySet = (typeof SAY_SETS)[number];
 
-const minutesAgo = (minutes: number) => Date.now() - minutes * 60_000;
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 const box = (id: string, name: string): Place => ({ kind: "part", id, name });
 const PROJECT: Place = { kind: "project", id: "fernway", name: "Fernway" };
 
-const said = (id: string, on: Place, minutes: number, state: SayState, text: string, over: Partial<Comment> = {}): Comment => ({
+export const said = (id: string, on: Place, minutes: number, state: CommentState, text: string, over: Partial<Comment> = {}): Comment => ({
   id,
+  project: "fernway",
   on,
   text,
-  at: minutesAgo(minutes),
+  reader: state === "kept" ? "claude" : "sazed",
   state,
+  answer: null,
+  choices: null,
+  picked: null,
+  changes: [],
+  press: null,
+  by: null,
+  undone: false,
+  closed: false,
+  at: minutesAgo(minutes),
+  updated_at: minutesAgo(minutes),
   ...over,
 });
 
@@ -28,6 +38,8 @@ export const newCard = (id: string, title: string, part: string | null): MapCard
   part,
   step: null,
 });
+
+const filed = (card: MapCard) => ({ kind: "card" as const, card: { id: card.id, title: card.title, part: card.part } });
 
 const rangers = (): Comment =>
   said("rangers", box("rangers", "Ranger reports"), 12, "done", "This reads as if it works. It doesn't yet.", {
@@ -48,6 +60,10 @@ const many = (): Comment[] => [
     answer: "The phone app, Weather and Log book. Other walkers needs a second person with it before it does anything.",
   }),
   said("kept", { kind: "step", id: "g5", name: "Group walks, one by one" }, 190, "kept", "Start with two people, not a whole group."),
+  said("taken", box("offline", "Offline maps"), 200, "reading", "Check which tiles are missing on the north side.", {
+    reader: "claude",
+    by: "the laptop session",
+  }),
   said("failed", box("place", "Paths and places"), 240, "failed", "The car park cards belong here.", {
     answer: "The board didn't answer, so no card moved.",
   }),
@@ -55,12 +71,16 @@ const many = (): Comment[] => [
     answer: "A comment can't approve anything. Open the card and press Approve there.",
     press: "item:g3",
   }),
+  said("moved", box("pace", "Pace"), 1500, "done", "Speed belongs with the walk itself.", {
+    answer: "It sits there now.",
+    changes: [{ kind: "moved", part: "pace", name: "Pace", from: null, fromName: null, at: null, to: "walk", toName: "A walk" }],
+  }),
   said("renamed", box("logbook", "Photo album"), 2900, "done", "Does it keep the photos if I lose the phone?", {
     answer: "Yes, once the phone has been online after the walk.",
   }),
   said("past", { kind: "past", id: "m12", name: "Clear warnings" }, 3000, "done", "The bridge warning still came too late last week.", {
     answer: "I filed it as a card on Is it right?, so it gets tried on the next test walk.",
-    changes: [{ kind: "card", card: newCard("said-1", "Warn earlier before a bridge", "proof") }],
+    changes: [filed(newCard("said-1", "Warn earlier before a bridge", "proof"))],
   }),
   said("gone", box("mind", "Mind"), 4400, "done", "What was this box meant to hold?", {
     answer: "What the app remembers about you. That moved into You, and the box went away.",
@@ -92,7 +112,7 @@ const long = (): Comment[] => [
         })
       : said(`l${i + 1}`, LONG_BOX, 40 * (i + 1), i % 4 === 1 ? "kept" : "done", `Remark ${i + 2}. ${LONG_TEXT}`, {
           ...(i % 4 === 1 ? {} : { answer: LONG_ANSWER }),
-          ...(i === 0 ? { changes: [{ kind: "card", card: newCard("said-long", "Warn about a ford while there is still a way round it, with the walk from the long car park as the test", "p3") }] } : {}),
+          ...(i === 0 ? { changes: [filed(newCard("said-long", "Warn about a ford while there is still a way round it, with the walk from the long car park as the test", "p3"))] } : {}),
         })
   ),
   said("lw", box("p11", "Emergencycontactsandrescuebeacons"), 700, "kept", "Emergencycontactsandrescuebeacons is one word too many."),

@@ -15,11 +15,11 @@ interface Seen {
   failedAt: number | null;
 }
 
-export function useProjectMap(slug: string) {
+export function useProjectMap(slug: string, alongside?: () => void) {
   const [seen, setSeen] = useState<Seen>({ data: null, asked: 0, readAt: 0, failedAt: null });
   const applied = useRef(0);
 
-  const load = useCallback(() => {
+  const reread = useCallback(() => {
     const id = stamp();
     const isNews = () => {
       if (id < applied.current) return false;
@@ -31,6 +31,11 @@ export function useProjectMap(slug: string) {
       () => isNews() && setSeen((prev) => ({ ...prev, failedAt: Date.now() }))
     );
   }, [slug]);
+
+  const load = useCallback(() => {
+    reread();
+    alongside?.();
+  }, [reread, alongside]);
 
   useEffect(() => {
     load();
@@ -45,5 +50,5 @@ export function useProjectMap(slug: string) {
     };
   }, [load]);
 
-  return { ...seen, reload: load };
+  return { ...seen, reload: load, reread };
 }
