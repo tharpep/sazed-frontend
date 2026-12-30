@@ -41,7 +41,7 @@ const groupOf = (id: HubId | "wall") => {
   return { label: hub.label, pages: hub.views.map((v) => ({ key: `${hub.id}:${v.id}`, label: v.label as string })) };
 };
 const PAGES = STACKS.flat(2).flatMap((id) => groupOf(id).pages);
-const opensOn =(page: string, filter: Filter) => filter === "all" || (page === DISPLAY_PAGE) === (filter === "wall");
+const opensOn = (page: string, filter: Filter) => filter === "all" || (page === DISPLAY_PAGE) === (filter === "wall");
 const pagesOf = (id: HubId | "wall", filter: Filter) => groupOf(id).pages.filter((p) => opensOn(p.key, filter));
 
 const sum = (opens: Opens | undefined, filter: Filter) =>
@@ -141,7 +141,7 @@ export function UsePage() {
                     <div className="desk:col-start-1 desk:row-span-2 desk:row-start-1">
                       <Headline use={use} filter={filter} uncounted={uncounted} />
                     </div>
-                    <Legend weekBefore={!use || !!use.opens.before} />
+                    <Legend weekBefore={!use || !!(use.opens.before || use.notes?.before || use.buzzes?.before)} />
                   </div>
                   <PageMap use={uncounted ? null : use} filter={filter} />
                   <div className="grid items-stretch gap-4 @[700px]:grid-cols-2">
@@ -176,7 +176,10 @@ export function UsePage() {
                         ? `Couldn't refresh. Counted to ${clock(loaded.at)}.`
                         : `Counted to ${clock(loaded.at)}`}
                   </span>
-                  <p className="text-caption text-muted-foreground">A page counts after 3 seconds on screen.</p>
+                  <p className="text-caption text-muted-foreground">
+                    A page counts after 3 seconds on screen. The wall counts when you touch or talk to it after a minute or
+                    two of quiet.
+                  </p>
                 </div>
                 <Button variant="ghost" className={TAP} disabled={busy} focusableWhenDisabled onClick={() => void run()}>
                   {busy && loaded ? "Refreshing" : failed ? "Try again" : "Refresh"}
@@ -221,7 +224,7 @@ function Headline({ use, filter, uncounted }: { use: Use | null; filter: Filter;
     <div className="flex flex-col gap-1">
       <p className="text-heading font-medium text-ink tabular-nums">
         {only
-          ? `${unopened.length ? "No" : "All"} pages opened`
+          ? `${pages[0].label} ${unopened.length ? "not opened" : "opened"}`
           : unopened.length === 0
             ? `All ${pages.length} pages opened`
             : `${unopened.length} of ${pages.length} pages not opened`}

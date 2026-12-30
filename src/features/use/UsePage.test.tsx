@@ -110,7 +110,7 @@ function pageRow(hub: string, page: string) {
 }
 
 function headline() {
-  const title = [...host.querySelectorAll("p")].find((p) => /pages (not )?opened|No pages counted/.test(p.textContent!));
+  const title = [...host.querySelectorAll("p")].find((p) => /(pages|Display) (not )?opened|No pages counted/.test(p.textContent!));
   if (!title) throw new Error("no headline");
   return [title.textContent, title.nextElementSibling?.textContent];
 }
@@ -368,8 +368,7 @@ describe("the device filter", () => {
     expect(listed()).toEqual(["Display"]);
     expect(pageRow("Wall", "Display")).toEqual(["Display", "+3", "12"]);
     const [title, detail] = headline();
-    expect(title).not.toMatch(new RegExp(`\\b(${PAGES}|${CONSOLE})\\b`));
-    expect(title).not.toMatch(/[1-9]\d* (of \d+ )?pages? not opened/);
+    expect(title).toBe("Display opened on the wall");
     expect(detail).toContain("12 opens, 3 more than the week before.");
     expect(detail).not.toContain("of them");
   });
@@ -417,6 +416,8 @@ describe("an empty week after counting began", () => {
     expect(headline()[0]).toBe(`${PAGES} of ${PAGES} pages not opened`);
     expect(headline()[1]).toContain("0 opens. No week before yet.");
     expect(pageRow("Home", "Home")).toEqual(["Home", "0"]);
+    await pick("Wall");
+    expect(headline()[0]).toBe("Display not opened on the wall");
     expect(header()).toEqual(["What gets used", "28 Dec to 30 Dec"]);
   });
 });
@@ -424,7 +425,7 @@ describe("an empty week after counting began", () => {
 describe("the rule of a count", () => {
   it("is on the page", async () => {
     await show(WEEK);
-    expect(text()).toContain("A page counts after 3 seconds on screen.");
+    expect(text()).toContain("A page counts after 3 seconds on screen. The wall counts when you touch or talk to it");
   });
 });
 
