@@ -39,7 +39,7 @@ const KINDS: BuzzKind[] = [
 const SOMETIMES: Record<string, string> = {
   run_failed: "Once, until it works again",
   deploy_failed: "Once, until one works again",
-  spend_warning: "Once a day at most",
+  spend_warning: "Each time it passes a limit",
   bill: "At 09:00 the day before",
   task: "At 09:00 on the day",
 };
@@ -100,7 +100,7 @@ const WORST: Buzzes = {
     buzz("q2", at(0, "02:15"), "Research needs your input", "Came in while quiet", "question", { state: "waiting" }),
   ],
   held: [
-    buzz("w0", at(0, "03:20"), "A deploy failed: notes", "Fixed itself before 07:00", "deploy_failed", { can_correct: false }),
+    buzz("w0", at(0, "03:20"), "A deploy failed: notes", "Fixed itself before it buzzed", "deploy_failed", { can_correct: false }),
     ...Array.from({ length: 45 }, (_, i) =>
       i % 3
         ? buzz(`h${i}`, at(i % 2 ? 0 : -1, "13:20"), "A deploy failed: a service with quite a long name", "Muted itself. You left the last 3 alone", "deploy_failed", { times: 128 })

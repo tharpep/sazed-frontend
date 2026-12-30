@@ -35,8 +35,10 @@ export function BuzzRow({ buzz, kind, state, now }: BuzzRowProps) {
         if (buzz.message) setUnfolded(true);
         else if (!buzz.url) return;
       }
-    } else if (buzz.url) follow(buzz.url);
-    else {
+    } else if (buzz.url) {
+      follow(buzz.url);
+      setUnfolded(buzz.message !== "");
+    } else {
       setUnfolded(!unfolded);
       if (unfolded) return;
     }

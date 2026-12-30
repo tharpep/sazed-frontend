@@ -57,6 +57,7 @@ const tapRow = async (title: string) => {
   act(() => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(title) && !b.getAttribute("aria-label"))!.click());
   await wait(300);
 };
+const sent = (method: string) => api.mock.calls.filter(([, init]) => init?.method === method).map(([path, init]) => [path, init?.body ? JSON.parse(init.body as string) : null]);
 const show = async (first: Buzzes) => {
   api.mockResolvedValue(first);
   act(() => root.render(<BuzzesPage />));
@@ -95,23 +96,53 @@ describe("a correction", () => {
     expect(button("Undo: Notes")).toBeTruthy();
   });
 
-  it("says so when Sazed refuses it", async () => {
+  it("says so when it can't be saved", async () => {
     await show(all());
-    api.mockRejectedValue(new ApiError("no", 409));
+    api.mockRejectedValue(new ApiError("no", 422));
     await press("Should buzz: Notes");
     expect(words()).toContain("That didn't save");
+  });
+
+  it("names the row and the state it showed, so a stale tap can't do something else", async () => {
+    await show(all());
+    await press("Should buzz: Notes");
+    expect(sent("POST")).toEqual([["/buzzes/h/correct", { state: "held" }]]);
+  });
+
+  it.each([404, 409])("loads again when the row had already changed (%i)", async (status) => {
+    await show(all());
+    api.mockRejectedValueOnce(new ApiError("no", status));
+    api.mockResolvedValue(all({ held: [row("h", "Notes", { can_correct: false })] }));
+    await press("Should buzz: Notes");
+    expect(words()).toContain("This had already changed.");
+    expect(words()).not.toContain("Try it again");
+    expect(button("Should buzz: Notes")).toBeUndefined();
+  });
+
+  it("ignores the second half of a double tap that lands on Undo", async () => {
+    await show(all());
+    api.mockResolvedValue(all({ held: [row("h", "Notes", { corrected: "Buzzes every time." })] }));
+    act(() => button("Should buzz: Notes").click());
+    await wait(100);
+    act(() => button("Undo: Notes").click());
+    await wait(300);
+    expect(sent("DELETE")).toEqual([]);
+    await wait(600);
+    await press("Undo: Notes");
+    expect(sent("DELETE")).toEqual([["/buzzes/h/correct", null]]);
   });
 
   it("loads again before it speaks when the answer is lost", async () => {
     await show(all());
     api.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await press("Should buzz: Notes");
-    expect(words()).toContain("Sazed was slow to answer");
+    expect(words()).toContain("This is how it stands now.");
     expect(words()).not.toContain("didn't save");
   });
 
   it("is not offered on a line that fixed itself", async () => {
     await show(all({ held: [row("h", "Notes", { can_correct: false })] }));
+    expect(words()).toContain("Notes");
     expect(button("Should buzz: Notes")).toBeUndefined();
   });
 
@@ -135,11 +166,12 @@ describe("a kind that muted itself", () => {
     expect(button("Undo: A deploy failed")).toBeTruthy();
   });
 
-  it("still says it is muted when Undo fails", async () => {
+  it("still says it buzzes again when Undo fails", async () => {
     await show(MUTED);
     api.mockResolvedValue(all());
     await press("Buzz again: A deploy failed");
-    api.mockRejectedValue(new ApiError("no", 409));
+    await wait(600);
+    api.mockRejectedValue(new ApiError("no", 422));
     await press("Undo: A deploy failed");
     expect(words()).toContain("Buzzes again from now on");
     expect(words()).toContain("That didn't save");
@@ -156,22 +188,35 @@ describe("the page", () => {
   });
 
   it("does not count a night message already seen", async () => {
-    await show(all({ waiting: [row("w1", "One", { state: "waiting" }), row("w2", "Two", { state: "waiting", corrected: "This one won't buzz at 07:00." })] }));
+    await show(all({ quiet_until: "2026-12-30T07:00:00-05:00", waiting: [row("w1", "One", { state: "waiting" }), row("w2", "Two", { state: "waiting", corrected: "This one won't buzz at 07:00." })] }));
     expect(words()).toContain("Will buzz at 07:001");
   });
 
-  it("says so when a line's item can't be opened", async () => {
-    await show(all({ held: [row("h", "Notes", { open: "job:1" })] }));
-    await tapRow("Notes");
-    expect(words()).toContain("It's gone");
+  it("stops promising 07:00 once the morning has come", async () => {
+    await show(all({ waiting: [row("w1", "One", { state: "waiting" })] }));
+    expect(words()).toContain("Waiting to be sent");
+    expect(words()).not.toContain("Will buzz at 07:00");
   });
 
-  it("opens a line's link when it has no screen of its own", async () => {
+  it("still gives the text of a line whose item can't be opened", async () => {
+    await show(all({ held: [row("h", "Notes", { open: "job:1", message: "Exit code 1" })] }));
+    await tapRow("Notes");
+    expect(words()).toContain("It's gone");
+    expect(words()).toContain("Exit code 1");
+  });
+
+  it("tells Sazed a line was opened", async () => {
+    await show(all({ held: [row("h", "Notes", { message: "Exit code 1" })] }));
+    await tapRow("Notes");
+    expect(sent("POST")).toEqual([["/buzzes/h/opened", null]]);
+  });
+
+  it("opens a line's link and shows its text when it has no screen of its own", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     await show(all({ held: [row("h", "Notes", { url: "/api/buzzes/h/go", message: "Two pages" })] }));
     await tapRow("Notes");
     expect(open).toHaveBeenCalledWith("/api/buzzes/h/go", "_blank", "noopener,noreferrer");
-    expect(words()).not.toContain("Two pages");
+    expect(words()).toContain("Two pages");
   });
 
   it("unfolds and folds the text of a line with nothing to open", async () => {
@@ -181,5 +226,33 @@ describe("the page", () => {
     expect(words()).toContain("The library closes at 20:00");
     await tapRow("Notes");
     expect(words()).not.toContain("The library closes");
+  });
+});
+
+describe("a kind's settings", () => {
+  const openKind = async () => {
+    await show(all());
+    act(() => [...document.querySelectorAll("button")].filter((b) => b.textContent?.includes("A deploy failed")).pop()!.click());
+    await wait(300);
+  };
+  const choice = (name: string) => [...document.querySelectorAll<HTMLElement>("[role=radio], fieldset button")].find((b) => b.textContent === name)!;
+
+  it("sends only what was changed, once", async () => {
+    await openKind();
+    act(() => choice("Buzz me").click());
+    await wait(300);
+    expect(sent("PATCH")).toEqual([]);
+    act(() => choice("Hold it back").click());
+    await wait(300);
+    expect(sent("PATCH")).toEqual([["/buzzes/kinds/deploy", { on: false }]]);
+  });
+
+  it("can't be changed again while it saves, and says so", async () => {
+    await openKind();
+    api.mockReturnValue(new Promise(() => {}));
+    act(() => choice("Hold it back").click());
+    await wait(300);
+    expect(choice("Buzz me").matches(":disabled, fieldset:disabled *")).toBe(true);
+    expect(words()).toContain("Saving");
   });
 });
