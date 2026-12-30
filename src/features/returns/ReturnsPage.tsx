@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
 import type { Day, NoteBack, Routine } from "@/api/returns";
@@ -23,6 +23,7 @@ export function ReturnsPage() {
   const state = useReturns();
   const [edited, setEdited] = useState<Routine | null>(null);
   const [panel, setPanel] = useState(false);
+  const shownForm = useRef(NEW_ROUTINE);
   const [unsent, setUnsent] = useState<Record<string, Draft>>({});
   const [order, setOrder] = useState<string[] | null>(null);
   const today = localDay(new Date());
@@ -48,7 +49,11 @@ export function ReturnsPage() {
     state.forgetProblem();
     if (routine && unsent[routine.key] && unsent[routine.key].rev !== routine.rev) setUnsent(({ [routine.key]: _old, ...rest }) => rest);
     setEdited(routine);
+    shownForm.current = routine?.key ?? NEW_ROUTINE;
     setPanel(true);
+  };
+  const closeThis = () => {
+    if (shownForm.current === editing) setPanel(false);
   };
 
   return (
@@ -112,9 +117,10 @@ export function ReturnsPage() {
         state={state}
         onDraft={(draft) => setUnsent((all) => ({ ...all, [editing]: draft }))}
         onClose={() => setPanel(false)}
+        onStopped={closeThis}
         onSaved={() => {
           setUnsent(({ [editing]: _saved, ...rest }) => rest);
-          setPanel(false);
+          closeThis();
           setOrder(null);
         }}
       />

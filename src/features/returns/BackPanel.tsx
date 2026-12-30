@@ -93,7 +93,7 @@ function BackItem({ item, state, today, here, onOpenNote }: BackItemProps) {
       </div>
       {!here ? (
         <div className="flex min-h-11 items-center gap-2 desk:min-h-8">
-          <span className="min-w-0 flex-1 text-meta text-ink-2">{said ? outcome : "No longer waiting"}</span>
+          <span className="min-w-0 flex-1 text-meta text-ink-2">{said ? (outcome ?? said.text) : "No longer waiting"}</span>
           {said && (
             <Button variant="outline" className={TAP} disabled={state.busy} aria-label={`Undo: ${item.title}`} onClick={() => void state.undo(said)}>
               Undo

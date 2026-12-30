@@ -132,6 +132,22 @@ describe("useReturns", () => {
     expect(state.acted).toEqual([]);
   });
 
+  it.each([
+    ["skip", { next: "2026-12-31", rhythm: { from: "weekday", weekday: 4 } }, false],
+    ["skip", { next: "2027-01-06" }, true],
+    ["stop", null, true],
+    ["untick", { ticked_today: false, rhythm: { from: "weekday", weekday: 4 } }, false],
+    ["untick", { ticked_today: false, last_done: "2026-12-23" }, true],
+  ] as const)("after a refused %s, reads %o as saved: %s", async (verb, now, saved) => {
+    const shown = verb === "untick" ? { ...BINS, last_done: "2026-12-29", ticked_today: true } : BINS;
+    vi.mocked(apiFetch).mockResolvedValue({ routines: [shown] });
+    await open();
+    vi.mocked(apiFetch)
+      .mockRejectedValueOnce(new ApiError("changed", 409))
+      .mockResolvedValue({ routines: now ? [{ ...shown, rev: 5, ...now }] : [] });
+    expect(await does(() => state[verb](state.returns!.routines[0]))).toBe(saved);
+  });
+
   it("says it may not have saved when nothing answers", async () => {
     await open();
     vi.mocked(apiFetch).mockRejectedValue(new TypeError("Failed to fetch"));

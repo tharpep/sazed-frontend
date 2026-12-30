@@ -111,11 +111,13 @@ interface RoutinePanelProps {
   state: ReturnsState;
   onDraft: (draft: Draft) => void;
   onClose: () => void;
+  onStopped: () => void;
   onSaved: () => void;
 }
 
-export function RoutinePanel({ open, routine, stoppedElsewhere, draft, today, state, onDraft, onClose, onSaved }: RoutinePanelProps) {
+export function RoutinePanel({ open, routine, stoppedElsewhere, draft, today, state, onDraft, onClose, onStopped, onSaved }: RoutinePanelProps) {
   const [tried, setTried] = useState(false);
+  if (!open && tried) setTried(false);
   const set = (change: Partial<Draft>) => onDraft({ ...draft, ...change });
   const rhythm = rhythmOf(draft);
   const typedLast = draft.last || null;
@@ -161,7 +163,7 @@ export function RoutinePanel({ open, routine, stoppedElsewhere, draft, today, st
               variant="outline"
               className={TAP}
               disabled={state.busy || stoppedElsewhere}
-              onClick={() => void state.stop(routine).then((ok) => ok && onClose())}
+              onClick={() => void state.stop(routine).then((ok) => ok && onStopped())}
             >
               Stop this routine
             </Button>

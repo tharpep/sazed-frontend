@@ -137,6 +137,22 @@ describe("the Coming back page", () => {
     expect(button("Add routine")).toBeUndefined();
   });
 
+  it("drops a later Last done that the form no longer shows", async () => {
+    await show(<ReturnsPage />);
+    act(() => [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Sheets"))!.click());
+    await wait(100);
+    const last = document.querySelector<HTMLInputElement>("#routine-last")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(last, "2026-12-30");
+      last.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(words()).toContain("Use today or an earlier day.");
+    act(() => [...document.querySelectorAll<HTMLElement>("button, [role=radio]")].find((b) => b.textContent === "Same weekday")!.click());
+    await press("Save");
+    const put = vi.mocked(apiFetch).mock.calls.find(([, o]) => o?.method === "PUT");
+    expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({ last_done: "2026-12-14", rhythm: { from: "weekday" } });
+  });
+
   it("names the notes that failed instead of calling them empty", async () => {
     vi.mocked(gatewayFetch).mockRejectedValue(LOST);
     await show(<ReturnsPage />);

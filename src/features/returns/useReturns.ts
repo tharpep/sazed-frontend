@@ -203,7 +203,7 @@ export function useReturns() {
       change(
         routine,
         () => tapRoutine(routine, "skip", today()),
-        (now) => now !== undefined && now.next > routine.next && now.last_done === routine.last_done,
+        (now) => now !== undefined && now.next > routine.next && sameTiming(now, routine),
         { said: { text: `Skipped once: ${routine.title}`, before: routine } }
       ),
     stop: (routine: Routine) =>
@@ -231,7 +231,7 @@ export function useReturns() {
       if (before.kind === "note") return bringNote(before, before.on);
       return change({ key, rev }, () => undoRoutine(key, rev, today()), (now) => now !== undefined && sameState(now, before));
     },
-    untick: (routine: Routine) => change(routine, () => undoRoutine(routine.key, routine.rev, today()), (now) => now?.ticked_today === false),
+    untick: (routine: Routine) => change(routine, () => undoRoutine(routine.key, routine.rev, today()), (now) => now !== undefined && now.last_done !== routine.last_done && sameTiming({ ...now, last_done: null }, { ...routine, last_done: null })),
   };
 }
 
