@@ -1,4 +1,4 @@
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, vi } from "vitest";
 
@@ -57,13 +57,9 @@ export function serve(...steps: (LivePayload | Error)[]) {
   });
 }
 
-export async function mount() {
+export async function mount(page: ReactNode = <LivePanel />) {
   await act(async () => {
-    root.render(
-      <TooltipProvider>
-        <LivePanel />
-      </TooltipProvider>,
-    );
+    root.render(<TooltipProvider>{page}</TooltipProvider>);
     await vi.advanceTimersByTimeAsync(0);
   });
 }

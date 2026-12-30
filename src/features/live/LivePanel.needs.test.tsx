@@ -5,14 +5,37 @@ vi.mock("@/api/live", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/live")>()),
   getLive: vi.fn(),
 }));
+vi.mock("@/api/backlog", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/backlog")>()),
+  getBacklogItem: vi.fn(() => new Promise(() => undefined)),
+  getItemCard: vi.fn(() => new Promise(() => undefined)),
+  listBacklog: vi.fn(() => Promise.resolve([])),
+}));
+vi.mock("@ricky0123/vad-web", () => ({ MicVAD: { new: vi.fn() } }));
 
-import { useNavStore } from "@/store/navStore";
+import { getBacklogItem } from "@/api/backlog";
+import { itemView, useNavStore } from "@/store/navStore";
 
-import { need, payload } from "./liveFixtures";
+import {
+  LETTERS,
+  RECIPES,
+  TIDE,
+  byHand,
+  need,
+  on,
+  openUnit,
+  payload,
+  project,
+  toAnswer,
+  toMerge,
+  toRead,
+  toSay,
+} from "./liveFixtures";
 import {
   VIEWPORTS,
   byText,
   commonAncestor,
+  images,
   inOrder,
   installHarness,
   mount,
@@ -24,6 +47,20 @@ import {
   text,
   type Viewport,
 } from "./liveHarness";
+import {
+  button,
+  clean,
+  counted,
+  mountNow,
+  numbersIn,
+  panel,
+  panelText,
+  panelTitle,
+  partBox,
+  row,
+  saidInOrder,
+  tap,
+} from "./nowHarness";
 
 const ASK = need({ kind: "question", title: "Which branch should I use?", source: "sazed" });
 const HELD = need({ kind: "held", title: "Restart the proxy", source: "Held action", ref: { approval_id: "a1" } });
@@ -279,5 +316,362 @@ describe.each(VIEWPORTS)("LivePanel needs you links on a %s", (viewport: Viewpor
     expect(tappable(title)).toBeNull();
     press(title);
     expect(useNavStore.getState().hub).toBe("home");
+  });
+});
+
+const BOTH = [RECIPES, TIDE];
+const FRONT = on("recipes", "front");
+const DISHES = on("recipes", "dishes");
+const DIAL = on("tide", "dial");
+
+const MIXED = [
+  toRead("p1", "Name the soups", DISHES),
+  toSay("Say which oven to use", "The oven step", DIAL),
+  byHand("h1", "Hang the new apron", DISHES),
+  toMerge("m1", "Sort the suppers", DISHES),
+  toRead("p2", "Draw the hour marks", DIAL),
+  toMerge("m2", "Oil the small gear", DIAL),
+  toAnswer("a1", "Pick a lamp", FRONT),
+  toRead("p3", "Print the cover", FRONT),
+];
+
+const WORKING = [
+  openUnit({ id: "w1", title: "Harbor runner setup", project: "recipes" }),
+  openUnit({ id: "w2", title: "Seed list sorter", project: "tide" }),
+  openUnit({ id: "w3", title: "Old notes tidy", state: "your_turn", project: "tide" }),
+];
+
+describe.each(VIEWPORTS)("the Now map's top on a %s", (viewport: Viewport) => {
+  installHarness(viewport);
+
+  it("says how many wait for you and how many work, leaving plans and idle sessions out", async () => {
+    serve(payload({ projects: BOTH, needs_you: MIXED, open: WORKING }));
+    await mountNow();
+    expect(one("5 wait for you")).toBeTruthy();
+    expect(one("2 working")).toBeTruthy();
+  });
+
+  it("puts what is stopped first, then to merge, by hand, to say and the plans to read", async () => {
+    serve(payload({ projects: BOTH, needs_you: MIXED }));
+    await mountNow();
+    const pills = [/^Answer first: Pick a lamp/, /^2 to merge$/, /^1 by hand$/, /^1 to say$/, /^3 plans to read$/];
+    expect(inOrder(...pills.map((words) => button(words)))).toBe(true);
+    expect(text()).not.toMatch(/ready to merge|to approve|to answer/);
+  });
+
+  it("says one thing waits in the singular, with no pill to answer when nothing is stopped", async () => {
+    serve(payload({ projects: BOTH, needs_you: [toMerge("m1", "Sort the suppers", DISHES)] }));
+    await mountNow();
+    expect(one("1 waits for you")).toBeTruthy();
+    expect(text()).not.toContain("Answer first");
+  });
+
+  it("says nothing waits when only plans do, and still offers them", async () => {
+    serve(payload({ projects: BOTH, needs_you: [toRead("p1", "Name the soups", DISHES), toRead("p2", "Draw the hour marks", DIAL)] }));
+    await mountNow();
+    expect(one("Nothing waits for you")).toBeTruthy();
+    expect(counted()).toEqual(["2 plans to read"]);
+    expect(text()).not.toContain("Answer first");
+  });
+
+  it("says all is quiet when there is nothing at all", async () => {
+    serve(payload({ projects: [LETTERS] }));
+    await mountNow();
+    expect(one("Nothing waits for you")).toBeTruthy();
+    expect(one("Nothing is running")).toBeTruthy();
+    expect(text()).toContain("All quiet");
+  });
+
+  it("cannot tell what waits when the list of it failed to load", async () => {
+    serve(payload({ projects: BOTH, degraded: ["command"] }));
+    await mountNow();
+    expect(one("Can't tell what waits")).toBeTruthy();
+    expect(text()).toContain("Couldn't load running work and what needs you.");
+    expect(text()).not.toMatch(/Nothing waits|All quiet/);
+  });
+
+  it("counts an asking session once, its question row not on top", async () => {
+    const asking = openUnit({ id: "u9", title: "Seed list sorter", state: "needs_you", asks: "Which shelf first?", project: "tide" });
+    const question = need({ kind: "question", title: "Which shelf first?", ref: { session_id: "u9" }, ...on("tide") });
+    serve(payload({ projects: BOTH, needs_you: [question], open: [asking] }));
+    await mountNow();
+    expect(one("1 waits for you")).toBeTruthy();
+    expect(button(/^Answer first: Which shelf first\?/)).toBeTruthy();
+  });
+
+  it("counts the question row itself when which sessions are open failed to load", async () => {
+    const question = need({ kind: "question", title: "Which shelf first?", ...on("tide") });
+    serve(payload({ projects: BOTH, needs_you: [question], degraded: ["open_sessions"] }));
+    await mountNow();
+    expect(one("1 waits for you")).toBeTruthy();
+    expect(button(/^Answer first: Which shelf first\?/)).toBeTruthy();
+  });
+
+  it("counts held actions, stopped runs and the confirmations row as the drawing does, on no project", async () => {
+    serve(payload({ projects: BOTH, needs_you: [HELD, DISPATCH, CONFIRMATIONS] }));
+    await mountNow();
+    expect(one("3 wait for you")).toBeTruthy();
+    expect(one("Not on a project")).toBeTruthy();
+    expect(numbersIn(partBox("On no part yet"), "On no part yet")).toEqual(["3"]);
+  });
+});
+
+const UNNAMED = { act: undefined };
+const PAYLOADS = [
+  {
+    name: "every row carries its act",
+    needs: [
+      toMerge("m1", "Sort the suppers", DISHES),
+      toMerge("m2", "Oil the small gear", DIAL),
+      byHand("h1", "Hang the new apron", DISHES),
+      toSay("Say which oven to use", "The oven step", DIAL),
+      toAnswer("a1", "Pick a lamp", { ...FRONT, blocking: false }),
+      toAnswer("a2", "Choose a bell", { ...DIAL, blocking: false }),
+      toRead("p1", "Name the soups", DISHES),
+    ],
+    total: "6 wait for you",
+    said: ["2 to merge", "1 by hand", "1 to say", "1 plan to read"],
+  },
+  {
+    name: "some rows carry no act, or one nobody knows",
+    needs: [
+      toMerge("m1", "Sort the suppers", DISHES),
+      toMerge("m2", "Oil the small gear", { ...DIAL, ...UNNAMED }),
+      toMerge("m3", "Fade the photo", { ...FRONT, act: "rehearse" as never }),
+      toRead("p1", "Name the soups", { ...DISHES, act: null }),
+      toRead("p2", "Draw the hour marks", { ...DIAL, ...UNNAMED }),
+    ],
+    total: "3 wait for you",
+    said: ["1 to merge", "2 plans to read"],
+  },
+  {
+    name: "no row carries an act",
+    needs: [...READY, ...PLANS],
+    total: "2 wait for you",
+    said: ["2 ready to merge", "2 plans to approve"],
+  },
+];
+
+describe.each(VIEWPORTS)("the Now map and the needs line on a %s", (viewport: Viewport) => {
+  installHarness(viewport);
+
+  it.each(PAYLOADS)("count the same when $name", async ({ needs, total, said }) => {
+    serve(payload({ projects: BOTH, needs_you: needs }));
+    await mount();
+    expect(counted().sort()).toEqual([...said].sort());
+    await mountNow();
+    expect(one(total)).toBeTruthy();
+    expect(counted().sort()).toEqual([...said].sort());
+  });
+});
+
+describe.each(VIEWPORTS)("the Now map on an older Sazed on a %s", (viewport: Viewport) => {
+  installHarness(viewport);
+
+  const OLD = [CARD, ...READY, ...PLANS];
+  const OLD_PROJECT = project({ slug: "board", title: "Board" });
+
+  it("sits rows with no project on no part, and opens all of them", async () => {
+    serve(payload({ projects: [OLD_PROJECT], needs_you: OLD }));
+    await mountNow();
+    expect(one("3 wait for you")).toBeTruthy();
+    expect(button(/^Answer first: Fix the login redirect/)).toBeTruthy();
+    expect(numbersIn(partBox("On no part yet"), "On no part yet")).toEqual(["3"]);
+    await tap(partBox("On no part yet"));
+    for (const said of ["Fix the login redirect", "Add dark mode", "Cache the board", "Plan one title", "Plan two title"]) {
+      expect(panelText()).toContain(said);
+    }
+  });
+
+  it("sits a row on no part of its project when the project names no parts", async () => {
+    serve(payload({ projects: [OLD_PROJECT], needs_you: [toMerge("m1", "Sort the suppers", on("board", "dishes"))] }));
+    await mountNow();
+    expect(one("Board")).toBeTruthy();
+    expect(numbersIn(partBox("On no part yet"), "On no part yet")).toEqual(["1"]);
+    expect(text()).not.toContain("Dishes");
+  });
+});
+
+describe.each(VIEWPORTS)("the Now map's pills on a %s", (viewport: Viewport) => {
+  installHarness(viewport);
+
+  const feed = payload({ projects: BOTH, needs_you: MIXED });
+
+  it.each([
+    [/^2 to merge$/, ["Recipe box", "Sort the suppers", "Tide clock", "Oil the small gear"]],
+    [/^1 by hand$/, ["Recipe box", "Hang the new apron"]],
+    [/^1 to say$/, ["Tide clock", "Say which oven to use"]],
+    [/^3 plans to read$/, ["Recipe box", "Tide clock", "Draw the hour marks"]],
+  ] as const)("open their list by project from %s", async (words, parts) => {
+    serve(feed);
+    await mountNow();
+    expect(panel()).toBeNull();
+    await tap(button(words));
+    expect(saidInOrder(panelText(), ...parts)).toBe(true);
+    for (const short of ["Sort the suppers", "Hang the new apron", "Draw the hour marks", "Pick a lamp"]) {
+      expect(panelText().includes(short)).toBe((parts as readonly string[]).includes(short));
+    }
+  });
+
+  it("lists every plan to read under its project", async () => {
+    serve(feed);
+    await mountNow();
+    await tap(button(/^3 plans to read$/));
+    for (const short of ["Name the soups", "Print the cover", "Draw the hour marks"]) expect(row(short)).toBeTruthy();
+    expect(saidInOrder(panelText(), "Recipe box", "Name the soups", "Tide clock", "Draw the hour marks")).toBe(true);
+  });
+
+  it("opens the one stopped card from Answer first", async () => {
+    serve(feed);
+    await mountNow();
+    await tap(button(/^Answer first: Pick a lamp/));
+    expect(useNavStore.getState().sheet["work:now"]).toEqual({ kind: "backlog", id: "a1" });
+    expect(getBacklogItem).toHaveBeenCalledWith("a1");
+  });
+
+  it("lists everything stopped by project when several things are", async () => {
+    const needs = [toMerge("m1", "Sort the suppers", DISHES), toAnswer("a1", "Pick a lamp", FRONT), toAnswer("a2", "Choose a bell", DIAL)];
+    serve(payload({ projects: BOTH, needs_you: needs }));
+    await mountNow();
+    await tap(button(/^(Answer first: |2 stopped)/));
+    expect(saidInOrder(panelText(), "Recipe box", "Pick a lamp", "Tide clock", "Choose a bell")).toBe(true);
+    expect(panelText()).not.toContain("Sort the suppers");
+  });
+});
+
+describe.each(VIEWPORTS)("a part's panel on the Now map on a %s", (viewport: Viewport) => {
+  installHarness(viewport);
+
+  const inDishes = [
+    toRead("p1", "Name the soups", DISHES),
+    toMerge("m1", "Sort the suppers", DISHES),
+    byHand("h1", "Hang the new apron", DISHES),
+    toSay("Say which oven to use", "The oven step", DISHES),
+    toAnswer("a1", "Pick a lamp", DISHES),
+    toMerge("m2", "Fade the photo", FRONT),
+  ];
+  const feed = payload({ projects: BOTH, needs_you: inDishes });
+
+  it("lists that part's rows and no other's", async () => {
+    serve(feed);
+    await mountNow();
+    await tap(partBox("Dishes"));
+    expect(panelTitle()).toBe("Dishes");
+    expect(panelText()).toContain("Recipe box");
+    for (const short of ["Name the soups", "Sort the suppers", "Hang the new apron", "Pick a lamp"]) expect(row(short)).toBeTruthy();
+    expect(row("Say which oven to use")).toBeTruthy();
+    expect(panelText()).not.toContain("Fade the photo");
+  });
+
+  it.each([
+    ["Sort the suppers", "Merge it"],
+    ["Hang the new apron", "By hand, nobody else can"],
+    ["Pick a lamp", "Answer it"],
+    ["Name the soups", "Read the plan"],
+  ])("says of %j its name first, then %j, and since when", async (short, what) => {
+    serve(feed);
+    await mountNow();
+    await tap(partBox("Dishes"));
+    const said = clean(row(short));
+    expect(saidInOrder(said, short, what)).toBe(true);
+    expect(said).toMatch(/16 Dec|3d/);
+  });
+
+  it("says what a say row asks you to say, and what it is about", async () => {
+    serve(feed);
+    await mountNow();
+    await tap(partBox("Dishes"));
+    const said = clean(row("Say which oven to use"));
+    expect(said).toContain("The oven step");
+    expect(said).toMatch(/16 Dec|3d/);
+  });
+
+  it("lists what is stopped first", async () => {
+    serve(feed);
+    await mountNow();
+    await tap(partBox("Dishes"));
+    expect(inOrder(row("Pick a lamp"), row("Sort the suppers"))).toBe(true);
+    expect(inOrder(row("Pick a lamp"), row("Name the soups"))).toBe(true);
+    expect(images(row("Pick a lamp"))).toContain("Needs you");
+    expect(images(row("Sort the suppers"))).not.toContain("Needs you");
+  });
+
+  it("opens even when the part holds one row, and opens nothing else yet", async () => {
+    serve(feed);
+    await mountNow();
+    await tap(partBox("Front page"));
+    expect(panelTitle()).toBe("Front page");
+    expect(row("Fade the photo")).toBeTruthy();
+    expect(useNavStore.getState().sheet["work:now"]).toBeUndefined();
+  });
+
+  it.each([
+    ["Sort the suppers", "m1"],
+    ["Hang the new apron", "h1"],
+    ["Pick a lamp", "a1"],
+    ["Name the soups", "p1"],
+  ])("opens the card of %j over the page", async (short, id) => {
+    serve(feed);
+    await mountNow();
+    await tap(partBox("Dishes"));
+    await tap(row(short));
+    const nav = useNavStore.getState();
+    expect([nav.hub, nav.view.work]).toEqual(["work", "now"]);
+    expect(nav.sheet["work:now"]).toEqual({ kind: "backlog", id });
+    expect(getBacklogItem).toHaveBeenCalledWith(id);
+  });
+
+  it("goes to the project's page for a say", async () => {
+    serve(feed);
+    await mountNow();
+    await tap(partBox("Dishes"));
+    await tap(row("Say which oven to use"));
+    const nav = useNavStore.getState();
+    expect([nav.hub, nav.view.work]).toEqual(["work", "projects"]);
+    expect(nav.open["work:projects"]).toEqual({ kind: "project", id: "recipes" });
+  });
+});
+
+describe.each(VIEWPORTS)("rows on no project on the Now map on a %s", (viewport: Viewport) => {
+  installHarness(viewport);
+
+  const openNowhere = async (needs: ReturnType<typeof need>[]) => {
+    serve(payload({ projects: BOTH, needs_you: needs }));
+    await mountNow();
+    await tap(partBox("On no part yet"));
+  };
+
+  it("opens a held action on Home", async () => {
+    await openNowhere([HELD]);
+    useNavStore.setState({ hub: "work" });
+    await tap(row(HELD.title));
+    expect(useNavStore.getState().hub).toBe("home");
+  });
+
+  it("opens a stopped run on its run", async () => {
+    await openNowhere([DISPATCH]);
+    await tap(row(DISPATCH.title));
+    expect(useNavStore.getState().read[itemView("dispatch")]).toEqual({ kind: "dispatch", id: "p1:t2" });
+  });
+
+  it("opens the confirmations in the chat", async () => {
+    await openNowhere([CONFIRMATIONS]);
+    await tap(row(CONFIRMATIONS.title));
+    const nav = useNavStore.getState();
+    expect([nav.hub, nav.view.chat]).toEqual(["chat", "conversation"]);
+  });
+
+  it("opens a job's question on its card", async () => {
+    await openNowhere([JOB]);
+    await tap(row(JOB.title));
+    expect(useNavStore.getState().sheet["work:now"]).toEqual({ kind: "backlog", id: "card-8" });
+  });
+
+  it("keeps every row behind a box, none written on the page", async () => {
+    serve(payload({ projects: BOTH, needs_you: [CONFIRMATIONS, DISPATCH] }));
+    await mountNow();
+    expect(numbersIn(partBox("On no part yet"), "On no part yet")).toEqual(["2"]);
+    expect(byText(CONFIRMATIONS.title)).toHaveLength(0);
+    expect(panel()).toBeNull();
   });
 });

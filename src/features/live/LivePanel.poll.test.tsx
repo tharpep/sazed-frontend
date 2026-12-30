@@ -6,11 +6,17 @@ vi.mock("@/api/live", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/live")>()),
   getLive: vi.fn(),
 }));
+vi.mock("@/api/sessions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/sessions")>()),
+  getSession: vi.fn(() => new Promise(() => undefined)),
+}));
+vi.mock("@ricky0123/vad-web", () => ({ MicVAD: { new: vi.fn() } }));
 
 import { getLive } from "@/api/live";
 
-import { computer, done, openUnit, payload, secondsAgo } from "./liveFixtures";
+import { RECIPES, TIDE, computer, done, on, openUnit, payload, secondsAgo, toMerge, toRead } from "./liveFixtures";
 import { advance, installHarness, mount, one, pill, press, serve, tappable, text } from "./liveHarness";
+import { button, mountNow, numbersIn, panel, panelText, panelTitle, partBox, row, tap } from "./nowHarness";
 
 installHarness("phone");
 
@@ -210,5 +216,72 @@ describe("LivePanel pill", () => {
     press(one("Try again"));
     await advance(0);
     expect(text()).toContain("Running now");
+  });
+});
+
+describe("the Now map between polls", () => {
+  const SOUPS = toMerge("m1", "Sort the suppers", on("recipes", "dishes"));
+  const LIDS = toMerge("m2", "Fade the photo", on("recipes", "dishes"));
+  const GEAR = toMerge("m3", "Oil the small gear", on("tide", "dial"));
+  const PLAN = toRead("p1", "Name the soups", on("tide", "dial"));
+  const feed = (needs_you: (typeof SOUPS)[], open = [] as ReturnType<typeof openUnit>[]) =>
+    payload({ projects: [RECIPES, TIDE], needs_you, open });
+  const unit = openUnit({ title: "Harbor runner setup", project: "recipes" });
+
+  it("says it couldn't load when there is nothing yet, and draws the map once asked again", async () => {
+    serve(new Error("down"), feed([SOUPS]));
+    await mountNow();
+    expect(text()).toContain("Couldn't load what is running");
+    expect(text()).not.toMatch(/Nothing waits|All quiet/);
+    press(one("Try again"));
+    await advance(0);
+    expect(one("1 waits for you")).toBeTruthy();
+    expect(numbersIn(partBox("Dishes"), "Dishes")).toEqual(["1"]);
+  });
+
+  it("keeps the map and the open panel when a refresh fails, says how old it is and offers again", async () => {
+    serve(feed([SOUPS]), new Error("down"));
+    await mountNow();
+    await tap(partBox("Dishes"));
+    await advance(5000);
+    expect(one("1 waits for you")).toBeTruthy();
+    expect(numbersIn(partBox("Dishes"), "Dishes")).toEqual(["1"]);
+    expect(row("Sort the suppers")).toBeTruthy();
+    expect(pill().textContent).toContain("old");
+    const asked = calls();
+    press(button("Try again"));
+    expect(calls()).toBe(asked + 1);
+  });
+
+  it("follows a refresh in the open panel and closes it once its part has nothing", async () => {
+    serve(feed([SOUPS, GEAR]), feed([SOUPS, LIDS, GEAR]), feed([GEAR]));
+    await mountNow();
+    await tap(partBox("Dishes"));
+    expect(panelText()).not.toContain("Fade the photo");
+    await advance(5000);
+    expect(panelTitle()).toBe("Dishes");
+    expect(row("Fade the photo")).toBeTruthy();
+    expect(numbersIn(partBox("Dishes"), "Dishes")).toEqual(["2"]);
+    await advance(5000);
+    expect(panel()).toBeNull();
+    expect(one("1 waits for you")).toBeTruthy();
+  });
+
+  it("closes a pill's list once nothing of that sort is left", async () => {
+    serve(feed([SOUPS, PLAN]), feed([SOUPS]));
+    await mountNow();
+    await tap(button(/^1 plan to read$/));
+    expect(row("Name the soups")).toBeTruthy();
+    await advance(5000);
+    expect(panel()).toBeNull();
+  });
+
+  it("closes a running row's panel once the session is gone", async () => {
+    serve(feed([GEAR], [unit]), feed([GEAR]));
+    await mountNow();
+    await tap(tappable(one("Harbor runner setup")) as HTMLElement);
+    expect(panelTitle()).toBe("Harbor runner setup");
+    await advance(5000);
+    expect(panel()).toBeNull();
   });
 });

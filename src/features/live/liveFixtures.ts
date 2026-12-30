@@ -28,7 +28,9 @@ export function payload(over: Partial<LivePayload> = {}): LivePayload {
   };
 }
 
-export function need(over: Partial<Needs> = {}): Needs {
+export type NeedOver = Partial<Needs> & { short?: string; source_short?: string };
+
+export function need(over: NeedOver = {}): Needs {
   return {
     kind: "question",
     title: "Which branch should I use?",
@@ -73,7 +75,7 @@ export function done(over: Partial<Done> = {}): Done {
   };
 }
 
-export function project(over: Partial<Project> = {}): Project {
+export function project(over: Partial<Project> & { parts?: { id: string; name: string }[] } = {}): Project {
   return {
     slug: "board",
     title: "Board",
@@ -86,3 +88,64 @@ export function project(over: Partial<Project> = {}): Project {
 export function planMap(over: Partial<PlanMap> = {}): PlanMap {
   return { slug: "live-board", title: "Live board", updated_at: secondsAgo(3 * 86400), ...over };
 }
+
+export const on = (slug: string, part: string | null = null) => ({ project: slug, part });
+
+const waiting = (over: NeedOver) => need({ since: secondsAgo(3 * 86400), blocking: false, ...over });
+
+const carded = (act: "merge" | "hand" | "answer", title: string, id: string, short: string, over: NeedOver) =>
+  waiting({
+    kind: "card",
+    act,
+    title,
+    source: `${short}, as agreed`,
+    source_short: short,
+    ref: { card_id: `item:${id}` },
+    ...over,
+  });
+
+export const toMerge = (id: string, short: string, over: NeedOver = {}) => carded("merge", "Merge", id, short, over);
+
+export const byHand = (id: string, short: string, over: NeedOver = {}) =>
+  carded("hand", "By hand, nobody else can", id, short, over);
+
+export const toAnswer = (id: string, short: string, over: NeedOver = {}) =>
+  carded("answer", "Answer its question", id, short, { blocking: true, ...over });
+
+export const toSay = (what: string, of: string, over: NeedOver = {}) =>
+  waiting({ kind: "card", act: "say", title: what, source: of, ref: {}, ...over });
+
+export const toRead = (id: string, short: string, over: NeedOver = {}) =>
+  waiting({
+    kind: "plan",
+    act: "plan",
+    title: `${short}, with every case written down`,
+    short,
+    source: "harbor",
+    ref: { card_id: `item:${id}`, plan_id: `plan-${id}` },
+    ...over,
+  });
+
+export const RECIPES = project({
+  slug: "recipes",
+  title: "Recipe box",
+  state: "needs_you",
+  parts: [
+    { id: "front", name: "Front page" },
+    { id: "dishes", name: "Dishes" },
+    { id: "shop", name: "Shopping" },
+  ],
+});
+
+export const TIDE = project({
+  slug: "tide",
+  title: "Tide clock",
+  parts: [
+    { id: "dial", name: "Dial" },
+    { id: "chime", name: "Chime" },
+  ],
+});
+
+export const SKY = project({ slug: "sky", title: "Night sky", parts: [] });
+
+export const LETTERS = project({ slug: "letters", title: "Old letters", state: "quiet", step: null, parts: [] });
