@@ -1,4 +1,64 @@
+import type { BacklogItem } from "@/api/backlog";
 import type { getProjectMap } from "@/api/projectMap";
+import type { Project } from "@/api/projects";
+
+const none = { done: 0, in_flight: 0, needs_me: 0, next: 0 };
+
+export const PROJECT: Project = {
+  id: "p-trail",
+  slug: "trail-map",
+  title: "Trail map",
+  summary: "Walks that warn you before you set out.",
+  state: "active",
+  rank: 1,
+  repos: [],
+  plan: null,
+  latest_update: null,
+  latest_update_at: null,
+  updated_at: "2026-12-28T12:00:00Z",
+  headline: "",
+  progress: { ...none, total: 0 },
+  bar: none,
+  steps_done: 0,
+  steps_total: 1,
+  current: { id: "w1", title: "Paint the waymarks", status: "next" },
+  workstreams: [
+    {
+      id: "w1",
+      title: "Paint the waymarks",
+      summary: "",
+      position: 1,
+      state: "open",
+      status: "next",
+      depends_on: [],
+      progress: { ...none, total: 0 },
+      bar: none,
+      cards: [],
+    },
+  ],
+};
+
+export const backlogItem = (id: string): BacklogItem => ({
+  id,
+  type: "planned",
+  status: "shortlisted",
+  title: `Sheet for ${id}`,
+  summary: "",
+  why: "",
+  repos: [],
+  effort: null,
+  impact: null,
+  sources: [],
+  source: "user",
+  note: null,
+  job_id: null,
+  job_status: null,
+  job_meta: null,
+  rank: null,
+  created_at: "2026-12-01T12:00:00Z",
+  updated_at: "2026-12-01T12:00:00Z",
+  decided_at: null,
+});
 
 export type Body = Awaited<ReturnType<typeof getProjectMap>>;
 export type MapList = NonNullable<Body["map"]>;
@@ -134,6 +194,30 @@ export function trail(): Body {
     stalled("aaaa0008", "Tidy the legend"),
   ];
   return body({ map, road: { plan: "trail-map-next", steps }, past, cards });
+}
+
+export function changed(changes: Record<string, Partial<Step>>): Body {
+  const data = trail();
+  data.road.steps = data.road.steps.map((s) => ({ ...s, ...changes[s.id] }));
+  return data;
+}
+
+export function without(...gone: string[]): Body {
+  const data = trail();
+  data.road.steps = data.road.steps
+    .filter((s) => !gone.includes(s.id))
+    .map((s, i) => ({ ...s, n: i + 1, waits_for: s.waits_for.filter((id) => !gone.includes(id)) }));
+  data.cards = data.cards.map((c) => (c.step && gone.includes(c.step) ? { ...c, step: null } : c));
+  return data;
+}
+
+export function withoutPart(id: string): Body {
+  const data = trail();
+  const map = data.map!;
+  data.map = { ...map, parts: map.parts.filter((p) => p.id !== id), links: map.links.filter((l) => !l.split(" > ").includes(id)) };
+  data.road.steps = data.road.steps.map((s) => ({ ...s, parts: s.parts.filter((p) => p !== id) }));
+  data.cards = data.cards.map((c) => (c.part === id ? { ...c, part: null } : c));
+  return data;
 }
 
 export function unmapped(): Body {

@@ -8,24 +8,34 @@ vi.mock("@/api/projectMap", async (importOriginal) => ({
 
 vi.mock("@/api/backlog", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/backlog")>()),
-  getBacklogItem: vi.fn(() => new Promise(() => undefined)),
+  getBacklogItem: vi.fn(),
   getItemCard: vi.fn(() => new Promise(() => undefined)),
   listBacklog: vi.fn(() => Promise.resolve([])),
 }));
 
+vi.mock("@/api/projects", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/projects")>()),
+  listProjects: vi.fn(() => Promise.resolve([])),
+}));
+
+import { getBacklogItem } from "@/api/backlog";
 import { attachmentUrl } from "@/api/notes";
 import { getProjectMap } from "@/api/projectMap";
 
-import { PICTURE, WHAT, body, card, trail, unmapped, type Body } from "./mapFixtures";
+import { PICTURE, WHAT, backlogItem, body, card, changed, step, trail, unmapped, without, withoutPart, type Body, type Step } from "./mapFixtures";
 import {
-  VIEWPORTS,
-  advance,
+  PHONE,
+  WIDTHS,
   backButton,
   box,
   button,
   buttons,
+  cardSheet,
+  cardSheetTitle,
   clean,
   closeButton,
+  coveredBy,
+  dashed,
   escape,
   expectTitles,
   glyphs,
@@ -40,6 +50,7 @@ import {
   pageText,
   panel,
   panelTitle,
+  poll,
   press,
   render,
   road,
@@ -51,7 +62,7 @@ import {
   sectionNames,
   sheet,
   texts,
-  useViewport,
+  useWidth,
 } from "./mapHarness";
 import { ProjectMapPage } from "./ProjectMapPage";
 
@@ -69,13 +80,6 @@ function serve(...answers: (Body | Error)[]) {
 async function mount(...answers: (Body | Error)[]) {
   serve(...(answers.length ? answers : [trail()]));
   await render(<ProjectMapPage slug="trail-map" onLists={onLists} onEdit={onEdit} />);
-}
-
-async function refresh() {
-  await advance(60_000);
-  document.dispatchEvent(new Event("visibilitychange"));
-  window.dispatchEvent(new Event("focus"));
-  await advance(500);
 }
 
 const SECTIONS = {
@@ -100,6 +104,7 @@ beforeEach(() => {
   onLists.mockReset();
   onEdit.mockReset();
   vi.mocked(getProjectMap).mockReset();
+  vi.mocked(getBacklogItem).mockImplementation((id) => Promise.resolve(backlogItem(id)));
 });
 
 describe("the road", () => {
@@ -206,8 +211,8 @@ describe("the map", () => {
   });
 });
 
-describe.each(VIEWPORTS)("panels on a %s", (viewport) => {
-  useViewport(viewport);
+describe.each(WIDTHS)("panels at %i px", (width) => {
+  useWidth(width);
 
   it("opens a part with what it has, in order, and marks its box", async () => {
     await mount();
@@ -456,8 +461,8 @@ describe.each(VIEWPORTS)("panels on a %s", (viewport) => {
   });
 });
 
-describe.each(VIEWPORTS)("pictures and cards on a %s", (viewport) => {
-  useViewport(viewport);
+describe.each(WIDTHS)("pictures and cards at %i px", (width) => {
+  useWidth(width);
 
   const pictures = () => [...document.querySelectorAll<HTMLImageElement>('img[alt="The ford after rain"]')];
 
@@ -484,12 +489,14 @@ describe.each(VIEWPORTS)("pictures and cards on a %s", (viewport) => {
     ["a step", async () => press(roadStep("Open the gate")), "Draw the gate hinge", "aaaa0001"],
     ["a past entry", async () => press(roadStep("Somewhere to park")), "Pin the car park", "aaaa0005"],
     ["the loose cards", async () => press(button("4 cards not planned yet")), "Tidy the legend", "aaaa0008"],
-  ])("opens the card sheet for a card pressed in %s", async (_where, open, title, id) => {
+  ])("shows the card sheet on top for a card pressed in %s", async (_where, open, title, id) => {
     await mount();
     await open();
     await press(row(title));
 
     expect(sheet()).toEqual({ kind: "backlog", id });
+    expect(cardSheetTitle()).toBe(`Sheet for ${id}`);
+    expect(coveredBy(cardSheet()!)).toEqual([]);
   });
 });
 
@@ -555,18 +562,193 @@ describe("loading", () => {
     const later = trail();
     later.road.steps[0] = { ...later.road.steps[0], title: "Oil the gate" };
     await mount(trail(), later);
-    await refresh();
+    await poll();
 
     expect(roadStep("Oil the gate")).toBeTruthy();
   });
 
   it("keeps the page when a refresh fails", async () => {
     await mount(trail(), new Error("offline"));
-    await refresh();
+    await poll();
 
     expect(vi.mocked(getProjectMap).mock.calls.length).toBeGreaterThan(1);
     expect(roadStep("Open the gate")).toBeTruthy();
     expect(box(WHAT.place)).toBeTruthy();
     expect(pageText()).not.toContain("Try again");
+  });
+});
+
+describe.each([PHONE, 1440])("what a poll takes away at %i px", (width) => {
+  useWidth(width);
+
+  async function now(data: Body) {
+    serve(data);
+    await poll();
+  }
+
+  it("steps back to the panel the gone step was opened from", async () => {
+    await mount();
+    await press(box(WHAT.place));
+    await press(row("Open the gate"));
+    await now(without("gate"));
+
+    expect(panelTitle()).toBe("Places");
+    expect(backButton()).toBeNull();
+  });
+
+  it("steps back over every gone step, to what is left", async () => {
+    await mount();
+    await press(box(WHAT.place));
+    await press(row("Open the gate"));
+    await press(row("Name the bridges"));
+    await now(without("gate", "bridges"));
+
+    expect(panelTitle()).toBe("Places");
+    expect(backButton()).toBeNull();
+  });
+
+  it("goes Back past a step that went while another was open over it", async () => {
+    await mount();
+    await press(box(WHAT.place));
+    await press(row("Open the gate"));
+    await press(row("Name the bridges"));
+    await now(without("gate"));
+    expect(panelTitle()).toBe("Name the bridges");
+
+    await press(backButton()!);
+    expect(panelTitle()).toBe("Places");
+  });
+
+  it("steps back from a part that went to the group it was opened from", async () => {
+    await mount();
+    await press(box(WHAT.trail));
+    await press(row(WHAT.signs));
+    await now(withoutPart("signs"));
+
+    expect(panelTitle()).toBe("A trail");
+    expect(backButton()).toBeNull();
+  });
+
+  it.each([
+    ["the gone step was opened from the road", () => roadStep("Open the gate"), () => without("gate")],
+    ["the gone part was opened from the map", () => box(WHAT.signs), () => withoutPart("signs")],
+  ])("closes when %s", async (_why, find, next) => {
+    await mount();
+    await press(find());
+    await now(next());
+
+    expect(panel()).toBeNull();
+    expect(marked()).toEqual([]);
+  });
+});
+
+describe("a card on a step", () => {
+  it("never shows as not planned in a part, wherever its step lands", async () => {
+    const data = trail();
+    data.road.steps.push(step(10, "naming", "Name the trail"));
+    data.cards.push(
+      card("aaaa0031", "Order new posts", { part: "place", step: "stile" }),
+      card("aaaa0032", "Choose a trail name", { part: "place", step: "naming" }),
+    );
+    await mount(data);
+    await press(box(WHAT.place));
+    expect(clean(section(SECTIONS.unplanned))).toMatch(/1$/);
+    await press(section(SECTIONS.unplanned));
+
+    expectTitles(rows(SECTIONS.unplanned), ["Add a picnic spot"]);
+  });
+});
+
+describe("a step's words", () => {
+  it("says blocked on the road for a blocked step with some cards done", async () => {
+    await mount(changed({ rain: { status: "blocked", waits_for: [], done: 1, total: 3 } }));
+
+    expect(clean(roadStep("Warn about rain"))).toMatch(/blocked/i);
+  });
+
+  it.each(["in_flight", "next"] as const)("does not read all done on an open %s step", async (status) => {
+    await mount(changed({ wells: { status, done: 2, total: 2 } }));
+    expect(clean(roadStep("Mark the wells"))).not.toMatch(/2 of 2 done/);
+
+    await press(box(WHAT.place));
+    expect(clean(row("Mark the wells"))).not.toMatch(/2 of 2 done/);
+  });
+
+  it.each([
+    ["in flight", { status: "in_flight" }],
+    ["blocked", { status: "blocked" }],
+    ["next", { status: "next" }],
+    ["waiting on another", { status: "next", waits_for: ["gate"] }],
+  ] as [string, Partial<Step>][])("gives the count in the panel of a step that is %s", async (_state, over) => {
+    await mount(changed({ share: { ...over, done: 3, total: 7 } }));
+    await press(roadStep("Share a walk"));
+
+    expect(clean(openPanel())).toMatch(/3 ?(of|\/) ?7/);
+  });
+
+  it.each([
+    ["has a card done and is next", { status: "next", done: 1, total: 3 }],
+    ["has a card done and is planned", { status: "planned", done: 1, total: 3 }],
+    ["has a card done and is blocked", { status: "blocked", done: 1, total: 3 }],
+    ["has every card done", { status: "next", done: 2, total: 2 }],
+    ["is being built", { status: "in_flight", done: 0, total: 1 }],
+  ] as [string, Partial<Step>][])("does not say a step can start when it %s", async (_state, over) => {
+    await mount(changed({ share: over }));
+    await press(roadStep("Share a walk"));
+
+    expect(clean(openPanel())).not.toContain("Nothing. It can start.");
+  });
+
+  it("does not say a step can start when its card was started and has stalled", async () => {
+    const data = changed({ share: { status: "next", total: 1, cards: ["item:aaaa0040"] } });
+    data.cards.push(card("aaaa0040", "Draft the share link", { stage: "doing", status: "stalled", step: "share" }));
+    await mount(data);
+    await press(roadStep("Share a walk"));
+
+    expect(clean(openPanel())).not.toContain("Nothing. It can start.");
+  });
+});
+
+describe("a part with nothing finished", () => {
+  const BARE = "nothing finished yet";
+  const open = (part: string) => card("aaaa0050", "Cache the tiles", { part });
+
+  function withBase(over: { now?: string[] }, ...cards: ReturnType<typeof card>[]) {
+    const data = trail();
+    data.map = { ...data.map!, parts: data.map!.parts.map((p) => (p.id === "base" ? { ...p, ...over } : p)) };
+    data.cards.push(...cards);
+    return data;
+  }
+
+  it("is dashed, and the key says what that means, when it only has open cards", async () => {
+    await mount(withBase({}, open("base")));
+
+    expect(dashed(box(WHAT.base))).toBe(true);
+    expect(pageText()).toContain(BARE);
+  });
+
+  it.each([
+    ["has no cards at all", () => withBase({})],
+    ["has lines on what works today", () => withBase({ now: ["Walks are kept on the phone"] }, open("base"))],
+    ["has a finished card", () => withBase({}, open("base"), card("aaaa0051", "Keep a walk", { stage: "done", status: "done", part: "base" }))],
+  ])("is plain, and the key is silent, when it %s", async (_why, data) => {
+    await mount(data());
+
+    expect(dashed(box(WHAT.base))).toBe(false);
+    expect(Object.values(WHAT).filter((what) => what !== WHAT.trail && dashed(box(what)))).toEqual([]);
+    expect(pageText()).not.toContain(BARE);
+  });
+});
+
+describe("a part's links", () => {
+  it("are all named in its panel, however far apart the parts are", async () => {
+    const data = trail();
+    data.map = { ...data.map!, links: [...data.map!.links, "walker > atlas", "base > walker"] };
+    await mount(data);
+    await press(box(WHAT.walker));
+
+    const named = rows(SECTIONS.connected).map(clean).join(" | ");
+    for (const name of ["A trail", "Places", "Other maps", "Underneath"]) expect(named).toContain(name);
+    expect(rows(SECTIONS.connected)).toHaveLength(4);
   });
 });

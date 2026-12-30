@@ -88,20 +88,35 @@ describe("partState", () => {
     expect(partState(on([later, { status: "in_flight" }], true), "p")).toBe("in_flight");
   });
 
-  it("is none for a part with no finished card", () => {
-    expect(partState(on([{ status: "next" }]), "p")).toBe("none");
-    expect(partState(trail(), "walker")).toBe("none");
+  const quiet = (now: string[] | undefined, ...statuses: ("next" | "done")[]) =>
+    body({
+      map: listOf([part("p", "P", "a part", { now })]),
+      cards: statuses.map((status, i) => card(`aaaa000${i}`, `Card ${i}`, { status, stage: status, part: "p" })),
+    });
+
+  it("is none for a part with open cards, nothing finished and no lines on today", () => {
+    expect(partState(quiet(undefined, "next"), "p")).toBe("none");
+    expect(partState(quiet([], "next"), "p")).toBe("none");
+  });
+
+  it("is empty for a part with no cards", () => {
+    expect(partState(quiet(undefined), "p")).toBe("");
+    expect(partState(trail(), "walker")).toBe("");
+  });
+
+  it("is empty for a part whose lines say what works today", () => {
+    expect(partState(quiet(["It saves a walk"], "next"), "p")).toBe("");
   });
 
   it("is empty for a quiet part that has a finished card", () => {
-    expect(partState(on([{ status: "next" }], true), "p")).toBe("");
+    expect(partState(quiet(undefined, "next", "done"), "p")).toBe("");
   });
 
   it("reads each part of the trail", () => {
     const data = trail();
     expect(partState(data, "place")).toBe("in_flight");
     expect(partState(data, "signs")).toBe("needs_me");
-    expect(partState(data, "weather")).toBe("none");
+    expect(partState(data, "weather")).toBe("");
   });
 });
 

@@ -26,48 +26,27 @@ vi.mock("@/api/backlog", async (importOriginal) => ({
 
 import { getBacklogItem } from "@/api/backlog";
 import { getProjectMap } from "@/api/projectMap";
-import { getProject, type Project } from "@/api/projects";
+import { getProject } from "@/api/projects";
 import { useNavStore } from "@/store/navStore";
 
-import { WHAT, trail } from "./map/mapFixtures";
-import { VIEWPORTS, box, button, installHarness, pageText, press, render, road, roadStep, row, useViewport } from "./map/mapHarness";
+import { PROJECT, WHAT, trail, unmapped } from "./map/mapFixtures";
+import {
+  WIDTHS,
+  box,
+  button,
+  buttons,
+  hasBox,
+  installHarness,
+  nameOf,
+  pageText,
+  press,
+  render,
+  road,
+  roadStep,
+  row,
+  useWidth,
+} from "./map/mapHarness";
 import { ProjectsPage } from "./ProjectsPage";
-
-const none = { done: 0, in_flight: 0, needs_me: 0, next: 0 };
-
-const PROJECT: Project = {
-  id: "p-trail",
-  slug: "trail-map",
-  title: "Trail map",
-  summary: "Walks that warn you before you set out.",
-  state: "active",
-  rank: 1,
-  repos: [],
-  plan: null,
-  latest_update: null,
-  latest_update_at: null,
-  updated_at: "2026-12-28T12:00:00Z",
-  headline: "",
-  progress: { ...none, total: 0 },
-  bar: none,
-  steps_done: 0,
-  steps_total: 1,
-  current: { id: "w1", title: "Paint the waymarks", status: "next" },
-  workstreams: [
-    {
-      id: "w1",
-      title: "Paint the waymarks",
-      summary: "",
-      position: 1,
-      state: "open",
-      status: "next",
-      depends_on: [],
-      progress: { ...none, total: 0 },
-      bar: none,
-      cards: [],
-    },
-  ],
-};
 
 installHarness();
 
@@ -78,8 +57,8 @@ beforeEach(async () => {
   useNavStore.setState({ open: { "work:projects": { kind: "project", id: "trail-map" } } });
 });
 
-describe.each(VIEWPORTS)("a project's page on a %s", (viewport) => {
-  useViewport(viewport);
+describe.each(WIDTHS)("a project's page at %i px", (width) => {
+  useWidth(width);
 
   const open = () => render(<ProjectsPage />);
 
@@ -98,6 +77,25 @@ describe.each(VIEWPORTS)("a project's page on a %s", (viewport) => {
 
     expect(pageText()).toContain("Paint the waymarks");
     expect(road()).toBeNull();
+  });
+
+  it("comes back to the drawing by As map", async () => {
+    await open();
+    await press(button("As lists"));
+    await press(button("As map"));
+
+    expect(box(WHAT.place)).toBeTruthy();
+  });
+
+  it("is today's page, with no As map, for a project with no map", async () => {
+    vi.mocked(getProjectMap).mockResolvedValue(unmapped());
+    await open();
+
+    expect(pageText()).toContain("Paint the waymarks");
+    expect(road()).toBeNull();
+    expect(hasBox(WHAT.place)).toBe(false);
+    expect(buttons().map(nameOf)).not.toContain("As map");
+    expect(buttons().map(nameOf)).toContain("Edit");
   });
 
   it("still edits the project", async () => {
