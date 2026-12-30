@@ -116,9 +116,32 @@ export function installHarness() {
     else delete (window as { history?: History }).history;
     vi.restoreAllMocks();
     vi.useRealTimers();
+    Reflect.deleteProperty(document, "hidden");
+    Reflect.deleteProperty(document, "visibilityState");
     width = DEFAULT_WIDTH;
   });
 }
+
+export async function tab(state: "hidden" | "visible") {
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => state === "hidden" });
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    if (state === "visible") window.dispatchEvent(new Event("focus"));
+  });
+  await advance(0);
+}
+
+export function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+export const dotted = (el: Element) => /since your last visit/i.test(el.textContent ?? "");
+export const ringed = (within: Element = document.body) => within.querySelectorAll("i.ring-1").length;
 
 export async function advance(ms: number) {
   await act(async () => {

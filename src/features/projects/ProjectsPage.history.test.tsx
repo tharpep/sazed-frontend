@@ -5,6 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startSessionSync } from "@/features/chat/openSession";
 import { useChatStore } from "@/store/chatStore";
 
+vi.mock("@/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/client")>()),
+  apiFetch: vi.fn(() => new Promise(() => undefined)),
+}));
+
 vi.mock("@/api/projects", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/projects")>()),
   getProject: vi.fn(),
