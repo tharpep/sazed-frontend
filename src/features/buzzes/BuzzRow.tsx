@@ -43,15 +43,17 @@ export function BuzzRow({ buzz, kind, state, now, onOpen }: BuzzRowProps) {
       }
       onClick={open ? () => onOpen(open) : undefined}
       action={
-        <Button
-          variant="outline"
-          className={TAP}
-          disabled={state.busy}
-          aria-label={`${buzz.corrected ? "Undo" : fix}: ${buzz.title}`}
-          onClick={() => void (buzz.corrected ? state.undo(buzz) : state.correct(buzz))}
-        >
-          {buzz.corrected ? "Undo" : fix}
-        </Button>
+        buzz.can_correct && (
+          <Button
+            variant="outline"
+            className={TAP}
+            disabled={state.busy}
+            aria-label={`${buzz.corrected ? "Undo" : fix}: ${buzz.title}`}
+            onClick={() => void (buzz.corrected ? state.undo(buzz) : state.correct(buzz))}
+          >
+            {buzz.corrected ? "Undo" : fix}
+          </Button>
+        )
       }
     />
   );

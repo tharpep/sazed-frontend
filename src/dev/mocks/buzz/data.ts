@@ -60,6 +60,7 @@ const buzz = (id: string, at: string, title: string, why: string, kindId: string
   state: "held",
   open: `job:${id}`,
   corrected: null,
+  can_correct: true,
   ...over,
 });
 const loud = { state: "buzzed" } as const;
@@ -92,7 +93,7 @@ const WORST: Buzzes = {
     buzz("q2", at(0, "02:15"), "Research needs your input", "Came in while quiet", "question", { state: "waiting" }),
   ],
   held: [
-    buzz("w0", at(0, "03:20"), "A deploy failed: notes", "Fixed itself before 07:00", "deploy_failed"),
+    buzz("w0", at(0, "03:20"), "A deploy failed: notes", "Fixed itself before 07:00", "deploy_failed", { can_correct: false }),
     ...Array.from({ length: 45 }, (_, i) =>
       i % 3
         ? buzz(`h${i}`, at(i % 2 ? 0 : -1, "13:20"), "A deploy failed: a service with quite a long name", "Muted itself. You left the last 3 alone", "deploy_failed", { times: 128 })
@@ -168,7 +169,7 @@ export function createBuzzAnswers(set: DataSet, fail: BuzzFail) {
     const same = (b: Buzz) => (change ? b.kind === row.kind && b.state === row.state : b.id === row.id);
     const mark = (b: Buzz) => (same(b) ? { ...b, corrected: undoing ? null : said } : b);
     now = { ...now, waiting: now.waiting.map(mark), held: now.held.map(mark), buzzed: now.buzzed.map(mark) };
-    if (undoing && was) now = { ...now, kinds: now.kinds.map((k) => (k.id === row.kind ? was : k)) };
+    if (undoing && change && was) now = { ...now, kinds: now.kinds.map((k) => (k.id === row.kind ? was : k)) };
     if (!undoing && change) {
       setKind(kind.id, change);
       before.set(kind.id, kind);

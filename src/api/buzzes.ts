@@ -25,6 +25,7 @@ export interface Buzz {
   state: "waiting" | "buzzed" | "held";
   open: string | null;
   corrected: string | null;
+  can_correct: boolean;
 }
 
 export interface Buzzes {
