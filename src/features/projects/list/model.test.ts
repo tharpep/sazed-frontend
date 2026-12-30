@@ -61,7 +61,7 @@ describe("the words under Next", () => {
 
   it.each(["America/Los_Angeles", "Pacific/Auckland"])("keeps the day Sazed sent, read in %s", (zone) => {
     vi.stubEnv("TZ", zone);
-    expect(actWords(next("merge", { since: "2026-03-01" }))).toBe("Merge it, waiting since 1 Mar");
+    expect(actWords(next("merge", { since: "2026-12-01" }))).toBe("Merge it, waiting since 1 Dec");
   });
 });
 
@@ -116,9 +116,9 @@ describe("what is half done", () => {
   });
 });
 
-describe("a date from another year", () => {
+describe("a date more than half a year old", () => {
   beforeEach(() => {
-    vi.setSystemTime(new Date("2027-01-02T12:00:00"));
+    vi.setSystemTime(new Date("2027-07-02T12:00:00"));
   });
 
   it.each<[string, () => string | null]>([
@@ -132,7 +132,8 @@ describe("a date from another year", () => {
     expect(words()).toMatch(/22 Dec,? 2026/);
   });
 
-  it("is not shown for a date from this one", () => {
-    expect(actWords(next("merge", { since: "2027-01-01" }))).toBe("Merge it, waiting since 1 Jan");
+  it("is not shown for a few days ago, across the new year", () => {
+    vi.setSystemTime(new Date("2027-01-02T12:00:00"));
+    expect(actWords(next("merge", { since: "2026-12-29" }))).toBe("Merge it, waiting since 29 Dec");
   });
 });

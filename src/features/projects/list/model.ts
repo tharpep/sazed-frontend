@@ -46,10 +46,12 @@ export function summaryLine(grouped: Grouped): string | null {
   return `${waiting}, ${count(grouped.moving.length, "is", "are")} moving.`;
 }
 
+const HALF_YEAR_MS = 183 * 86_400_000;
+
 function dayWithYear(iso: string | null): string {
   if (!iso) return "";
-  const year = Number(iso.slice(0, 4));
-  return year === new Date().getFullYear() ? day(iso) : `${day(iso)} ${year}`;
+  const recent = Date.now() - Date.parse(iso) < HALF_YEAR_MS;
+  return recent ? day(iso) : `${day(iso)} ${iso.slice(0, 4)}`;
 }
 
 const dated = (words: string, iso: string | null) => (iso ? `${words} since ${dayWithYear(iso)}` : words);
@@ -110,7 +112,8 @@ export type SquareLook = "done" | "yours" | "moving" | "open";
 
 export function stepSquares(project: Project): { id: string; look: SquareLook }[] {
   const steps = project.workstreams.filter((w) => w.state !== "dropped" && w.status !== "dropped");
-  const oneMoves = (project.lines?.half?.moving ?? 0) > 0 && steps.filter((w) => w.status === "in_flight").length === 1;
+  const begun = steps.filter((w) => w.status === "in_flight" || w.status === "needs_me").length;
+  const oneMoves = (project.lines?.half?.moving ?? 0) > 0 && begun === 1;
   return steps
     .sort((a, b) => Number(a.status !== "done") - Number(b.status !== "done") || a.position - b.position)
     .map((w) => ({

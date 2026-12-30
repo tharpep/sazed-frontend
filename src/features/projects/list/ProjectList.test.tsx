@@ -217,13 +217,13 @@ describe("the squares", () => {
       step(1, "needs_me"),
       step(2, "done", "done"),
       step(3, "in_flight"),
-      step(4, "dropped", "dropped"),
+      step(4, "needs_me", "dropped"),
       step(5, "blocked"),
       step(6, "done", "done"),
       step(7, "planned"),
     ];
     await mount([project("kite", { half: half(1) }, { workstreams: steps })]);
-    expect(squares("kite")).toEqual(["done", "done", "yours", "moving", "open", "open"]);
+    expect(squares("kite")).toEqual(["done", "done", "yours", "open", "open", "open"]);
     expect(row("kite").querySelector('[role="img"]')!.getAttribute("aria-label")).toBe("2 of 6 steps done");
   });
 

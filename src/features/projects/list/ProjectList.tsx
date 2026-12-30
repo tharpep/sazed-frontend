@@ -53,10 +53,11 @@ export function ProjectList({ grouped, phone, onOpen }: ProjectListProps) {
       {summaryLine(grouped) && <ColumnHeads />}
       {shown.map(({ id, title }) => {
         const projects = grouped[id];
+        const name = id === "plain" && shown[0].id === id ? "Projects" : title;
         if (id !== "rest" && !(id === "open" && phone))
           return (
-            <section key={id} aria-label={title}>
-              <h3 className="pt-3.5 pb-1 text-meta font-medium text-ink-2">{id === "plain" && shown[0].id === id ? "Projects" : title}</h3>
+            <section key={id} aria-label={name}>
+              <h3 className="pt-3.5 pb-1 text-meta font-medium text-ink-2">{name}</h3>
               {rows(projects)}
             </section>
           );
