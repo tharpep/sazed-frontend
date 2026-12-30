@@ -20,6 +20,9 @@ import { isMarked, movedAt } from "./moved";
 import { MovedLine } from "./MovedLine";
 import { PartMap } from "./PartMap";
 import { Road } from "./Road";
+import { CommentsRoom } from "./say/CommentsButton";
+import { useSay } from "./say/useSay";
+import { useSayExtras } from "./say/useSayExtras";
 import { useLit } from "./useLit";
 import { refOf, usePanelTrail, type Target } from "./usePanelTrail";
 import { useProjectMap } from "./useProjectMap";
@@ -49,13 +52,23 @@ interface ProjectMapPageProps {
   onEdit: () => void;
   onBack?: () => void;
   onNoMap?: () => void;
+  onChanged?: () => void;
   visit?: Visit;
 }
 
-export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }: ProjectMapPageProps) {
+export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, onChanged, visit }: ProjectMapPageProps) {
   const own = useVisit(visit ? null : slug);
   const { see, open: markOpened, waiting } = visit ?? own;
-  const { data: seen, asked, readAt, failedAt, reload } = useProjectMap(slug);
+  const say = useSay(slug);
+  const extras = useSayExtras(say);
+  const { data: seen, asked, readAt, failedAt, reload, reread } = useProjectMap(slug, say.load);
+  const changed = useRef(0);
+  useEffect(() => {
+    if (say.revision === changed.current) return;
+    changed.current = say.revision;
+    reread();
+    onChanged?.();
+  }, [say.revision, reread, onChanged]);
   const page = useMemo(() => (seen?.slug === slug ? withWaits(seen) : null), [seen, slug]);
   const { trail, opener, open, push, back, close } = usePanelTrail();
   const data = useMemo(() => see(page, asked), [see, page, asked]);
@@ -91,6 +104,7 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }
           moved={data?.moved !== undefined && <MovedLine data={data} onOpen={() => open({ kind: "moved" })} />}
           waiting={waiting}
           needs={data && pillOf(data, open)}
+          extra={extras?.head(open) ?? (say.pending && <CommentsRoom />)}
         />
         {!data && !failedAt && <p className="pt-3 text-meta text-muted-foreground">Loading…</p>}
         {!data && failedAt !== null && (
@@ -111,7 +125,7 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }
             <EmptyState title="Nothing on the road yet">Steps show here once the project has them.</EmptyState>
           </div>
         )}
-        {road && <Road key={slug} data={data} selected={top} dim={dim.step} onOpen={open} />}
+        {road && <Road key={slug} data={data} selected={top} dim={dim.step} mark={extras?.mark} onOpen={open} />}
         {data?.map && (
           <div className={road ? undefined : "pt-4"}>
             <PartMap
@@ -119,9 +133,9 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }
               map={data.map}
               selected={top?.kind === "part" ? top.id : null}
               dim={dim.part}
+              mark={extras?.mark}
               onOpen={(id) => open({ kind: "part", id })}
             />
-            <MapKey data={data} />
           </div>
         )}
         {(loose > 0 || finished > 0) && (
@@ -142,8 +156,18 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }
             )}
           </div>
         )}
+        {data?.map && <MapKey data={data} extra={extras?.entry} />}
       </div>
-      <MapPanel data={data} trail={trail} opener={opener} onGo={push} onBack={back} onClose={close} />
+      <MapPanel
+        data={data}
+        trail={trail}
+        opener={opener}
+        onGo={push}
+        onBack={back}
+        onClose={close}
+        extras={extras?.panel}
+        commentsPending={say.pending}
+      />
       <DetailOnTopContext.Provider value>
         {data && <CardSheet view="work:projects" cards={null} onChanged={reload} />}
       </DetailOnTopContext.Provider>

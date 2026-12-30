@@ -5,6 +5,7 @@ import type { ProjectMap } from "@/api/projectMap";
 import { DetailPanel } from "@/components/shell/DetailPanel";
 import { Button } from "@/components/ui/button";
 
+import type { MapExtras } from "../extras";
 import { sinceWords } from "../moved";
 import type { Target } from "../usePanelTrail";
 import { EarlierPanel, LoosePanel, PastPanel } from "./CardPanels";
@@ -37,6 +38,8 @@ function content(data: ProjectMap, target: Target, onGo: (target: Target) => voi
       return data.waits ? { title: "Waits for you", body: <WaitsPanel data={data} onGo={onGo} /> } : null;
     case "moved":
       return data.moved ? { title: `Since ${sinceWords(data.moved)}`, body: <MovedPanel data={data} onGo={onGo} /> } : null;
+    case "comments":
+      return null;
   }
 }
 
@@ -56,15 +59,19 @@ interface MapPanelProps {
   onGo: (target: Target) => void;
   onBack: () => void;
   onClose: () => void;
+  extras?: MapExtras["panel"];
+  commentsPending?: boolean;
 }
 
-export function MapPanel({ data, trail, opener, onGo, onBack, onClose }: MapPanelProps) {
+export function MapPanel({ data, trail, opener, onGo, onBack, onClose, extras, commentsPending }: MapPanelProps) {
   const target = trail[trail.length - 1];
   const [held, setHeld] = useState(target);
   if (target && target !== held) setHeld(target);
-  const shown = data && held ? content(data, held, onGo) : null;
+  const own = data && held ? content(data, held, onGo) : null;
+  const extra = data && held ? extras?.(data, held, onGo) : undefined;
+  const shown = own ?? (extra?.title ? { title: extra.title, body: null } : null);
   const key = held && `${held.kind}:${"id" in held ? held.id : ""}`;
-  const unheard = target?.kind === "moved" && data?.moved === undefined;
+  const unheard = (target?.kind === "moved" && data?.moved === undefined) || (target?.kind === "comments" && commentsPending);
   const gone = !!data && !!target && !shown && !unheard;
 
   useEffect(() => {
@@ -87,9 +94,12 @@ export function MapPanel({ data, trail, opener, onGo, onBack, onClose }: MapPane
       itemKey={key}
       finalFocus={() => (opener.current?.isConnected ? opener.current : null)}
       onClose={onClose}
+      footer={extra?.footer}
+      aboveKeyboard={!!extra?.footer}
     >
       <HoldFocus key={key} />
       {data?.moved && held && <MovedHere key={`moved ${key}`} data={data} target={held} />}
+      {extra?.first}
       {shown?.body}
     </DetailPanel>
   );

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
 
@@ -16,6 +16,7 @@ interface DetailPanelProps {
   itemKey?: string;
   finalFocus?: () => HTMLElement | null;
   beside?: string;
+  aboveKeyboard?: boolean;
   children: ReactNode;
 }
 
@@ -43,6 +44,14 @@ function useWide(query: string): boolean {
   return wide;
 }
 
+function watchKeyboard(changed: () => void) {
+  const watch = new MutationObserver(changed);
+  watch.observe(document.documentElement, { attributeFilter: ["data-keyboard"] });
+  return () => watch.disconnect();
+}
+
+const keyboardUp = () => document.documentElement.dataset.keyboard === "up";
+
 /**
  * Item detail: a bottom sheet with two detents on phones, a 400px right-hand panel on desktop,
  * overlaid with a scrim until 1180px (or `beside`) and inline beside the page from there.
@@ -57,6 +66,7 @@ export function DetailPanel({
   itemKey,
   finalFocus,
   beside = INLINE_QUERY,
+  aboveKeyboard,
   children,
 }: DetailPanelProps) {
   const isMobile = useIsMobile();
@@ -83,6 +93,8 @@ export function DetailPanel({
   const onTop = useContext(DetailOnTopContext);
 
   const mode: Mode = isMobile ? "sheet" : wide && target && !onTop ? "inline" : "overlay";
+  const typing = useSyncExternalStore(watchKeyboard, keyboardUp);
+  const raised = typing && !!aboveKeyboard && mode === "sheet";
   const layer = mode === "sheet" ? (onTop ? "z-51" : "z-50") : onTop ? "z-40" : "z-30";
 
   // The grabber goes away on close or a mode change, possibly mid-drag, so its end event may never
@@ -141,7 +153,8 @@ export function DetailPanel({
       layer,
       "transition-[translate,transform,height,max-height] duration-[240ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]",
       "data-starting-style:translate-y-full data-ending-style:translate-y-full",
-      dragY !== null && "transition-none"
+      dragY !== null && "transition-none",
+      aboveKeyboard && "bottom-[calc(100%-var(--app-offset-top,0px)-var(--app-height,100%))]"
     ),
     overlay: cn(
       "fixed inset-y-0 right-0 w-[min(400px,100%)] border-l border-line pr-[env(safe-area-inset-right)] shadow-lg",
@@ -156,7 +169,7 @@ export function DetailPanel({
     mode === "sheet"
       ? {
           height: full ? FULL_H : undefined,
-          maxHeight: full ? undefined : MEDIUM_MAX,
+          maxHeight: full ? undefined : raised ? FULL_H : MEDIUM_MAX,
           transform: dragY !== null ? `translateY(${dragY > 0 ? dragY : dragY / 3}px)` : undefined,
         }
       : undefined;
@@ -214,7 +227,7 @@ export function DetailPanel({
             <header
               className={cn(
                 "flex shrink-0 gap-2.5 border-b border-line",
-                mode === "sheet" ? "items-center py-2.5 pr-2 pl-[18px]" : "items-start py-3 pr-3 pl-[18px]"
+                mode === "sheet" ? cn("items-center pr-2 pl-[18px]", raised ? "py-0.5" : "py-2.5") : "items-start py-3 pr-3 pl-[18px]"
               )}
             >
               {lead}
@@ -241,6 +254,7 @@ export function DetailPanel({
               key={itemKey}
               className={cn(
                 "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-[18px] py-3.5",
+                raised && "py-1",
                 mode === "sheet" && !footer && "pb-[calc(14px+env(safe-area-inset-bottom))]"
               )}
             >
@@ -254,7 +268,11 @@ export function DetailPanel({
                   "flex shrink-0 flex-wrap gap-2 border-t border-line bg-bg",
                   !settled && "pointer-events-none motion-reduce:pointer-events-auto",
                   {
-                    sheet: "px-3.5 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]",
+                    sheet: raised
+                      ? "px-3.5 pt-2 pb-[calc(8px+var(--keyboard-safe-bottom,env(safe-area-inset-bottom)))]"
+                      : aboveKeyboard
+                        ? "px-3.5 pt-2.5 pb-[calc(12px+var(--keyboard-safe-bottom,env(safe-area-inset-bottom)))]"
+                        : "px-3.5 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]",
                     overlay: "px-[18px] pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]",
                     inline: "px-[18px] py-3",
                   }[mode]

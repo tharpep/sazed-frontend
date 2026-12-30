@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { Dot } from "./Dot";
+import type { MarkFor } from "./extras";
 import { Glyph } from "./Glyph";
 import { foldedPast, isMarked } from "./moved";
 import type { Target } from "./usePanelTrail";
@@ -37,6 +38,7 @@ function Line({ side, done, inset = 14 }: { side: "before" | "after"; done: bool
 interface StopProps {
   target: Target;
   glyph: ReactNode;
+  spoken?: ReactNode;
   title: string;
   small?: string;
   first: boolean;
@@ -50,7 +52,7 @@ interface StopProps {
   onOpen: (target: Target) => void;
 }
 
-function Stop({ target, glyph, title, small, first, last, past, look, selected, marked, dim, lit, onOpen }: StopProps) {
+function Stop({ target, glyph, spoken, title, small, first, last, past, look, selected, marked, dim, lit, onOpen }: StopProps) {
   return (
     <Button
       variant="ghost"
@@ -69,6 +71,7 @@ function Stop({ target, glyph, title, small, first, last, past, look, selected, 
       <span className="relative">
         {glyph}
         {marked && <Dot said className="absolute -top-1 -right-1.5" />}
+        {spoken && <span className={cn("absolute -top-1.5", marked ? "right-full -mr-1" : "left-full -ml-1")}>{spoken}</span>}
       </span>
       <span className={cn("block max-w-full min-w-20 text-balance @max-[720px]:min-w-22", TITLE_CLASS[look])}>
         {title}
@@ -91,10 +94,11 @@ interface RoadProps {
   data: ProjectMap;
   selected: Target | undefined;
   dim: (id: string) => boolean;
+  mark?: MarkFor;
   onOpen: (target: Target) => void;
 }
 
-export function Road({ data, selected, dim, onOpen }: RoadProps) {
+export function Road({ data, selected, dim, mark, onOpen }: RoadProps) {
   const strip = useRef<HTMLDivElement>(null);
   const now = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
@@ -137,6 +141,7 @@ export function Road({ data, selected, dim, onOpen }: RoadProps) {
         target={{ kind: "step", id: step.id }}
         lit={`step:${step.id}`}
         glyph={<Glyph look={look} n={step.n} size="lg" />}
+        spoken={mark?.([{ kind: "step", id: step.id }])}
         title={step.title}
         small={waitText(step, steps)}
         first={false}
@@ -169,6 +174,7 @@ export function Road({ data, selected, dim, onOpen }: RoadProps) {
         <Stop
           target={{ kind: "earlier" }}
           glyph={<Glyph look="done" size="lg" />}
+          spoken={mark?.(data.past.slice(0, earlier).map((e) => ({ kind: "past", id: e.id })))}
           title={`${earlier} earlier`}
           first
           past
@@ -183,6 +189,7 @@ export function Road({ data, selected, dim, onOpen }: RoadProps) {
           key={entry.id}
           target={{ kind: "past", id: entry.id }}
           glyph={<Glyph look="done" size="lg" />}
+          spoken={mark?.([{ kind: "past", id: entry.id }])}
           title={entry.title}
           small={day(entry.date)}
           first={i === 0 && earlier === 0}

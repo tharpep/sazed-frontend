@@ -123,6 +123,7 @@ export function ProjectsPage() {
             onLists={() => setListsSlug(slug)}
             onEdit={() => setEditingSlug(slug)}
             onNoMap={() => setMapless(slug)}
+            onChanged={load}
           />
         </PageBody>
       </Page>

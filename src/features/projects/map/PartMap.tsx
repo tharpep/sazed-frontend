@@ -4,6 +4,7 @@ import type { MapList, ProjectMap } from "@/api/projectMap";
 import { cn } from "@/lib/utils";
 
 import { Box } from "./Box";
+import type { MarkFor } from "./extras";
 import { childrenOf, topLevel, under, zoneFlow, type Zone } from "./model";
 import { useWires } from "./useWires";
 import type { Wire } from "./wires";
@@ -79,10 +80,11 @@ interface PartMapProps {
   map: MapList;
   selected: string | null;
   dim: (id: string) => boolean;
+  mark?: MarkFor;
   onOpen: (id: string) => void;
 }
 
-export function PartMap({ data, map, selected, dim, onOpen }: PartMapProps) {
+export function PartMap({ data, map, selected, dim, mark, onOpen }: PartMapProps) {
   const box = useRef<HTMLDivElement>(null);
   const wires = useWires(box, map);
   const [pointed, setPointed] = useState<string | null>(null);
@@ -96,6 +98,7 @@ export function PartMap({ data, map, selected, dim, onOpen }: PartMapProps) {
         part={part}
         selected={selected}
         dim={dim}
+        mark={mark}
         onOpen={onOpen}
         below={zone === "below"}
       />

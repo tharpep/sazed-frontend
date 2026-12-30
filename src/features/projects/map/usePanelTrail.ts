@@ -9,7 +9,8 @@ export type Target =
   | { kind: "earlier" }
   | { kind: "loose" }
   | { kind: "waits" }
-  | { kind: "moved" };
+  | { kind: "moved" }
+  | { kind: "comments" };
 
 interface Ref {
   kind: string;
