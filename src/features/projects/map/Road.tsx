@@ -19,12 +19,17 @@ const TITLE_CLASS: Partial<Record<Look, string>> = {
   needs_me: "text-warn",
 };
 
-function Line({ done, inset = 14 }: { done: boolean; inset?: number }) {
+function Line({ side, done, inset = 14 }: { side: "before" | "after"; done: boolean; inset?: number }) {
+  const gap = `calc(50% + ${inset}px)`;
   return (
     <span
       aria-hidden="true"
-      className={cn("absolute top-[17px] h-1 rounded-sm", done ? "bg-[color-mix(in_oklab,var(--color-ok)_45%,var(--color-bg))]" : "bg-line")}
-      style={{ right: `calc(50% + ${inset}px)`, width: `calc(100% - ${inset * 2}px)` }}
+      className={cn(
+        "absolute top-[17px] h-1",
+        side === "before" ? "rounded-r-sm" : "rounded-l-sm",
+        done ? "bg-[color-mix(in_oklab,var(--color-ok)_45%,var(--color-bg))]" : "bg-line"
+      )}
+      style={side === "before" ? { left: 0, right: gap } : { left: gap, right: 0 }}
     />
   );
 }
@@ -35,6 +40,7 @@ interface StopProps {
   title: string;
   small?: string;
   first: boolean;
+  last?: boolean;
   past: boolean;
   look: Look;
   selected: boolean;
@@ -43,7 +49,7 @@ interface StopProps {
   onOpen: (target: Target) => void;
 }
 
-function Stop({ target, glyph, title, small, first, past, look, selected, dim, lit, onOpen }: StopProps) {
+function Stop({ target, glyph, title, small, first, last, past, look, selected, dim, lit, onOpen }: StopProps) {
   return (
     <Button
       variant="ghost"
@@ -57,7 +63,8 @@ function Stop({ target, glyph, title, small, first, past, look, selected, dim, l
         dim && "opacity-30"
       )}
     >
-      {!first && <Line done={past} />}
+      {!first && <Line side="before" done={past} />}
+      {!last && <Line side="after" done={past} />}
       <span className="relative">{glyph}</span>
       <span className={cn("block max-w-full min-w-20 text-balance @max-[720px]:min-w-22", TITLE_CLASS[look])}>
         {title}
@@ -117,7 +124,7 @@ export function Road({ data, selected, dim, onOpen }: RoadProps) {
   }, [steps.length, data.past.length]);
 
   const is = (kind: Target["kind"], id: string) => selected?.kind === kind && "id" in selected && selected.id === id;
-  const stop = (step: RoadStep) => {
+  const stop = (step: RoadStep, i: number) => {
     const look = stepLook(step);
     return (
       <Stop
@@ -128,6 +135,7 @@ export function Road({ data, selected, dim, onOpen }: RoadProps) {
         title={step.title}
         small={waitText(step, steps)}
         first={false}
+        last={i === steps.length - 1}
         past={false}
         look={look}
         selected={is("step", step.id)}
@@ -177,8 +185,9 @@ export function Road({ data, selected, dim, onOpen }: RoadProps) {
           onOpen={onOpen}
         />
       ))}
-      <div ref={now} className="relative flex snap-center flex-col items-center gap-[5px] pt-px text-meta font-semibold">
-        {data.past.length > 0 && <Line done inset={17} />}
+      <div ref={now} className="relative flex min-w-12 snap-center flex-col items-center gap-[5px] pt-px text-meta font-semibold">
+        {data.past.length > 0 && <Line side="before" done inset={17} />}
+        {steps.length > 0 && <Line side="after" done={false} inset={17} />}
         <span aria-hidden="true" className="relative grid size-[34px] place-items-center rounded-full border-3 border-ink bg-bg">
           <i className="size-3 rounded-full bg-ink" />
         </span>

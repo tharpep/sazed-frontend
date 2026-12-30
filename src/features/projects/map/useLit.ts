@@ -1,4 +1,4 @@
-import { useState, type FocusEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type PointerEvent } from "react";
 
 import type { ProjectMap } from "@/api/projectMap";
 
@@ -16,10 +16,22 @@ export function useLit(data: ProjectMap | null, off: boolean) {
   const point = (e: FocusEvent | PointerEvent) =>
     setLit((e.target as Element).closest<HTMLElement>("[data-lit]")?.dataset.lit ?? null);
 
+  const pressed = useRef(false);
+  useEffect(() => {
+    const down = () => (pressed.current = true);
+    const tab = (e: KeyboardEvent) => e.key === "Tab" && (pressed.current = false);
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("keydown", tab, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("keydown", tab, true);
+    };
+  }, []);
+
   const handlers = {
     onPointerOver: (e: PointerEvent) => e.pointerType === "mouse" && point(e),
     onPointerLeave: () => setLit(null),
-    onFocus: point,
+    onFocus: (e: FocusEvent) => !pressed.current && point(e),
   };
 
   const dim: Dim = { part: never, step: never };

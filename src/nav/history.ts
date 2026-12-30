@@ -218,7 +218,8 @@ export function startHistorySync(): () => void {
     const next = pending;
     if (!next) return apply(entry, false);
     pending = null;
-    current = entry;
+    current = { ...entry, place: placeToApply(entry.place, next) };
+    if (!samePlace(current.place, entry.place)) write(current, false);
     commit(next);
   };
   window.addEventListener("popstate", onPop);

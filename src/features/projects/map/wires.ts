@@ -1,5 +1,6 @@
 import type { MapList } from "@/api/projectMap";
 
+import { spread, type Line } from "./lanes";
 import { under } from "./model";
 import { crosses, findRoute, take, type Point } from "./route";
 
@@ -14,6 +15,8 @@ export interface Wire {
   from: string;
   to: string;
   d: string;
+  bent: boolean;
+  ends: [string, string];
 }
 
 const NUDGES = [0, 18, -18, 36, -36, 54, -54];
@@ -64,28 +67,32 @@ export function routeLinks(map: MapList, rects: Record<string, Rect>): Wire[] {
     return climb(up, other, towards);
   };
 
-  const join = (i: string, j: string): Point[] | null => {
+  const join = (i: string, j: string): Line | null => {
     const ends = [rects[i], rects[j]];
     const above = new Set([...holders(i), ...holders(j)]);
     const inside = new Set([...under(map, i), ...under(map, j)]);
     const boxes = (ids: string[]) => ids.flatMap((id) => (rects[id] ? [rects[id]] : []));
-    const blocks = boxes(map.parts.map((p) => p.id).filter((id) => !above.has(id) && !inside.has(id)));
+    const all = map.parts.map((p) => p.id).filter((id) => !above.has(id));
+    const blocks = boxes(all.filter((id) => !inside.has(id)));
     const walls = boxes([...above]);
     const straight = path(ends[0], ends[1], free);
     const clear = straight.slice(1).every((p, n) => !blocks.some((box) => crosses(straight[n], p, box)));
     const points = clear ? straight : findRoute(ends[0], ends[1], blocks, walls, taken);
-    if (points) take(points, blocks, walls, ends, taken);
-    return points;
+    if (!points) return null;
+    take(points, blocks, walls, ends, taken);
+    return { points, end: j, from: ends[0], to: ends[1], solid: boxes(all), walls };
   };
 
-  return map.links.flatMap((link) => {
+  const found = map.links.flatMap((link) => {
     const [from, to] = link.split(" > ");
     if (!rects[from] || !rects[to]) return [];
     const i = climb(from, to, rects[to]);
     const j = climb(to, i, rects[i]);
-    const points = join(i, j);
-    return points ? [{ from, to, d: draw(points) }] : [];
+    const line = join(i, j);
+    return line ? [{ from, to, ends: [i, j] as [string, string], line }] : [];
   });
+  spread(found.map((f) => f.line));
+  return found.map(({ from, to, ends, line }) => ({ from, to, ends, bent: line.points.length > 2, d: draw(line.points) }));
 }
 
 function path(a: Rect, b: Rect, free: (lo: number, hi: number) => number): Point[] {
