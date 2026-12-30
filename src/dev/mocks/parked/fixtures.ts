@@ -31,9 +31,7 @@ function parkedFrom(from: Project, slug: string, title: string, headline: string
   });
 }
 
-export type ProjectMix = "some" | "none" | "all";
-
-export function mockProjectList(mix: ProjectMix): Project[] {
+export function mockProjectList(): Project[] {
   const active = [
     tiered(base("the-board"), "active", 0, { rank: 1 }),
     tiered(base("sazed-chat"), "active", 2, { rank: 2 }),
@@ -47,12 +45,11 @@ export function mockProjectList(mix: ProjectMix): Project[] {
     parkedFrom(base("sazed-chat"), "finance-import", "Finance import", "Statements parse. Categories are not decided.", 8, 58),
     parkedFrom(base("agent-stack"), "photo-archive", "Photo archive", "Only the folder plan exists.", 9, 96),
   ];
-  if (mix === "none") return active;
-  return mix === "all" ? parked : [...active, ...parked];
+  return [...active, ...parked];
 }
 
 export function mockProjectDetail(slug: string): Project | null {
-  const project = mockProjectList("some").find((p) => p.slug === slug);
+  const project = mockProjectList().find((p) => p.slug === slug);
   if (!project) return null;
   const withCards = { ...project, workstreams: mockProject(slug)?.workstreams ?? project.workstreams };
   if (slug !== "the-board") return withCards;
