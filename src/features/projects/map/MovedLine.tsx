@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dot } from "./Dot";
 import { anyMarked, movedTotal, sinceWords } from "./moved";
 
-const QUIET_CLASS = "ml-1.5 text-meta text-muted-foreground @max-[720px]:ml-0 @max-[720px]:block";
+const QUIET_CLASS = "min-w-0 truncate text-meta text-muted-foreground";
 
 export function MovedLine({ data, onOpen }: { data: ProjectMap; onOpen: () => void }) {
   if (!data.moved) return <span className={QUIET_CLASS}>Your first look. What moves next gets a dot.</span>;
@@ -16,7 +16,7 @@ export function MovedLine({ data, onOpen }: { data: ProjectMap; onOpen: () => vo
     <Button
       variant="ghost"
       onClick={onOpen}
-      className="ml-1.5 h-11 gap-1.5 px-1.5 align-middle text-meta font-medium text-ink desk:h-7 @max-[720px]:-mt-3 @max-[720px]:-mb-2.5 @max-[720px]:-ml-1.5 @max-[720px]:flex"
+      className="h-11 gap-1.5 px-1.5 text-meta font-medium text-ink desk:h-7 @max-[720px]:-ml-1.5"
     >
       {anyMarked(data) && <Dot />}
       {total} since {sinceWords(data.moved)}

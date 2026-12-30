@@ -7,7 +7,7 @@ import { clockOf } from "@/features/home/shipped";
 import { Dot } from "../Dot";
 import { Glyph } from "../Glyph";
 import { isMarked, movedAt, movedOnMap, movedOnRoad, movedWords, sinceWords, type Place } from "../moved";
-import type { Target } from "../usePanelTrail";
+import { refOf, type Target } from "../usePanelTrail";
 import { cardLook, count } from "../words";
 import { Fold, Row, Rows, Section } from "./rows";
 
@@ -16,6 +16,7 @@ const SHOWN = 3;
 function whatHappened(card: MapCard): string {
   if (card.status === "needs_me") return "Now waits for you";
   if (card.status === "in_flight") return "Started";
+  if (card.status !== "done") return "Changed";
   const day = card.done_at ? dayOf(new Date(card.done_at), new Date()) : "";
   return card.done_at ? `Finished ${day} ${clockOf(card.done_at)}` : "Finished";
 }
@@ -72,7 +73,7 @@ function Places({ data, places, onGo }: { data: ProjectMap; places: Place[]; onG
     <Rows>
       {places.map(({ target, name }) => (
         <Row
-          key={`${target.kind} ${name}`}
+          key={refOf(target)}
           mark={isMarked(data, target) && <Dot said />}
           title={name}
           small={movedWords(data, target)}
@@ -86,6 +87,7 @@ function Places({ data, places, onGo }: { data: ProjectMap; places: Place[]; onG
 export function MovedPanel({ data, onGo }: { data: ProjectMap; onGo: (target: Target) => void }) {
   const road = movedOnRoad(data);
   const map = movedOnMap(data);
+  if (!road.length && !map.length) return <p className="text-body text-ink-2">Nothing moved since then.</p>;
   return (
     <>
       {road.length > 0 && (

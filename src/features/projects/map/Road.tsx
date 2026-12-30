@@ -6,11 +6,9 @@ import { cn } from "@/lib/utils";
 
 import { Dot } from "./Dot";
 import { Glyph } from "./Glyph";
-import { isMarked } from "./moved";
+import { foldedPast, isMarked } from "./moved";
 import type { Target } from "./usePanelTrail";
 import { day, stepLook, waitText, type Look } from "./words";
-
-const PAST_SHOWN = 2;
 
 const STOP_CLASS =
   "relative h-auto min-h-19 shrink flex-col items-center justify-start gap-[5px] rounded-lg px-0.5 py-1 text-center text-meta leading-4 font-normal whitespace-normal text-ink desk:min-h-0";
@@ -101,8 +99,9 @@ export function Road({ data, selected, dim, onOpen }: RoadProps) {
   const now = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
   const [fade, setFade] = useState<"left" | "right" | null>(null);
-  const earlier = Math.max(0, data.past.length - PAST_SHOWN);
-  const shownPast = data.past.slice(-PAST_SHOWN);
+  const folded = foldedPast(data);
+  const earlier = folded.length;
+  const shownPast = data.past.slice(earlier);
   const { steps } = data.road;
 
   const measure = () => {
@@ -175,7 +174,7 @@ export function Road({ data, selected, dim, onOpen }: RoadProps) {
           past
           look="done"
           selected={false}
-          marked={data.past.slice(0, earlier).some((e) => isMarked(data, { kind: "past", id: e.id })) && isMarked(data, { kind: "earlier" })}
+          marked={folded.some((e) => isMarked(data, { kind: "past", id: e.id }))}
           onOpen={onOpen}
         />
       )}

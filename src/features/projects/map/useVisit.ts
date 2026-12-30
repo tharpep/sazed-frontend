@@ -38,7 +38,10 @@ export function useVisit(slug: string | null) {
           const next = { opening, moved, sent, answered: stamp() };
           setHeard((was) => (was && was.sent > sent ? was : next));
         },
-        () => undefined
+        () => {
+          const none = { opening, moved: undefined, sent, answered: Infinity };
+          setHeard((was) => (was && (was.opening === opening || was.sent > sent) ? was : none));
+        }
       );
     },
     [opening]
@@ -46,7 +49,7 @@ export function useVisit(slug: string | null) {
 
   useEffect(() => {
     if (!opening.slug) return;
-    let lookedAt = 0;
+    let lookedAt = -Infinity;
     let timer: ReturnType<typeof setInterval> | undefined;
     const tick = () => {
       lookedAt = Date.now();
@@ -55,7 +58,7 @@ export function useVisit(slug: string | null) {
       look();
     };
     const shownAgain = () => !document.hidden && Date.now() - lookedAt > LOOK_MS && tick();
-    tick();
+    shownAgain();
     document.addEventListener("visibilitychange", shownAgain);
     return () => {
       clearInterval(timer);
@@ -83,7 +86,7 @@ export function useVisit(slug: string | null) {
     [opening, look]
   );
 
-  return { see, open };
+  return { see, open, waiting: heard?.opening !== opening };
 }
 
 export type Visit = ReturnType<typeof useVisit>;

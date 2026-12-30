@@ -9,7 +9,11 @@ export function sinceWords(moved: Moved, now = new Date()): string {
   return `${dayOf(new Date(moved.since), now)} ${clockOf(moved.since)}`;
 }
 
-const ORDER = ["needs_me", "done", "in_flight"];
+const ORDER = ["needs_me", "done", "in_flight", "next", "stalled"];
+
+const PAST_SHOWN = 2;
+
+export const foldedPast = (data: ProjectMap) => data.past.slice(0, Math.max(0, data.past.length - PAST_SHOWN));
 
 export function movedAt(data: ProjectMap, target: Target): MapCard[] {
   const { moved } = data;
@@ -37,7 +41,9 @@ function hasMoved(data: ProjectMap, target: Target): boolean {
 }
 
 export function isMarked(data: ProjectMap, target: Target): boolean {
-  return !!data.moved && !data.moved.opened.includes(refOf(target)) && hasMoved(data, target);
+  if (!data.moved || data.moved.opened.includes(refOf(target))) return false;
+  const seenInFold = target.kind === "past" && data.moved.opened.includes("earlier") && foldedPast(data).some((e) => e.id === target.id);
+  return !seenInFold && hasMoved(data, target);
 }
 
 export interface Place {
@@ -80,13 +86,16 @@ export function movedWords(data: ProjectMap, target: Target): string {
   const step = target.kind === "step" && moved.steps.includes(target.id) ? data.road.steps.find((s) => s.id === target.id) : null;
   if (step?.status === "needs_me") return "Now waits for you";
   if (step?.status === "in_flight") return "Started";
+  const changed = cards.length - of("needs_me") - of("done") - of("in_flight");
   const words = [
     target.kind === "part" && moved.parts.includes(target.id) && "new on the map",
     of("needs_me") > 0 && (of("needs_me") === 1 ? "1 waits for you" : `${of("needs_me")} wait for you`),
     of("done") > 0 && `${of("done")} finished`,
     of("in_flight") > 0 && `${of("in_flight")} started`,
+    changed > 0 && `${changed} changed`,
   ].filter(Boolean);
   const text = words.join(", ");
+  if (!text) return step?.status === "done" ? "Finished" : "Changed";
   return text[0].toUpperCase() + text.slice(1);
 }
 

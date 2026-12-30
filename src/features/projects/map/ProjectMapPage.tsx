@@ -26,7 +26,7 @@ import { useProjectMap } from "./useProjectMap";
 import { useVisit, type Visit } from "./useVisit";
 import { count } from "./words";
 
-const MORE_CLASS = "h-11 rounded-full px-3 text-meta font-normal desk:h-9";
+const MORE_CLASS = "relative h-11 rounded-full px-3 text-meta font-normal desk:h-9";
 
 function pillOf(data: ProjectMap, open: (target: Target) => void) {
   if (!data.waits) {
@@ -54,7 +54,7 @@ interface ProjectMapPageProps {
 
 export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }: ProjectMapPageProps) {
   const own = useVisit(visit ? null : slug);
-  const { see, open: markOpened } = visit ?? own;
+  const { see, open: markOpened, waiting } = visit ?? own;
   const { data: seen, asked, readAt, failedAt, reload } = useProjectMap(slug);
   const page = useMemo(() => (seen?.slug === slug ? withWaits(seen) : null), [seen, slug]);
   const { trail, opener, open, push, back, close } = usePanelTrail();
@@ -89,6 +89,7 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }
           summary={data?.summary}
           savedAt={data?.saved_at}
           moved={data?.moved !== undefined && <MovedLine data={data} onOpen={() => open({ kind: "moved" })} />}
+          waiting={waiting}
           needs={data && pillOf(data, open)}
         />
         {!data && !failedAt && <p className="pt-3 text-meta text-muted-foreground">Loading…</p>}
@@ -127,13 +128,15 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }
           <div className="mt-4 flex flex-wrap gap-2">
             {loose > 0 && (
               <Button variant="outline" onClick={() => open({ kind: "loose" })} className={MORE_CLASS}>
-                {isMarked(data!, { kind: "loose" }) && <Dot said />}
+                {isMarked(data!, { kind: "loose" }) && <Dot said className="absolute -top-1 -right-1" />}
                 {count(loose, "card")} not planned yet
               </Button>
             )}
             {finished > 0 && (
               <Button variant="outline" onClick={() => open({ kind: "earlier" })} className={MORE_CLASS}>
-                {isMarked(data!, { kind: "earlier" }) && movedAt(data!, { kind: "earlier" }).length > 0 && <Dot said />}
+                {isMarked(data!, { kind: "earlier" }) && movedAt(data!, { kind: "earlier" }).length > 0 && (
+                  <Dot said className="absolute -top-1 -right-1" />
+                )}
                 {finished} finished
               </Button>
             )}
