@@ -390,7 +390,6 @@ export function DisplayPage() {
   );
 
   const { seen } = presence;
-  useWallOpens(kiosk ? presence.tier : null);
   useEffect(() => {
     if (phase !== "idle") seen("far");
   }, [phase, seen]);
@@ -406,6 +405,7 @@ export function DisplayPage() {
   const night = showsNightFace({ nightHours, engaged: voice.engaged, sinceTurnMs, sinceTapMs: now.getTime() - wokeAt });
   const talking = phase !== "idle" || voice.engaged || sinceTurnMs < TURN_LINGER_MS;
   const tier = kiosk && !talking ? presence.tier : "near";
+  useWallOpens(kiosk ? presence.tier : null, voice.engaged || sinceTurnMs < TURN_LINGER_MS);
   const glowing = !night && (!nightHours || voice.engaged);
 
   // Odd hours put the clock on the right, so its big digits don't sit on the same OLED pixels all day.

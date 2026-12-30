@@ -3,8 +3,10 @@ import { HUB_VIEWS } from "@/nav/hubViews";
 
 import type { DataSet } from "../morning/data";
 
-export const USE_WEEKS = ["first", "uncounted"] as const;
+export const USE_WEEKS = ["first", "uncounted", "quiet"] as const;
 export type UseWeek = (typeof USE_WEEKS)[number];
+export const USE_FAILS = ["refresh", "parts"] as const;
+type UseFail = (typeof USE_FAILS)[number];
 
 const KEYS: string[] = [...HUB_VIEWS.flatMap((hub) => hub.views.map((view) => `${hub.id}:${view.id}`)), "display"];
 
@@ -94,18 +96,20 @@ const EMPTY: Use = {
 const WEEKS: Record<UseWeek, Use> = {
   first: { ...REAL, from: day(-2), opens: { now: REAL.opens.now, before: null } },
   uncounted: { ...REAL, from: day(0), opens: { now: {}, before: null } },
+  quiet: { ...REAL, from: day(-2), opens: { now: {}, before: null } },
 };
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-export function createUseAnswers(set: DataSet, week: UseWeek | null, failRefresh: boolean) {
+export function createUseAnswers(set: DataSet, week: UseWeek | null, fail: UseFail | null) {
   const startedAt = performance.now();
   return async (): Promise<Response> => {
     const late = performance.now() - startedAt > 1500;
     await new Promise((done) => setTimeout(done, late ? 600 : 0));
     if (set === "loading") return new Promise<Response>(() => {});
-    if (set === "error" || set === "broken" || (failRefresh && late)) return json({ detail: "not answering" }, 503);
-    return json(week ? WEEKS[week] : set === "worst" ? WORST : set === "empty" ? EMPTY : REAL);
+    if (set === "error" || set === "broken" || (fail === "refresh" && late)) return json({ detail: "not answering" }, 503);
+    const use = week ? WEEKS[week] : set === "worst" ? WORST : set === "empty" ? EMPTY : REAL;
+    return json(fail === "parts" && late ? { ...use, notes: null, buzzes: null } : use);
   };
 }

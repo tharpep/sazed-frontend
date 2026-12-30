@@ -24,4 +24,9 @@ const TIMEOUT_MS = 15_000;
 
 export const getUse = () => apiFetch("/use", { signal: AbortSignal.timeout(TIMEOUT_MS) }) as Promise<Use>;
 export const postOpen = (page: string, device: Device) =>
-  apiFetch("/use/opens", { method: "POST", body: JSON.stringify({ page, device }) });
+  apiFetch("/use/opens", {
+    method: "POST",
+    body: JSON.stringify({ page, device }),
+    keepalive: true,
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });

@@ -7,7 +7,7 @@ import { calendarDay } from "@/lib/calendarDay";
 import { cn } from "@/lib/utils";
 import { HUB_VIEWS, type HubId } from "@/nav/hubViews";
 
-const TAP = "h-11 desk:h-8";
+const TAP = "h-11 aria-disabled:opacity-50 desk:h-8";
 const PANEL = "rounded-lg border border-line bg-surface";
 
 const DEVICES: readonly Device[] = ["phone", "pc", "wall"];
@@ -41,10 +41,11 @@ const groupOf = (id: HubId | "wall") => {
   return { label: hub.label, pages: hub.views.map((v) => ({ key: `${hub.id}:${v.id}`, label: v.label as string })) };
 };
 const PAGES = STACKS.flat(2).flatMap((id) => groupOf(id).pages);
+const opensOn =(page: string, filter: Filter) => filter === "all" || (page === DISPLAY_PAGE) === (filter === "wall");
+const pagesOf = (id: HubId | "wall", filter: Filter) => groupOf(id).pages.filter((p) => opensOn(p.key, filter));
 
 const sum = (opens: Opens | undefined, filter: Filter) =>
   !opens ? 0 : filter === "all" ? opens.phone + opens.pc + opens.wall : opens[filter];
-const total = (week: Record<string, Opens>, filter: Filter) => Object.values(week).reduce((n, o) => n + sum(o, filter), 0);
 const figure = (n: number) => n.toLocaleString("en-US");
 const signed = (n: number) => (n === 0 ? "same" : `${n > 0 ? "+" : "−"}${figure(Math.abs(n))}`);
 const date = (day: string) => calendarDay(day)!.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -54,11 +55,28 @@ const clock = (at: Date) => at.toLocaleTimeString("en-GB", { hour: "2-digit", mi
 const none = (counts: object) => Object.values(counts).every((n) => !n);
 const quiet = (week: Week<object> | null) => week !== null && none(week.now) && (!week.before || none(week.before));
 
+interface Loaded {
+  use: Use;
+  at: Date;
+  notesAt: Date | null;
+  buzzesAt: Date | null;
+}
+
+function merge(was: Loaded | null, next: Use, at: Date): Loaded {
+  const notes = next.notes ?? was?.use.notes ?? null;
+  const buzzes = next.buzzes ?? was?.use.buzzes ?? null;
+  return {
+    use: { ...next, notes, buzzes },
+    at,
+    notesAt: was && notes && !next.notes ? (was.notesAt ?? was.at) : null,
+    buzzesAt: was && buzzes && !next.buzzes ? (was.buzzesAt ?? was.at) : null,
+  };
+}
+
 export function UsePage() {
-  const [use, setUse] = useState<Use | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(true);
-  const [at, setAt] = useState<Date | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const running = useRef(false);
 
@@ -67,8 +85,9 @@ export function UsePage() {
     running.current = true;
     setBusy(true);
     try {
-      setUse(await getUse());
-      setAt(new Date());
+      const next = await getUse();
+      const at = new Date();
+      setLoaded((was) => merge(was, next, at));
       setFailed(false);
     } catch {
       setFailed(true);
@@ -79,9 +98,10 @@ export function UsePage() {
 
   useEffect(() => void run(), [run]);
 
-  const uncounted = use !== null && Object.keys(use.opens.now).length === 0 && !use.opens.before;
-  const empty = uncounted && quiet(use.notes) && quiet(use.buzzes);
-  const weekBefore = !use || !!(use.opens.before || use.notes?.before || use.buzzes?.before);
+  const use = loaded?.use ?? null;
+  const uncounted =
+    use !== null && use.from === use.to && Object.keys(use.opens.now).length === 0 && !use.opens.before;
+  const empty = uncounted && !loaded?.notesAt && !loaded?.buzzesAt && quiet(use.notes) && quiet(use.buzzes);
 
   return (
     <Page>
@@ -100,53 +120,66 @@ export function UsePage() {
               <Note tone="err" lead="Couldn't load the counts." role="alert" className="w-full">
                 Sazed didn't answer.
               </Note>
-              <Button variant="outline" className={TAP} disabled={busy} onClick={() => void run()}>
+              <Button variant="outline" className={TAP} disabled={busy} focusableWhenDisabled onClick={() => void run()}>
                 {busy ? "Trying" : "Try again"}
               </Button>
             </div>
-          ) : empty ? (
-            <EmptyState title="Nothing counted yet">Pages, saved notes and buzzes show here as you use them.</EmptyState>
           ) : (
             <>
-              <div className="flex flex-col gap-3 desk:grid desk:grid-cols-[minmax(0,1fr)_auto] desk:items-center desk:gap-x-6 desk:gap-y-2">
-                <Segmented
-                  label="Device"
-                  value={filter}
-                  onChange={setFilter}
-                  className="w-full [&>button]:flex-1 desk:col-start-2 desk:row-start-1 desk:w-auto desk:justify-self-end desk:[&>button]:flex-none"
-                  options={[{ value: "all", label: "All" }, ...DEVICES.map((d) => ({ value: d as Filter, label: DEVICE[d].label }))]}
-                />
-                <div className="desk:col-start-1 desk:row-span-2 desk:row-start-1">
-                  <Headline use={use} filter={filter} />
-                </div>
-                <Legend weekBefore={weekBefore} />
-              </div>
-              <PageMap use={uncounted ? null : use} filter={filter} />
-              <div className="grid items-stretch gap-4 @[700px]:grid-cols-2">
-                <Columns
-                  title="Notes still kept"
-                  steps={WAYS}
-                  week={use ? use.notes : undefined}
-                  total={(n) => n.share + n.key + n.typed + n.link}
-                  failed="Couldn't load the notes count."
-                  onRetry={() => void run()}
-                  busy={busy}
-                />
-                <Columns
-                  title="Buzzes"
-                  steps={BUZZ_STEPS}
-                  week={use ? use.buzzes : undefined}
-                  failed="Couldn't load the buzz count."
-                  onRetry={() => void run()}
-                  busy={busy}
-                />
-              </div>
+              {empty ? (
+                <EmptyState title="Nothing counted yet">Pages, saved notes and buzzes show here as you use them.</EmptyState>
+              ) : (
+                <>
+                  <div className="flex flex-col gap-3 desk:grid desk:grid-cols-[minmax(0,1fr)_auto] desk:items-center desk:gap-x-6 desk:gap-y-2">
+                    <Segmented
+                      label="Device"
+                      value={filter}
+                      onChange={setFilter}
+                      className="w-full [&>button]:flex-1 desk:col-start-2 desk:row-start-1 desk:w-auto desk:justify-self-end desk:[&>button]:flex-none"
+                      options={[{ value: "all", label: "All" }, ...DEVICES.map((d) => ({ value: d as Filter, label: DEVICE[d].label }))]}
+                    />
+                    <div className="desk:col-start-1 desk:row-span-2 desk:row-start-1">
+                      <Headline use={use} filter={filter} uncounted={uncounted} />
+                    </div>
+                    <Legend weekBefore={!use || !!use.opens.before} />
+                  </div>
+                  <PageMap use={uncounted ? null : use} filter={filter} />
+                  <div className="grid items-stretch gap-4 @[700px]:grid-cols-2">
+                    <Columns
+                      title="Notes still kept"
+                      steps={WAYS}
+                      week={use ? use.notes : undefined}
+                      asOf={loaded?.notesAt}
+                      total={(n) => n.share + n.key + n.typed + n.link}
+                      failed="Couldn't load the notes count."
+                      onRetry={() => void run()}
+                      busy={busy}
+                    />
+                    <Columns
+                      title="Buzzes"
+                      steps={BUZZ_STEPS}
+                      week={use ? use.buzzes : undefined}
+                      asOf={loaded?.buzzesAt}
+                      failed="Couldn't load the buzz count."
+                      onRetry={() => void run()}
+                      busy={busy}
+                    />
+                  </div>
+                </>
+              )}
               <div className="flex min-h-11 items-center justify-between gap-3 desk:min-h-8">
-                <span role="status" className={cn("text-meta", failed ? "text-warn" : "text-muted-foreground")}>
-                  {!at ? "Loading" : failed ? `Couldn't refresh. Counted to ${clock(at)}.` : `Counted to ${clock(at)}`}
-                </span>
-                <Button variant="ghost" className={TAP} disabled={busy} onClick={() => void run()}>
-                  {failed ? "Try again" : "Refresh"}
+                <div>
+                  <span role="status" className={cn("block text-meta", failed ? "text-warn" : "text-muted-foreground")}>
+                    {!loaded
+                      ? "Loading"
+                      : failed
+                        ? `Couldn't refresh. Counted to ${clock(loaded.at)}.`
+                        : `Counted to ${clock(loaded.at)}`}
+                  </span>
+                  <p className="text-caption text-muted-foreground">A page counts after 3 seconds on screen.</p>
+                </div>
+                <Button variant="ghost" className={TAP} disabled={busy} focusableWhenDisabled onClick={() => void run()}>
+                  {busy && loaded ? "Refreshing" : failed ? "Try again" : "Refresh"}
                 </Button>
               </div>
             </>
@@ -157,7 +190,7 @@ export function UsePage() {
   );
 }
 
-function Headline({ use, filter }: { use: Use | null; filter: Filter }) {
+function Headline({ use, filter, uncounted }: { use: Use | null; filter: Filter; uncounted: boolean }) {
   if (!use) {
     return (
       <div className="flex flex-col gap-1" aria-hidden="true">
@@ -167,7 +200,7 @@ function Headline({ use, filter }: { use: Use | null; filter: Filter }) {
     );
   }
   const { now, before } = use.opens;
-  if (!before && Object.keys(now).length === 0) {
+  if (uncounted) {
     return (
       <div className="flex flex-col gap-1">
         <p className="text-heading font-medium text-ink">No pages counted yet</p>
@@ -177,20 +210,25 @@ function Headline({ use, filter }: { use: Use | null; filter: Filter }) {
       </div>
     );
   }
-  const unopened = PAGES.filter((p) => !sum(now[p.key], filter));
-  const stale = before ? unopened.filter((p) => !sum(before[p.key], filter)).length : null;
-  const opens = total(now, filter);
-  const change = before ? opens - total(before, filter) : null;
+  const pages = PAGES.filter((p) => opensOn(p.key, filter));
+  const only = pages.length === 1;
+  const total = (week: Record<string, Opens>) => pages.reduce((n, p) => n + sum(week[p.key], filter), 0);
+  const unopened = pages.filter((p) => !sum(now[p.key], filter));
+  const stale = before ? unopened.filter((p) => !sum(before[p.key], filter)).length : 0;
+  const opens = total(now);
+  const change = before ? opens - total(before) : null;
   return (
     <div className="flex flex-col gap-1">
       <p className="text-heading font-medium text-ink tabular-nums">
-        {unopened.length === 0
-          ? `All ${PAGES.length} pages opened`
-          : `${unopened.length} of ${PAGES.length} pages not opened`}
+        {only
+          ? `${unopened.length ? "No" : "All"} pages opened`
+          : unopened.length === 0
+            ? `All ${pages.length} pages opened`
+            : `${unopened.length} of ${pages.length} pages not opened`}
         {filter !== "all" && ` ${DEVICE[filter].on}`}
       </p>
       <p className="min-h-9 text-meta text-ink-2 tabular-nums desk:min-h-0">
-        {stale ? `${stale} of them not the week before either. ` : ""}
+        {stale > 0 && (only ? "Not the week before either. " : `${stale} of them not the week before either. `)}
         {figure(opens)} {opens === 1 ? "open" : "opens"}
         {change === null
           ? ". No week before yet."
@@ -223,12 +261,16 @@ function Legend({ weekBefore }: { weekBefore: boolean }) {
 }
 
 function PageMap({ use, filter }: { use: Use | null; filter: Filter }) {
+  const listed = PAGES.filter((p) => opensOn(p.key, filter));
   const scale = use
-    ? Math.max(1, ...[use.opens.now, use.opens.before ?? {}].flatMap((w) => Object.values(w).map((o) => sum(o, filter))))
+    ? Math.max(1, ...[use.opens.now, use.opens.before ?? {}].flatMap((w) => listed.map((p) => sum(w[p.key], filter))))
     : 1;
+  const halves = STACKS.map((half) =>
+    half.map((stack) => stack.filter((id) => pagesOf(id, filter).length)).filter((stack) => stack.length)
+  ).filter((half) => half.length);
   return (
     <div className="grid grid-cols-2 items-start gap-2">
-      {STACKS.map((half, i) => (
+      {halves.map((half, i) => (
         <div key={i} className="grid min-w-0 items-start gap-2 @[700px]:grid-cols-2">
           {half.map((stack) => (
             <div key={stack[0]} className="flex min-w-0 flex-col gap-2">
@@ -249,7 +291,7 @@ function Hub({ id, use, filter, scale }: { id: HubId | "wall"; use: Use | null; 
     <section aria-label={group.label} className={cn(PANEL, "flex flex-col gap-1 p-1")}>
       <h2 className="px-1.5 pt-1 text-caption text-muted-foreground">{group.label}</h2>
       <ul className="flex flex-col gap-0.5">
-        {group.pages.map((page) => (
+        {pagesOf(id, filter).map((page) => (
           <Bar key={page.key} label={page.label} use={use} page={page.key} filter={filter} scale={scale} />
         ))}
       </ul>
@@ -300,7 +342,9 @@ function Bar({ label, page, use, filter, scale }: BarProps) {
       </div>
       {use && (
         <span className="sr-only">
-          {DEVICES.map((d) => `${DEVICE[d].label} ${now?.[d] ?? 0}`).join(", ")}
+          {filter === "all"
+            ? DEVICES.map((d) => `${DEVICE[d].label} ${now?.[d] ?? 0}`).join(", ")
+            : `${DEVICE[filter].label} ${count}`}
           {before !== null && `, week before ${before}`}
         </span>
       )}
@@ -313,29 +357,34 @@ interface ColumnsProps<K extends string> {
   steps: readonly (readonly [K, string])[];
   week: Week<Record<K, number>> | null | undefined;
   total?: (now: Record<K, number>) => number;
+  asOf?: Date | null;
   failed: string;
   onRetry: () => void;
   busy: boolean;
 }
 
-function Columns<K extends string>({ title, steps, week, total, failed, onRetry, busy }: ColumnsProps<K>) {
+function Columns<K extends string>({ title, steps, week, total, asOf, failed, onRetry, busy }: ColumnsProps<K>) {
   const scale = week
     ? Math.max(1, ...steps.flatMap(([key]) => [week.now[key], week.before?.[key] ?? 0]))
     : 1;
   const share = (n: number) => `${(n / scale) * 100}%`;
   return (
     <section aria-label={title} className={cn(PANEL, "flex flex-col gap-3 p-3")}>
-      <h2 className="flex items-baseline gap-2 text-body font-medium text-ink">
+      <h2 className="flex flex-wrap items-baseline gap-x-2 text-body font-medium text-ink">
         {title}
         {week && total && <span className="font-mono text-meta font-normal text-muted-foreground">{figure(total(week.now))}</span>}
-        {week && !week.before && <span className="ml-auto text-caption font-normal text-muted-foreground">No week before</span>}
+        {asOf ? (
+          <span className="ml-auto text-caption font-normal text-warn">Couldn't refresh, as of {clock(asOf)}</span>
+        ) : (
+          week && !week.before && <span className="ml-auto text-caption font-normal text-muted-foreground">No week before</span>
+        )}
       </h2>
       {week === null ? (
         <div className="flex flex-1 flex-col items-start justify-center gap-2">
           <Note tone="err" className="w-full">
             {failed}
           </Note>
-          <Button variant="outline" className={TAP} disabled={busy} onClick={onRetry}>
+          <Button variant="outline" className={TAP} disabled={busy} focusableWhenDisabled onClick={onRetry}>
             Try again
           </Button>
         </div>
@@ -349,7 +398,7 @@ function Columns<K extends string>({ title, steps, week, total, failed, onRetry,
                 <span className="font-mono text-heading font-medium text-ink tabular-nums">{week ? figure(now) : "\u00a0"}</span>
                 <div className="relative h-14 w-full max-w-14" aria-hidden="true">
                   <i className="absolute inset-x-0 bottom-0 h-px bg-line" />
-                  {week && <i className="absolute inset-x-2 bottom-0 rounded-t-[3px] bg-ink-2" style={{ height: share(now) }} />}
+                  {week && <i className="absolute inset-x-2 bottom-0 rounded-t-[3px] bg-muted-foreground/30" style={{ height: share(now) }} />}
                   {!!before && <i className="absolute inset-x-0 h-1 translate-y-1/2 border-y border-surface bg-ink" style={{ bottom: share(before) }} />}
                 </div>
                 <span className="text-caption text-ink-2">{label}</span>
