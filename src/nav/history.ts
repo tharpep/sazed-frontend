@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 
 import { isHub } from "@/nav/hubViews";
-import { loadItems, loadSheets, loadViews, shownItem, useNavStore, type ItemRef, type ItemsByView, type Place } from "@/store/navStore";
+import { loadItems, loadSheets, loadViews, placeOf, shownItem, useNavStore, type ItemRef, type ItemsByView, type Panel, type Place } from "@/store/navStore";
+
+export { placeOf };
 
 /** What one browser history entry holds: the place, and the place of the entry beneath it when
  * this console pushed that entry (null for the first entry of a load or a deep link). */
@@ -18,9 +20,7 @@ export type Intent = "navigate" | "follow" | "back";
 // history.state is shared with react-router's BrowserRouter, so the entry lives under its own key.
 const KEY = "sazed";
 
-export function placeOf(s: Place): Place {
-  return { hub: s.hub, view: s.view, open: s.open, read: s.read, sheet: s.sheet };
-}
+const panelOf = (p: Place): string[] => p.panel?.trail ?? [];
 
 function sameRef(a: ItemRef | undefined, b: ItemRef | undefined): boolean {
   return a?.kind === b?.kind && a?.id === b?.id && a?.version === b?.version;
@@ -31,8 +31,15 @@ function sameItems(a: ItemsByView, b: ItemsByView): boolean {
   return [...keys].every((k) => sameRef(a[k], b[k]));
 }
 
+function samePanel(a: Place, b: Place): boolean {
+  const x = panelOf(a);
+  const y = panelOf(b);
+  return x.length === y.length && x.every((ref, i) => ref === y[i]);
+}
+
 export function samePlace(a: Place, b: Place): boolean {
   if (a.hub !== b.hub || !sameItems(a.open, b.open) || !sameItems(a.read, b.read) || !sameItems(a.sheet, b.sheet)) return false;
+  if (!samePanel(a, b)) return false;
   return (Object.keys(a.view) as (keyof Place["view"])[]).every((h) => a.view[h] === b.view[h]);
 }
 
@@ -59,10 +66,6 @@ function closed(prev: Place, next: Place): boolean {
   );
 }
 
-/** How a store change shows in history. A close of the shown item, or an in-app Back control, that
- * lands on the screen beneath goes back, so it leaves no extra entry. Otherwise moving to another
- * hub or view (tabs, rail, palette) or opening an item pushes, and anything else rewrites the
- * current entry. */
 export function stepFor(prev: Place, next: Place, below: Place | null, intent: Intent = "navigate"): Step {
   if (samePlace(prev, next)) return null;
   if (intent === "follow") return "replace";
@@ -73,8 +76,15 @@ export function stepFor(prev: Place, next: Place, below: Place | null, intent: I
     next.view[next.hub] !== prev.view[next.hub] ||
     opened(prev.open, next.open) ||
     opened(prev.read, next.read) ||
-    opened(prev.sheet, next.sheet);
+    opened(prev.sheet, next.sheet) ||
+    panelOf(next).length > panelOf(prev).length;
   return navigated ? "push" : "replace";
+}
+
+function levelsLeft(prev: Place, next: Place): number {
+  if (next.hub !== prev.hub || next.view[next.hub] !== prev.view[prev.hub]) return 0;
+  const kept = sameScreen(prev, next) ? panelOf(next).length : 0;
+  return Math.max(0, panelOf(prev).length - kept);
 }
 
 const CHAT = "chat:conversation";
@@ -90,11 +100,19 @@ export function placeToApply(entry: Place, live: Place): Place {
   return { ...entry, open };
 }
 
+function parsePanel(raw: unknown): Panel | undefined {
+  const { on, trail } = (raw ?? {}) as Record<string, unknown>;
+  if (typeof on !== "string" || !Array.isArray(trail) || !trail.length) return undefined;
+  return trail.every((ref) => typeof ref === "string") ? { on, trail: trail as string[] } : undefined;
+}
+
 function parsePlace(raw: unknown): Place | null {
   if (!raw || typeof raw !== "object") return null;
-  const { hub, view, open, read, sheet } = raw as Record<string, unknown>;
+  const { hub, view, open, read, sheet, panel } = raw as Record<string, unknown>;
   if (typeof hub !== "string" || !isHub(hub)) return null;
-  return { hub, view: loadViews(view), open: loadItems(open), read: loadItems(read), sheet: loadSheets(sheet) };
+  const place: Place = { hub, view: loadViews(view), open: loadItems(open), read: loadItems(read), sheet: loadSheets(sheet) };
+  const found = parsePanel(panel);
+  return found ? { ...place, panel: found } : place;
 }
 
 /** The console's entry in a history.state, or null when the state is not one (another app's, a
@@ -135,6 +153,7 @@ export function backInHistory(write: () => void) {
 export function startHistorySync(): () => void {
   let current: Entry;
   let applying = false;
+  let pending: Place | null = null;
 
   const write = (entry: Entry, push: boolean) => {
     const state = { ...(push ? null : window.history.state), [KEY]: entry };
@@ -160,16 +179,13 @@ export function startHistorySync(): () => void {
     if (!samePlace(now, entry.place)) write(current, false);
   };
 
-  const saved = parseEntry(window.history.state);
-  if (saved) apply(saved, true);
-  else {
-    current = { place: placeOf(useNavStore.getState()), below: null };
-    write(current, false);
-  }
-
-  const offNav = useNavStore.subscribe((s) => {
-    if (applying) return;
-    const next = placeOf(s);
+  const commit = (next: Place) => {
+    const levels = levelsLeft(current.place, next);
+    if (levels) {
+      pending = next;
+      window.history.go(-levels);
+      return;
+    }
     const step = stepFor(current.place, next, current.below, intent);
     if (step === "push") {
       current = { place: next, below: current.place };
@@ -181,11 +197,30 @@ export function startHistorySync(): () => void {
       current = { ...current, place: next };
       write(current, false);
     }
+  };
+
+  const saved = parseEntry(window.history.state);
+  if (saved) apply(saved, true);
+  else {
+    current = { place: placeOf(useNavStore.getState()), below: null };
+    write(current, false);
+  }
+
+  const offNav = useNavStore.subscribe((s) => {
+    if (applying) return;
+    if (pending) pending = placeOf(s);
+    else commit(placeOf(s));
   });
 
   const onPop = (e: PopStateEvent) => {
     const entry = parseEntry(e.state);
-    if (entry) apply(entry, false);
+    if (!entry) return;
+    const next = pending;
+    if (!next) return apply(entry, false);
+    pending = null;
+    current = { ...entry, place: placeToApply(entry.place, next) };
+    if (!samePlace(current.place, entry.place)) write(current, false);
+    commit(next);
   };
   window.addEventListener("popstate", onPop);
 

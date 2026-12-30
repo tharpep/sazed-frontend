@@ -1,0 +1,153 @@
+import { useLayoutEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+
+import type { BacklogItem } from "@/api/backlog";
+import type { Project } from "@/api/projects";
+import { HubContent } from "@/components/shell/HubContent";
+import { HubFrame } from "@/components/shell/HubFrame";
+import { ProjectsPage } from "@/features/projects/ProjectsPage";
+import { useNavStore } from "@/store/navStore";
+
+import { DATA_SETS, PICTURE_SVG, projectMap, type DataSet } from "./data";
+
+export const MOCK_FAILS = ["refresh"] as const;
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+function project(set: DataSet): Project {
+  const { slug, title, summary, road } = projectMap(set);
+  const none = { done: 0, in_flight: 0, needs_me: 0, next: 0 };
+  return {
+    id: "p-fernway",
+    slug,
+    title,
+    summary,
+    state: "active",
+    rank: 1,
+    repos: [],
+    plan: road.plan,
+    latest_update: null,
+    latest_update_at: null,
+    updated_at: new Date().toISOString(),
+    headline: "",
+    progress: { ...none, total: 0 },
+    bar: none,
+    steps_done: 0,
+    steps_total: road.steps.length,
+    current: null,
+    workstreams: road.steps.map((s) => ({
+      id: s.id,
+      title: s.title,
+      summary: s.sub,
+      position: s.n,
+      state: "open",
+      status: s.status,
+      depends_on: s.waits_for,
+      progress: { ...none, total: s.total },
+      bar: none,
+      cards: [],
+    })),
+  };
+}
+
+function item(set: DataSet, id: string): BacklogItem | undefined {
+  const found = projectMap(set).cards.find((c) => c.id === `item:${id}`);
+  if (!found) return undefined;
+  return {
+    id,
+    type: "planned",
+    status: found.status === "done" ? "done" : "shortlisted",
+    title: found.title,
+    summary: "A made-up card for this mock.",
+    why: "",
+    repos: [],
+    effort: null,
+    impact: null,
+    sources: [],
+    source: "console",
+    note: null,
+    job_id: null,
+    job_status: null,
+    job_meta: null,
+    rank: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    decided_at: null,
+  };
+}
+
+function createAnswers(set: DataSet, fail: string | null) {
+  let reads = 0;
+  return (url: URL): Promise<Response> => {
+    const path = url.pathname.replace(/^\/(api|gw)(?=\/)/, "").replace(/\/$/, "");
+    if (/^\/board\/projects\/[^/]+\/map$/.test(path)) {
+      if (set === "loading") return new Promise(() => undefined);
+      if (set === "error" || (fail === "refresh" && reads++ > 0)) return Promise.resolve(json({ detail: "offline" }, 500));
+      return Promise.resolve(json(projectMap(set)));
+    }
+    if (/^\/board\/projects\/[^/]+$/.test(path)) return Promise.resolve(json(project(set)));
+    if (path === "/backlog") return Promise.resolve(json({ items: [] }));
+    const card = path.match(/^\/backlog\/([^/]+)$/);
+    const found = card && item(set, decodeURIComponent(card[1]));
+    return Promise.resolve(found ? json(found) : json({ detail: "not mocked" }, 404));
+  };
+}
+
+function drawPicture(): () => void {
+  const attribute = HTMLImageElement.prototype.setAttribute;
+  const property = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src")!;
+  const swap = (value: string) =>
+    value.includes("/vault/attachment") ? `data:image/svg+xml,${encodeURIComponent(PICTURE_SVG)}` : value;
+  HTMLImageElement.prototype.setAttribute = function (this: HTMLImageElement, name: string, value: string) {
+    attribute.call(this, name, name === "src" ? swap(value) : value);
+  };
+  Object.defineProperty(HTMLImageElement.prototype, "src", {
+    ...property,
+    set(this: HTMLImageElement, value: string) {
+      property.set!.call(this, swap(value));
+    },
+  });
+  return () => {
+    HTMLImageElement.prototype.setAttribute = attribute;
+    Object.defineProperty(HTMLImageElement.prototype, "src", property);
+  };
+}
+
+export function ProjectMapMock() {
+  const [search] = useSearchParams();
+  const set = DATA_SETS.find((s) => s === search.get("data")) ?? "real";
+  const fail = MOCK_FAILS.find((f) => f === search.get("fail")) ?? null;
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    const original = window.fetch;
+    const answer = createAnswers(set, fail);
+    window.fetch = async (input, init) => {
+      const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const url = new URL(raw, window.location.href);
+      return /^\/(src|node_modules|@)/.test(url.pathname) ? original(input, init) : answer(url);
+    };
+    const restorePicture = drawPicture();
+    const nav = useNavStore.getState();
+    useNavStore.setState({
+      hub: "work",
+      view: { ...nav.view, work: "projects" },
+      open: { "work:projects": { kind: "project", id: "fernway" } },
+      read: {},
+      sheet: {},
+    });
+    setReady(true);
+    return () => {
+      window.fetch = original;
+      restorePicture();
+      setReady(false);
+    };
+  }, [set, fail]);
+  if (!ready) return null;
+  return (
+    <HubFrame>
+      <HubContent scrollKey={null}>
+        <ProjectsPage />
+      </HubContent>
+    </HubFrame>
+  );
+}

@@ -89,10 +89,26 @@ interface NavState {
   closeSheet: () => void;
   clearItems: () => void;
   applyPlace: (place: Place) => void;
+  panel: Panel | null;
+  setPanel: (trail: string[]) => void;
+}
+
+export interface Panel {
+  on: string;
+  trail: string[];
 }
 
 /** Where the console is: what a browser history entry restores. */
-export type Place = Pick<NavState, "hub" | "view" | "open" | "read" | "sheet">;
+export type Place = Pick<NavState, "hub" | "view" | "open" | "read" | "sheet"> & { panel?: Panel | null };
+
+export function screenOf(s: Pick<NavState, "hub" | "view" | "open" | "read" | "sheet">): string {
+  return `${s.hub}:${s.view[s.hub]}:${shownItem(s)?.id ?? ""}`;
+}
+
+export function placeOf(s: Place | NavState): Place {
+  const place = { hub: s.hub, view: s.view, open: s.open, read: s.read, sheet: s.sheet };
+  return s.panel && s.panel.on === screenOf(s) ? { ...place, panel: s.panel } : place;
+}
 
 const SHEET_KINDS: readonly ItemKind[] = ["backlog", "job"];
 
@@ -284,9 +300,13 @@ export const useNavStore = create<NavState>((set, get) => ({
   },
   clearItems: () => set({ open: {}, read: {}, sheet: {} }),
   // Restores a history entry: no Recent, no retap.
-  applyPlace: ({ hub, view, open, read, sheet }) => {
+  applyPlace: ({ hub, view, open, read, sheet, panel }) => {
     writeJson(() => localStorage, VIEW_KEY, view);
-    set({ hub, view, open, read, sheet });
+    set({ hub, view, open, read, sheet, panel: panel ?? null });
+  },
+  panel: null,
+  setPanel: (trail) => {
+    if (trail.length || get().panel) set({ panel: trail.length ? { on: screenOf(get()), trail } : null });
   },
 }));
 
