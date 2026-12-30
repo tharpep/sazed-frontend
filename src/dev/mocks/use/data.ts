@@ -1,42 +1,12 @@
+import type { Opens, Use } from "@/api/use";
 import { HUB_VIEWS } from "@/nav/hubViews";
 
-import { DATA_SETS, type DataSet } from "../morning/data";
+import type { DataSet } from "../morning/data";
 
-export const DEVICES = ["phone", "pc", "wall"] as const;
-export type Device = (typeof DEVICES)[number];
-export type Opens = Record<Device, number>;
+export const USE_WEEKS = ["first", "uncounted"] as const;
+export type UseWeek = (typeof USE_WEEKS)[number];
 
-export const WAYS = [
-  ["share", "Share sheet"],
-  ["key", "Save key"],
-  ["typed", "Typed"],
-  ["link", "A link"],
-] as const;
-type Way = (typeof WAYS)[number][0];
-
-export const BUZZ_STEPS = [
-  ["reached", "Reached you"],
-  ["opened", "Opened"],
-  ["wrong", "Marked wrong"],
-] as const;
-type BuzzStep = (typeof BUZZ_STEPS)[number][0];
-
-export interface Week<T> {
-  now: T;
-  before: T | null;
-}
-
-export interface Use {
-  from: string;
-  to: string;
-  opens: Week<Record<string, Opens>>;
-  notes: Week<Record<Way, number>> | null;
-  buzzes: Week<Record<BuzzStep, number>> | null;
-}
-
-export const DISPLAY_KEY = "display";
-
-const KEYS: string[] = [...HUB_VIEWS.flatMap((hub) => hub.views.map((view) => `${hub.id}:${view.id}`)), DISPLAY_KEY];
+const KEYS: string[] = [...HUB_VIEWS.flatMap((hub) => hub.views.map((view) => `${hub.id}:${view.id}`)), "display"];
 
 type Row = [phone: number, pc: number, wall?: number];
 
@@ -46,7 +16,7 @@ const table = (rows: Record<string, Row>): Record<string, Opens> =>
 const day = (offset: number) => {
   const d = new Date();
   d.setDate(d.getDate() + offset);
-  return d.toISOString();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 };
 
 const REAL: Use = {
@@ -67,6 +37,7 @@ const REAL: Use = {
       "system:activity": [4, 2],
       "system:buzzes": [11, 1],
       "system:usage": [0, 3],
+      "system:counts": [1, 2],
       "library:notes": [29, 8],
       "library:returns": [4, 0],
       "apps:apps": [2, 1],
@@ -101,7 +72,7 @@ const many = (base: number): Record<string, Opens> =>
   Object.fromEntries(
     KEYS.filter((_, i) => i % 7 !== 3).map((key, i) => [
       key,
-      { phone: (base * (i + 3)) % 9973, pc: (base * (i + 5)) % 4999, wall: key === DISPLAY_KEY || i % 4 === 0 ? (base * (i + 1)) % 997 : 0 },
+      { phone: (base * (i + 3)) % 9973, pc: (base * (i + 5)) % 4999, wall: key === "display" || i % 4 === 0 ? (base * (i + 1)) % 997 : 0 },
     ])
   );
 
@@ -112,19 +83,29 @@ const WORST: Use = {
   buzzes: { now: { reached: 1284, opened: 3, wrong: 1102 }, before: null },
 };
 
-const EMPTY: Use = { ...REAL, opens: { now: {}, before: null }, notes: null, buzzes: null };
+const EMPTY: Use = {
+  from: day(0),
+  to: day(0),
+  opens: { now: {}, before: null },
+  notes: { now: { share: 0, key: 0, typed: 0, link: 0 }, before: null },
+  buzzes: { now: { reached: 0, opened: 0, wrong: 0 }, before: null },
+};
 
-export function readSet(value: string | null): DataSet {
-  return DATA_SETS.find((s) => s === value) ?? "real";
-}
+const WEEKS: Record<UseWeek, Use> = {
+  first: { ...REAL, from: day(-2), opens: { now: REAL.opens.now, before: null } },
+  uncounted: { ...REAL, from: day(0), opens: { now: {}, before: null } },
+};
 
-export function createUseLoad(set: DataSet, failRefresh: boolean) {
-  let loads = 0;
-  return async (): Promise<Use> => {
-    loads += 1;
-    await new Promise((done) => setTimeout(done, loads === 1 ? 0 : 600));
-    if (set === "loading") return new Promise<Use>(() => {});
-    if (set === "error" || set === "broken" || (failRefresh && loads > 1)) throw new Error("no answer");
-    return set === "worst" ? WORST : set === "empty" ? EMPTY : REAL;
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+export function createUseAnswers(set: DataSet, week: UseWeek | null, failRefresh: boolean) {
+  const startedAt = performance.now();
+  return async (): Promise<Response> => {
+    const late = performance.now() - startedAt > 1500;
+    await new Promise((done) => setTimeout(done, late ? 600 : 0));
+    if (set === "loading") return new Promise<Response>(() => {});
+    if (set === "error" || set === "broken" || (failRefresh && late)) return json({ detail: "not answering" }, 503);
+    return json(week ? WEEKS[week] : set === "worst" ? WORST : set === "empty" ? EMPTY : REAL);
   };
 }

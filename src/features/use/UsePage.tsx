@@ -1,14 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { DISPLAY_PAGE, getUse, type BuzzStep, type Device, type Opens, type Use, type Way, type Week } from "@/api/use";
 import { EmptyState, Note, Page, Segmented } from "@/components/system";
 import { Button } from "@/components/ui/button";
+import { calendarDay } from "@/lib/calendarDay";
 import { cn } from "@/lib/utils";
 import { HUB_VIEWS, type HubId } from "@/nav/hubViews";
 
-import { BUZZ_STEPS, DEVICES, DISPLAY_KEY, WAYS, type Device, type Opens, type Use, type Week } from "./data";
-
 const TAP = "h-11 desk:h-8";
 const PANEL = "rounded-lg border border-line bg-surface";
+
+const DEVICES: readonly Device[] = ["phone", "pc", "wall"];
+const WAYS: readonly (readonly [Way, string])[] = [
+  ["share", "Share sheet"],
+  ["key", "Save key"],
+  ["typed", "Typed"],
+  ["link", "Pasted link"],
+];
+const BUZZ_STEPS: readonly (readonly [BuzzStep, string])[] = [
+  ["reached", "Reached you"],
+  ["opened", "Opened"],
+  ["wrong", "Still marked wrong"],
+];
 
 type Filter = "all" | Device;
 const DEVICE: Record<Device, { label: string; fill: string; on: string }> = {
@@ -23,7 +36,7 @@ const STACKS: (HubId | "wall")[][][] = [
 ];
 
 const groupOf = (id: HubId | "wall") => {
-  if (id === "wall") return { label: "Wall", pages: [{ key: DISPLAY_KEY, label: "Display" }] };
+  if (id === "wall") return { label: "Wall", pages: [{ key: DISPLAY_PAGE, label: "Display" }] };
   const hub = HUB_VIEWS.find((h) => h.id === id)!;
   return { label: hub.label, pages: hub.views.map((v) => ({ key: `${hub.id}:${v.id}`, label: v.label as string })) };
 };
@@ -34,10 +47,14 @@ const sum = (opens: Opens | undefined, filter: Filter) =>
 const total = (week: Record<string, Opens>, filter: Filter) => Object.values(week).reduce((n, o) => n + sum(o, filter), 0);
 const figure = (n: number) => n.toLocaleString("en-US");
 const signed = (n: number) => (n === 0 ? "same" : `${n > 0 ? "+" : "−"}${figure(Math.abs(n))}`);
-const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const date = (day: string) => calendarDay(day)!.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const partWeek = (from: string, to: string) => calendarDay(to)!.getTime() - calendarDay(from)!.getTime() < 5.5 * 86_400_000;
 const clock = (at: Date) => at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
-export function UsePage({ load }: { load: () => Promise<Use> }) {
+const none = (counts: object) => Object.values(counts).every((n) => !n);
+const quiet = (week: Week<object> | null) => week !== null && none(week.now) && (!week.before || none(week.before));
+
+export function UsePage() {
   const [use, setUse] = useState<Use | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -50,7 +67,7 @@ export function UsePage({ load }: { load: () => Promise<Use> }) {
     running.current = true;
     setBusy(true);
     try {
-      setUse(await load());
+      setUse(await getUse());
       setAt(new Date());
       setFailed(false);
     } catch {
@@ -58,11 +75,13 @@ export function UsePage({ load }: { load: () => Promise<Use> }) {
     }
     running.current = false;
     setBusy(false);
-  }, [load]);
+  }, []);
 
   useEffect(() => void run(), [run]);
 
-  const empty = use !== null && Object.keys(use.opens.now).length === 0 && !use.opens.before;
+  const uncounted = use !== null && Object.keys(use.opens.now).length === 0 && !use.opens.before;
+  const empty = uncounted && quiet(use.notes) && quiet(use.buzzes);
+  const weekBefore = !use || !!(use.opens.before || use.notes?.before || use.buzzes?.before);
 
   return (
     <Page>
@@ -70,9 +89,9 @@ export function UsePage({ load }: { load: () => Promise<Use> }) {
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 pb-[calc(2rem+var(--view-strip-space,0px)+var(--capture-space,0px))] md:px-8 md:py-6">
           <header className="flex items-baseline justify-between gap-3">
             <h1 className="text-title font-medium text-ink">What gets used</h1>
-            {use && !empty && (
+            {use && !uncounted && (
               <span className="text-meta text-muted-foreground tabular-nums">
-                {date(use.from)} to {date(use.to)}
+                {use.from === use.to ? date(use.to) : `${date(use.from)} to ${date(use.to)}`}
               </span>
             )}
           </header>
@@ -100,12 +119,12 @@ export function UsePage({ load }: { load: () => Promise<Use> }) {
                 <div className="desk:col-start-1 desk:row-span-2 desk:row-start-1">
                   <Headline use={use} filter={filter} />
                 </div>
-                <Legend />
+                <Legend weekBefore={weekBefore} />
               </div>
-              <PageMap use={use} filter={filter} />
+              <PageMap use={uncounted ? null : use} filter={filter} />
               <div className="grid items-stretch gap-4 @[700px]:grid-cols-2">
                 <Columns
-                  title="Saved to Notes"
+                  title="Notes still kept"
                   steps={WAYS}
                   week={use ? use.notes : undefined}
                   total={(n) => n.share + n.key + n.typed + n.link}
@@ -148,6 +167,16 @@ function Headline({ use, filter }: { use: Use | null; filter: Filter }) {
     );
   }
   const { now, before } = use.opens;
+  if (!before && Object.keys(now).length === 0) {
+    return (
+      <div className="flex flex-col gap-1">
+        <p className="text-heading font-medium text-ink">No pages counted yet</p>
+        <p className="min-h-9 text-meta text-ink-2 desk:min-h-0">
+          Pages show here as you use them. Notes and buzzes cover the last 7 days.
+        </p>
+      </div>
+    );
+  }
   const unopened = PAGES.filter((p) => !sum(now[p.key], filter));
   const stale = before ? unopened.filter((p) => !sum(before[p.key], filter)).length : null;
   const opens = total(now, filter);
@@ -164,16 +193,17 @@ function Headline({ use, filter }: { use: Use | null; filter: Filter }) {
         {stale ? `${stale} of them not the week before either. ` : ""}
         {figure(opens)} {opens === 1 ? "open" : "opens"}
         {change === null
-          ? "."
+          ? ". No week before yet."
           : change === 0
             ? ", the same as the week before."
             : `, ${figure(Math.abs(change))} ${change > 0 ? "more" : "fewer"} than the week before.`}
+        {partWeek(use.from, use.to) && " Notes and buzzes cover 7 days."}
       </p>
     </div>
   );
 }
 
-function Legend() {
+function Legend({ weekBefore }: { weekBefore: boolean }) {
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground desk:col-start-2 desk:row-start-2 desk:justify-self-end">
       {DEVICES.map((d) => (
@@ -182,10 +212,12 @@ function Legend() {
           {DEVICE[d].label}
         </span>
       ))}
-      <span className="inline-flex items-center gap-1.5">
-        <i className="h-3 w-0.5 bg-ink" />
-        Week before
-      </span>
+      {weekBefore && (
+        <span className="inline-flex items-center gap-1.5">
+          <i className="h-3 w-0.5 bg-ink" />
+          Week before
+        </span>
+      )}
     </p>
   );
 }
@@ -255,7 +287,7 @@ function Bar({ label, page, use, filter, scale }: BarProps) {
           </span>
         )}
         <span className={cn("font-mono text-body tabular-nums", unopened ? "text-muted-foreground" : "font-medium text-ink")}>
-          {use ? figure(count) : " "}
+          {use ? figure(count) : "\u00a0"}
         </span>
       </div>
       <div className="relative h-1.5" aria-hidden="true">
@@ -314,7 +346,7 @@ function Columns<K extends string>({ title, steps, week, total, failed, onRetry,
             const before = week?.before?.[key];
             return (
               <li key={key} className="flex min-w-0 flex-col items-center gap-1 text-center">
-                <span className="font-mono text-heading font-medium text-ink tabular-nums">{week ? figure(now) : " "}</span>
+                <span className="font-mono text-heading font-medium text-ink tabular-nums">{week ? figure(now) : "\u00a0"}</span>
                 <div className="relative h-14 w-full max-w-14" aria-hidden="true">
                   <i className="absolute inset-x-0 bottom-0 h-px bg-line" />
                   {week && <i className="absolute inset-x-2 bottom-0 rounded-t-[3px] bg-ink-2" style={{ height: share(now) }} />}

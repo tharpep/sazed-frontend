@@ -4,6 +4,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { hhmm, waitingCount } from "@/features/home/morning";
 import { useMorning, WALL, type Morning } from "@/features/home/useMorning";
+import { useWallOpens } from "@/features/use/countOpens";
 import { cn } from "@/lib/utils";
 import { describeWidget } from "@/widgets/catalog";
 import { EdgeGlow } from "./EdgeGlow";
@@ -389,6 +390,7 @@ export function DisplayPage() {
   );
 
   const { seen } = presence;
+  useWallOpens(kiosk ? presence.tier : null);
   useEffect(() => {
     if (phase !== "idle") seen("far");
   }, [phase, seen]);
