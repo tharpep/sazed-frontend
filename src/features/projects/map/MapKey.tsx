@@ -17,7 +17,7 @@ function Entry({ mark, children }: { mark: ReactNode; children: ReactNode }) {
   );
 }
 
-export function MapKey({ data }: { data: ProjectMap }) {
+export function MapKey({ data, extra }: { data: ProjectMap; extra?: ReactNode }) {
   const map = data.map!;
   const cards = data.cards.map((c) => c.status);
   const { steps } = data.road;
@@ -51,6 +51,7 @@ export function MapKey({ data }: { data: ProjectMap }) {
           moved since your last visit
         </Entry>
       )}
+      {extra}
     </ul>
   );
 }
