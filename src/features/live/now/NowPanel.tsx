@@ -14,7 +14,7 @@ import { useNavStore } from "@/store/navStore";
 import { plural } from "../format";
 import { Opened, Row } from "../RunningNow";
 import { waitCount, type Clock, type Hands } from "./Frame";
-import { isPlan, NOWHERE, stops, type ProjectFrame, type Wait } from "./model";
+import { isPlan, NOWHERE, stops, titleOf, type Pill, type ProjectFrame, type Wait } from "./model";
 
 export type Target =
   | { kind: "project"; id: string }
@@ -31,6 +31,8 @@ const LIST_TITLE: Record<string, string> = {
   answer: "To answer",
   say: "To say",
   plan: "Plans to read",
+  confirm: "To confirm",
+  more: "Also waiting",
 };
 
 const BESIDE_QUERY = "(min-width: 2400px)";
@@ -73,7 +75,7 @@ function WaitRow({ wait, selected, onOpen }: { wait: Wait; selected: boolean; on
         <span className="block text-meta [overflow-wrap:anywhere]">{wait.name}</span>
         <span className="block text-caption [overflow-wrap:anywhere]">
           <span className={stopped ? "font-medium text-warn" : "text-ink-2"}>{wait.todo}</span>
-          {wait.need.since && <span className="text-muted-foreground">{` · ${waitSince(wait.need)}`}</span>}
+          {wait.need.since && <span className="text-muted-foreground">{`${wait.todo ? " · " : ""}${waitSince(wait.need)}`}</span>}
         </span>
       </span>
     </Button>
@@ -100,7 +102,6 @@ function UnitList({ units, hands, clock }: { units: LiveOpenUnit[]; hands: Hands
           asOfMs={clock.asOfMs}
           nowMs={clock.nowMs}
           lost={clock.isLost(unit)}
-          open={false}
           onToggle={() => hands.onUnit(unit)}
           kept={clock.kept}
         />
@@ -120,6 +121,7 @@ interface Feed {
   frames: ProjectFrame[];
   units: LiveOpenUnit[];
   projects: LiveProject[];
+  pills: Pill[];
   hands: Hands;
   clock: Clock;
 }
@@ -168,7 +170,7 @@ function partShown(target: string, { frames, hands, clock }: Feed): Shown | null
 function unitShown(id: string, { units, projects, clock }: Feed): Shown | null {
   const unit = units.find((u) => u.id === id);
   if (!unit) return null;
-  const project = unit.project ? (projects.find((p) => p.slug === unit.project)?.title ?? unit.project) : "Not on a project";
+  const project = titleOf(projects, unit.project ?? NOWHERE);
   return {
     title: unit.title,
     description: [project, unit.computer && `on the ${unit.computer}`].filter(Boolean).join(" · "),
@@ -176,8 +178,8 @@ function unitShown(id: string, { units, projects, clock }: Feed): Shown | null {
   };
 }
 
-function listShown(list: string, { frames, units, hands, clock }: Feed): Shown | null {
-  const listed = (w: Wait) => (list === "stopped" ? stops(w) : !stops(w) && w.act === list);
+function listShown(list: string, { frames, units, pills, hands, clock }: Feed): Shown | null {
+  const listed = (w: Wait) => (list === "stopped" ? stops(w) : !!pills.find((p) => p.id === list)?.waits.includes(w));
   const found = frames.map((frame) => ({ frame, waits: frame.waits.filter(listed) })).filter((f) => f.waits.length);
   const asking = list === "stopped" ? units.filter((u) => u.state === "needs_you" && !clock.isLost(u)) : [];
   const count = found.reduce((sum, f) => sum + f.waits.length, asking.length);

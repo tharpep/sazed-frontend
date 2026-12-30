@@ -1,12 +1,9 @@
-import type { LiveNeed, LivePayload } from "@/api/live";
+import type { LiveNeed } from "@/api/live";
 import type { WaitKind } from "@/api/projects";
 
 import { plural } from "./format";
 
 const ACTS: readonly string[] = ["merge", "hand", "answer", "say", "plan"];
-
-export const shownNeeds = (payload: LivePayload) =>
-  payload.needs_you.filter((need) => need.kind !== "question" || payload.degraded.includes("open_sessions"));
 
 export function actReader(needs: readonly LiveNeed[]): (need: LiveNeed) => WaitKind | null {
   const acted = needs.some((n) => n.act);

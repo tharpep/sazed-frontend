@@ -9,7 +9,6 @@ import { NeedsYou, showsNeeds } from "./NeedsYou";
 import { Projects } from "./Projects";
 import { Recent } from "./Recent";
 import { RunningNow } from "./RunningNow";
-import { shownNeeds } from "./acts";
 import { secondsBetween, span } from "./format";
 import { usePanelSize, type PanelSize } from "./size";
 import { useLive } from "./useLive";
@@ -122,7 +121,7 @@ export function LivePanel() {
   if (!payload) {
     return failed ? <Unreachable retry={retry} /> : <p className="px-4 py-4 text-meta text-muted-foreground desk:px-8">Loading…</p>;
   }
-  const needs = shownNeeds(payload);
+  const needs = payload.needs_you.filter((need) => need.kind !== "question" || payload.degraded.includes("open_sessions"));
   const computers = newestByName(payload.computers);
   const silent = computers.filter((c) => secondsBetween(c.heard_at, Date.parse(payload.now)) > SILENT_AFTER_S);
   const missing = payload.degraded.map((name) => SOURCE_WORDS[name] ?? name).join(", ");

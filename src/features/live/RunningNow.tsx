@@ -188,7 +188,7 @@ interface RowProps {
   asOfMs: number;
   nowMs: number;
   lost: boolean;
-  open: boolean;
+  open?: boolean;
   onToggle: () => void;
   kept: KeptSteps;
 }
