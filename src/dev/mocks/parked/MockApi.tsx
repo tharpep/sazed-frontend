@@ -3,20 +3,19 @@ import { useLayoutEffect, useState, type ReactNode } from "react";
 import type { ItemsByView } from "@/store/navStore";
 import { useNavStore } from "@/store/navStore";
 
-import { mockBoard, mockItems, mockProjectDetail, mockProjectList, type BoardShape, type ProjectMix } from "./fixtures";
+import { mockBoard, mockItems, mockProjectDetail, mockProjectList, type BoardShape } from "./fixtures";
 
 export interface MockSetup {
-  parked?: ProjectMix;
   board?: BoardShape;
   open?: ItemsByView;
 }
 
 const STAGE_KEY = "sazed-board-stage";
 
-function answer(setup: Required<Pick<MockSetup, "parked" | "board">>, url: URL): unknown {
+function answer(setup: Required<Pick<MockSetup, "board">>, url: URL): unknown {
   const path = url.pathname.replace(/^\/api(?=\/)/, "").replace(/\/$/, "");
   if (path === "/board") return mockBoard(setup.board);
-  if (path === "/board/projects") return { projects: mockProjectList(setup.parked) };
+  if (path === "/board/projects") return { projects: mockProjectList() };
   const project = path.match(/^\/board\/projects\/([^/]+)$/);
   if (project) return mockProjectDetail(project[1]) ?? undefined;
   if (path === "/backlog") return { items: url.searchParams.get("view") === "open" ? mockItems(setup.board) : [] };
@@ -27,7 +26,7 @@ function answer(setup: Required<Pick<MockSetup, "parked" | "board">>, url: URL):
 
 function install(setup: MockSetup): () => void {
   const original = window.fetch;
-  const resolved = { parked: setup.parked ?? "some", board: setup.board ?? "mixed" };
+  const resolved = { board: setup.board ?? "mixed" };
   const patch: typeof window.fetch = async (input, init) => {
     const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(raw, window.location.href);

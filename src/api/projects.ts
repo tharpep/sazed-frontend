@@ -137,6 +137,56 @@ export interface ProjectDispatchRun extends Pick<DispatchPlanSummary, "plan" | "
   phases?: Record<string, number>;
 }
 
+export type LineGroup = "you" | "moving" | "stopped" | "open" | "rest";
+
+export type LineAct =
+  | "merge"
+  | "answer"
+  | "fix"
+  | "resume"
+  | "hand"
+  | "start"
+  | "plan"
+  | "ask"
+  | "close"
+  | "close_step"
+  | "split"
+  | "wait"
+  | "unpark"
+  | "finish";
+
+export interface LandedLine {
+  text: string;
+  card_id: string | null;
+  count: number;
+  from: string | null;
+  to: string | null;
+}
+
+export interface HalfLine {
+  text: string;
+  card_id: string;
+  count: number;
+  moving: number;
+  state: "moving" | "stopped" | "yours";
+  since: string | null;
+}
+
+export interface NextLine {
+  text: string;
+  act: LineAct | (string & {});
+  card_id: string | null;
+  workstream_id: string | null;
+  since: string | null;
+}
+
+export interface ProjectLines {
+  group: LineGroup;
+  landed: LandedLine | null;
+  half: HalfLine | null;
+  next: NextLine;
+}
+
 export interface Project {
   id: string;
   slug: string;
@@ -160,14 +210,17 @@ export interface Project {
   tier?: ProjectTier;
   last_activity_at?: string | null;
   affected_by?: AffectedBy[];
+  lines?: ProjectLines;
 }
+
+const LIST_TIMEOUT_MS = 8_000;
 
 export async function listProjects(): Promise<Project[]> {
   try {
-    const data = (await apiFetch("/board/projects")) as { projects: Project[] };
+    const data = (await apiFetch("/board/projects", { signal: AbortSignal.timeout(LIST_TIMEOUT_MS) })) as { projects: Project[] };
     return data.projects;
   } catch (err) {
-    if (!import.meta.env.DEV) throw err;
+    if (!import.meta.env.DEV || !(err instanceof TypeError)) throw err;
     return (await import("@/mock/projects")).mockProjects();
   }
 }
