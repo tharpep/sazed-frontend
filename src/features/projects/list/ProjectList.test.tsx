@@ -241,6 +241,15 @@ describe("what waits for you, as Sazed sends it", () => {
     expect(pageText()).toContain("2 things wait for you in 1 project, 1 project is moving. 1 plan to read.");
   });
 
+  describe("on a phone", () => {
+    useWidth(PHONE);
+
+    it("is counted on the closed Nothing started fold", async () => {
+      await mount([sending("kite", [...waits(1, "say"), ...waits(2, "plan")]), sending("oven", [], { group: "moving" })]);
+      expect(headings().map(clean)).toContain("Nothing started 1 1 waits for you");
+    });
+  });
+
   const named = (slug: string, sent: Wait[]) =>
     sending(slug, sent, {
       group: "you",

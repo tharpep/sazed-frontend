@@ -61,7 +61,7 @@ export function ProjectList({ grouped, phone, onOpen }: ProjectListProps) {
               {rows(projects)}
             </section>
           );
-        const waiting = id === "rest" ? projects.reduce((n, p) => n + thingsWaiting(p), 0) : 0;
+        const waiting = projects.reduce((n, p) => n + thingsWaiting(p), 0);
         return (
           <section key={id} aria-label={title} className="mt-3">
             <Collapsible open={folds[id] ?? false} onOpenChange={(value) => fold(id, value)}>
