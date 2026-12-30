@@ -39,7 +39,7 @@ export function BackPanel({ state, today, open, onClose, onOpenNote, onAll }: Ba
     >
       <ul className="flex flex-col divide-y divide-line">
         {items.map((item) => (
-          <BackItem key={item.key} item={item} state={state} today={today} here={isHere(item, waiting, state.returns)} onOpenNote={onOpenNote} />
+          <BackItem key={item.key} item={waiting.find((w) => w.key === item.key) ?? item} state={state} today={today} here={isHere(item, waiting, state.returns)} onOpenNote={onOpenNote} />
         ))}
       </ul>
     </DetailPanel>
@@ -59,7 +59,7 @@ interface BackItemProps {
 function BackItem({ item, state, today, here, onOpenNote }: BackItemProps) {
   const [picking, setPicking] = useState(false);
   const [outcome, setOutcome] = useState<string | null>(null);
-  const fixed = item.kind === "routine" && item.rhythm.from !== "done";
+  const fixed = item.kind === "routine" && item.rhythm.from !== "done" ? item : null;
 
   return (
     <li className="flex flex-col gap-2 py-4 first:pt-0">
@@ -84,7 +84,7 @@ function BackItem({ item, state, today, here, onOpenNote }: BackItemProps) {
           onCancel={() => setPicking(false)}
           onPick={(on) => {
             setOutcome(`Back ${lower(shortDay(on, today))}`);
-            void state.later(item, on, today).then((ok) => ok && setPicking(false));
+            void state.later(item, on).then((ok) => ok && setPicking(false));
           }}
         />
       ) : (
@@ -108,7 +108,7 @@ function BackItem({ item, state, today, here, onOpenNote }: BackItemProps) {
               disabled={state.busy}
               onClick={() => {
                 setOutcome("Skipped this time");
-                void state.skip(item);
+                void state.skip(fixed);
               }}
             >
               Skip this one

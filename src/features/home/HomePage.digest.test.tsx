@@ -128,6 +128,7 @@ function route(path: string, options?: RequestInit): Promise<unknown> {
     "/tasks/lists": { lists: [] },
     "/homelab/services": { services: [] },
     "/vault/notes": { notes: [] },
+    "/routines": { routines: [] },
   };
   return name in answers ? Promise.resolve(answers[name]) : Promise.reject(new Error(`unmocked ${path}`));
 }

@@ -87,6 +87,8 @@ beforeEach(() => {
     "/tasks/lists/l1/tasks": { tasks: TASKS },
     "/homelab/services": { services: [] },
     "/home/swaps": { day: "2026-12-10", swaps: [] },
+    "/vault/notes": { notes: [] },
+    "/routines": { routines: [] },
   };
   vi.mocked(apiFetch).mockReset().mockImplementation(answer);
   vi.mocked(gatewayFetch).mockReset().mockImplementation(answer);
@@ -173,7 +175,8 @@ describe("the Display's morning", () => {
 
   it("asks for nothing it does not show", async () => {
     await open();
-    expect(asked()).not.toEqual(expect.arrayContaining(["/vault/notes"]));
+    const notes = vi.mocked(gatewayFetch).mock.calls.map(([path]) => path).filter((path) => path.startsWith("/vault/notes"));
+    expect(notes.every((path) => path.includes("back=true"))).toBe(true);
     expect(asked()).not.toEqual(expect.arrayContaining(["/jobs"]));
     expect(asked()).not.toEqual(expect.arrayContaining(["/board/projects"]));
     expect(asked()).not.toEqual(expect.arrayContaining(["/record/digest"]));

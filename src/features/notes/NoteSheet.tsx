@@ -6,7 +6,6 @@ import {
   moveNote,
   readNote,
   saveNote,
-  setNoteBack,
   type FullNote,
   type MarkedNote,
   type MovedNote,
@@ -129,13 +128,11 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
   }, [path]);
 
   async function bringBackOn(on: string | null) {
-    if (!full) return;
+    if (!full || !path || busy || listSaving) return;
     setBusy(true);
     setBackProblem(null);
     try {
-      const saved = await setNoteBack(full.path, on);
-      version.current = saved.version;
-      setFull((now) => now && { ...now, back_on: saved.back_on, version: saved.version });
+      applyMark(path, await markNote(path, { back_on: on ?? "" }));
       onChanged();
     } catch {
       setBackProblem("That didn't save. Try it again.");
@@ -250,6 +247,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
             text: text ?? now.text,
             pinned: marked.pinned,
             list: marked.list,
+            back_on: marked.back_on,
             version: marked.version,
           }
         : now

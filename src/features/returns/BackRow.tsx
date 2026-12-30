@@ -10,6 +10,7 @@ import type { ReturnsState } from "./useReturns";
 
 const TAP = "h-11 desk:h-8";
 const NEW_ITEM_MS = 1200;
+const MISSED = { notes: "notes", routines: "routines" };
 
 interface BackRowProps {
   state: ReturnsState;
@@ -22,13 +23,14 @@ export function BackRow({ state, today, onOpen }: BackRowProps) {
   const back = state.returns ? backToday(state.returns, today) : [];
   const settled = useSettled(back[0]?.key);
   const icon = <CornerUpLeft aria-hidden="true" className="text-muted-foreground" />;
-  if (state.returns === null) {
-    if (!state.failed) return null;
+  if (state.returns === null && !state.failed) return null;
+  const some = back.length > 0;
+  if (state.missing.length > 0 && !some) {
     return (
       <ListRow
         wrap
         leading={icon}
-        title="Couldn't load what comes back today"
+        title={state.missing.length === 2 ? "Couldn't load what comes back today" : `Couldn't load the ${MISSED[state.missing[0]]} that come back`}
         action={
           <Button variant="outline" className={TAP} onClick={() => void state.load()}>
             Try again
@@ -37,7 +39,7 @@ export function BackRow({ state, today, onOpen }: BackRowProps) {
       />
     );
   }
-  if (back.length === 0) {
+  if (!some) {
     return shownOne ? <ListRow leading={icon} title={<span className="font-normal text-ink-2">Nothing else is back today</span>} /> : null;
   }
   if (!shownOne) setShownOne(true);
@@ -47,7 +49,7 @@ export function BackRow({ state, today, onOpen }: BackRowProps) {
       wrap
       leading={icon}
       title={<span className="line-clamp-2">{first.title}</span>}
-      description={`${whyText(first, today)}${more.length ? ` · ${more.length} more` : ""}`}
+      description={`${whyText(first, today)}${more.length ? ` · ${more.length} more` : ""}${state.missing.length ? `. Couldn't load ${MISSED[state.missing[0]]}` : ""}`}
       onClick={onOpen}
       action={
         <Button variant="outline" className={TAP} disabled={state.busy || !settled} aria-label={`Done: ${first.title}`} onClick={() => void state.done(first)}>

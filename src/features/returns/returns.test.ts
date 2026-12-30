@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { NoteBack, Rhythm, Routine } from "@/api/returns";
 
-import { backToday, caughtUp, choices, firstNext, left, nextAfter, realGap, rhythmText, sameTiming, whenText } from "./returns";
+import { backToday, choices, firstNext, left, realGap, rhythmText, sameTiming, whenText } from "./returns";
 
 const TUESDAY = "2026-12-29";
 const routine = (rhythm: Rhythm, next: string, over: Partial<Routine> = {}): Routine => ({
@@ -13,7 +13,8 @@ const routine = (rhythm: Rhythm, next: string, over: Partial<Routine> = {}): Rou
   last_done: null,
   next,
   gaps: [],
-  can_undo: false,
+  ticked_today: false,
+  rev: 1,
   ...over,
 });
 const note = (on: string): NoteBack => ({ kind: "note", key: "n", path: "inbox/n.md", title: "Note", excerpt: "", saved: "2026-12-01", on });
@@ -33,28 +34,19 @@ describe("choices", () => {
 });
 
 describe("the next date", () => {
-  it("counts a late tick from the tick", () => {
-    const sheets = routine(TWO_WEEKS, "2026-12-20", { last_done: "2026-12-06" });
-    expect(nextAfter(sheets, TUESDAY)).toBe("2027-01-12");
+  it("counts from the last time, and keeps a short month's last day", () => {
+    expect(firstNext({ rhythm: TWO_WEEKS, last_done: "2026-12-20" }, TUESDAY)).toBe("2027-01-03");
+    expect(firstNext({ rhythm: { from: "done", every: 3, unit: "months" }, last_done: "2026-11-30" }, TUESDAY)).toBe("2027-02-28");
   });
 
-  it("moves a fixed day ticked early to the one after it", () => {
-    expect(nextAfter(routine(WEDNESDAY, "2026-12-30"), TUESDAY)).toBe("2027-01-06");
-  });
-
-  it("moves a missed fixed day to the coming one", () => {
-    expect(nextAfter(routine(WEDNESDAY, "2026-12-16"), TUESDAY)).toBe("2026-12-30");
-  });
-
-  it("keeps a missed fixed day until the next one is a day away", () => {
-    const missed = routine(WEDNESDAY, "2026-12-23");
-    expect(caughtUp(missed, "2026-12-28").next).toBe("2026-12-23");
-    expect(caughtUp(missed, TUESDAY).next).toBe("2026-12-30");
+  it("puts a fixed day on its coming date, today included", () => {
+    expect(firstNext({ rhythm: WEDNESDAY, last_done: null }, TUESDAY)).toBe("2026-12-30");
+    expect(firstNext({ rhythm: { from: "weekday", weekday: 2 }, last_done: null }, TUESDAY)).toBe(TUESDAY);
   });
 
   it("uses the last day of a short month", () => {
     expect(firstNext({ rhythm: { from: "monthday", day: 31 }, last_done: null }, "2027-02-10")).toBe("2027-02-28");
-    expect(nextAfter(routine({ from: "monthday", day: 31 }, "2027-02-28"), "2027-02-28")).toBe("2027-03-31");
+    expect(firstNext({ rhythm: { from: "monthday", day: 31 }, last_done: null }, "2027-03-01")).toBe("2027-03-31");
     expect(rhythmText({ from: "monthday", day: 31 })).toBe("The last day of every month");
   });
 

@@ -1,7 +1,7 @@
 import type { FullNote, Note, SavedLink } from "@/api/notes";
-import type { NoteBack, Returns, Routine, RoutineDraft } from "@/api/returns";
+import type { Routine, RoutineDraft } from "@/api/returns";
 import { localDay } from "@/features/home/swaps";
-import { addDays, caughtUp, daysBetween, firstNext, nextAfter, sameTiming } from "@/features/returns/returns";
+import { addDays, daysBetween, firstNext, sameTiming } from "@/features/returns/returns";
 
 import { at, createAnswers, type DataSet, type Fail } from "../morning/data";
 
@@ -9,7 +9,19 @@ const today = localDay(new Date());
 const ago = (n: number) => addDays(today, -n);
 
 function routine(key: string, title: string, rhythm: Routine["rhythm"], last_done: string | null, gaps: number[] = []): Routine {
-  return { kind: "routine", key, title, rhythm, last_done, next: firstNext({ rhythm, last_done }, today), gaps, can_undo: false };
+  return { kind: "routine", key, title, rhythm, last_done, next: firstNext({ rhythm, last_done }, today), gaps, ticked_today: false, rev: 1 };
+}
+
+function nextAfter({ rhythm, next }: Routine): string {
+  if (rhythm.from === "done") return firstNext({ rhythm, last_done: today }, today);
+  const from = addDays(next, 1);
+  return firstNext({ rhythm, last_done: null }, from > today ? from : today);
+}
+
+function caughtUp(r: Routine): Routine {
+  if (r.rhythm.from === "done" || r.next >= today) return r;
+  const newer = firstNext({ rhythm: r.rhythm, last_done: null }, addDays(r.next, 1));
+  return addDays(newer, -1) <= today ? caughtUp({ ...r, next: newer }) : r;
 }
 
 const weekdayIn = (days: number) => new Date(`${addDays(today, days)}T12:00`).getDay();
@@ -118,88 +130,78 @@ const opened = (n: NoteSpec): FullNote => ({
   back_on: n.on,
 });
 
-const coming = (n: NoteSpec): NoteBack => ({
-  kind: "note",
-  key: `note:${n.id}`,
-  path: pathOf(n),
-  title: n.title,
-  excerpt: n.text.split("\n").slice(1).join("\n"),
-  saved: ago(n.saved),
-  on: n.on!,
-});
-
-const returnsOf = (s: State): Returns => ({ notes: s.notes.filter((n) => n.on !== null).map(coming), routines: s.routines.map((r) => caughtUp(r, today)) });
+const listedRoutines = (s: State) => ({ routines: s.routines.map(caughtUp).map(({ kind: _kind, key, ...r }) => ({ id: key, ...r })) });
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const down = () => json({ detail: "not answering" }, 503);
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-function act(state: State, key: string, verb: string, body: { on?: string }): State {
-  const note = key.startsWith("note:") ? key.slice(5) : null;
-  if (note) return { ...state, notes: state.notes.map((n) => (n.id === note ? { ...n, on: verb === "later" ? body.on! : null } : n)) };
-  if (verb === "drop") return { ...state, routines: state.routines.filter((r) => r.key !== key) };
-  return {
-    ...state,
-    routines: state.routines.map((r) => {
-      if (r.key !== key) return r;
-      if (verb === "later") return { ...r, next: body.on! };
-      if (verb === "skip") return { ...r, next: nextAfter(r, today) };
-      return { ...r, last_done: today, next: nextAfter(r, today), can_undo: true, gaps: r.last_done ? [...r.gaps, daysBetween(r.last_done, today)] : r.gaps };
-    }),
-  };
+function act(r: Routine, verb: string, on?: string): Routine {
+  if (verb === "later") return { ...r, next: on! };
+  if (verb === "skip") return { ...r, next: nextAfter(r) };
+  return { ...r, last_done: today, next: nextAfter(r), ticked_today: true, gaps: r.last_done ? [...r.gaps, daysBetween(r.last_done, today)] : r.gaps };
 }
 
-function undone(state: State, was: State | undefined, key: string): State {
-  if (!was) return state;
-  const back = <T extends { [k in K]: string }, K extends string>(now: T[], then: T[], name: K, id: string): T[] => {
-    const old = then.find((x) => x[name] === id);
-    if (!old) return now;
-    return now.some((x) => x[name] === id) ? now.map((x) => (x[name] === id ? old : x)) : [...now, old];
-  };
-  if (key.startsWith("note:")) return { ...state, notes: back(state.notes, was.notes, "id", key.slice(5)) };
-  return { ...state, routines: back(state.routines, was.routines, "key", key) };
-}
-
-export function createReturnAnswers(set: DataSet, fail: Fail | "returns" | "act" | "before") {
-  const base = createAnswers(set, fail === "returns" || fail === "act" || fail === "before" ? null : fail);
+export function createReturnAnswers(set: DataSet, fail: Fail | "returns" | "act" | "before" | "changed" | "routines" | "dates") {
+  const own = ["returns", "act", "before", "changed", "routines", "dates"].some((f) => f === fail);
+  const base = createAnswers(set, own ? null : (fail as Fail));
   let state = START[fail === "before" ? "empty" : set]();
-  const before = new Map<string, State>();
+  const before = new Map<string, Routine>();
   const startedAt = performance.now();
+
+  const change = (key: string, to: (r: Routine) => Routine) => {
+    state = { ...state, routines: state.routines.map((r) => (r.key === key ? { ...to(r), rev: r.rev + 1 } : r)) };
+    return json(listedRoutines(state));
+  };
+
+  function tap(key: string, verb: string, body: { rev: number; on?: string }): Response {
+    const stopped = !state.routines.some((r) => r.key === key);
+    const now = state.routines.find((r) => r.key === key) ?? before.get(key);
+    if (!now) return json({ detail: "no such routine" }, 404);
+    if (verb === "undo") {
+      if (!stopped) return change(key, () => before.get(key)!);
+      state = { ...state, routines: [...state.routines, { ...now, rev: now.rev + 2 }] };
+      return json(listedRoutines(state));
+    }
+    if (now.rev !== body.rev || fail === "changed") return json({ detail: "this routine changed since it was shown" }, 409);
+    before.set(key, now);
+    if (verb !== "stop") return change(key, (r) => act(caughtUp(r), verb, body.on));
+    state = { ...state, routines: state.routines.filter((r) => r.key !== key) };
+    return json(listedRoutines(state));
+  }
+
+  function save(key: string, { title, rhythm, last_done }: RoutineDraft): Response {
+    const draft = { title, rhythm, last_done };
+    if (state.routines.some((r) => r.key === key)) {
+      return change(key, (r) => ({ ...r, ...draft, next: sameTiming(r, draft) ? r.next : firstNext(draft, today) }));
+    }
+    state = { ...state, routines: [...state.routines, { ...routine(key, title, rhythm, last_done) }] };
+    return json(listedRoutines(state));
+  }
+
   return async (url: URL, init?: RequestInit): Promise<Response> => {
     const path = decodeURIComponent(url.pathname).replace(/^\/(api|gw)(?=\/)/, "").replace(/\/$/, "");
-    const ours = path.startsWith("/returns") || path.startsWith("/vault");
-    if (!ours) return base(url, init);
+    const dated = path === "/vault/notes" && url.searchParams.get("back") === "true";
+    const routines = path.startsWith("/routines");
+    if (!routines && !path.startsWith("/vault")) return base(url, init);
     if (set === "loading") return new Promise(() => {});
-    if (set === "error" || (fail === "returns" && path.startsWith("/returns"))) return down();
+    if (set === "error" || (fail === "returns" && (routines || dated)) || (fail === "routines" && routines) || (fail === "dates" && dated)) return down();
     if (fail === "refresh" && performance.now() - startedAt > 3000) return down();
     const body = init?.body ? JSON.parse(String(init.body)) : {};
-    if (init?.method === "POST") {
+    if (init?.method && init.method !== "GET") {
       await wait(350);
       if (fail === "act") return down();
-      if (path === "/vault/back") {
-        state = { ...state, notes: state.notes.map((n) => (pathOf(n) === body.path ? { ...n, on: body.on } : n)) };
-        return json({ path: body.path, back_on: body.on, version: "2" });
+      if (path === "/vault/mark") {
+        state = { ...state, notes: state.notes.map((n) => (pathOf(n) === body.path ? { ...n, on: body.back_on || null } : n)) };
+        return json({ path: body.path, pinned: false, list: null, back_on: body.back_on || null, version: "2" });
       }
-      if (path.startsWith("/returns/routines")) {
-        const draft = body as RoutineDraft;
-        const key = path.split("/")[3] ?? `r${Date.now()}`;
-        const old = state.routines.find((r) => r.key === key);
-        const saved: Routine = { kind: "routine", key, ...draft, next: old && sameTiming(old, draft) ? old.next : firstNext(draft, today), gaps: old?.gaps ?? [], can_undo: false };
-        state = { ...state, routines: old ? state.routines.map((r) => (r.key === key ? saved : r)) : [...state.routines, saved] };
-        return json(returnsOf(state));
-      }
-      if (path.startsWith("/returns/")) {
+      if (routines) {
         const [, , key, verb] = path.split("/");
-        if (verb === "undo") state = undone(state, before.get(key), key);
-        else {
-          before.set(key, state);
-          state = act(state, key, verb, body);
-        }
-        return json(returnsOf(state));
+        return init.method === "PUT" ? save(key, body as RoutineDraft) : tap(key, verb, body);
       }
       return json({ path: "inbox/new.md", captured: at(0, "08:00") });
     }
-    if (path === "/returns") return json(returnsOf(state));
+    if (routines) return json(listedRoutines(state));
     if (path === "/vault/note") {
       const found = state.notes.find((n) => pathOf(n) === url.searchParams.get("path"));
       return found ? json(opened(found)) : json({ detail: "gone" }, 404);
@@ -208,7 +210,7 @@ export function createReturnAnswers(set: DataSet, fail: Fail | "returns" | "act"
     if (path === "/vault/notes") {
       const pinned = url.searchParams.get("pinned") === "true";
       const topic = url.searchParams.get("topic");
-      const notes = pinned ? [] : state.notes.filter((n) => !topic || n.topic === topic).map(listed);
+      const notes = pinned ? [] : state.notes.filter((n) => (!dated || n.on !== null) && (!topic || n.topic === topic)).map(listed);
       return json({ notes, total: notes.length });
     }
     return base(url, init);

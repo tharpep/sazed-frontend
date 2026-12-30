@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { DATA_SETS, FAILS } from "../morning/data";
 import { createReturnAnswers } from "./data";
 
-const OUR_FAILS = ["returns", "act", "before", ...FAILS] as const;
+const OUR_FAILS = ["returns", "act", "before", "changed", "routines", "dates", ...FAILS] as const;
 
 export function ReturnMock({ children }: { children: ReactNode }) {
   const [search] = useSearchParams();

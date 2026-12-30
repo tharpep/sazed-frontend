@@ -10,7 +10,7 @@ export interface NoteBack {
   path: string;
   title: string;
   excerpt: string;
-  saved: string;
+  saved: Day;
   on: Day;
 }
 
@@ -19,15 +19,20 @@ export type Rhythm =
   | { from: "weekday"; weekday: number }
   | { from: "monthday"; day: number };
 
-export interface Routine {
-  kind: "routine";
-  key: string;
+interface StoredRoutine {
+  id: string;
   title: string;
   rhythm: Rhythm;
   last_done: Day | null;
   next: Day;
   gaps: number[];
-  can_undo: boolean;
+  ticked_today: boolean;
+  rev: number;
+}
+
+export interface Routine extends Omit<StoredRoutine, "id"> {
+  kind: "routine";
+  key: string;
 }
 
 export type Back = NoteBack | Routine;
@@ -39,13 +44,16 @@ export interface Returns {
 
 export type RoutineDraft = Pick<Routine, "title" | "rhythm" | "last_done">;
 
-const post = (path: string, body: unknown = {}) => apiFetch(path, { method: "POST", body: JSON.stringify(body) }) as Promise<Returns>;
+async function ask(path: string, method = "GET", body?: unknown): Promise<Routine[]> {
+  const { routines } = (await apiFetch(`/routines${path}`, body === undefined ? undefined : { method, body: JSON.stringify(body) })) as {
+    routines: StoredRoutine[];
+  };
+  return routines.map(({ id, ...routine }) => ({ kind: "routine", key: id, ...routine }));
+}
 
-export const getReturns = () => apiFetch("/returns") as Promise<Returns>;
-export const markDone = (key: string) => post(`/returns/${encodeURIComponent(key)}/done`);
-export const bringBack = (key: string, on: Day) => post(`/returns/${encodeURIComponent(key)}/later`, { on });
-export const dropBack = (key: string) => post(`/returns/${encodeURIComponent(key)}/drop`);
-export const skipBack = (key: string) => post(`/returns/${encodeURIComponent(key)}/skip`);
-export const undoBack = (key: string) => post(`/returns/${encodeURIComponent(key)}/undo`);
-export const saveRoutine = (key: string | null, draft: RoutineDraft) =>
-  post(key ? `/returns/routines/${encodeURIComponent(key)}` : "/returns/routines", draft);
+export const getRoutines = (day: Day) => ask(`?day=${day}`);
+export const saveRoutine = (id: string, rev: number | null, draft: RoutineDraft, day: Day) => ask(`/${id}`, "PUT", { day, rev, ...draft });
+export const undoRoutine = (id: string, rev: number, day: Day) => ask(`/${id}/undo`, "POST", { day, rev });
+
+export const tapRoutine = ({ key, rev, next }: Routine, verb: "done" | "skip" | "stop", day: Day) => ask(`/${key}/${verb}`, "POST", { day, rev, next });
+export const putOffRoutine = ({ key, rev, next }: Routine, on: Day, day: Day) => ask(`/${key}/later`, "POST", { day, rev, next, on });

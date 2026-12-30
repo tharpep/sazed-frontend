@@ -43,6 +43,8 @@ export function ReturnsPage() {
 
   const edit = (key: string) => {
     state.forgetProblem();
+    const now = returns?.routines.find((r) => r.key === key);
+    if (now && unsent[key] && unsent[key].rev !== now.rev) setUnsent(({ [key]: _old, ...rest }) => rest);
     setEditing(key);
     setPanel(true);
   };
@@ -56,7 +58,7 @@ export function ReturnsPage() {
           {state.failed && returns === null && (
             <div className="flex flex-col items-start gap-3">
               <Note tone="err" lead="Couldn't load what comes back." role="alert" className="w-full">
-                Sazed didn't answer.
+                Neither your notes nor your routines answered.
               </Note>
               <Button variant="outline" className={TAP} onClick={() => void state.load()}>
                 Try again
@@ -73,8 +75,10 @@ export function ReturnsPage() {
               )}
               <div className="grid items-start gap-6 @[800px]:grid-cols-[minmax(0,1fr)_320px] @[800px]:gap-8">
                 <section className="flex min-w-0 flex-col gap-2">
-                  <SectionHead title="Routines" count={routines.length} />
-                  {rows.length === 0 ? (
+                  <SectionHead title="Routines" count={state.missing.includes("routines") ? undefined : routines.length} />
+                  {state.missing.includes("routines") ? (
+                    <Missing what="your routines" onRetry={() => void state.load()} />
+                  ) : rows.length === 0 ? (
                     <EmptyState title="No routines yet">
                       Things you do again and again, such as a water filter or the bins. Each one shows on Home when it is due.
                     </EmptyState>
@@ -90,7 +94,7 @@ export function ReturnsPage() {
                     </div>
                   )}
                 </section>
-                <NotesBack notes={returns.notes} today={today} />
+                <NotesBack state={state} notes={returns.notes} today={today} />
               </div>
             </>
           )}
@@ -145,7 +149,7 @@ interface RoutineRowProps {
 
 function RoutineRow({ routine, today, state, onOpen }: RoutineRowProps) {
   const share = left(routine, today);
-  const justDone = routine.can_undo;
+  const justDone = routine.ticked_today;
   const back = isBack(routine, today);
   return (
     <ListRow
@@ -187,7 +191,7 @@ function RoutineRow({ routine, today, state, onOpen }: RoutineRowProps) {
           className={cn(TAP, "w-16")}
           disabled={state.busy}
           aria-label={justDone ? `Undo: ${routine.title}` : `Done: ${routine.title}`}
-          onClick={() => void (justDone ? state.undo(routine.key) : state.done(routine))}
+          onClick={() => void (justDone ? state.undo(routine.key, routine.rev) : state.done(routine))}
         >
           {justDone ? "Undo" : "Done"}
         </Button>
@@ -196,14 +200,29 @@ function RoutineRow({ routine, today, state, onOpen }: RoutineRowProps) {
   );
 }
 
-function NotesBack({ notes, today }: { notes: NoteBack[]; today: Day }) {
+function Missing({ what, onRetry }: { what: string; onRetry: () => void }) {
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <Note tone="err" role="alert" className="w-full">
+        Couldn't load {what}.
+      </Note>
+      <Button variant="outline" className={TAP} onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
+function NotesBack({ state, notes, today }: { state: ReturnsState; notes: NoteBack[]; today: Day }) {
   const [all, setAll] = useState(false);
   const sorted = bySoonest(notes);
   const shown = all ? sorted : sorted.slice(0, NOTES_SHOWN);
   return (
     <section className="flex min-w-0 flex-col gap-2">
-      <SectionHead title="Notes" count={notes.length} />
-      {notes.length === 0 ? (
+      <SectionHead title="Notes" count={state.missing.includes("notes") ? undefined : notes.length} />
+      {state.missing.includes("notes") ? (
+        <Missing what="the notes" onRetry={() => void state.load()} />
+      ) : notes.length === 0 ? (
         <EmptyState title="No notes on their way back">Open a note and choose when to bring it back.</EmptyState>
       ) : (
         <div className={GROUP}>

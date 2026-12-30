@@ -27,14 +27,16 @@ export interface Draft {
   weekday: number;
   day: string;
   last: string;
+  rev: number;
 }
 
-export const NEW_DRAFT: Draft = { title: "", from: "done", every: "3", unit: "months", weekday: 2, day: "1", last: "" };
+export const NEW_DRAFT: Draft = { title: "", from: "done", every: "3", unit: "months", weekday: 2, day: "1", last: "", rev: 0 };
 
-export function draftOf({ title, rhythm, last_done }: Routine): Draft {
+export function draftOf({ title, rhythm, last_done, rev }: Routine): Draft {
   return {
     ...NEW_DRAFT,
     title,
+    rev,
     from: rhythm.from,
     last: last_done ?? "",
     ...(rhythm.from === "done" && { every: String(rhythm.every), unit: rhythm.unit }),
@@ -127,7 +129,7 @@ export function RoutinePanel({ open, routine, draft, today, state, onDraft, onCl
     setTried(true);
     if (!rhythm || !named || lastIsWrong) return;
     const body: RoutineDraft = { title: draft.title.trim(), rhythm, last_done: last };
-    if (await state.save(routine?.key ?? null, body)) {
+    if (await state.save(routine && { key: routine.key, rev: draft.rev }, body)) {
       setTried(false);
       onSaved();
     }
@@ -155,7 +157,7 @@ export function RoutinePanel({ open, routine, draft, today, state, onDraft, onCl
               variant="outline"
               className={TAP}
               disabled={state.busy}
-              onClick={() => void state.drop(routine).then((ok) => ok && onClose())}
+              onClick={() => void state.stop(routine).then((ok) => ok && onClose())}
             >
               Stop this routine
             </Button>
@@ -168,6 +170,7 @@ export function RoutinePanel({ open, routine, draft, today, state, onDraft, onCl
           id="routine-title"
           value={draft.title}
           placeholder="Water filter"
+          maxLength={200}
           aria-invalid={tried && !named}
           onChange={(e) => set({ title: e.target.value })}
           className={FIELD}

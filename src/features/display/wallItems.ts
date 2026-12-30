@@ -57,15 +57,14 @@ function farAlert(lines: Lines): Item | null {
 }
 
 function backItem({ back, now }: Pick<Morning, "back" | "now">): Item | null {
-  if (back.returns === null) return back.failed ? { key: "back", when: "Check", title: "Couldn't load what comes back", tone: "attention" } : null;
   const today = localDay(now);
-  const [first, ...more] = backToday(back.returns, today);
-  if (!first) return null;
+  const [first, ...more] = back.returns ? backToday(back.returns, today) : [];
+  if (!first) return back.missing.length > 0 ? { key: "back", when: "Check", title: "Couldn't load what comes back", tone: "attention" } : null;
   return {
     key: "back",
     when: first.kind === "note" ? "Back" : "Due",
     title: first.title,
-    meta: [dayWord(first, today), more.length > 0 && `${more.length} more`].filter(Boolean).join(" · ") || undefined,
+    meta: [dayWord(first, today), more.length > 0 && `${more.length} more`, back.missing.length > 0 && "Some didn't load"].filter(Boolean).join(" · ") || undefined,
     tone: "normal",
   };
 }

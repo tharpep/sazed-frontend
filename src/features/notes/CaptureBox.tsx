@@ -109,7 +109,7 @@ export function CaptureBox({ inputRef, onSaved }: Props = {}) {
 
   function send() {
     if (!ready) return;
-    addCapture(text.trim(), images);
+    addCapture(text.trim(), images, backOn);
     picked.forEach(release);
     setPicked([]);
     setTooMany(false);

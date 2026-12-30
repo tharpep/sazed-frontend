@@ -96,20 +96,6 @@ export function firstNext({ rhythm, last_done }: Pick<RoutineDraft, "rhythm" | "
   return addDays(last_done, rhythm.every * (rhythm.unit === "weeks" ? WEEK : 1));
 }
 
-const later = (a: Day, b: Day) => (a > b ? a : b);
-
-export function nextAfter({ rhythm, next }: Pick<Routine, "rhythm" | "next">, today: Day): Day {
-  if (rhythm.from === "done") return firstNext({ rhythm, last_done: today }, today);
-  return occurrence(rhythm, later(addDays(next, 1), today));
-}
-
-export function caughtUp(routine: Routine, today: Day): Routine {
-  const { rhythm } = routine;
-  if (rhythm.from === "done" || routine.next >= today) return routine;
-  const newer = occurrence(rhythm, addDays(routine.next, 1));
-  return addDays(newer, -1) <= today ? caughtUp({ ...routine, next: newer }, today) : routine;
-}
-
 export const sameTiming = (a: Pick<RoutineDraft, "rhythm" | "last_done">, b: Pick<RoutineDraft, "rhythm" | "last_done">) =>
   JSON.stringify([Object.entries(a.rhythm).sort(), a.last_done]) === JSON.stringify([Object.entries(b.rhythm).sort(), b.last_done]);
 
