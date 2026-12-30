@@ -29,8 +29,10 @@ vi.mock("@/api/projects", async (importOriginal) => ({
 import { getBacklogItem } from "@/api/backlog";
 import { attachmentUrl } from "@/api/notes";
 import { getProjectMap } from "@/api/projectMap";
+import type { Wait } from "@/api/projects";
+import { useNavStore } from "@/store/navStore";
 
-import { PICTURE, WHAT, backlogItem, body, card, changed, step, trail, unmapped, without, withoutPart, type Body, type Step } from "./mapFixtures";
+import { PICTURE, WHAT, backlogItem, body, card, changed, step, trail, unmapped, wait, without, withoutPart, type Body, type Step } from "./mapFixtures";
 import {
   PHONE,
   WIDTHS,
@@ -869,5 +871,243 @@ describe("a part's links", () => {
     const named = rows(SECTIONS.connected).map(clean).join(" | ");
     for (const name of ["A trail", "Places", "Other maps", "Underneath"]) expect(named).toContain(name);
     expect(rows(SECTIONS.connected)).toHaveLength(4);
+  });
+});
+
+describe("what waits for you, as Sazed sends it", () => {
+  const PLANS_HEADING = /^Plans to read/;
+  const ANY_PILL = /^(Waits for you|Needs you:)|waits? for you|to read$/;
+
+  function calm(): Body {
+    const data = changed({ stile: { status: "next", needs: null } });
+    data.cards = data.cards.map((c) => (c.id === "item:aaaa0013" ? { ...c, stage: "next", status: "next" } : c));
+    return data;
+  }
+
+  const merge = wait({ card_id: "item:aaaa0013", step: "stile", part: "signs", since: "2026-12-24T12:00:00Z" });
+  const answer = wait({
+    kind: "answer",
+    card_id: "item:aaaa0002",
+    part: "place",
+    title: "Paint the well covers",
+    since: "2026-12-26T12:00:00Z",
+  });
+  const hand = wait({ kind: "hand", card_id: "item:aaaa0003", part: "place", title: "Add a picnic spot" });
+  const say = wait({ kind: "say", card_id: null, step: "rain", title: "Warn about rain", text: "a rain gauge" });
+  const plan = (ref: string, title: string, over: Partial<Wait> = {}) => wait({ kind: "plan", card_id: `item:${ref}`, title, ...over });
+  const tides = plan("aaaa0007", "Sketch a tide table", { since: "2026-05-02T12:00:00Z" });
+  const legend = plan("aaaa0008", "Tidy the legend");
+  const compass = plan("aaaa0012", "Choose a compass rose");
+
+  const withWaits = (waits: Wait[], data: Body = calm()) => mount({ ...data, waits });
+  const pills = () => buttons().map(nameOf).filter((name) => ANY_PILL.test(name));
+  const warm = (name: string) => button(name).classList.contains("text-warn");
+  const amber = (part: string) => document.querySelector(`[data-part="${part}"]`)!.classList.contains("border-warn");
+  const marker = (title: string) => roadStep(title).querySelector('[role="img"]')!.getAttribute("aria-label");
+  const key = () => clean(document.querySelector('[aria-label="Key"]'));
+
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2026-12-30T12:00:00"));
+  });
+
+  describe("from a Sazed that sends no waits", () => {
+    it("keeps today's pill, which opens the step, and today's marks", async () => {
+      await mount(trail());
+
+      expect(pills()).toEqual(["Needs you: your key"]);
+      expect(marker("Mend the stile")).toBe("Needs you");
+      expect(marker("Warn about rain")).toBe("Next");
+      expect(amber("signs")).toBe(true);
+      expect(key()).toContain("needs you now");
+      await press(button("Needs you: your key"));
+      expect(panelTitle()).toBe("Mend the stile");
+    });
+  });
+
+  describe("the pill with one thing waiting", () => {
+    it("names the card, in amber, and opens it", async () => {
+      await withWaits([merge]);
+
+      expect(pills()).toEqual(["Waits for you: Cut a new key"]);
+      expect(warm("Waits for you: Cut a new key")).toBe(true);
+      await press(button("Waits for you: Cut a new key"));
+      expect(sheet()).toEqual({ kind: "backlog", id: "aaaa0013" });
+      expect(cardSheetTitle()).toBe("Sheet for aaaa0013");
+      expect(panel()).toBeNull();
+    });
+
+    it("uses the card's short name when it has one", async () => {
+      await withWaits([{ ...merge, short: "New key" }]);
+
+      expect(pills()).toEqual(["Waits for you: New key"]);
+    });
+
+    it("opens the step of a say", async () => {
+      await withWaits([say]);
+
+      expect(pills()).toEqual(["Waits for you: Warn about rain"]);
+      await press(button("Waits for you: Warn about rain"));
+      expect(panelTitle()).toBe("Warn about rain");
+      expect(sheet()).toBeUndefined();
+    });
+
+    it("still names that one thing when there are plans to read too", async () => {
+      await withWaits([merge, tides, legend]);
+
+      expect(pills()).toEqual(["Waits for you: Cut a new key"]);
+    });
+  });
+
+  describe("the pill with several things waiting", () => {
+    it("counts them without the plans, in amber, and opens the panel", async () => {
+      await withWaits([merge, answer, hand, say, tides, legend]);
+
+      expect(pills()).toEqual(["4 wait for you"]);
+      expect(warm("4 wait for you")).toBe(true);
+      await press(button("4 wait for you"));
+      expect(panelTitle()).toBe("Waits for you");
+      expect(useNavStore.getState().panel?.trail).toEqual(["waits"]);
+    });
+  });
+
+  describe("the pill with only plans", () => {
+    it.each<[string, Wait[]]>([
+      ["1 plan to read", [tides]],
+      ["3 plans to read", [tides, legend, compass]],
+    ])("is a plain one that says %s", async (name, waits) => {
+      await withWaits(waits);
+
+      expect(pills()).toEqual([name]);
+      expect(warm(name)).toBe(false);
+      await press(button(name));
+      expect(panelTitle()).toBe("Waits for you");
+      expectTitles(rows(PLANS_HEADING), waits.map((w) => w.title));
+    });
+  });
+
+  describe("the pill with nothing waiting", () => {
+    it("is not there, whatever the steps say", async () => {
+      await withWaits([], trail());
+
+      expect(pills()).toEqual([]);
+    });
+  });
+
+  describe("the panel of what waits", () => {
+    async function opened() {
+      await withWaits([{ ...merge, short: "New key" }, answer, hand, say, tides, legend]);
+      await press(button("4 wait for you"));
+    }
+
+    it("has one row each, with its name, words and date", async () => {
+      await opened();
+
+      expect(clean(row("New key"))).toContain("Merge it");
+      expect(clean(row("New key"))).toContain("since 24 Dec");
+      expect(clean(row("New key"))).not.toContain("Cut a new key");
+      expect(clean(row("Paint the well covers"))).toContain("Answer it");
+      expect(clean(row("Paint the well covers"))).toContain("since 26 Dec");
+      expect(clean(row("Add a picnic spot"))).toContain("By hand, nobody else can");
+      expect(clean(row("Warn about rain"))).toContain("a rain gauge");
+      expect(clean(row("Sketch a tide table"))).toContain("Read the plan and say yes");
+      expect(clean(row("Sketch a tide table"))).toContain("since 2 May 2026");
+    });
+
+    it("says no date where there is none", async () => {
+      await opened();
+
+      for (const name of ["Add a picnic spot", "Warn about rain", "Tidy the legend"]) expect(clean(row(name))).not.toContain("since");
+    });
+
+    it("keeps the plans apart, under Plans to read, after what waits", async () => {
+      await opened();
+
+      expectTitles(rows(PLANS_HEADING), ["Sketch a tide table", "Tidy the legend"]);
+      expect(
+        inOrder(
+          row("New key"),
+          row("Paint the well covers"),
+          row("Add a picnic spot"),
+          row("Warn about rain"),
+          section(PLANS_HEADING),
+          row("Sketch a tide table"),
+        ),
+      ).toBe(true);
+    });
+
+    it("has no Plans to read when there are none", async () => {
+      await withWaits([merge, answer]);
+      await press(button("2 wait for you"));
+
+      expect(panelTitle()).toBe("Waits for you");
+      expect(sectionNames().join(" ")).not.toContain("Plans to read");
+    });
+
+    it("opens a row's card", async () => {
+      await opened();
+      await press(row("Paint the well covers"));
+
+      expect(sheet()).toEqual({ kind: "backlog", id: "aaaa0002" });
+    });
+
+    it("opens a say's step, with the way back", async () => {
+      await opened();
+      await press(row("Warn about rain"));
+
+      expect(panelTitle()).toBe("Warn about rain");
+      await press(backButton()!);
+      expect(panelTitle()).toBe("Waits for you");
+    });
+  });
+
+  describe("what shows as waiting", () => {
+    it("is the box a wait is on, and the box holding it", async () => {
+      await withWaits([wait({ card_id: "item:aaaa0007", part: "weather", title: "Sketch a tide table" })]);
+
+      expect(amber("weather")).toBe(true);
+      expect(amber("trail")).toBe(true);
+      for (const other of ["signs", "place", "atlas", "walker", "base"]) expect([other, amber(other)]).toEqual([other, false]);
+      expect(key()).toContain("needs you now");
+    });
+
+    it("is the step a wait is on, and the boxes that step lands in", async () => {
+      await withWaits([say]);
+
+      expect(marker("Warn about rain")).toBe("Needs you");
+      expect(marker("Open the gate")).toBe("In flight");
+      expect(amber("weather")).toBe(true);
+      expect(amber("trail")).toBe(true);
+      expect(amber("signs")).toBe(false);
+      expect(key()).toContain("needs you now");
+      await press(roadStep("Warn about rain"));
+      expect(clean(openPanel())).toMatch(/Needs you ?· ?number 3 of 9/);
+    });
+
+    it("is a later step too, once a wait is on it", async () => {
+      await withWaits([wait({ kind: "hand", card_id: "item:aaaa0003", step: "night", part: "place", title: "Add a picnic spot" })]);
+
+      expect(marker("Light the night path")).toBe("Needs you");
+      expect(amber("place")).toBe(true);
+    });
+
+    it("is nothing for a plan to read", async () => {
+      await withWaits([{ ...tides, step: "rain", part: "weather" }]);
+
+      expect(marker("Warn about rain")).toBe("Next");
+      expect(amber("weather")).toBe(false);
+      expect(amber("trail")).toBe(false);
+      expect(key()).not.toContain("needs you now");
+    });
+
+    it("is nothing on a step or box that holds no wait, whatever its status", async () => {
+      const data = changed({});
+      data.cards = data.cards.map((c) => (c.id === "item:aaaa0013" ? { ...c, stage: "next", status: "next" } : c));
+      await withWaits([], data);
+
+      expect(marker("Mend the stile")).not.toBe("Needs you");
+      expect(amber("signs")).toBe(false);
+      expect(amber("trail")).toBe(false);
+      expect(key()).not.toContain("needs you now");
+    });
   });
 });

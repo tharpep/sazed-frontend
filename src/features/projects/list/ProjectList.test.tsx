@@ -9,10 +9,10 @@ vi.mock("@/api/client", async (importOriginal) => ({
 }));
 
 import { ApiError, apiFetch, gatewayFetch } from "@/api/client";
-import type { NextLine, Project, ProjectLines, Workstream, WorkstreamStatus } from "@/api/projects";
+import type { NextLine, Project, ProjectLines, Wait, Workstream, WorkstreamStatus } from "@/api/projects";
 import { useNavStore } from "@/store/navStore";
 
-import { PROJECT } from "../map/mapFixtures";
+import { PROJECT, wait } from "../map/mapFixtures";
 import { PHONE, advance, button, buttons, clean, installHarness, nameOf, pageText, press, render, useWidth } from "../map/mapHarness";
 import { ProjectsPage } from "../ProjectsPage";
 
@@ -206,6 +206,75 @@ describe("the groups", () => {
     const parked = project("parked", { group: "rest", next: nextLine({ act: "merge" }) }, { tier: "parked" });
     await mount([...some("you", you), ...some("moving", moving), parked]);
     expect(sentence()).toBe(words);
+  });
+});
+
+describe("what waits for you, as Sazed sends it", () => {
+  const waits = (n: number, kind: Wait["kind"] = "merge") =>
+    Array.from({ length: n }, (_, i) => wait({ kind, card_id: `item:${kind}-${i}`, title: `${kind} ${i}` }));
+  const sending = (slug: string, sent: Wait[], lines: Partial<ProjectLines> = {}, over: Partial<Project> = {}) =>
+    project(slug, lines, { waits: sent, ...over });
+  const resting = (slug: string, sent: Wait[]) => sending(slug, sent, { group: "rest" }, { tier: "parked" });
+
+  it("counts one thing, and no plans when there are none", async () => {
+    await mount([sending("kite", waits(1), { group: "you" }), sending("oven", [], { group: "moving" })]);
+    expect(pageText()).toContain("1 thing waits for you in 1 project, 1 project is moving.");
+    expect(pageText()).not.toContain("to read");
+  });
+
+  it("counts things and not projects, leaving out the paused and parked", async () => {
+    await mount([
+      sending("you-a", [...waits(4), ...waits(2, "plan")], { group: "you" }),
+      sending("you-b", waits(3, "answer"), { group: "you" }),
+      sending("moving-a", waits(2, "hand"), { group: "moving" }),
+      sending("moving-b", waits(1, "say"), { group: "moving" }),
+      sending("moving-c", waits(6, "plan"), { group: "moving" }),
+      sending("stopped", waits(2, "say"), { group: "stopped" }),
+      sending("open", waits(1, "plan")),
+      resting("parked", [...waits(5), ...waits(4, "plan")]),
+    ]);
+    expect(pageText()).toContain("12 things wait for you in 5 projects, 3 projects are moving. 9 plans to read.");
+  });
+
+  it("counts one plan in the singular", async () => {
+    await mount([sending("kite", [...waits(2), ...waits(1, "plan")], { group: "you" }), sending("oven", [], { group: "moving" })]);
+    expect(pageText()).toContain("2 things wait for you in 1 project, 1 project is moving. 1 plan to read.");
+  });
+
+  const named = (slug: string, sent: Wait[]) =>
+    sending(slug, sent, {
+      group: "you",
+      landed: null,
+      half: null,
+      next: nextLine({ act: "merge", card_id: "item:merge-0" }),
+    });
+
+  it("adds how many more wait than the one Next names, plans left out", async () => {
+    await mount([named("kite", [...waits(4), ...waits(2, "plan")]), named("oven", [...waits(1), ...waits(3, "plan")])]);
+    expect(clean(row("kite"))).toContain("and 3 more");
+    expect(clean(row("oven"))).not.toMatch(/and \d+ more/);
+  });
+
+  it("adds nothing to a row when Sazed sends no waits", async () => {
+    await mount([project("kite", { group: "you", landed: null, half: null, next: nextLine({ act: "merge" }) })]);
+    expect(clean(row("kite"))).not.toMatch(/and \d+ more/);
+  });
+
+  it.each<[string, Wait[], Wait[]]>([
+    ["1 waits for you", waits(1, "say"), waits(2, "plan")],
+    ["3 wait for you", [...waits(2), ...waits(1, "plan")], waits(1, "say")],
+  ])("keeps the fold's own amber count of things: %s", async (words, first, second) => {
+    await mount([resting("kite", first), resting("oven", second), resting("drum", waits(1, "plan"))]);
+    expect(clean(fold("Paused or parked"))).toBe(`Paused or parked 3 ${words}`);
+    const amber = fold("Paused or parked").querySelector(".text-warn");
+    expect(clean(amber)).toBe(words);
+  });
+
+  it("has no amber count on the fold for plans alone, or for what its Next line says", async () => {
+    await mount([
+      sending("kite", waits(2, "plan"), { group: "rest", next: nextLine({ act: "merge" }) }, { tier: "parked" }),
+    ]);
+    expect(clean(fold("Paused or parked"))).toBe("Paused or parked 1");
   });
 });
 
