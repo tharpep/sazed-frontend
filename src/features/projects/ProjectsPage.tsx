@@ -16,6 +16,7 @@ import { ListFailed, ListLoading, ListSummary } from "./list/ListStates";
 import { groupProjects, summaryLine } from "./list/model";
 import { ProjectList } from "./list/ProjectList";
 import { ProjectMapPage } from "./map/ProjectMapPage";
+import { useVisit } from "./map/useVisit";
 import { ProjectDispatchRuns } from "./ProjectDispatchRuns";
 import { NewProjectForm } from "./NewProjectForm";
 import { ProjectEditor } from "./ProjectEditor";
@@ -33,6 +34,7 @@ export function ProjectsPage() {
   const [readAt, setReadAt] = useState(0);
   const [, setFailedAt] = useState(0);
   const phone = useIsMobile();
+  const visit = useVisit(slug);
   // Tied to the project it was started on, so a project opened from a link or the palette opens
   // read-only even while another was being edited.
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
@@ -116,6 +118,7 @@ export function ProjectsPage() {
           <ProjectMapPage
             key={slug}
             slug={slug}
+            visit={visit}
             onBack={back}
             onLists={() => setListsSlug(slug)}
             onEdit={() => setEditingSlug(slug)}

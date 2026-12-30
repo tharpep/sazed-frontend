@@ -24,12 +24,7 @@ export function movedAt(data: ProjectMap, target: Target): MapCard[] {
   };
   return data.cards
     .filter((c) => moved.cards.includes(c.id) && here(c))
-    .sort(
-      (a, b) =>
-        ORDER.indexOf(a.status) - ORDER.indexOf(b.status) ||
-        Number(!!b.decided) - Number(!!a.decided) ||
-        (b.done_at ?? "").localeCompare(a.done_at ?? "")
-    );
+    .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || (b.done_at ?? "").localeCompare(a.done_at ?? ""));
 }
 
 function hasMoved(data: ProjectMap, target: Target): boolean {

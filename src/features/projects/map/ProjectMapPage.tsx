@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import type { ProjectMap } from "@/api/projectMap";
 import { DetailOnTopContext } from "@/components/shell/detailSlot";
@@ -21,9 +21,9 @@ import { MovedLine } from "./MovedLine";
 import { PartMap } from "./PartMap";
 import { Road } from "./Road";
 import { useLit } from "./useLit";
-import { useOpened } from "./useOpened";
-import { usePanelTrail, type Target } from "./usePanelTrail";
+import { refOf, usePanelTrail, type Target } from "./usePanelTrail";
 import { useProjectMap } from "./useProjectMap";
+import { useVisit, type Visit } from "./useVisit";
 import { count } from "./words";
 
 const MORE_CLASS = "h-11 rounded-full px-3 text-meta font-normal desk:h-9";
@@ -49,13 +49,16 @@ interface ProjectMapPageProps {
   onEdit: () => void;
   onBack?: () => void;
   onNoMap?: () => void;
+  visit?: Visit;
 }
 
-export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap }: ProjectMapPageProps) {
-  const { data: seen, readAt, failedAt, reload } = useProjectMap(slug);
+export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }: ProjectMapPageProps) {
+  const own = useVisit(visit ? null : slug);
+  const { see, open: markOpened } = visit ?? own;
+  const { data: seen, asked, readAt, failedAt, reload } = useProjectMap(slug);
   const page = useMemo(() => (seen?.slug === slug ? withWaits(seen) : null), [seen, slug]);
   const { trail, opener, open, push, back, close } = usePanelTrail();
-  const data = useOpened(page, trail[trail.length - 1]);
+  const data = useMemo(() => see(page, asked), [see, page, asked]);
   const { dim, handlers } = useLit(data, useIsMobile());
 
   const read = useRef(false);
@@ -66,6 +69,11 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap }: Proje
   }, [data, onNoMap]);
 
   const top = trail[trail.length - 1];
+  const opening = data && top && isMarked(data, top) ? refOf(top) : null;
+  const since = data?.moved?.since;
+  useEffect(() => {
+    if (opening && since) markOpened(opening, since);
+  }, [opening, since, markOpened]);
   const actions = { onLists, onEdit, onBack };
   const loose = data ? looseCards(data).length : 0;
   const finished = data ? data.cards.filter((c) => c.status === "done").length : 0;

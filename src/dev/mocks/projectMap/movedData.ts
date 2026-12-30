@@ -17,43 +17,22 @@ function evening(daysBack: number): number {
   return at.getTime();
 }
 
-type Told = [title: string, decided?: string, turnedDown?: string];
-
-const FINISHED: Record<string, Told[]> = {
+const FINISHED: Record<string, string[]> = {
   app: [
-    ["Buzz once on a wrong turn", "One long buzz, and the arrow turns with you.", "A voice saying it. It talked over the person you walk with."],
-    ["Keep the screen readable in sun"],
-    ["Ask before a long detour", "It asks only when the detour adds ten minutes.", "Asking every time."],
-    ["Show the next stile early"],
-    ["Stop the map jumping on a turn"],
-    ["Bigger buttons for gloves"],
+    "Buzz once on a wrong turn",
+    "Keep the screen readable in sun",
+    "Ask before a long detour",
+    "Show the next stile early",
+    "Stop the map jumping on a turn",
+    "Bigger buttons for gloves",
   ],
-  place: [
-    ["Draw flooded fords", "A flooded ford is drawn as a gap in the path.", "A warning sign beside it. It was missed twice."],
-    ["Name the bridges"],
-    ["Show which gates lock"],
-    ["Mark benches"],
-    ["Join split paths"],
-  ],
-  offline: [
-    ["Save the valley before you leave", "The whole walk is saved the evening before.", "Saving as you go. The signal ends too soon."],
-    ["Shrink the saved maps"],
-    ["Say how old a map is"],
-  ],
-  route: [["Pick the drier way round"], ["Keep the line off roads"], ["Turn back early in fog"]],
-  base: [
-    ["Keep two copies of a walk", "The second copy stays on the watch.", "A copy on a server. Walks stay private."],
-    ["Open in under a second"],
-    ["Tidy old test walks"],
-  ],
+  place: ["Draw flooded fords", "Name the bridges", "Show which gates lock", "Mark benches", "Join split paths"],
+  offline: ["Save the valley before you leave", "Shrink the saved maps", "Say how old a map is"],
+  route: ["Pick the drier way round", "Keep the line off roads", "Turn back early in fog"],
+  base: ["Keep two copies of a walk", "Open in under a second", "Tidy old test walks"],
 };
 
-const MILESTONE: Told[] = [
-  ["One colour for danger", "Red is only for closed and flooded.", "Red for steep climbs too."],
-  ["Warnings in ten words"],
-];
-
-const ONE: Told = FINISHED.app[0];
+const MILESTONE = ["One colour for danger", "Warnings in ten words"];
 
 const none: Omit<Moved, "since"> = { cards: [], steps: [], parts: [], opened: [] };
 
@@ -65,13 +44,7 @@ function before(map: ProjectMap, since: number): ProjectMap {
   };
 }
 
-const finish = (card: MapCard, [title, decided, turned_down]: Told, at: number): MapCard => ({
-  ...card,
-  title,
-  decided,
-  turned_down,
-  done_at: new Date(at).toISOString(),
-});
+const finish = (card: MapCard, title: string, at: number): MapCard => ({ ...card, title, done_at: new Date(at).toISOString() });
 
 function many(since: number): ProjectMap {
   const map = before(projectMap("real"), since);
@@ -79,7 +52,7 @@ function many(since: number): ProjectMap {
   const span = Date.now() - since;
   let at = 0;
   const when = () => since + (span * ++at) / 30;
-  const tell = (from: MapCard[], told: Told[]) =>
+  const tell = (from: MapCard[], told: string[]) =>
     told.forEach((t, i) => {
       const old = from[i];
       cards.push(old.id);
@@ -103,7 +76,7 @@ function many(since: number): ProjectMap {
 function one(since: number): ProjectMap {
   const map = before(projectMap("real"), since);
   const old = map.cards.find((c) => c.part === "app" && c.status === "done")!;
-  map.cards[map.cards.indexOf(old)] = finish(old, ONE, since + (Date.now() - since) / 2);
+  map.cards[map.cards.indexOf(old)] = finish(old, FINISHED.app[0], since + (Date.now() - since) / 2);
   map.moved = { ...none, since: new Date(since).toISOString(), cards: [old.id] };
   return map;
 }
@@ -115,13 +88,7 @@ function long(since: number): ProjectMap {
     cards.includes(c.id) && c.status === "done"
       ? finish(
           c,
-          i % 8 === 0
-            ? [
-                `${c.title}, checked again on every kind of path with and without a signal`,
-                "The warning is given at the last safe place to turn round, not at the closed gate, because a tired group will climb over a gate they have already walked an hour to reach.",
-                "Colouring the whole path red from the car park onwards, a second screen that lists every closure in the valley, and a message the evening before.",
-              ]
-            : [c.title],
+          i % 8 === 0 ? `${c.title}, checked again on every kind of path with and without a signal` : c.title,
           since + (Date.now() - since) * ((i % 50) / 51)
         )
       : c
@@ -154,12 +121,11 @@ export function createVisit(set: MovedSet): Visit {
   let leftAt = 0;
   return {
     map: () => map,
-    look: () => {
+    look: (ref) => {
       if (leftAt && Date.now() - leftAt > MOCK_AWAY_MS) map = { ...map, moved: { ...none, since: new Date(leftAt).toISOString() } };
       leftAt = 0;
-    },
-    opened: (ref) => {
-      if (map.moved) map = { ...map, moved: { ...map.moved, opened: [...map.moved.opened, ref] } };
+      if (ref && map.moved) map = { ...map, moved: { ...map.moved, opened: [...new Set([...map.moved.opened, ref])] } };
+      return map.moved ?? null;
     },
     left: () => {
       leftAt ||= Date.now();

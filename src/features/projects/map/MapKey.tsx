@@ -6,7 +6,7 @@ import { Square } from "./Box";
 import { Dot } from "./Dot";
 import { Glyph } from "./Glyph";
 import { childrenOf, partState, waitsOnYou } from "./model";
-import { anyMarked, sinceWords } from "./moved";
+import { anyMarked } from "./moved";
 
 function Entry({ mark, children }: { mark: ReactNode; children: ReactNode }) {
   return (
@@ -48,7 +48,7 @@ export function MapKey({ data }: { data: ProjectMap }) {
             </>
           }
         >
-          moved since {sinceWords(data.moved!)}
+          moved since your last visit
         </Entry>
       )}
     </ul>

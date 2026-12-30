@@ -20,15 +20,6 @@ function whatHappened(card: MapCard): string {
   return card.done_at ? `Finished ${day} ${clockOf(card.done_at)}` : "Finished";
 }
 
-function Choice({ name, text }: { name: string; text: string }) {
-  return (
-    <span className="block text-body leading-[19px] [overflow-wrap:anywhere]">
-      <span className="block text-caption text-muted-foreground">{name}</span>
-      {text}
-    </span>
-  );
-}
-
 function MovedCards({ cards }: { cards: MapCard[] }) {
   return (
     <Rows>
@@ -40,13 +31,9 @@ function MovedCards({ cards }: { cards: MapCard[] }) {
             className="grid h-auto min-h-11 w-full shrink grid-cols-[14px_minmax(0,1fr)] items-start gap-x-[9px] px-0 py-2.5 text-left font-normal whitespace-normal text-ink"
           >
             <Glyph look={cardLook(c)} size="sm" className="mt-[3px]" />
-            <span className="flex min-w-0 flex-col gap-2">
-              <span className="[overflow-wrap:anywhere]">
-                <span className="font-medium">{c.title}</span>
-                <span className="block text-caption text-muted-foreground">{whatHappened(c)}</span>
-              </span>
-              {c.decided && <Choice name="Decided" text={c.decided} />}
-              {c.turned_down && <Choice name="Turned down" text={c.turned_down} />}
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              <span className="font-medium">{c.title}</span>
+              <span className="block text-caption text-muted-foreground">{whatHappened(c)}</span>
             </span>
           </Button>
         </li>

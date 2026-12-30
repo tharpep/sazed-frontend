@@ -2,6 +2,7 @@ import type { Project, ProjectLines } from "@/api/projects";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import { Dot } from "../map/Dot";
 import { COLUMNS_CLASS } from "./columns";
 import { LineCell } from "./LineCell";
 import { datedNext, halfNote, halfSaid, halfTone, landedNote, moreWaiting, waitingElsewhere } from "./model";
@@ -65,7 +66,17 @@ export function ProjectRow({ project, phone, onOpen }: { project: Project; phone
     >
       <Button variant="ghost" onClick={open} className={NAME_CLASS}>
         <b className="line-clamp-2 min-w-0 text-title font-semibold text-ink [overflow-wrap:anywhere]">{project.title}</b>
-        <Squares project={project} />
+        {project.moved ? (
+          <span className="flex shrink-0 items-center gap-2 @min-[44rem]:max-w-full @min-[44rem]:flex-wrap @min-[44rem]:gap-y-1">
+            <Squares project={project} />
+            <span className="flex items-center gap-1 text-caption font-normal text-ink-2 tabular-nums">
+              <Dot />
+              {project.moved.count} moved<span className="sr-only"> since your last visit</span>
+            </span>
+          </span>
+        ) : (
+          <Squares project={project} />
+        )}
       </Button>
       {project.lines && (
         <Lines

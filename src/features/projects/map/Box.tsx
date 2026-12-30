@@ -120,7 +120,7 @@ export function Box(props: BoxProps) {
           {...press}
           className="h-auto min-h-11 w-full shrink flex-col items-stretch justify-center gap-1.5 px-1 py-0 text-left font-normal whitespace-normal text-ink desk:min-h-6 @max-[720px]:-my-2 @max-[720px]:py-2"
         >
-          {marked && <span className="sr-only">Moved. </span>}
+          {marked && <span className="sr-only">Moved since your last visit. </span>}
           <span className="flex flex-wrap items-baseline gap-x-2.5">
             <span className="text-title leading-5 font-semibold [overflow-wrap:anywhere]">{part.name}</span>
             <span className="text-meta text-ink-2 [overflow-wrap:anywhere]">{part.what}</span>

@@ -4,26 +4,30 @@ import { getProjectMap, type ProjectMap } from "@/api/projectMap";
 
 const POLL_MS = 10_000;
 
+let clock = 0;
+
+export const stamp = () => ++clock;
+
 interface Seen {
   data: ProjectMap | null;
+  asked: number;
   readAt: number;
   failedAt: number | null;
 }
 
 export function useProjectMap(slug: string) {
-  const [seen, setSeen] = useState<Seen>({ data: null, readAt: 0, failedAt: null });
-  const sent = useRef(0);
+  const [seen, setSeen] = useState<Seen>({ data: null, asked: 0, readAt: 0, failedAt: null });
   const applied = useRef(0);
 
   const load = useCallback(() => {
-    const id = ++sent.current;
+    const id = stamp();
     const isNews = () => {
       if (id < applied.current) return false;
       applied.current = id;
       return true;
     };
     getProjectMap(slug).then(
-      (data) => isNews() && setSeen({ data, readAt: Date.now(), failedAt: null }),
+      (data) => isNews() && setSeen({ data, asked: id, readAt: Date.now(), failedAt: null }),
       () => isNews() && setSeen((prev) => ({ ...prev, failedAt: Date.now() }))
     );
   }, [slug]);

@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import type { BacklogItem } from "@/api/backlog";
-import type { ProjectMap } from "@/api/projectMap";
+import type { Moved, ProjectMap } from "@/api/projectMap";
 import type { Project } from "@/api/projects";
 import { HubContent } from "@/components/shell/HubContent";
 import { HubFrame } from "@/components/shell/HubFrame";
@@ -17,8 +17,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 export interface Visit {
   map: () => ProjectMap;
-  look: () => void;
-  opened: (ref: string) => void;
+  look: (opened?: string) => Moved | null;
   left: () => void;
 }
 
@@ -91,12 +90,11 @@ function createAnswers(set: DataSet, fail: string | null, visit?: Visit) {
     if (/^\/board\/projects\/[^/]+\/map$/.test(path)) {
       if (set === "loading") return new Promise(() => undefined);
       if (set === "error" || (fail === "refresh" && reads++ > 0)) return Promise.resolve(json({ detail: "offline" }, 500));
-      visit?.look();
       return Promise.resolve(json(read()));
     }
     if (visit && path.endsWith("/look")) {
-      visit.opened((JSON.parse(String(init?.body)) as { opened: string }).opened);
-      return Promise.resolve(json({ ok: true }));
+      const { opened } = JSON.parse(String(init?.body)) as { opened?: string };
+      return Promise.resolve(json({ moved: visit.look(opened) }));
     }
     if (visit && path === "/board/projects") {
       visit.left();

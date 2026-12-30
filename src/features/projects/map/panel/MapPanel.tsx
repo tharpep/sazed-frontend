@@ -64,7 +64,8 @@ export function MapPanel({ data, trail, opener, onGo, onBack, onClose }: MapPane
   if (target && target !== held) setHeld(target);
   const shown = data && held ? content(data, held, onGo) : null;
   const key = held && `${held.kind}:${"id" in held ? held.id : ""}`;
-  const gone = !!data && !!target && !shown;
+  const unheard = target?.kind === "moved" && data?.moved === undefined;
+  const gone = !!data && !!target && !shown && !unheard;
 
   useEffect(() => {
     if (gone) onBack();
