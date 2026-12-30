@@ -9,15 +9,19 @@ import { CardSheet } from "@/features/backlog/CardSheet";
 import { useIsMobile } from "@/hooks/useIsMobile";
 
 import { splitWaits, waitName } from "../waits";
+import { Dot } from "./Dot";
 import { Head } from "./Head";
 import { MapKey } from "./MapKey";
 import { waitsOnYou, withWaits } from "./model";
 import { canOpen, openWait } from "./openWait";
 import { looseCards } from "./panel/CardPanels";
 import { MapPanel } from "./panel/MapPanel";
+import { isMarked, movedAt } from "./moved";
+import { MovedLine } from "./MovedLine";
 import { PartMap } from "./PartMap";
 import { Road } from "./Road";
 import { useLit } from "./useLit";
+import { useOpened } from "./useOpened";
 import { usePanelTrail, type Target } from "./usePanelTrail";
 import { useProjectMap } from "./useProjectMap";
 import { count } from "./words";
@@ -49,8 +53,9 @@ interface ProjectMapPageProps {
 
 export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap }: ProjectMapPageProps) {
   const { data: seen, readAt, failedAt, reload } = useProjectMap(slug);
-  const data = useMemo(() => (seen?.slug === slug ? withWaits(seen) : null), [seen, slug]);
+  const page = useMemo(() => (seen?.slug === slug ? withWaits(seen) : null), [seen, slug]);
   const { trail, opener, open, push, back, close } = usePanelTrail();
+  const data = useOpened(page, trail[trail.length - 1]);
   const { dim, handlers } = useLit(data, useIsMobile());
 
   const read = useRef(false);
@@ -75,6 +80,7 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap }: Proje
           title={data?.title ?? "Project"}
           summary={data?.summary}
           savedAt={data?.saved_at}
+          moved={data?.moved !== undefined && <MovedLine data={data} onOpen={() => open({ kind: "moved" })} />}
           needs={data && pillOf(data, open)}
         />
         {!data && !failedAt && <p className="pt-3 text-meta text-muted-foreground">Loading…</p>}
@@ -113,11 +119,13 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap }: Proje
           <div className="mt-4 flex flex-wrap gap-2">
             {loose > 0 && (
               <Button variant="outline" onClick={() => open({ kind: "loose" })} className={MORE_CLASS}>
+                {isMarked(data!, { kind: "loose" }) && <Dot said />}
                 {count(loose, "card")} not planned yet
               </Button>
             )}
             {finished > 0 && (
               <Button variant="outline" onClick={() => open({ kind: "earlier" })} className={MORE_CLASS}>
+                {isMarked(data!, { kind: "earlier" }) && movedAt(data!, { kind: "earlier" }).length > 0 && <Dot said />}
                 {finished} finished
               </Button>
             )}

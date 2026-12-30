@@ -9,8 +9,10 @@ import { openCardSheet } from "@/features/backlog/CardSheet";
 import { cn } from "@/lib/utils";
 
 import { waitName, waitSince, waitWords } from "../../waits";
+import { Dot } from "../Dot";
 import { Glyph } from "../Glyph";
 import { partState, under } from "../model";
+import { isMarked } from "../moved";
 import { canOpen, openWait } from "../openWait";
 import type { Target } from "../usePanelTrail";
 import { cardLook, day, stepLook, waitText } from "../words";
@@ -46,7 +48,7 @@ export function Fold({ title, aside, children }: { title: string; aside?: string
 
 const ROW_CLASS = "grid min-h-11 w-full grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-[9px] px-0 py-1.5 text-left font-normal text-ink";
 
-function Row({ mark, title, small, end, onClick }: { mark: ReactNode; title: string; small?: string; end?: ReactNode; onClick?: () => void }) {
+export function Row({ mark, title, small, end, onClick }: { mark: ReactNode; title: string; small?: string; end?: ReactNode; onClick?: () => void }) {
   const text = (
     <>
       <span className="grid place-items-center">{mark}</span>
@@ -101,6 +103,7 @@ export function PartRows({ data, parts, onGo }: { data: ProjectMap; parts: MapPa
             mark={look && <Glyph look={look} size="sm" />}
             title={p.name}
             small={p.what}
+            end={isMarked(data, { kind: "part", id: p.id }) ? <Dot said className="mr-0.5" /> : undefined}
             onClick={() => onGo({ kind: "part", id: p.id })}
           />
         );

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,13 +12,14 @@ interface HeadProps {
   title: string;
   summary?: string;
   savedAt?: string | null;
+  moved?: ReactNode;
   needs?: { text: string; warn: boolean; open: () => void } | null;
   onBack?: () => void;
   onLists: () => void;
   onEdit: () => void;
 }
 
-export function Head({ title, summary, savedAt, needs, onBack, onLists, onEdit }: HeadProps) {
+export function Head({ title, summary, savedAt, moved, needs, onBack, onLists, onEdit }: HeadProps) {
   return (
     <header className="flex min-h-11 flex-wrap items-center gap-x-3.5 gap-y-1">
       <div className="flex min-w-0 items-center gap-1 @max-[720px]:w-full">
@@ -28,10 +30,11 @@ export function Head({ title, summary, savedAt, needs, onBack, onLists, onEdit }
         )}
         <h2 className="min-w-0 text-heading font-semibold tracking-tight [overflow-wrap:anywhere]">{title}</h2>
       </div>
-      {(summary || savedAt) && (
+      {(summary || savedAt || moved) && (
         <p className="min-w-0 text-body text-ink-2 [overflow-wrap:anywhere] @max-[720px]:w-full">
           {summary}
-          {savedAt && <span className="ml-1.5 text-meta whitespace-nowrap text-muted-foreground @max-[720px]:ml-0 @max-[720px]:block">Updated {ago(savedAt)}</span>}
+          {moved}
+          {!moved && savedAt && <span className="ml-1.5 text-meta whitespace-nowrap text-muted-foreground @max-[720px]:ml-0 @max-[720px]:block">Updated {ago(savedAt)}</span>}
         </p>
       )}
       <div className="ml-auto flex max-w-full flex-wrap gap-2 @max-[720px]:ml-0 @max-[720px]:w-full">

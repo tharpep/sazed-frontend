@@ -3,7 +3,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { Glyph } from "./Glyph";
+import { Dot } from "./Dot";
 import { childrenOf, partState, stepsOn, type PartState } from "./model";
+import { isMarked } from "./moved";
 import { stepLook, waitText } from "./words";
 
 const STEPS_SHOWN = 4;
@@ -18,17 +20,17 @@ const SQUARE_CLASS: Record<MapCardStatus, string> = {
 
 const SQUARE_ORDER: MapCardStatus[] = ["done", "needs_me", "in_flight", "stalled", "next"];
 
-export function Square({ status, className }: { status: MapCardStatus; className?: string }) {
-  return <i className={cn("size-[7px] shrink-0 rounded-[2px]", SQUARE_CLASS[status], className)} />;
+export function Square({ status, moved, className }: { status: MapCardStatus; moved?: boolean; className?: string }) {
+  return <i className={cn("size-[7px] shrink-0 rounded-[2px]", SQUARE_CLASS[status], moved && "ring-1 ring-ink", className)} />;
 }
 
-function Squares({ cards }: { cards: MapCard[] }) {
+function Squares({ cards, moved }: { cards: MapCard[]; moved: string[] }) {
   if (!cards.length) return null;
-  const sorted = [...cards].sort((a, b) => SQUARE_ORDER.indexOf(a.status) - SQUARE_ORDER.indexOf(b.status));
+  const sorted = [...cards].sort((a, b) => SQUARE_ORDER.indexOf(a.status) - SQUARE_ORDER.indexOf(b.status) || Number(moved.includes(a.id)) - Number(moved.includes(b.id)));
   return (
     <span aria-hidden="true" className="mt-auto flex flex-wrap gap-[3px] pt-1">
       {sorted.map((c) => (
-        <Square key={c.id} status={c.status} />
+        <Square key={c.id} status={c.status} moved={moved.includes(c.id)} />
       ))}
     </span>
   );
@@ -94,6 +96,8 @@ export function Box(props: BoxProps) {
   const kids = childrenOf(map, part.id);
   const on = stepsOn(data, part.id);
   const cards = data.cards.filter((c) => c.part === part.id);
+  const marked = isMarked(data, { kind: "part", id: part.id });
+  const moved = marked ? data.moved!.cards : [];
   const press = {
     "data-lit": `part:${part.id}`,
     "aria-current": selected === part.id || undefined,
@@ -105,7 +109,7 @@ export function Box(props: BoxProps) {
       <div
         data-part={part.id}
         className={cn(
-          "flex flex-col gap-3 rounded-[14px] border-[1.5px] border-ink-2 bg-bg p-3 @max-[720px]:p-2.5",
+          "relative flex flex-col gap-3 rounded-[14px] border-[1.5px] border-ink-2 bg-bg p-3 @max-[720px]:p-2.5",
           part.in && "basis-full! rounded-xl border-line bg-raised",
           data.waits && partState(data, part.id) === "needs_me" && STATE_CLASS.needs_me,
           selected === part.id && SELECTED_CLASS
@@ -116,13 +120,15 @@ export function Box(props: BoxProps) {
           {...press}
           className="h-auto min-h-11 w-full shrink flex-col items-stretch justify-center gap-1.5 px-1 py-0 text-left font-normal whitespace-normal text-ink desk:min-h-6 @max-[720px]:-my-2 @max-[720px]:py-2"
         >
+          {marked && <span className="sr-only">Moved. </span>}
           <span className="flex flex-wrap items-baseline gap-x-2.5">
             <span className="text-title leading-5 font-semibold [overflow-wrap:anywhere]">{part.name}</span>
             <span className="text-meta text-ink-2 [overflow-wrap:anywhere]">{part.what}</span>
           </span>
           <Pins on={on} steps={data.road.steps} wide />
-          <Squares cards={cards} />
+          <Squares cards={cards} moved={moved} />
         </Button>
+        {marked && <Dot className="absolute -top-1.5 -right-1.5 z-[3]" />}
         <div className="flex flex-1 flex-wrap gap-3 *:grow *:basis-[172px] @max-[720px]:gap-2.5 @max-[720px]:*:basis-[124px]">
           {kids.map((kid) => (
             <Box key={kid.id} {...props} part={kid} below={false} />
@@ -148,7 +154,8 @@ export function Box(props: BoxProps) {
       <span className="block text-title leading-5 font-semibold [overflow-wrap:anywhere]">{part.name}</span>
       <span className="block text-meta leading-[17px] text-ink-2 [overflow-wrap:anywhere]">{part.what}</span>
       <Pins on={on} steps={data.road.steps} wide={below} />
-      <Squares cards={cards} />
+      <Squares cards={cards} moved={moved} />
+      {marked && <Dot said className="absolute -top-1.5 -right-1.5" />}
     </Button>
   );
 }

@@ -4,7 +4,9 @@ import type { ProjectMap, RoadStep } from "@/api/projectMap";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import { Dot } from "./Dot";
 import { Glyph } from "./Glyph";
+import { isMarked } from "./moved";
 import type { Target } from "./usePanelTrail";
 import { day, stepLook, waitText, type Look } from "./words";
 
@@ -44,12 +46,13 @@ interface StopProps {
   past: boolean;
   look: Look;
   selected: boolean;
+  marked?: boolean;
   dim?: boolean;
   lit?: string;
   onOpen: (target: Target) => void;
 }
 
-function Stop({ target, glyph, title, small, first, last, past, look, selected, dim, lit, onOpen }: StopProps) {
+function Stop({ target, glyph, title, small, first, last, past, look, selected, marked, dim, lit, onOpen }: StopProps) {
   return (
     <Button
       variant="ghost"
@@ -65,7 +68,10 @@ function Stop({ target, glyph, title, small, first, last, past, look, selected, 
     >
       {!first && <Line side="before" done={past} />}
       {!last && <Line side="after" done={past} />}
-      <span className="relative">{glyph}</span>
+      <span className="relative">
+        {glyph}
+        {marked && <Dot said className="absolute -top-1 -right-1.5" />}
+      </span>
       <span className={cn("block max-w-full min-w-20 text-balance @max-[720px]:min-w-22", TITLE_CLASS[look])}>
         {title}
         {small && (
@@ -139,6 +145,7 @@ export function Road({ data, selected, dim, onOpen }: RoadProps) {
         past={false}
         look={look}
         selected={is("step", step.id)}
+        marked={isMarked(data, { kind: "step", id: step.id })}
         dim={dim(step.id)}
         onOpen={onOpen}
       />
@@ -168,6 +175,7 @@ export function Road({ data, selected, dim, onOpen }: RoadProps) {
           past
           look="done"
           selected={false}
+          marked={data.past.slice(0, earlier).some((e) => isMarked(data, { kind: "past", id: e.id })) && isMarked(data, { kind: "earlier" })}
           onOpen={onOpen}
         />
       )}
@@ -182,6 +190,7 @@ export function Road({ data, selected, dim, onOpen }: RoadProps) {
           past
           look="done"
           selected={is("past", entry.id)}
+          marked={isMarked(data, { kind: "past", id: entry.id })}
           onOpen={onOpen}
         />
       ))}

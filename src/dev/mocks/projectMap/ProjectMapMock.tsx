@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import type { BacklogItem } from "@/api/backlog";
+import type { ProjectMap } from "@/api/projectMap";
 import type { Project } from "@/api/projects";
 import { HubContent } from "@/components/shell/HubContent";
 import { HubFrame } from "@/components/shell/HubFrame";
@@ -14,8 +15,14 @@ export const MOCK_FAILS = ["refresh"] as const;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-function project(set: DataSet): Project {
-  const { slug, title, summary, road } = projectMap(set);
+export interface Visit {
+  map: () => ProjectMap;
+  look: () => void;
+  opened: (ref: string) => void;
+  left: () => void;
+}
+
+function project({ slug, title, summary, road }: ProjectMap): Project {
   const none = { done: 0, in_flight: 0, needs_me: 0, next: 0 };
   return {
     id: "p-fernway",
@@ -50,8 +57,8 @@ function project(set: DataSet): Project {
   };
 }
 
-function item(set: DataSet, id: string): BacklogItem | undefined {
-  const found = projectMap(set).cards.find((c) => c.id === `item:${id}`);
+function item(map: ProjectMap, id: string): BacklogItem | undefined {
+  const found = map.cards.find((c) => c.id === `item:${id}`);
   if (!found) return undefined;
   return {
     id,
@@ -76,19 +83,29 @@ function item(set: DataSet, id: string): BacklogItem | undefined {
   };
 }
 
-function createAnswers(set: DataSet, fail: string | null) {
+function createAnswers(set: DataSet, fail: string | null, visit?: Visit) {
   let reads = 0;
-  return (url: URL): Promise<Response> => {
+  const read = visit?.map ?? (() => projectMap(set));
+  return (url: URL, init?: RequestInit): Promise<Response> => {
     const path = url.pathname.replace(/^\/(api|gw)(?=\/)/, "").replace(/\/$/, "");
     if (/^\/board\/projects\/[^/]+\/map$/.test(path)) {
       if (set === "loading") return new Promise(() => undefined);
       if (set === "error" || (fail === "refresh" && reads++ > 0)) return Promise.resolve(json({ detail: "offline" }, 500));
-      return Promise.resolve(json(projectMap(set)));
+      visit?.look();
+      return Promise.resolve(json(read()));
     }
-    if (/^\/board\/projects\/[^/]+$/.test(path)) return Promise.resolve(json(project(set)));
+    if (visit && path.endsWith("/look")) {
+      visit.opened((JSON.parse(String(init?.body)) as { opened: string }).opened);
+      return Promise.resolve(json({ ok: true }));
+    }
+    if (visit && path === "/board/projects") {
+      visit.left();
+      return Promise.resolve(json({ projects: [project(read())] }));
+    }
+    if (/^\/board\/projects\/[^/]+$/.test(path)) return Promise.resolve(json(project(read())));
     if (path === "/backlog") return Promise.resolve(json({ items: [] }));
     const card = path.match(/^\/backlog\/([^/]+)$/);
-    const found = card && item(set, decodeURIComponent(card[1]));
+    const found = card && item(read(), decodeURIComponent(card[1]));
     return Promise.resolve(found ? json(found) : json({ detail: "not mocked" }, 404));
   };
 }
@@ -113,18 +130,18 @@ function drawPicture(): () => void {
   };
 }
 
-export function ProjectMapMock() {
+export function ProjectMapMock({ visit }: { visit?: Visit }) {
   const [search] = useSearchParams();
   const set = DATA_SETS.find((s) => s === search.get("data")) ?? "real";
   const fail = MOCK_FAILS.find((f) => f === search.get("fail")) ?? null;
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
     const original = window.fetch;
-    const answer = createAnswers(set, fail);
+    const answer = createAnswers(set, fail, visit);
     window.fetch = async (input, init) => {
       const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const url = new URL(raw, window.location.href);
-      return /^\/(src|node_modules|@)/.test(url.pathname) ? original(input, init) : answer(url);
+      return /^\/(src|node_modules|@)/.test(url.pathname) ? original(input, init) : answer(url, init);
     };
     const restorePicture = drawPicture();
     const nav = useNavStore.getState();
@@ -141,7 +158,7 @@ export function ProjectMapMock() {
       restorePicture();
       setReady(false);
     };
-  }, [set, fail]);
+  }, [set, fail, visit]);
   if (!ready) return null;
   return (
     <HubFrame>

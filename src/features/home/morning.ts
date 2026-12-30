@@ -252,7 +252,7 @@ export function missedSince(brief: Brief, digest: Digest | null, since: Date, ma
   return sinceText(since, marked, now);
 }
 
-function dayOf(d: Date, now: Date): string {
+export function dayOf(d: Date, now: Date): string {
   const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000);
   if (days < 2) return days < 1 ? "today" : "yesterday";
   return d.toLocaleDateString("en-GB", days < 7 ? { weekday: "long" } : { day: "numeric", month: "long" });
