@@ -1,13 +1,14 @@
 import { useState } from "react";
 
+import type { Change, Comment } from "@/api/comments";
 import type { ProjectMap } from "@/api/projectMap";
 import { Button } from "@/components/ui/button";
 import { ago } from "@/features/automations/format";
-import { Glyph } from "@/features/projects/map/Glyph";
-import { CardRows, Fold, Rows, Section } from "@/features/projects/map/panel/rows";
 import { cn } from "@/lib/utils";
 
-import { STATE_LOOK, calledThen, nameNow, stateWords, type Change, type Comment } from "./comments";
+import { Glyph } from "../Glyph";
+import { CardRows, Fold, Rows, Section } from "../panel/rows";
+import { STATE_LOOK, answerOf, backLine, calledThen, changeLine, nameNow, stateWords, withSazed } from "./comments";
 import type { Say } from "./useSay";
 
 const SHOWN = 3;
@@ -15,21 +16,6 @@ const ACTION_CLASS = "h-11 text-meta font-normal desk:h-8";
 const CHOICE_CLASS = "h-auto min-h-11 max-w-full shrink justify-start py-1.5 text-left text-meta font-normal whitespace-normal desk:min-h-8";
 
 const TONE_CLASS = { asks: "text-warn", failed: "text-err" } as Record<string, string>;
-
-function changeLine(change: Change): [string, string] | null {
-  if (change.kind === "words") return [change.field === "name" ? "Name" : "What it says", `“${change.from}” is now “${change.to}”`];
-  if (change.kind === "box") return ["New box", `${change.part.name}: ${change.part.what}`];
-  if (change.kind === "placed") return ["Card moved", change.title];
-  return null;
-}
-
-function backLine(changes: Change[]): string {
-  const first = changes[0];
-  if (first.kind === "words") return `It says “${first.from}” again.`;
-  if (first.kind === "box") return `The box ${first.part.name} is gone again.`;
-  if (first.kind === "placed") return `The cards are back on ${first.from}.`;
-  return "The card is gone from the board.";
-}
 
 function Changes({ data, changes }: { data: ProjectMap; changes: Change[] }) {
   const lines = changes.map(changeLine).filter((line) => line !== null);
@@ -60,17 +46,18 @@ interface SaidProps {
 }
 
 export function Said({ say, data, comment, where, onAnswer }: SaidProps) {
-  const { id, state, changes = [], undone } = comment;
+  const { id, state, changes, undone, closed, reader } = comment;
   const then = calledThen(data, comment);
+  const answer = answerOf(comment);
   const press = comment.press ? data.cards.filter((c) => c.id === comment.press) : [];
-  const canUndo = changes.length > 0 && !undone && !comment.closed;
-  const canClose = state !== "sent" && state !== "reading" && state !== "working";
+  const canUndo = changes.length > 0 && !undone && !closed;
+  const canAct = closed || !withSazed(comment);
   return (
     <li data-comment={id} className="flex scroll-my-3 flex-col gap-2 py-3 first:pt-1.5">
       <div>
         <p className="text-body whitespace-pre-line text-ink-2 [overflow-wrap:anywhere]">{comment.text}</p>
         <p className="text-caption text-muted-foreground [overflow-wrap:anywhere]">
-          {[where, ago(new Date(comment.at).toISOString()), then && `the box was called ${then} then`].filter(Boolean).join(" · ")}
+          {[where, ago(comment.at), then && `the box was called ${then} then`].filter(Boolean).join(" · ")}
         </p>
       </div>
       {comment.picked && <p className="text-body text-ink-2 [overflow-wrap:anywhere]">You answered: {comment.picked}</p>}
@@ -83,15 +70,15 @@ export function Said({ say, data, comment, where, onAnswer }: SaidProps) {
         </p>
         <div className="col-start-2 flex min-w-0 flex-col gap-2 empty:hidden">
           {undone ? (
-            <p className="text-body">{backLine(changes)}</p>
+            <p className="text-body">{backLine(data, changes)}</p>
           ) : (
             <>
-              {comment.answer && <p className="text-body whitespace-pre-line [overflow-wrap:anywhere]">{comment.answer}</p>}
+              {answer && <p className="text-body whitespace-pre-line [overflow-wrap:anywhere]">{answer}</p>}
               {changes.length > 0 && <Changes data={data} changes={changes} />}
               {press.length > 0 && <CardRows cards={press} />}
             </>
           )}
-          {state === "asks" && !comment.closed && (
+          {state === "asks" && !closed && (
             <div className="flex flex-col items-start gap-2">
               {comment.choices?.map((choice) => (
                 <Button key={choice} variant="outline" onClick={() => say.reply(id, choice)} className={CHOICE_CLASS}>
@@ -100,31 +87,48 @@ export function Said({ say, data, comment, where, onAnswer }: SaidProps) {
               ))}
             </div>
           )}
-          {canClose && (
+          {canAct && (
             <div className="flex flex-wrap gap-2">
               {canUndo && (
                 <Button variant="outline" onClick={() => say.undo(id)} className={ACTION_CLASS}>
                   Undo
                 </Button>
               )}
-              {state === "failed" && !comment.closed && (
-                <Button variant="outline" onClick={() => say.again(id)} className={ACTION_CLASS}>
-                  Try again
+              {state === "failed" && !closed && (
+                <>
+                  <Button variant="outline" onClick={() => say.handTo(id, reader)} className={ACTION_CLASS}>
+                    Try again
+                  </Button>
+                  {reader === "sazed" && (
+                    <Button variant="outline" onClick={() => say.handTo(id, "claude")} className={ACTION_CLASS}>
+                      Keep for Claude
+                    </Button>
+                  )}
+                </>
+              )}
+              {state === "kept" && reader === "claude" && !closed && (
+                <Button variant="outline" onClick={() => say.handTo(id, "sazed")} className={ACTION_CLASS}>
+                  Ask Sazed now
                 </Button>
               )}
-              {state === "asks" && !comment.closed && (
+              {state === "asks" && !closed && (
                 <Button variant="ghost" onClick={() => onAnswer(comment)} className={cn(ACTION_CLASS, "-ml-2.5")}>
                   Answer in words
                 </Button>
               )}
               <Button
                 variant="ghost"
-                onClick={() => (comment.closed ? say.reopen(id) : say.close(id))}
+                onClick={() => (closed ? say.reopen(id) : say.close(id))}
                 className={cn(ACTION_CLASS, "ml-auto")}
               >
-                {comment.closed ? "Open again" : "Close"}
+                {closed ? "Open again" : "Close"}
               </Button>
             </div>
+          )}
+          {say.refused?.id === id && (
+            <p role="alert" className="text-meta text-err [overflow-wrap:anywhere]">
+              {say.refused.text}
+            </p>
           )}
         </div>
       </div>

@@ -94,6 +94,7 @@ export function MapPanel({ data, trail, opener, onGo, onBack, onClose, extras }:
       finalFocus={() => (opener.current?.isConnected ? opener.current : null)}
       onClose={onClose}
       footer={extra?.footer}
+      aboveKeyboard={!!extra?.footer}
     >
       <HoldFocus key={key} />
       {data?.moved && held && <MovedHere key={`moved ${key}`} data={data} target={held} />}

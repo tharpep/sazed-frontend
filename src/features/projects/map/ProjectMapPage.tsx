@@ -10,7 +10,6 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 
 import { splitWaits, waitName } from "../waits";
 import { Dot } from "./Dot";
-import type { MapExtras } from "./extras";
 import { Head } from "./Head";
 import { MapKey } from "./MapKey";
 import { waitsOnYou, withWaits } from "./model";
@@ -21,6 +20,8 @@ import { isMarked, movedAt } from "./moved";
 import { MovedLine } from "./MovedLine";
 import { PartMap } from "./PartMap";
 import { Road } from "./Road";
+import { useSay } from "./say/useSay";
+import { useSayExtras } from "./say/useSayExtras";
 import { useLit } from "./useLit";
 import { refOf, usePanelTrail, type Target } from "./usePanelTrail";
 import { useProjectMap } from "./useProjectMap";
@@ -50,14 +51,23 @@ interface ProjectMapPageProps {
   onEdit: () => void;
   onBack?: () => void;
   onNoMap?: () => void;
+  onChanged?: () => void;
   visit?: Visit;
-  extras?: MapExtras;
 }
 
-export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit, extras }: ProjectMapPageProps) {
+export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, onChanged, visit }: ProjectMapPageProps) {
   const own = useVisit(visit ? null : slug);
   const { see, open: markOpened, waiting } = visit ?? own;
-  const { data: seen, asked, readAt, failedAt, reload } = useProjectMap(slug);
+  const say = useSay(slug);
+  const extras = useSayExtras(say);
+  const { data: seen, asked, readAt, failedAt, reload, reread } = useProjectMap(slug, say.load);
+  const changed = useRef(0);
+  useEffect(() => {
+    if (say.revision === changed.current) return;
+    changed.current = say.revision;
+    reread();
+    onChanged?.();
+  }, [say.revision, reread, onChanged]);
   const page = useMemo(() => (seen?.slug === slug ? withWaits(seen) : null), [seen, slug]);
   const { trail, opener, open, push, back, close } = usePanelTrail();
   const data = useMemo(() => see(page, asked), [see, page, asked]);

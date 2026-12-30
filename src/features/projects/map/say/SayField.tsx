@@ -1,13 +1,14 @@
-import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useState, type KeyboardEvent, type RefObject } from "react";
 import { Check, ChevronDown } from "lucide-react";
 
+import type { Comment, Place, Reader } from "@/api/comments";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
 
-import type { Comment, Place, Reader } from "./comments";
+import { READER_NAME, answerOf } from "./comments";
 import type { Say } from "./useSay";
 
 const READER_LINE: Record<Reader, string> = {
@@ -19,6 +20,9 @@ const READER_CHOICE: Record<Reader, [string, string]> = {
   sazed: ["Sazed", "Reads it now and answers here"],
   claude: ["The next Claude session", "Finds it when it starts work on this project"],
 };
+
+const TEXT_MAX = 2000;
+const ANSWER_MAX = 200;
 
 function ReaderPicker({ reader, onPick }: { reader: Reader; onPick: (reader: Reader) => void }) {
   return (
@@ -61,31 +65,18 @@ export function SayField({ say, on, field, answering, onStopAnswering, onSent }:
   const isMobile = useIsMobile();
   const text = say.draft(on);
   const [touched, setTouched] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const busy = useRef(false);
+  const sending = say.sending(on);
+  const failed = say.unsent(on);
   const open = touched || !!text || !!answering;
   const ready = !!text.trim();
 
   async function send() {
-    if (!ready || busy.current) return;
-    busy.current = true;
-    setSending(true);
-    setFailed(false);
-    try {
-      if (answering) say.reply(answering.id, text.trim());
-      const id = answering ? answering.id : await say.send(on, text.trim());
-      say.setDraft(on, "");
-      setTouched(false);
-      field.current?.blur();
-      onStopAnswering();
-      onSent(id);
-    } catch {
-      setFailed(true);
-    } finally {
-      busy.current = false;
-      setSending(false);
-    }
+    const id = answering ? await say.answerInWords(on, answering.id) : await say.send(on);
+    if (id === null) return;
+    setTouched(false);
+    field.current?.blur();
+    onStopAnswering();
+    onSent(id);
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -94,7 +85,7 @@ export function SayField({ say, on, field, answering, onStopAnswering, onSent }:
     void send();
   }
 
-  const name = answering ? "Answer Sazed" : `Say something about ${on.name}`;
+  const name = answering ? `Answer ${READER_NAME[answering.reader]}` : `Say something about ${on.name}`;
   return (
     <div className="flex w-full min-w-0 flex-col gap-1.5">
       {failed && (
@@ -102,12 +93,11 @@ export function SayField({ say, on, field, answering, onStopAnswering, onSent }:
           Couldn't send it. Your words are still here.
         </p>
       )}
-      {answering && (
-        <p className="line-clamp-2 text-meta text-warn [overflow-wrap:anywhere]">{answering.answer}</p>
-      )}
+      {answering && <p className="line-clamp-2 text-meta text-warn [overflow-wrap:anywhere]">{answerOf(answering)}</p>}
       <Textarea
         ref={field}
         rows={1}
+        maxLength={answering ? ANSWER_MAX : TEXT_MAX}
         aria-label={name}
         placeholder={answering ? name : `Say something about ${short(on.name)}`}
         value={text}
@@ -124,7 +114,7 @@ export function SayField({ say, on, field, answering, onStopAnswering, onSent }:
               Not now
             </Button>
           ) : (
-            <ReaderPicker reader={say.reader} onPick={say.setReader} />
+            <ReaderPicker reader={say.readerOf(on)} onPick={(reader) => say.setReader(on, reader)} />
           )}
           <Button onClick={send} disabled={!ready || sending} className="h-11 px-4 desk:h-8 desk:px-3">
             {sending ? "Sending…" : failed ? "Try again" : "Send"}

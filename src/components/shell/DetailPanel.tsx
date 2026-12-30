@@ -16,6 +16,7 @@ interface DetailPanelProps {
   itemKey?: string;
   finalFocus?: () => HTMLElement | null;
   beside?: string;
+  aboveKeyboard?: boolean;
   children: ReactNode;
 }
 
@@ -57,6 +58,7 @@ export function DetailPanel({
   itemKey,
   finalFocus,
   beside = INLINE_QUERY,
+  aboveKeyboard,
   children,
 }: DetailPanelProps) {
   const isMobile = useIsMobile();
@@ -141,7 +143,8 @@ export function DetailPanel({
       layer,
       "transition-[translate,transform,height,max-height] duration-[240ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]",
       "data-starting-style:translate-y-full data-ending-style:translate-y-full",
-      dragY !== null && "transition-none"
+      dragY !== null && "transition-none",
+      aboveKeyboard && "bottom-[calc(100%-var(--app-offset-top,0px)-var(--app-height,100%))]"
     ),
     overlay: cn(
       "fixed inset-y-0 right-0 w-[min(400px,100%)] border-l border-line pr-[env(safe-area-inset-right)] shadow-lg",
@@ -254,7 +257,9 @@ export function DetailPanel({
                   "flex shrink-0 flex-wrap gap-2 border-t border-line bg-bg",
                   !settled && "pointer-events-none motion-reduce:pointer-events-auto",
                   {
-                    sheet: "px-3.5 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]",
+                    sheet: aboveKeyboard
+                      ? "px-3.5 pt-2.5 pb-[calc(12px+var(--keyboard-safe-bottom,env(safe-area-inset-bottom)))]"
+                      : "px-3.5 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]",
                     overlay: "px-[18px] pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]",
                     inline: "px-[18px] py-3",
                   }[mode]
