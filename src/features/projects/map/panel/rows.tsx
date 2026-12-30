@@ -134,4 +134,4 @@ export function WaitRows({ waits, onGo }: { waits: Wait[]; onGo: (target: Target
   );
 }
 
-export const newestFirst =(cards: MapCard[]) => [...cards].sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? ""));
+export const newestFirst = (cards: MapCard[]) => [...cards].sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? ""));
