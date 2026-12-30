@@ -23,13 +23,13 @@ const GROUPS: [Shown, string][] = [
   ["never", "Doesn't buzz"],
 ];
 
-export function BuzzesPage({ onOpen = () => {} }: { onOpen?: (link: string) => void }) {
+export function BuzzesPage() {
   const state = useBuzzes();
   const [picked, setPicked] = useState<string | null>(null);
   const [panel, setPanel] = useState(false);
   const { buzzes } = state;
   const now = new Date();
-  const shared = { kinds: buzzes?.kinds ?? [], state, now, onOpen };
+  const shared = { kinds: buzzes?.kinds ?? [], state, now };
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg">
       <div className="@container min-h-0 flex-1 overflow-y-auto">
@@ -99,11 +99,10 @@ interface SectionProps {
   kinds: BuzzKind[];
   state: BuzzesState;
   now: Date;
-  onOpen: (link: string) => void;
   empty: string;
 }
 
-function Section({ title, rows, kinds, state, now, onOpen, empty }: SectionProps) {
+function Section({ title, rows, kinds, state, now, empty }: SectionProps) {
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, SHOWN);
   return (
@@ -114,7 +113,7 @@ function Section({ title, rows, kinds, state, now, onOpen, empty }: SectionProps
       ) : (
         <div className={GROUP}>
           {shown.map((buzz) => (
-            <BuzzRow key={buzz.id} buzz={buzz} kind={kinds.find((k) => k.id === buzz.kind)} state={state} now={now} onOpen={onOpen} />
+            <BuzzRow key={buzz.id} buzz={buzz} kind={kinds.find((k) => k.id === buzz.kind)} state={state} now={now} />
           ))}
           {rows.length > shown.length && <ListMore flush count={rows.length - shown.length} onClick={() => setAll(true)} />}
         </div>

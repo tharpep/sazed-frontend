@@ -2,6 +2,8 @@ import { useCallback, useRef, useState } from "react";
 
 import { changeKind, correctBuzz, getBuzzes, undoCorrection, type Buzz, type Buzzes, type KindChange } from "@/api/buzzes";
 import { giveUp, wasRefused } from "@/features/home/giveUp";
+import { parseOpenLink } from "@/nav/deepLinks";
+import { followOpenLink } from "@/nav/openLink";
 import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 
 const REFRESH_MS = 60_000;
@@ -75,6 +77,10 @@ export function useBuzzes() {
       setRefreshing(false);
     },
     forgetProblem: () => setProblem(null),
+    open: async (buzz: Buzz) => {
+      const link = parseOpenLink(`?open=${buzz.open}`);
+      if (!link || !(await followOpenLink(link))) setProblem({ key: buzz.id, text: "It's gone, or Sazed didn't answer." });
+    },
     correct: (buzz: Buzz) => save(buzz.id, () => correctBuzz(buzz.id)),
     undo: (buzz: Buzz) => save(buzz.id, () => undoCorrection(buzz.id)),
     change: async (kind: string, change: KindChange) => save(kind, () => changeKind(kind, change)),

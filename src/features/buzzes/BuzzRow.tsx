@@ -14,12 +14,10 @@ interface BuzzRowProps {
   kind: BuzzKind | undefined;
   state: BuzzesState;
   now: Date;
-  onOpen: (link: string) => void;
 }
 
-export function BuzzRow({ buzz, kind, state, now, onOpen }: BuzzRowProps) {
+export function BuzzRow({ buzz, kind, state, now }: BuzzRowProps) {
   const fix = FIX[buzz.state];
-  const { open } = buzz;
   return (
     <ListRow
       flush
@@ -41,7 +39,7 @@ export function BuzzRow({ buzz, kind, state, now, onOpen }: BuzzRowProps) {
           )}
         </span>
       }
-      onClick={open ? () => onOpen(open) : undefined}
+      onClick={buzz.open ? () => void state.open(buzz) : undefined}
       action={
         buzz.can_correct && (
           <Button

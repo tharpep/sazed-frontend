@@ -5,6 +5,7 @@ import { AppsPage } from "@/features/apps/AppsPage";
 import { AutomationsPage } from "@/features/automations/AutomationsPage";
 import { BacklogPage } from "@/features/backlog/BacklogPage";
 import { MessageList } from "@/features/chat/MessageList";
+import { BuzzesPage } from "@/features/buzzes/BuzzesPage";
 import { ClaudeUsagePage } from "@/features/claude-usage/ClaudeUsagePage";
 import { FinancePage } from "@/features/finance/FinancePage";
 import { IntegrationsPage } from "@/features/gateway/IntegrationsPage";
@@ -35,6 +36,7 @@ const COMPONENTS: Record<ViewKey, ComponentType> = {
   "agents:mcp": ProfilesPage,
   "system:homelab": HomelabPage,
   "system:activity": ActivityPage,
+  "system:buzzes": BuzzesPage,
   "system:usage": ClaudeUsagePage,
   "system:integrations": IntegrationsPage,
   "library:notes": NotesPage,
