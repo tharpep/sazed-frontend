@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Buzz, BuzzKind } from "@/api/buzzes";
 import { ListRow } from "@/components/system";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import { clock } from "./clock";
 import type { BuzzesState } from "./useBuzzes";
@@ -10,6 +11,8 @@ import type { BuzzesState } from "./useBuzzes";
 const TAP = "h-11 desk:h-8";
 
 const FIX: Record<Buzz["state"], string> = { waiting: "Seen", held: "Should buzz", buzzed: "Shouldn't buzz" };
+
+const follow = (url: string) => window.open(url, "_blank", "noopener,noreferrer");
 
 interface BuzzRowProps {
   buzz: Buzz;
@@ -21,16 +24,29 @@ interface BuzzRowProps {
 export function BuzzRow({ buzz, kind, state, now }: BuzzRowProps) {
   const fix = FIX[buzz.state];
   const [unfolded, setUnfolded] = useState(false);
-  const tap = () => {
-    if (buzz.open) void state.open(buzz);
-    else if (buzz.url) window.open(buzz.url, "_blank", "noopener,noreferrer");
-    else setUnfolded(!unfolded);
+  const toggles = !buzz.open && !buzz.url && buzz.message !== "";
+  const problem = state.problems[buzz.id]?.text;
+  const tap = async () => {
+    if (buzz.open) {
+      const outcome = await state.open(buzz);
+      if (outcome === "dropped") return;
+      if (outcome === "failed") {
+        if (buzz.url) follow(buzz.url);
+        if (buzz.message) setUnfolded(true);
+        else if (!buzz.url) return;
+      }
+    } else if (buzz.url) follow(buzz.url);
+    else {
+      setUnfolded(!unfolded);
+      if (unfolded) return;
+    }
+    state.opened(buzz);
   };
   return (
     <ListRow
       flush
       wrap
-      title={<span className="line-clamp-2">{buzz.title}</span>}
+      title={<span className={cn("[overflow-wrap:anywhere]", !unfolded && "line-clamp-2")}>{buzz.title}</span>}
       detail={
         <span className="flex flex-col gap-0.5 text-meta text-ink-2">
           <span>{buzz.why}</span>
@@ -38,19 +54,19 @@ export function BuzzRow({ buzz, kind, state, now }: BuzzRowProps) {
             {kind && `${kind.name} · `}
             {clock(buzz.at, now)}
             {buzz.times > 1 && ` · ${buzz.times} times`}
+            {state.opening === buzz.id && " · Opening"}
           </span>
-          {unfolded && <span className="whitespace-pre-line text-ink">{buzz.message}</span>}
-          {buzz.corrected && <span role="status">{buzz.corrected}</span>}
-          {state.problem?.key === buzz.id && (
-            <span role="alert" className="text-warn">
-              {state.problem.text}
-            </span>
+          {unfolded && (
+            <span className="relative z-10 cursor-text whitespace-pre-line text-ink select-text [overflow-wrap:anywhere]">{buzz.message}</span>
           )}
+          {buzz.corrected && <span>{buzz.corrected}</span>}
+          {problem && <span className="text-warn">{problem}</span>}
         </span>
       }
-      onClick={buzz.open || buzz.url || buzz.message ? tap : undefined}
+      expanded={toggles ? unfolded : unfolded || undefined}
+      onClick={buzz.open || buzz.url || buzz.message ? () => void tap() : undefined}
       action={
-        buzz.can_correct && (
+        buzz.can_correct ? (
           <Button
             variant="outline"
             className={TAP}
@@ -60,6 +76,8 @@ export function BuzzRow({ buzz, kind, state, now }: BuzzRowProps) {
           >
             {buzz.corrected ? "Undo" : fix}
           </Button>
+        ) : (
+          <span />
         )
       }
     />

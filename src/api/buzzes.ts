@@ -44,6 +44,7 @@ const send = (path: string, method: string, body?: unknown) =>
   apiFetch(`/buzzes${path}`, { method, ...(body !== undefined && { body: JSON.stringify(body) }) }) as Promise<Buzzes>;
 
 export const getBuzzes = () => apiFetch("/buzzes") as Promise<Buzzes>;
-export const correctBuzz = (id: string) => send(`/${id}/correct`, "POST");
+export const correctBuzz = (id: string, state: Buzz["state"]) => send(`/${id}/correct`, "POST", { state });
+export const openedBuzz = (id: string) => apiFetch(`/buzzes/${id}/opened`, { method: "POST" });
 export const undoCorrection = (id: string) => send(`/${id}/correct`, "DELETE");
 export const changeKind = (id: string, change: KindChange) => send(`/kinds/${id}`, "PATCH", change);

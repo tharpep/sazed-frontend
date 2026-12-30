@@ -30,8 +30,13 @@ export function BuzzesPage() {
   const { buzzes } = state;
   const now = new Date();
   const shared = { kinds: buzzes?.kinds ?? [], state, now };
+  const listed = new Set(buzzes && [...buzzes.waiting, ...buzzes.held, ...buzzes.buzzed, ...buzzes.kinds].map((item) => item.id));
+  const adrift = new Set(Object.entries(state.problems).flatMap(([key, problem]) => (listed.has(key) ? [] : [problem.text])));
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg">
+      <p role="status" className="sr-only">
+        {state.said}
+      </p>
       <div className="@container min-h-0 flex-1 overflow-y-auto">
         <div className="flex w-full max-w-5xl flex-col gap-5 px-4 py-4 pb-[calc(2rem+var(--view-strip-space,0px)+var(--capture-space,0px))] md:px-8">
           {state.failed && !buzzes && (
@@ -60,18 +65,27 @@ export function BuzzesPage() {
                     {state.failed ? "Try again" : "Refresh"}
                   </Button>
                 </div>
+                {[...adrift].map((text) => (
+                  <p key={text} className="text-meta text-warn">
+                    {text}
+                  </p>
+                ))}
               </div>
               <MutedList kinds={buzzes.kinds} state={state} />
               <div className="grid items-start gap-6 @[800px]:grid-cols-[minmax(0,1fr)_340px] @[800px]:gap-8">
                 <div className="flex min-w-0 flex-col gap-6">
-                  {buzzes.waiting.length > 0 && <Section title="Will buzz at 07:00" rows={buzzes.waiting} {...shared} empty="" />}
+                  {buzzes.waiting.length > 0 && (
+                    <Section title={buzzes.quiet_until ? "Will buzz at 07:00" : "Waiting to be sent"} rows={buzzes.waiting} {...shared} empty="" />
+                  )}
                   <Section title="Held back this week" rows={buzzes.held} {...shared} empty="Nothing was held back this week." />
                   <Section title="Buzzed this week" rows={buzzes.buzzed} {...shared} empty="Nothing buzzed this week." />
                 </div>
                 <Kinds
                   kinds={buzzes.kinds}
+                  problems={state.problems}
+                  inPanel={panel ? picked : null}
                   onPick={(id) => {
-                    state.forgetProblem();
+                    state.forget(id);
                     setPicked(id);
                     setPanel(true);
                   }}
@@ -104,7 +118,7 @@ interface SectionProps {
 
 function Section({ title, rows, kinds, state, now, empty }: SectionProps) {
   const [all, setAll] = useState(false);
-  const shown = all ? rows : rows.slice(0, SHOWN);
+  const shown = all ? rows : rows.filter((buzz, i) => i < SHOWN || state.problems[buzz.id]);
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <SectionHead title={title} count={rows.filter((buzz) => !(buzz.state === "waiting" && buzz.corrected)).length} />
@@ -122,7 +136,15 @@ function Section({ title, rows, kinds, state, now, empty }: SectionProps) {
   );
 }
 
-function Kinds({ kinds, onPick }: { kinds: BuzzKind[]; onPick: (id: string) => void }) {
+interface KindsProps {
+  kinds: BuzzKind[];
+  problems: BuzzesState["problems"];
+  inPanel: string | null;
+  onPick: (id: string) => void;
+}
+
+function Kinds({ kinds, problems, inPanel, onPick }: KindsProps) {
+  const failure = (id: string) => (id !== inPanel && !problems[id]?.card ? problems[id]?.text : undefined);
   const groupOf = (kind: BuzzKind): Shown => {
     if (!kind.on) return "never";
     return kind.group === "never" ? "yours" : kind.group;
@@ -143,7 +165,12 @@ function Kinds({ kinds, onPick }: { kinds: BuzzKind[]; onPick: (id: string) => v
                     flush
                     wrap
                     title={kind.name}
-                    detail={<span className={`text-meta ${kind.muted_at ? "text-warn" : "text-ink-2"}`}>{kind.when}</span>}
+                    detail={
+                      <span className="flex flex-col gap-0.5">
+                        <span className={`text-meta ${kind.muted_at ? "text-warn" : "text-ink-2"}`}>{kind.when}</span>
+                        {failure(kind.id) && <span className="text-meta text-warn">{failure(kind.id)}</span>}
+                      </span>
+                    }
                     onClick={() => onPick(kind.id)}
                   />
                 ))}

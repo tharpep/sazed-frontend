@@ -155,7 +155,10 @@ export function createBuzzAnswers(set: DataSet, fail: BuzzFail) {
     if (!init?.method || init.method === "GET") {
       return fail === "refresh" && Date.now() - started > 1500 ? json({ detail: "down" }, 503) : reply();
     }
-    if (fail === "save") return json({ detail: "refused" }, 409);
+    const [, id, action] = path.split("/");
+    const row = [...now.waiting, ...now.held, ...now.buzzed].find((b) => b.id === id);
+    if (action === "opened") return row ? new Response(null, { status: 204 }) : json({ detail: "gone" }, 404);
+    if (fail === "save") return json({ detail: "refused" }, 422);
     if (fail === "slow") return json({ detail: "down" }, 503);
     const kindId = path.match(/^\/kinds\/(.+)$/)?.[1];
     if (kindId) {
@@ -165,10 +168,10 @@ export function createBuzzAnswers(set: DataSet, fail: BuzzFail) {
       else setKind(kindId, change);
       return reply();
     }
-    const id = path.split("/")[1];
-    const row = [...now.waiting, ...now.held, ...now.buzzed].find((b) => b.id === id);
     if (!row) return json({ detail: "gone" }, 404);
     const undoing = init.method === "DELETE";
+    const shown = init.body ? (JSON.parse(String(init.body)) as { state?: Buzz["state"] }).state : undefined;
+    if (shown && shown !== row.state) return json({ detail: "changed" }, 409);
     const kind = now.kinds.find((k) => k.id === row.kind)!;
     const [said, change] = correction(row, kind);
     const was = before.get(row.kind);

@@ -8,5 +8,6 @@ export function clock(iso: string, now: Date): string {
   const days = Math.round((midnight(now) - midnight(at)) / DAY_MS);
   if (days === 0) return time(at);
   if (days === 1) return `Yesterday ${time(at)}`;
-  return `${at.toLocaleDateString("en-GB", { weekday: "short" })} ${time(at)}`;
+  const day: Intl.DateTimeFormatOptions = days < 7 ? { weekday: "short" } : { day: "numeric", month: "short" };
+  return `${at.toLocaleDateString("en-GB", day)} ${time(at)}`;
 }

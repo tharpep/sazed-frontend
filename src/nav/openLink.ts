@@ -17,13 +17,13 @@ const EXISTS: Record<OpenKind, (id: string) => Promise<unknown>> = {
 
 /** Opens a phone notice's item once its GET confirms it exists, the same way a tap opens it. The
  * console has already landed on Home, so Back returns there; an unknown id stays on Home. */
-export async function followOpenLink(link: { kind: OpenKind; id: string }): Promise<boolean> {
+export async function followOpenLink(link: { kind: OpenKind; id: string }, stillWanted = () => true): Promise<boolean> {
   try {
     await EXISTS[link.kind](link.id);
   } catch {
     return false;
   }
-  useNavStore.getState().openItem(link);
+  if (stillWanted()) useNavStore.getState().openItem(link);
   return true;
 }
 
