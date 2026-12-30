@@ -115,3 +115,24 @@ describe("what is half done", () => {
     expect(halfNote(half(over), true)).toBe(phone);
   });
 });
+
+describe("a date from another year", () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2027-01-02T12:00:00"));
+  });
+
+  it.each<[string, () => string | null]>([
+    ["a wait to merge", () => actWords(next("merge"))],
+    ["a fix", () => actWords(next("fix"))],
+    ["a pick up", () => actWords(next("resume"))],
+    ["a stop", () => halfNote({ text: "a", card_id: "c", count: 1, moving: 0, state: "stopped", since: "2026-12-22" }, false)],
+    ["a landing", () => landedNote({ text: "a", card_id: "c", count: 1, from: "2026-12-22", to: "2026-12-22" }, false)],
+    ["a landing on a phone", () => landedNote({ text: "a", card_id: "c", count: 1, from: "2026-12-22", to: "2026-12-22" }, true)],
+  ])("shows its year for %s", (_what, words) => {
+    expect(words()).toMatch(/22 Dec,? 2026/);
+  });
+
+  it("is not shown for a date from this one", () => {
+    expect(actWords(next("merge", { since: "2027-01-01" }))).toBe("Merge it, waiting since 1 Jan");
+  });
+});
