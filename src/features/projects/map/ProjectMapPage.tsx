@@ -135,7 +135,6 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, onChang
               mark={extras?.mark}
               onOpen={(id) => open({ kind: "part", id })}
             />
-            <MapKey data={data} extra={extras?.entry} />
           </div>
         )}
         {(loose > 0 || finished > 0) && (
@@ -156,6 +155,7 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, onChang
             )}
           </div>
         )}
+        {data?.map && <MapKey data={data} extra={extras?.entry} />}
       </div>
       <MapPanel data={data} trail={trail} opener={opener} onGo={push} onBack={back} onClose={close} extras={extras?.panel} />
       <DetailOnTopContext.Provider value>
