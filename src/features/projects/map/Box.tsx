@@ -2,6 +2,7 @@ import type { MapCard, MapCardStatus, MapList, MapPart, ProjectMap, RoadStep } f
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import type { MarkFor } from "./extras";
 import { Glyph } from "./Glyph";
 import { Dot } from "./Dot";
 import { childrenOf, partState, stepsOn, type PartState } from "./model";
@@ -87,17 +88,19 @@ export interface BoxProps {
   part: MapPart;
   selected: string | null;
   dim: (id: string) => boolean;
+  mark?: MarkFor;
   onOpen: (id: string) => void;
   below?: boolean;
 }
 
 export function Box(props: BoxProps) {
-  const { data, map, part, selected, dim, onOpen, below = false } = props;
+  const { data, map, part, selected, dim, mark, onOpen, below = false } = props;
   const kids = childrenOf(map, part.id);
   const on = stepsOn(data, part.id);
   const cards = data.cards.filter((c) => c.part === part.id);
   const marked = isMarked(data, { kind: "part", id: part.id });
   const moved = marked ? data.moved!.cards : [];
+  const spoken = mark?.([{ kind: "part", id: part.id }]);
   const press = {
     "data-lit": `part:${part.id}`,
     "aria-current": selected === part.id || undefined,
@@ -118,10 +121,14 @@ export function Box(props: BoxProps) {
         <Button
           variant="ghost"
           {...press}
-          className="h-auto min-h-11 w-full shrink flex-col items-stretch justify-center gap-1.5 px-1 py-0 text-left font-normal whitespace-normal text-ink desk:min-h-6 @max-[720px]:-my-2 @max-[720px]:py-2"
+          className={cn(
+            "h-auto min-h-11 w-full shrink flex-col items-stretch justify-center gap-1.5 px-1 py-0 text-left font-normal whitespace-normal text-ink desk:min-h-6 @max-[720px]:-my-2 @max-[720px]:py-2",
+            spoken && "relative"
+          )}
         >
           {marked && <span className="sr-only">Moved since your last visit. </span>}
-          <span className="flex flex-wrap items-baseline gap-x-2.5">
+          {spoken && <span className="absolute top-0 right-0">{spoken}</span>}
+          <span className={cn("flex flex-wrap items-baseline gap-x-2.5", spoken && "pr-6")}>
             <span className="text-title leading-5 font-semibold [overflow-wrap:anywhere]">{part.name}</span>
             <span className="text-meta text-ink-2 [overflow-wrap:anywhere]">{part.what}</span>
           </span>
@@ -151,7 +158,8 @@ export function Box(props: BoxProps) {
         dim(part.id) && "opacity-30"
       )}
     >
-      <span className="block text-title leading-5 font-semibold [overflow-wrap:anywhere]">{part.name}</span>
+      {spoken && <span className="absolute top-1 right-1">{spoken}</span>}
+      <span className={cn("block text-title leading-5 font-semibold [overflow-wrap:anywhere]", spoken && "pr-2.5")}>{part.name}</span>
       <span className="block text-meta leading-[17px] text-ink-2 [overflow-wrap:anywhere]">{part.what}</span>
       <Pins on={on} steps={data.road.steps} wide={below} />
       <Squares cards={cards} moved={moved} />

@@ -16,15 +16,16 @@ interface HeadProps {
   moved?: ReactNode;
   waiting?: boolean;
   needs?: { text: string; warn: boolean; open: () => void } | null;
+  extra?: ReactNode;
   onBack?: () => void;
   onLists: () => void;
   onEdit: () => void;
 }
 
-export function Head({ title, summary, savedAt, moved, waiting, needs, onBack, onLists, onEdit }: HeadProps) {
+export function Head({ title, summary, savedAt, moved, waiting, needs, extra, onBack, onLists, onEdit }: HeadProps) {
   return (
     <header className="flex min-h-11 flex-wrap items-center gap-x-3.5 gap-y-1">
-      <div className="flex min-w-0 items-center gap-1 @max-[720px]:w-full">
+      <div className={cn("flex min-w-0 items-center gap-1", extra ? "@max-[720px]:flex-1" : "@max-[720px]:w-full")}>
         {onBack && (
           <Button variant="ghost" size="icon" aria-label="Back to projects" onClick={onBack} className="-ml-3 size-11 desk:-ml-2 desk:size-8">
             <ChevronLeft aria-hidden="true" />
@@ -32,6 +33,7 @@ export function Head({ title, summary, savedAt, moved, waiting, needs, onBack, o
         )}
         <h2 className="min-w-0 text-heading font-semibold tracking-tight [overflow-wrap:anywhere]">{title}</h2>
       </div>
+      {extra && <div className="-mr-2 hidden shrink-0 @max-[720px]:block">{extra}</div>}
       {summary !== undefined && (
         <p className="min-w-0 text-body text-ink-2 [overflow-wrap:anywhere] @max-[720px]:w-full">
           {summary}
@@ -52,6 +54,7 @@ export function Head({ title, summary, savedAt, moved, waiting, needs, onBack, o
         <Button variant="outline" onClick={onEdit} className={PILL_CLASS}>
           Edit
         </Button>
+        {extra && <div className="@max-[720px]:hidden">{extra}</div>}
       </div>
     </header>
   );

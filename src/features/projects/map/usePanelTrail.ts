@@ -9,7 +9,8 @@ export type Target =
   | { kind: "earlier" }
   | { kind: "loose" }
   | { kind: "waits" }
-  | { kind: "moved" };
+  | { kind: "moved" }
+  | { kind: "comments" };
 
 export const refOf = (t: Target) => ("id" in t ? `${t.kind}:${t.id}` : t.kind);
 

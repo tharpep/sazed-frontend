@@ -10,6 +10,7 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 
 import { splitWaits, waitName } from "../waits";
 import { Dot } from "./Dot";
+import type { MapExtras } from "./extras";
 import { Head } from "./Head";
 import { MapKey } from "./MapKey";
 import { waitsOnYou, withWaits } from "./model";
@@ -50,9 +51,10 @@ interface ProjectMapPageProps {
   onBack?: () => void;
   onNoMap?: () => void;
   visit?: Visit;
+  extras?: MapExtras;
 }
 
-export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }: ProjectMapPageProps) {
+export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit, extras }: ProjectMapPageProps) {
   const own = useVisit(visit ? null : slug);
   const { see, open: markOpened, waiting } = visit ?? own;
   const { data: seen, asked, readAt, failedAt, reload } = useProjectMap(slug);
@@ -91,6 +93,7 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }
           moved={data?.moved !== undefined && <MovedLine data={data} onOpen={() => open({ kind: "moved" })} />}
           waiting={waiting}
           needs={data && pillOf(data, open)}
+          extra={extras?.head(open)}
         />
         {!data && !failedAt && <p className="pt-3 text-meta text-muted-foreground">Loading…</p>}
         {!data && failedAt !== null && (
@@ -111,7 +114,7 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }
             <EmptyState title="Nothing on the road yet">Steps show here once the project has them.</EmptyState>
           </div>
         )}
-        {road && <Road key={slug} data={data} selected={top} dim={dim.step} onOpen={open} />}
+        {road && <Road key={slug} data={data} selected={top} dim={dim.step} mark={extras?.mark} onOpen={open} />}
         {data?.map && (
           <div className={road ? undefined : "pt-4"}>
             <PartMap
@@ -119,9 +122,10 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }
               map={data.map}
               selected={top?.kind === "part" ? top.id : null}
               dim={dim.part}
+              mark={extras?.mark}
               onOpen={(id) => open({ kind: "part", id })}
             />
-            <MapKey data={data} />
+            <MapKey data={data} extra={extras?.entry} />
           </div>
         )}
         {(loose > 0 || finished > 0) && (
@@ -143,7 +147,7 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, visit }
           </div>
         )}
       </div>
-      <MapPanel data={data} trail={trail} opener={opener} onGo={push} onBack={back} onClose={close} />
+      <MapPanel data={data} trail={trail} opener={opener} onGo={push} onBack={back} onClose={close} extras={extras?.panel} />
       <DetailOnTopContext.Provider value>
         {data && <CardSheet view="work:projects" cards={null} onChanged={reload} />}
       </DetailOnTopContext.Provider>
