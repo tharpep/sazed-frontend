@@ -9,7 +9,7 @@ import { clock } from "./clock";
 import type { BuzzesState } from "./useBuzzes";
 
 const TAP = "h-11 desk:h-8";
-const LONG_TITLE = 60;
+const LONG_TITLE = 40;
 
 const FIX: Record<Buzz["state"], string> = { waiting: "Seen", held: "Should buzz", buzzed: "Shouldn't buzz" };
 
@@ -65,7 +65,7 @@ export function BuzzRow({ buzz, kind, state, now }: BuzzRowProps) {
         </span>
       }
       expanded={toggles ? unfolded : unfolded || undefined}
-      onClick={buzz.open || buzz.url || folds ?() => void tap() : undefined}
+      onClick={buzz.open || buzz.url || folds ? () => void tap() : undefined}
       action={
         buzz.can_correct ? (
           <Button
