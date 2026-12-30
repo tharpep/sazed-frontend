@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 
 import { EmptyState, Page, PageBody } from "@/components/system";
+import { Button } from "@/components/ui/button";
 import { errorText } from "@/api/homelab";
 import { getProject, listProjects, type Project } from "@/api/projects";
 import { ToolsRow } from "@/components/shell/ToolsRow";
@@ -9,6 +10,7 @@ import { useNavStore } from "@/store/navStore";
 import { CardSheet, openCardSheet } from "@/features/backlog/CardSheet";
 import { cardRef } from "@/features/backlog/stages";
 import { ProjectPlans } from "@/features/plans/ProjectPlans";
+import { ProjectMapPage } from "./map/ProjectMapPage";
 import { ProjectDispatchRuns } from "./ProjectDispatchRuns";
 import { NewProjectForm } from "./NewProjectForm";
 import { ProjectEditor } from "./ProjectEditor";
@@ -29,6 +31,8 @@ export function ProjectsPage({ parkedOpen = false }: { parkedOpen?: boolean }) {
   // read-only even while another was being edited.
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
   const editing = slug !== null && editingSlug === slug;
+  const [listsSlug, setListsSlug] = useState<string | null>(null);
+  const drawn = slug !== null && !editing && listsSlug !== slug;
   const [creating, setCreating] = useState(false);
   const [creatingOn, setCreatingOn] = useState(slug);
   if (creatingOn !== slug) {
@@ -83,10 +87,33 @@ export function ProjectsPage({ parkedOpen = false }: { parkedOpen?: boolean }) {
   const titles = useProjectTitles(affectedBy.length > 0);
   const { active, parked } = splitProjects(projects ?? []);
 
+  if (drawn)
+    return (
+      <Page key="map">
+        <PageBody className="max-w-none gap-0 pt-3.5 md:px-7 md:pt-3.5">
+          <ProjectMapPage
+            key={slug}
+            slug={slug}
+            onBack={back}
+            onLists={() => setListsSlug(slug)}
+            onEdit={() => setEditingSlug(slug)}
+          />
+        </PageBody>
+      </Page>
+    );
+
   return (
-    <Page>
+    <Page key="lists">
       <PageBody>
         <ToolsRow
+          picker={
+            slug &&
+            !editing && (
+              <Button variant="outline" onClick={() => setListsSlug(null)} className="h-11 text-meta font-normal desk:h-7">
+                As map
+              </Button>
+            )
+          }
           action={
             slug
               ? shown && !editing

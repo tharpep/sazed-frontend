@@ -1,0 +1,103 @@
+import { EmptyState } from "@/components/system";
+import { Button } from "@/components/ui/button";
+import { ago } from "@/features/automations/format";
+import { CardSheet } from "@/features/backlog/CardSheet";
+import { useIsMobile } from "@/hooks/useIsMobile";
+
+import { Head } from "./Head";
+import { MapKey } from "./MapKey";
+import { waitsOnYou } from "./model";
+import { looseCards } from "./panel/CardPanels";
+import { MapPanel } from "./panel/MapPanel";
+import { PartMap } from "./PartMap";
+import { Road } from "./Road";
+import { useLit } from "./useLit";
+import { usePanelTrail } from "./usePanelTrail";
+import { useProjectMap } from "./useProjectMap";
+import { count } from "./words";
+
+const MORE_CLASS = "h-11 rounded-full px-3 text-meta font-normal desk:h-9";
+
+interface ProjectMapPageProps {
+  slug: string;
+  onLists: () => void;
+  onEdit: () => void;
+  onBack?: () => void;
+}
+
+export function ProjectMapPage({ slug, onLists, onEdit, onBack }: ProjectMapPageProps) {
+  const { data: seen, readAt, failedAt, reload } = useProjectMap(slug);
+  const data = seen?.slug === slug ? seen : null;
+  const { trail, opener, open, push, back, close } = usePanelTrail();
+  const { dim, handlers } = useLit(data, useIsMobile());
+
+  const top = trail[trail.length - 1];
+  const actions = { onLists, onEdit, onBack };
+  const waiting = data?.road.steps.find(waitsOnYou);
+  const loose = data ? looseCards(data).length : 0;
+  const finished = data ? data.cards.filter((c) => c.status === "done").length : 0;
+  const road = !!data && (data.road.steps.length > 0 || data.past.length > 0);
+  const empty = !!data && !data.map && !road && data.cards.length === 0;
+
+  return (
+    <>
+      <div className="@container flex min-w-0 flex-col" {...handlers}>
+        <Head
+          {...actions}
+          title={data?.title ?? "Project"}
+          summary={data?.summary}
+          savedAt={data?.saved_at}
+          needs={waiting && { text: waiting.needs ?? waiting.title, open: () => open({ kind: "step", id: waiting.id }) }}
+        />
+        {!data && !failedAt && <p className="pt-3 text-meta text-muted-foreground">Loading…</p>}
+        {!data && failedAt !== null && (
+          <div className="flex flex-wrap items-center gap-3 pt-3">
+            <p className="text-body text-err">Couldn't load this project.</p>
+            <Button variant="outline" onClick={reload} className="h-11 desk:h-8">
+              Try again
+            </Button>
+          </div>
+        )}
+        {data && failedAt !== null && (
+          <p role="status" className="pt-2 text-meta text-warn">
+            Couldn't refresh. This is how it stood {ago(new Date(readAt).toISOString())}.
+          </p>
+        )}
+        {empty && (
+          <div className="pt-3">
+            <EmptyState title="Nothing on the road yet">Steps show here once the project has them.</EmptyState>
+          </div>
+        )}
+        {road && <Road key={slug} data={data} selected={top} dim={dim.step} onOpen={open} />}
+        {data?.map && (
+          <div className={road ? undefined : "pt-4"}>
+            <PartMap
+              data={data}
+              map={data.map}
+              selected={top?.kind === "part" ? top.id : null}
+              dim={dim.part}
+              onOpen={(id) => open({ kind: "part", id })}
+            />
+            <MapKey data={data} />
+          </div>
+        )}
+        {(loose > 0 || finished > 0) && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {loose > 0 && (
+              <Button variant="outline" onClick={() => open({ kind: "loose" })} className={MORE_CLASS}>
+                {count(loose, "card")} not planned yet
+              </Button>
+            )}
+            {finished > 0 && (
+              <Button variant="outline" onClick={() => open({ kind: "earlier" })} className={MORE_CLASS}>
+                {finished} finished
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      <MapPanel data={data} trail={trail} opener={opener} onGo={push} onBack={back} onClose={close} />
+      <CardSheet view="work:projects" cards={null} onChanged={reload} />
+    </>
+  );
+}

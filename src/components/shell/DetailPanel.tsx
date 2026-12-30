@@ -10,10 +10,12 @@ interface DetailPanelProps {
   open: boolean;
   title: ReactNode;
   description?: ReactNode;
+  lead?: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
   itemKey?: string;
   finalFocus?: () => HTMLElement | null;
+  beside?: string;
   children: ReactNode;
 }
 
@@ -29,24 +31,36 @@ const FULL_H = `calc(${VIEW_H} - env(safe-area-inset-top) - 10px)`;
 const DRAG_CLOSE_PX = 70;
 const DRAG_FULL_PX = 40;
 
-function useWide(): boolean {
-  const [wide, setWide] = useState(() => window.matchMedia(INLINE_QUERY).matches);
+function useWide(query: string): boolean {
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
-    const mql = window.matchMedia(INLINE_QUERY);
+    const mql = window.matchMedia(query);
     const onChange = () => setWide(mql.matches);
+    onChange();
     mql.addEventListener("change", onChange);
     return () => mql.removeEventListener("change", onChange);
-  }, []);
+  }, [query]);
   return wide;
 }
 
 /**
  * Item detail: a bottom sheet with two detents on phones, a 400px right-hand panel on desktop,
- * overlaid with a scrim until 1180px and inline beside the page from there.
+ * overlaid with a scrim until 1180px (or `beside`) and inline beside the page from there.
  */
-export function DetailPanel({ open, title, description, onClose, footer, itemKey, finalFocus, children }: DetailPanelProps) {
+export function DetailPanel({
+  open,
+  title,
+  description,
+  lead,
+  onClose,
+  footer,
+  itemKey,
+  finalFocus,
+  beside = INLINE_QUERY,
+  children,
+}: DetailPanelProps) {
   const isMobile = useIsMobile();
-  const wide = useWide();
+  const wide = useWide(beside);
   const anchorRef = useRef<HTMLSpanElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [row, setRow] = useState<HTMLElement | null>(null);
@@ -199,6 +213,7 @@ export function DetailPanel({ open, title, description, onClose, footer, itemKey
                 mode === "sheet" ? "items-center py-2.5 pr-2 pl-[18px]" : "items-start py-3 pr-3 pl-[18px]"
               )}
             >
+              {lead}
               <div className="min-w-0 flex-1">
                 <Dialog.Title className="text-[15px] leading-[22px] font-semibold [overflow-wrap:anywhere]">
                   {title}

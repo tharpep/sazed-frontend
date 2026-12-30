@@ -1,0 +1,190 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+
+import type { ProjectMap, RoadStep } from "@/api/projectMap";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+import { Glyph } from "./Glyph";
+import type { Target } from "./usePanelTrail";
+import { day, stepLook, waitText, type Look } from "./words";
+
+const PAST_SHOWN = 2;
+
+const STOP_CLASS =
+  "relative h-auto min-h-19 shrink flex-col items-center justify-start gap-[5px] rounded-lg px-0.5 py-1 text-center text-meta leading-4 font-normal whitespace-normal text-ink desk:min-h-0";
+
+const TITLE_CLASS: Partial<Record<Look, string>> = {
+  done: "text-ink-2",
+  in_flight: "text-primary",
+  needs_me: "text-warn",
+};
+
+function Line({ done, inset = 14 }: { done: boolean; inset?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("absolute top-[17px] h-1 rounded-sm", done ? "bg-[color-mix(in_oklab,var(--color-ok)_45%,var(--color-bg))]" : "bg-line")}
+      style={{ right: `calc(50% + ${inset}px)`, width: `calc(100% - ${inset * 2}px)` }}
+    />
+  );
+}
+
+interface StopProps {
+  target: Target;
+  glyph: ReactNode;
+  title: string;
+  small?: string;
+  first: boolean;
+  past: boolean;
+  look: Look;
+  selected: boolean;
+  dim?: boolean;
+  lit?: string;
+  onOpen: (target: Target) => void;
+}
+
+function Stop({ target, glyph, title, small, first, past, look, selected, dim, lit, onOpen }: StopProps) {
+  return (
+    <Button
+      variant="ghost"
+      data-lit={lit}
+      aria-current={selected || undefined}
+      onClick={() => onOpen(target)}
+      className={cn(
+        STOP_CLASS,
+        "snap-center",
+        selected && "outline-3 outline-offset-1 outline-ink outline-solid",
+        dim && "opacity-30"
+      )}
+    >
+      {!first && <Line done={past} />}
+      <span className="relative">{glyph}</span>
+      <span className={cn("block max-w-full text-balance [overflow-wrap:anywhere]", TITLE_CLASS[look])}>
+        {title}
+        {small && (
+          <span
+            className={cn(
+              "mt-0.5 block text-caption leading-[15px]",
+              look === "needs_me" || look === "later" ? "text-warn" : "text-muted-foreground"
+            )}
+          >
+            {small}
+          </span>
+        )}
+      </span>
+    </Button>
+  );
+}
+
+interface RoadProps {
+  data: ProjectMap;
+  selected: Target | undefined;
+  dim: (id: string) => boolean;
+  onOpen: (target: Target) => void;
+}
+
+export function Road({ data, selected, dim, onOpen }: RoadProps) {
+  const strip = useRef<HTMLDivElement>(null);
+  const now = useRef<HTMLDivElement>(null);
+  const placed = useRef(false);
+  const [fade, setFade] = useState<"left" | "right" | null>(null);
+  const earlier = Math.max(0, data.past.length - PAST_SHOWN);
+  const shownPast = data.past.slice(-PAST_SHOWN);
+  const { steps } = data.road;
+
+  const measure = () => {
+    const el = strip.current;
+    if (!el) return;
+    setFade(el.scrollLeft + el.clientWidth < el.scrollWidth - 2 ? "right" : el.scrollLeft > 0 ? "left" : null);
+  };
+
+  useLayoutEffect(() => {
+    const el = strip.current;
+    const marker = now.current;
+    if (!el || !marker || placed.current) return;
+    placed.current = true;
+    const from = (marker.previousElementSibling ?? marker) as HTMLElement;
+    el.scrollLeft = from.offsetLeft;
+  }, []);
+
+  useLayoutEffect(() => {
+    measure();
+    const el = strip.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [steps.length, data.past.length]);
+
+  const is = (kind: Target["kind"], id: string) => selected?.kind === kind && "id" in selected && selected.id === id;
+  const stop = (step: RoadStep) => {
+    const look = stepLook(step);
+    return (
+      <Stop
+        key={step.id}
+        target={{ kind: "step", id: step.id }}
+        lit={`step:${step.id}`}
+        glyph={<Glyph look={look} n={step.n} size="lg" />}
+        title={step.title}
+        small={waitText(step, steps)}
+        first={false}
+        past={false}
+        look={look}
+        selected={is("step", step.id)}
+        dim={dim(step.id)}
+        onOpen={onOpen}
+      />
+    );
+  };
+
+  return (
+    <div
+      ref={strip}
+      role="group"
+      aria-label="The road"
+      tabIndex={0}
+      onScroll={measure}
+      className={cn(
+        "relative mt-3 mb-4 grid auto-cols-[minmax(76px,1fr)] grid-flow-col overflow-x-auto pt-1 pb-1 [scrollbar-width:thin]",
+        "@max-[720px]:-mx-4 @max-[720px]:mt-1.5 @max-[720px]:mb-2.5 @max-[720px]:snap-x @max-[720px]:auto-cols-[92px] @max-[720px]:px-3 @max-[720px]:pb-1.5",
+        fade === "right" && "[mask-image:linear-gradient(90deg,#000_calc(100%-28px),transparent)]",
+        fade === "left" && "[mask-image:linear-gradient(90deg,transparent,#000_28px)]"
+      )}
+    >
+      {earlier > 0 && (
+        <Stop
+          target={{ kind: "earlier" }}
+          glyph={<Glyph look="done" size="lg" />}
+          title={`${earlier} earlier`}
+          first
+          past
+          look="done"
+          selected={false}
+          onOpen={onOpen}
+        />
+      )}
+      {shownPast.map((entry, i) => (
+        <Stop
+          key={entry.id}
+          target={{ kind: "past", id: entry.id }}
+          glyph={<Glyph look="done" size="lg" />}
+          title={entry.title}
+          small={day(entry.date)}
+          first={i === 0 && earlier === 0}
+          past
+          look="done"
+          selected={is("past", entry.id)}
+          onOpen={onOpen}
+        />
+      ))}
+      <div ref={now} className="relative flex snap-center flex-col items-center gap-[5px] pt-px text-meta font-semibold">
+        {data.past.length > 0 && <Line done inset={17} />}
+        <span aria-hidden="true" className="relative grid size-[34px] place-items-center rounded-full border-3 border-ink bg-bg">
+          <i className="size-3 rounded-full bg-ink" />
+        </span>
+        <span>Now</span>
+      </div>
+      {steps.map(stop)}
+    </div>
+  );
+}
