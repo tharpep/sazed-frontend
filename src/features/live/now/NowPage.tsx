@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 
+import type { LiveComputer, LivePayload } from "@/api/live";
 import { DetailOnTopContext } from "@/components/shell/detailSlot";
 import { EmptyState, Fold } from "@/components/system";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,6 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
 import { useNavStore, type ItemRef } from "@/store/navStore";
 
-import { actCounts, shownNeeds } from "../acts";
 import { secondsBetween, span } from "../format";
 import { cardRef, LiveNavContext, type LiveNav } from "../liveNav";
 import { LIST_SOURCES, LiveStatus, newestByName, SILENT_AFTER_S, SOURCE_WORDS, Unreachable } from "../LivePanel";
@@ -16,10 +16,11 @@ import { Recent } from "../Recent";
 import { Row, type KeptSteps } from "../RunningNow";
 import { useLive } from "../useLive";
 import { Frame, waitCount, type Clock, type Hands } from "./Frame";
-import { framesOf, isIdle, quietProjects, stops, waitsOf, type ProjectFrame, type Wait } from "./model";
+import { framesOf, isIdle, pillsOf, quietProjects, stops, waitsOf, type ProjectFrame, type Wait } from "./model";
 import { NowPanel, useTrail, type Target } from "./NowPanel";
 import { openNeed } from "./openNeed";
 import { useColumns, usePlaces } from "./usePlaces";
+import { lacksMap, useWhole } from "./useWhole";
 
 const PILL_CLASS = "h-11 rounded-full px-3 text-meta font-normal desk:h-9";
 const WARN_CLASS = "max-w-full shrink desk:max-w-[26rem] border-warn/45 bg-warn/10 font-medium text-warn hover:bg-warn/15 hover:text-warn";
@@ -28,6 +29,8 @@ const inPlace: LiveNav = {
   openItem: (ref) => (ref.kind === "job" ? useNavStore.getState().openSheet(ref) : useNavStore.getState().openItem(ref)),
   go: (hub, view) => useNavStore.getState().go(hub, view),
 };
+
+const MISSING_WORDS: Record<string, string> = { ...SOURCE_WORDS, projects: "your projects", confirmations: "confirmations" };
 
 function waitingWords(waiting: number, known: boolean): string {
   if (waiting) return `${waiting} ${waiting === 1 ? "waits" : "wait"} for you`;
@@ -56,29 +59,34 @@ function Columns({ frames, hands, clock }: { frames: ProjectFrame[]; hands: Hand
   );
 }
 
-function pressed(target: Target | undefined, sheet: ItemRef | undefined, waits: Wait[]): string | null {
-  const wait = sheet && waits.find((w) => w.need.ref.card_id && cardRef(w.need.ref.card_id).id === sheet.id);
-  if (wait) return wait.key;
-  return target ? `${target.kind}:${target.id}` : null;
+const openedWait = (sheet: ItemRef | undefined, waits: Wait[]) =>
+  (sheet && waits.find((w) => w.need.ref.card_id && cardRef(w.need.ref.card_id).id === sheet.id)?.key) ?? null;
+
+function silentIn(payload: LivePayload) {
+  const computers = newestByName(payload.computers);
+  return computers.filter((c) => secondsBetween(c.heard_at, Date.parse(payload.now)) > SILENT_AFTER_S);
 }
 
+const lostAmong = (silent: LiveComputer[]): Clock["isLost"] => (unit) => silent.some((c) => c.name === unit.computer);
+
 export function NowPage() {
-  const { payload, nowMs, failed, retry } = useLive();
+  const { payload: read, nowMs, failed, retry } = useLive();
+  const { drawn: payload, stale } = useWhole(read);
   const isMobile = useIsMobile();
   const nav = useTrail();
   const sheet = useNavStore((s) => s.sheet["work:now"]);
   const [kept] = useState<KeptSteps>(() => new Map());
   const waits = useMemo(() => (payload ? waitsOf(payload) : []), [payload]);
-  const frames = useMemo(() => (payload ? framesOf(payload, waits) : []), [payload, waits]);
+  const frames = useMemo(() => (payload ? framesOf(payload, waits, lostAmong(silentIn(payload))) : []), [payload, waits]);
 
-  if (!payload)
+  if (!read || !payload)
     return failed ? <Unreachable retry={retry} /> : <p className="px-4 py-4 text-meta text-muted-foreground desk:px-7">Loading…</p>;
 
-  const computers = newestByName(payload.computers);
-  const silent = computers.filter((c) => secondsBetween(c.heard_at, Date.parse(payload.now)) > SILENT_AFTER_S);
-  const isLost: Clock["isLost"] = (unit) => silent.some((c) => c.name === unit.computer);
+  const silent = silentIn(payload);
+  const isLost = lostAmong(silent);
   const clock: Clock = { asOfMs: Date.parse(payload.now), nowMs, isLost, kept };
-  const known = !payload.degraded.some((name) => LIST_SOURCES.includes(name));
+  const whole = !lacksMap(payload);
+  const listed = !payload.degraded.some((name) => LIST_SOURCES.includes(name));
 
   const heard = payload.open.filter((u) => !isLost(u));
   const asking = heard.filter((u) => u.state === "needs_you");
@@ -87,21 +95,27 @@ export function NowPage() {
   const idle = payload.open.filter(isIdle);
   const blocking = waits.filter(stops);
   const stopped = blocking.length + asking.length;
-  const counts = actCounts(shownNeeds(payload));
+  const pills = pillsOf(waits);
   const quiet = quietProjects(payload, frames);
-  const missing = payload.degraded.map((name) => SOURCE_WORDS[name] ?? name).join(", ");
+  const missing = read.degraded.map((name) => MISSING_WORDS[name] ?? name).join(", ");
 
-  const go = nav.trail.length ? nav.push : nav.open;
-  const hands: Hands = {
-    selected: pressed(nav.trail[0], sheet, waits),
-    onWait: (wait) => openNeed(wait.need),
+  const top = nav.trail[nav.trail.length - 1];
+  const handsFor = (go: (target: Target) => void): Hands => ({
+    selected: openedWait(sheet, waits),
+    shown: top ? `${top.kind}:${top.id}` : null,
+    onWait: ({ need }) => {
+      const session = need.kind === "question" && payload.open.find((u) => u.kind === "session" && u.id === need.ref.session_id);
+      if (session) go({ kind: "unit", id: session.id });
+      else openNeed(need);
+    },
     onProject: (id) => go({ kind: "project", id }),
     onPart: (slug, part) => go({ kind: "part", id: `${slug}/${part}` }),
     onUnit: (unit) => go({ kind: "unit", id: unit.id }),
-  };
+  });
+  const hands = handsFor(nav.open);
   const openStopped = () => {
     if (stopped > 1) nav.open({ kind: "waits", id: "stopped" });
-    else if (blocking.length) openNeed(blocking[0].need);
+    else if (blocking.length) hands.onWait(blocking[0]);
     else nav.open({ kind: "unit", id: asking[0].id });
   };
   const first = blocking[0]?.name ?? asking[0]?.asks ?? asking[0]?.title;
@@ -117,21 +131,21 @@ export function NowPage() {
         >
           <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <div className="flex min-w-0 items-baseline gap-x-2.5 phone:flex-1 phone:flex-col">
-              <h2 className="text-heading font-semibold tracking-tight">{waitingWords(waitCount(waits, payload.open, clock), known)}</h2>
-              <p className="text-body text-ink-2">{runWords(working, unheard, known)}</p>
+              <h2 className="text-heading font-semibold tracking-tight">{waitingWords(waitCount(waits, payload.open, clock), whole)}</h2>
+              <p className="text-body text-ink-2">{runWords(working, unheard, listed)}</p>
             </div>
             <span className="ml-auto desk:order-last">
-              <LiveStatus payload={payload} silent={silent} nowMs={nowMs} failed={failed} retry={retry} />
+              <LiveStatus payload={read} silent={silent} nowMs={nowMs} failed={failed} retry={retry} />
             </span>
-            {(stopped > 0 || counts.length > 0) && (
+            {(stopped > 0 || pills.length > 0) && (
               <div className="flex min-w-0 flex-wrap gap-2 phone:w-full">
                 {stopped > 0 && (
                   <Button variant="outline" onClick={openStopped} className={cn(PILL_CLASS, WARN_CLASS)}>
                     <span className="truncate">Answer first: {first}</span>
                   </Button>
                 )}
-                {counts.map(({ act, label }) => (
-                  <Button key={act} variant="outline" onClick={() => nav.open({ kind: "waits", id: act })} className={PILL_CLASS}>
+                {pills.map(({ id, label }) => (
+                  <Button key={id} variant="outline" onClick={() => nav.open({ kind: "waits", id })} className={PILL_CLASS}>
                     {label}
                   </Button>
                 ))}
@@ -139,7 +153,11 @@ export function NowPage() {
             )}
           </header>
 
-          {missing && <p className="text-meta text-warn">Couldn&apos;t load {missing}.</p>}
+          {missing && (
+            <p className="text-meta text-warn">
+              Couldn&apos;t load {missing}.{stale && ` This is how it stood ${span(secondsBetween(payload.now, nowMs))} ago.`}
+            </p>
+          )}
           {silent.map((c) => (
             <p key={c.name} className="text-meta text-warn">
               No word from the {c.name} for {span(secondsBetween(c.heard_at, nowMs))}. It may be asleep or off. This is what it last said.
@@ -148,10 +166,10 @@ export function NowPage() {
 
           {frames.length > 0 && <Columns frames={frames} hands={hands} clock={clock} />}
 
-          {known && frames.length === 0 && (
+          {whole && listed && frames.length === 0 && (
             <EmptyState title="All quiet">A session shows here once it starts, and so does a plan or a change that waits for you.</EmptyState>
           )}
-          {known && quiet.length > 0 && (
+          {whole && quiet.length > 0 && (
             <p className="px-0.5 text-meta text-ink-2">
               <span className="text-muted-foreground">Nothing going on in </span>
               {quiet.join(" · ")}
@@ -176,7 +194,6 @@ export function NowPage() {
                       asOfMs={clock.asOfMs}
                       nowMs={nowMs}
                       lost={isLost(unit)}
-                      open={false}
                       onToggle={() => hands.onUnit(unit)}
                       kept={kept}
                     />
@@ -186,7 +203,7 @@ export function NowPage() {
             )}
           </div>
         </div>
-        <NowPanel nav={nav} frames={frames} units={payload.open} projects={payload.projects} hands={hands} clock={clock} />
+        <NowPanel nav={nav} frames={frames} units={payload.open} projects={payload.projects} pills={pills} hands={handsFor(nav.push)} clock={clock} />
         <DetailOnTopContext.Provider value>
           <CardSheet view="work:now" cards={null} onChanged={retry} />
         </DetailOnTopContext.Provider>

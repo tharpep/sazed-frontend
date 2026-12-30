@@ -17,6 +17,7 @@ const SELECTED_CLASS = "outline-3 outline-offset-2 outline-ink outline-solid";
 
 export interface Hands {
   selected: string | null;
+  shown: string | null;
   onWait: (wait: Wait) => void;
   onProject: (slug: string) => void;
   onPart: (slug: string, part: string) => void;
@@ -47,7 +48,7 @@ function Part({ slug, box, hands }: { slug: string; box: PartBox; hands: Hands }
         waiting ? "bg-surface" : "bg-bg",
         stopped && "border-warn/60",
         box.id === LOOSE && "border-dashed",
-        hands.selected === `part:${slug}/${box.id}` && SELECTED_CLASS
+        hands.shown === `part:${slug}/${box.id}` && SELECTED_CLASS
       )}
     >
       <span className={cn("max-w-full text-meta leading-[18px] [overflow-wrap:anywhere]", waiting ? "font-semibold" : "text-ink-2")}>{box.name}</span>
@@ -82,7 +83,7 @@ export function Frame({ frame, hands, clock }: { frame: ProjectFrame; hands: Han
     <section
       aria-label={title}
       data-frame={slug}
-      className={cn(FRAME_CLASS, slug === NOWHERE && NOWHERE_CLASS, hands.selected === `project:${slug}` && SELECTED_CLASS)}
+      className={cn(FRAME_CLASS, slug === NOWHERE && NOWHERE_CLASS, hands.shown === `project:${slug}` && SELECTED_CLASS)}
     >
       <Button
         variant="ghost"
@@ -96,7 +97,7 @@ export function Frame({ frame, hands, clock }: { frame: ProjectFrame; hands: Han
         <div
           className={cn(
             "flex flex-col divide-y divide-line overflow-hidden rounded-[10px] border bg-surface",
-            units.some((u) => u.state === "needs_you") ? "border-warn" : units.every(clock.isLost) ? "border-line" : "border-primary"
+            units.some((u) => u.state === "needs_you" && !clock.isLost(u)) ? "border-warn" : units.every(clock.isLost) ? "border-line" : "border-primary"
           )}
         >
           {units.map((unit) => (
@@ -106,7 +107,6 @@ export function Frame({ frame, hands, clock }: { frame: ProjectFrame; hands: Han
               asOfMs={clock.asOfMs}
               nowMs={clock.nowMs}
               lost={clock.isLost(unit)}
-              open={false}
               onToggle={() => hands.onUnit(unit)}
               kept={clock.kept}
             />
