@@ -13,7 +13,7 @@ import { secondsBetween, span } from "./format";
 import { usePanelSize, type PanelSize } from "./size";
 import { useLive } from "./useLive";
 
-const SOURCE_WORDS: Record<string, string> = {
+export const SOURCE_WORDS: Record<string, string> = {
   command: "running work and what needs you",
   open_sessions: "which sessions are open",
   helpers: "helper agents",
@@ -25,10 +25,10 @@ const SOURCE_WORDS: Record<string, string> = {
   recent: "recent results",
 };
 
-const LIST_SOURCES = ["command", "open_sessions"];
-const SILENT_AFTER_S = 60;
+export const LIST_SOURCES = ["command", "open_sessions"];
+export const SILENT_AFTER_S = 60;
 
-function newestByName(computers: LiveComputer[]): LiveComputer[] {
+export function newestByName(computers: LiveComputer[]): LiveComputer[] {
   const newest = new Map<string, LiveComputer>();
   for (const computer of computers) {
     const kept = newest.get(computer.name);
@@ -45,7 +45,7 @@ interface LiveStatusProps {
   retry: () => void;
 }
 
-function LiveStatus({ payload, silent, nowMs, failed, retry }: LiveStatusProps) {
+export function LiveStatus({ payload, silent, nowMs, failed, retry }: LiveStatusProps) {
   const unlisted = payload.degraded.includes("open_sessions");
   const status = failed ? "old" : silent.length > 0 ? `${silent[0].name} silent` : unlisted ? "incomplete" : "live";
   return (
@@ -65,7 +65,7 @@ function LiveStatus({ payload, silent, nowMs, failed, retry }: LiveStatusProps) 
   );
 }
 
-function Unreachable({ retry }: { retry: () => void }) {
+export function Unreachable({ retry }: { retry: () => void }) {
   return (
     <div className="flex items-center gap-3 px-4 py-4 desk:px-8">
       <p className="text-meta text-ink-2">Couldn&apos;t load what is running</p>
