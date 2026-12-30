@@ -1,6 +1,9 @@
 import { missedLine, sinceText, staleText, waitingCount, waitingTitle, type Lines, type Priority } from "@/features/home/morning";
 import type { Morning } from "@/features/home/useMorning";
 
+import { localDay } from "@/features/home/swaps";
+import { backToday, dayWord } from "@/features/returns/returns";
+
 import type { Item } from "./items";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -53,9 +56,22 @@ function farAlert(lines: Lines): Item | null {
   return { ...down, title: `${names}. ${rest}` };
 }
 
+function backItem({ back, now }: Pick<Morning, "back" | "now">): Item | null {
+  const today = localDay(now);
+  const [first, ...more] = back.returns ? backToday(back.returns, today) : [];
+  if (!first) return back.missing.length > 0 ? { key: "back", when: "Check", title: "Couldn't load what comes back", tone: "attention" } : null;
+  return {
+    key: "back",
+    when: first.kind === "note" ? "Back" : "Due",
+    title: first.title,
+    meta: [dayWord(first, today), more.length > 0 && `${more.length} more`, back.missing.length > 0 && "Some didn't load"].filter(Boolean).join(" · ") || undefined,
+    tone: "normal",
+  };
+}
+
 const present = (items: (Item | null | undefined)[]) => items.filter((item): item is Item => Boolean(item));
 
-export function nearItems({ lines, priorities }: Morning): Item[] {
+export function nearItems({ lines, priorities, back, now }: Morning): Item[] {
   if (!lines) return [];
   return present([
     downItem(lines),
@@ -63,13 +79,17 @@ export function nearItems({ lines, priorities }: Morning): Item[] {
     ...priorities.map(priorityItem),
     priorities.length === 0 ? unloadedItem(lines) : null,
     datedItem(lines),
+    backItem({ back, now }),
   ]);
 }
 
-export function farItems({ lines, priorities }: Morning): Item[] {
+const FAR_LINES = 3;
+
+export function farItems({ lines, priorities, back, now }: Morning): Item[] {
   if (!lines) return [];
   const [first, second] = priorities.map(priorityItem);
-  return present([first ?? unloadedItem(lines), datedItem(lines), farAlert(lines) ?? second]);
+  const items = present([first ?? unloadedItem(lines), datedItem(lines), farAlert(lines) ?? second]);
+  return items.length < FAR_LINES ? present([...items, backItem({ back, now })]) : items;
 }
 
 export const EMPTY_WALL = { ready: "Nothing is lined up for today.", loading: "Loading…", error: "Couldn't load today." };

@@ -13,6 +13,7 @@ export interface PendingCapture {
   at: string;
   problem: string | null;
   images: number;
+  back_on?: string;
 }
 
 interface Snapshot {
@@ -87,13 +88,14 @@ function kick() {
   else void flushCaptures();
 }
 
-export function addCapture(text: string, images: Blob[] = []): PendingCapture {
+export function addCapture(text: string, images: Blob[] = [], backOn: string | null = null): PendingCapture {
   const pending: PendingCapture = {
     id: newId(),
     text,
     at: new Date().toISOString(),
     problem: null,
     images: images.length,
+    ...(backOn && { back_on: backOn }),
   };
   if (images.length > 0) {
     storing.add(pending.id);
@@ -143,7 +145,7 @@ async function sendAll() {
     try {
       const lines = pending.images ? await uploadImages(pending) : [];
       const content = [pending.text, lines.join("\n")].filter(Boolean).join("\n\n");
-      const { path, captured, repeat, topic } = await captureNote(content, pending.id);
+      const { path, captured, repeat, topic } = await captureNote(content, pending.id, pending.back_on);
       publish(snapshot.items.filter((p) => p.id !== pending.id));
       if (pending.images) store.remove(pending.id, pending.images).catch(() => undefined);
       if (repeat) show({ ...snapshot, repeats: [...snapshot.repeats, { path, captured, topic: topic ?? null }] });

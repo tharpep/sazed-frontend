@@ -87,6 +87,8 @@ beforeEach(() => {
     "/tasks/lists/l1/tasks": { tasks: TASKS },
     "/homelab/services": { services: [] },
     "/home/swaps": { day: "2026-12-10", swaps: [] },
+    "/vault/notes": { notes: [] },
+    "/routines": { routines: [] },
   };
   vi.mocked(apiFetch).mockReset().mockImplementation(answer);
   vi.mocked(gatewayFetch).mockReset().mockImplementation(answer);
@@ -173,7 +175,9 @@ describe("the Display's morning", () => {
 
   it("asks for nothing it does not show", async () => {
     await open();
-    expect(asked()).not.toEqual(expect.arrayContaining(["/vault/notes"]));
+    const notes = vi.mocked(gatewayFetch).mock.calls.map(([path]) => path).filter((path) => path.startsWith("/vault/notes"));
+    expect(notes.length).toBeGreaterThan(0);
+    expect(notes.every((path) => path.includes("back=true"))).toBe(true);
     expect(asked()).not.toEqual(expect.arrayContaining(["/jobs"]));
     expect(asked()).not.toEqual(expect.arrayContaining(["/board/projects"]));
     expect(asked()).not.toEqual(expect.arrayContaining(["/record/digest"]));
@@ -201,6 +205,18 @@ describe("the Display from across the room", () => {
     const far = host.querySelector('[data-face="far"]')!.textContent!;
     expect(far).toContain("08:02Thursday 10 December");
     expect(far).toContain("FirstPay the rent14:00HaircutThenBook the dentist");
+  });
+
+  it("says what is due again when there is room, never that nothing is lined up", async () => {
+    server["/tasks/lists/l1/tasks"] = { tasks: [] };
+    server["/calendar/today"] = { events: [] };
+    server["/board"] = { columns: {} };
+    const bins = { id: "b", title: "Put the bins out", rhythm: { from: "weekday", weekday: 4 }, last_done: null, next: "2026-12-10", gaps: [], ticked_today: false, rev: 1 };
+    server["/routines"] = { routines: [bins] };
+    await open(true);
+    await wait(130_000);
+    expect(far().textContent).toContain("DuePut the bins out");
+    expect(far().textContent).not.toContain("Nothing is lined up");
   });
 
   it("gives the clock its own width on the side it sits on", async () => {

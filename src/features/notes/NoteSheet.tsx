@@ -24,6 +24,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { localDay } from "@/features/home/swaps";
+import { BringBack } from "@/features/returns/BringBack";
+
 import { ListView } from "./ListView";
 import { makeSaver } from "./listSaver";
 import { asList, countItems, listTitle } from "./lists";
@@ -63,6 +66,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
   const [leaving, setLeaving] = useState<Leave | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [backProblem, setBackProblem] = useState<string | null>(null);
   const [listSaving, setListSaving] = useState(false);
   const version = useRef("");
   const saver = useRef<ReturnType<typeof makeSaver> | null>(null);
@@ -82,6 +86,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
     setLeaving(null);
     setConfirmDelete(false);
     setMoving(false);
+    setBackProblem(null);
     setListSaving(false);
     wasSaving.current = false;
     saver.current = null;
@@ -121,6 +126,20 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
       saver.current = null;
     };
   }, [path]);
+
+  async function bringBackOn(on: string | null) {
+    if (!full || !path || busy || listSaving) return;
+    setBusy(true);
+    setBackProblem(null);
+    try {
+      applyMark(path, await markNote(path, { back_on: on ?? "" }));
+      onChanged();
+    } catch {
+      setBackProblem("That didn't save. Try it again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const inUse = fixing || listSaving || busy || moving || confirmDelete;
   const latestLinks = latest?.path === path ? linksKey(latest?.links) : null;
@@ -228,6 +247,7 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
             text: text ?? now.text,
             pinned: marked.pinned,
             list: marked.list,
+            back_on: marked.back_on,
             version: marked.version,
           }
         : now
@@ -444,6 +464,17 @@ export function NoteSheet({ note: requested, onClose, onChanged, onKeep, topics,
         >
           {full.list ? "Back to plain text" : "Make this a list"}
         </Button>
+      )}
+      {full !== null && !fixing && note && canFix(note.folder) && (
+        <BringBack
+          key={full.path}
+          on={full.back_on ?? null}
+          today={localDay(new Date())}
+          busy={busy || listSaving}
+          problem={backProblem}
+          onPick={(on) => void bringBackOn(on)}
+          onClear={() => void bringBackOn(null)}
+        />
       )}
       {full !== null && !fixing && note && canFix(note.folder) && (
         <FiledUnder

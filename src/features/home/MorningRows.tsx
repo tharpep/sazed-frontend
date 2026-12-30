@@ -4,6 +4,7 @@ import { CalendarDays, History, ListTodo, SquareKanban } from "lucide-react";
 import { EmptyState, ListRow, Note } from "@/components/system";
 import { toneDot, type Tone } from "@/components/system/tone";
 import { Button } from "@/components/ui/button";
+import { BackSaid } from "@/features/returns/BackRow";
 import { cn } from "@/lib/utils";
 
 import { downLine, missedLine, missedSince, secondLine, staleText, waitingLine, type Missing } from "./morning";
@@ -151,6 +152,7 @@ export function SwapNote({ morning }: { morning: Morning }) {
   const { lastSwap, staleSince, swapProblem } = morning;
   return (
     <div role="status" className="flex min-h-11 flex-col justify-center">
+      <BackSaid state={morning.back} />
       {staleSince && (
         <div className="flex min-h-11 items-center gap-2 pl-3 md:pl-4">
           <span className="min-w-0 flex-1 text-meta text-warn">{staleText(staleSince, morning.now)}</span>

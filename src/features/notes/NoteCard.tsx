@@ -2,6 +2,8 @@ import { Check, Link2 } from "lucide-react";
 
 import { attachmentUrl, type Note, type SavedLink } from "@/api/notes";
 import { Badge } from "@/components/ui/badge";
+import { localDay } from "@/features/home/swaps";
+import { lower, shortDay } from "@/features/returns/returns";
 import { timeLabel } from "./format";
 import { itemName, linkName, linkNotice, linkOf, sidePicture } from "./links";
 import { cardItems, listTitle } from "./lists";
@@ -128,6 +130,7 @@ function Meta({ note, showTopic, site }: { note: Note; showTopic: boolean; site?
   return (
     <span className="text-caption flex items-baseline gap-2 text-muted-foreground">
       {lead && <span className="min-w-0 truncate">{lead}</span>}
+      {note.back_on && <span className="shrink-0 text-ink-2">Back {lower(shortDay(note.back_on, localDay(new Date())))}</span>}
       <time dateTime={note.time} className="ml-auto shrink-0 font-mono">
         {timeLabel(note.time)}
       </time>

@@ -7,7 +7,7 @@ const captureNote = vi.fn();
 const fileNote = vi.fn();
 const uploadAttachment = vi.fn();
 vi.mock("@/api/notes", () => ({
-  captureNote: (text: string, id?: string) => captureNote(text, id),
+  captureNote: (text: string, id?: string, backOn?: string) => captureNote(...[text, id, backOn].filter((v) => v !== undefined)),
   fileNote: (path: string) => fileNote(path),
   uploadAttachment: (id: string, n: number, data: string) => uploadAttachment(id, n, data),
 }));
@@ -62,6 +62,18 @@ describe("captureQueue", () => {
     await settle();
     expect(fileNote).toHaveBeenCalledWith("inbox/a.md");
     expect(JSON.parse(localStorage.getItem(q.QUEUE_KEY)!)).toEqual([]);
+  });
+
+  it("keeps the day a note comes back on until it is sent, and sends it", async () => {
+    captureNote.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const q = await freshQueue();
+    const pending = q.addCapture("try the soup", [], "2027-01-02");
+    await q.flushCaptures();
+    expect(JSON.parse(localStorage.getItem(q.QUEUE_KEY)!)[0].back_on).toBe("2027-01-02");
+
+    captureNote.mockResolvedValueOnce({ path: "inbox/s.md" });
+    await q.flushCaptures();
+    expect(captureNote).toHaveBeenLastCalledWith("try the soup", pending.id, "2027-01-02");
   });
 
   it("says a link was saved before, and files nothing", async () => {

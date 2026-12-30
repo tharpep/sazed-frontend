@@ -19,6 +19,7 @@ import { projectsByRank } from "./summary";
 import { arrange, localDay, nextIn, PRIORITIES } from "./swaps";
 import { useDigest } from "./useDigest";
 import { useLastLooked } from "./useLastLooked";
+import { useReturns } from "@/features/returns/useReturns";
 import { useSwaps } from "./useSwaps";
 
 const REFRESH_MS = 60_000;
@@ -102,8 +103,9 @@ export function useMorning({ quick, slow, quickMs, someoneLooks }: Place = HOME)
   const swappedAt = useRef(-SECOND_TAP_MS);
   const swaps = useSwaps(REFRESH_MS);
   const record = useDigest(someoneLooks);
+  const back = useReturns();
   const { data, now } = loaded;
-  const settled = swaps.settled && every.every((key) => loaded.answered[key] !== undefined);
+  const settled = swaps.settled && (back.returns !== null || back.failed) && every.every((key) => loaded.answered[key] !== undefined);
   const status: "loading" | "error" | "ready" = !settled ? "loading" : CORE.every((key) => data[key] === null) ? "error" : "ready";
   const { since, marked } = useSince(status === "ready" ? loaded.askedAt : {}, someoneLooks, now);
 
@@ -126,7 +128,9 @@ export function useMorning({ quick, slow, quickMs, someoneLooks }: Place = HOME)
   const lines = useMemo(() => (status === "ready" ? linesOf(data, now, since) : null), [status, data, now, since]);
 
   const stale = every.filter((key) => loaded.failed[key] && data[key] !== null);
-  const staleSince = stale.length ? new Date(Math.min(...stale.map((key) => loaded.askedAt[key]!))).toISOString() : null;
+  const staleTimes = stale.map((key) => loaded.askedAt[key]!);
+  if (back.failed && back.loadedAt) staleTimes.push(Date.parse(back.loadedAt));
+  const staleSince = staleTimes.length ? new Date(Math.min(...staleTimes)).toISOString() : null;
 
   const today = swaps.loaded?.day === localDay(now) ? swaps.loaded.swaps : null;
   const candidates = lines?.candidates ?? [];
@@ -143,7 +147,7 @@ export function useMorning({ quick, slow, quickMs, someoneLooks }: Place = HOME)
 
   const retry = async () => {
     setTrying(true);
-    await Promise.all([load(every), swaps.load()]);
+    await Promise.all([load(every), swaps.load(), back.load()]);
     setTrying(false);
   };
 
@@ -154,6 +158,7 @@ export function useMorning({ quick, slow, quickMs, someoneLooks }: Place = HOME)
   };
 
   return {
+    back,
     record,
     lines,
     now,

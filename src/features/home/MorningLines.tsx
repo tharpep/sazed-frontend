@@ -1,6 +1,7 @@
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { ListSection } from "@/components/system";
 import { Button } from "@/components/ui/button";
+import { BackRow } from "@/features/returns/BackRow";
 import { cn } from "@/lib/utils";
 
 import { secondLine } from "./morning";
@@ -19,6 +20,7 @@ import {
   WaitingRow,
 } from "./MorningRows";
 import { MorningSide } from "./MorningSide";
+import { localDay } from "./swaps";
 import { PLACE, priorityPage, type Open } from "./targets";
 import type { Morning } from "./useMorning";
 
@@ -42,6 +44,10 @@ function Alerts({ morning, onOpen }: LinesProps) {
     </>
   );
 }
+
+const Returned = ({ morning, onOpen }: LinesProps) => (
+  <BackRow state={morning.back} today={localDay(morning.now)} onOpen={() => onOpen({ kind: "back" })} />
+);
 
 function FirstPriority({ morning, onOpen }: LinesProps) {
   const [first] = morning.priorities;
@@ -91,6 +97,7 @@ function PhoneLines({ morning, onOpen }: LinesProps) {
             ))}
             <MissingRow morning={morning} source="priorities" />
             <DatedRow morning={morning} onOpen={onOpen} />
+            <Returned morning={morning} onOpen={onOpen} />
             <MissedRow morning={morning} onOpen={onOpen} />
           </ListSection>
         </>
@@ -121,6 +128,7 @@ function DesktopLines({ morning, onOpen }: LinesProps) {
               ))}
               <MissingRow morning={morning} source="priorities" />
               <DatedRow morning={morning} onOpen={onOpen} />
+              <Returned morning={morning} onOpen={onOpen} />
               <MissedRow morning={morning} onOpen={onOpen} />
             </ListSection>
           </>

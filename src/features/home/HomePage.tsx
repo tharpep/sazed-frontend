@@ -4,15 +4,18 @@ import { CaptureSheet } from "@/components/shell/CaptureSheet";
 import { Button } from "@/components/ui/button";
 import { CardSheet } from "@/features/backlog/CardSheet";
 import { JobSheet } from "@/features/jobs/JobSheet";
+import { requestNote } from "@/features/notes/noteRequest";
+import { BackPanel } from "@/features/returns/BackPanel";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useChatStore } from "@/store/chatStore";
 import { useUiStore } from "@/store/uiStore";
 
 import { AgentStepsSheet } from "./AgentSteps";
 import { AskField } from "./AskField";
-import { askFromHome } from "./homeNav";
+import { askFromHome, goTo } from "./homeNav";
 import { MorningLines } from "./MorningLines";
 import { MorningPanel } from "./MorningPanel";
+import { localDay } from "./swaps";
 import { goAway, type Open, type Panel } from "./targets";
 import { useMorning } from "./useMorning";
 
@@ -52,6 +55,7 @@ export function HomePage() {
       case "down":
       case "missed":
       case "dated":
+      case "back":
       case "stale":
         morning.record.clearNote();
         setPanel({ panel: target, open: true });
@@ -69,7 +73,15 @@ export function HomePage() {
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {!isMobile && <DesktopHead now={morning.now} />}
       <MorningLines morning={morning} onOpen={open} />
-      <MorningPanel morning={morning} panel={panel} onOpen={open} onClose={close} />
+      <MorningPanel morning={morning} panel={panel?.panel.kind === "back" ? null : panel} onOpen={open} onClose={close} />
+      <BackPanel
+        state={morning.back}
+        today={localDay(morning.now)}
+        open={panel?.panel.kind === "back" && panel.open}
+        onClose={close}
+        onOpenNote={requestNote}
+        onAll={() => goTo({ hub: "library", view: "returns" })}
+      />
       <JobSheet jobId={openJob} onClose={() => setOpenJob(null)} onChanged={morning.refresh} onOpenJob={setOpenJob} />
       <CardSheet
         view="home:home"

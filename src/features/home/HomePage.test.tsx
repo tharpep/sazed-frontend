@@ -112,6 +112,7 @@ function answer(path: string, options?: RequestInit): Promise<unknown> {
     "/tasks/lists/l1/tasks": { tasks: structuredClone(TASKS) },
     "/homelab/services": { services: [] },
     "/vault/notes": { notes: [] },
+    "/routines": { routines: [] },
   };
   if (name in server) return Promise.resolve(structuredClone(server[name]));
   return name in answers ? Promise.resolve(answers[name]) : Promise.reject(new Error(`unmocked ${path}`));

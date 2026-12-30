@@ -3,6 +3,9 @@ import { ImagePlus, LoaderCircle, Mic, Square, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { localDay } from "@/features/home/swaps";
+import { lower, shortDay } from "@/features/returns/returns";
+import { WhenPicker } from "@/features/returns/WhenPicker";
 import { useDictation } from "@/hooks/useDictation";
 import { addCapture } from "./captureQueue";
 import { MAX_IMAGES, UNREADABLE, prepareImage } from "./images";
@@ -32,6 +35,8 @@ export function CaptureBox({ inputRef, onSaved }: Props = {}) {
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
   const [picked, setPicked] = useState<Picked[]>([]);
+  const today = localDay(new Date());
+  const [backOn, setBackOn] = useState<string | null>(null);
   const [tooMany, setTooMany] = useState(false);
   const textarea = useRef<HTMLTextAreaElement | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
@@ -104,11 +109,12 @@ export function CaptureBox({ inputRef, onSaved }: Props = {}) {
 
   function send() {
     if (!ready) return;
-    addCapture(text.trim(), images);
+    addCapture(text.trim(), images, backOn);
     picked.forEach(release);
     setPicked([]);
     setTooMany(false);
     setText("");
+    setBackOn(null);
     setFocused(false);
     onSaved?.();
   }
@@ -245,7 +251,21 @@ export function CaptureBox({ inputRef, onSaved }: Props = {}) {
           {dictation.error}
         </p>
       )}
-      <p className="text-caption text-muted-foreground">No folder, kind or tag to pick.</p>
+      {text === "" && picked.length === 0 ? (
+        <p className="text-caption text-muted-foreground">No folder, kind or tag to pick.</p>
+      ) : backOn ? (
+        <div className="flex items-center gap-2">
+          <span className="text-meta text-ink-2">Comes back {lower(shortDay(backOn, today))}</span>
+          <Button variant="ghost" className="h-11 desk:h-8" onClick={() => setBackOn(null)}>
+            Don't bring it back
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-meta text-ink-2">Bring it back?</span>
+          <WhenPicker today={today} onPick={setBackOn} />
+        </div>
+      )}
     </section>
   );
 }

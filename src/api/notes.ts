@@ -45,6 +45,7 @@ export interface Note {
   images?: string[];
   image_text?: string | null;
   links?: SavedLink[];
+  back_on?: string | null;
   version?: string;
   body?: string;
 }
@@ -62,6 +63,7 @@ export interface NotesQuery {
   offset?: number;
   topic?: string;
   pinned?: boolean;
+  back?: boolean;
   full?: boolean;
   meaning?: boolean;
 }
@@ -81,16 +83,17 @@ export async function listNotes(query: NotesQuery = {}): Promise<NotesResult> {
   if (query.offset !== undefined) params.set("offset", String(query.offset));
   if (query.topic) params.set("topic", query.topic);
   if (query.pinned) params.set("pinned", "true");
+  if (query.back) params.set("back", "true");
   if (query.full) params.set("full", "true");
   if (query.meaning) params.set("meaning", "true");
   const qs = params.toString();
   return gatewayFetch(`/vault/notes${qs ? `?${qs}` : ""}`) as Promise<NotesResult>;
 }
 
-export async function captureNote(content: string, captureId?: string): Promise<CaptureResult> {
+export async function captureNote(content: string, captureId?: string, backOn?: string): Promise<CaptureResult> {
   return gatewayFetch("/vault/capture", {
     method: "POST",
-    body: JSON.stringify({ content, source: "console", ...(captureId ? { capture_id: captureId } : {}) }),
+    body: JSON.stringify({ content, source: "console", ...(captureId ? { capture_id: captureId } : {}), ...(backOn ? { back_on: backOn } : {}) }),
   }) as Promise<CaptureResult>;
 }
 
@@ -131,6 +134,7 @@ export interface FullNote {
   images?: string[];
   image_text?: string | null;
   links?: SavedLink[];
+  back_on?: string | null;
 }
 
 export interface SavedNote {
@@ -197,12 +201,13 @@ export interface MarkedNote {
   path: string;
   pinned: boolean;
   list: ListCount | null;
+  back_on: string | null;
   version: string;
 }
 
 export async function markNote(
   path: string,
-  marks: { pinned?: boolean; list?: boolean }
+  marks: { pinned?: boolean; list?: boolean; back_on?: string }
 ): Promise<MarkedNote> {
   return gatewayFetch("/vault/mark", {
     method: "POST",
