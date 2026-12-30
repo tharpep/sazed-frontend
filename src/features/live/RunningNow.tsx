@@ -29,7 +29,7 @@ const STEPS_SHOWN = 5;
 const PULSE_CAP = 8;
 const PULSE_H = 16;
 
-function Pulse({ counts }: { counts: number[] }) {
+export function Pulse({ counts }: { counts: number[] }) {
   return (
     <span role="img" aria-label={`${counts.reduce((a, b) => a + b, 0)} steps in the last 5 minutes`} className="flex items-end gap-0.5" style={{ height: PULSE_H }}>
       {counts.map((count, i) => (
@@ -84,7 +84,7 @@ function line(unit: LiveOpenUnit, asOfMs: number, lost: boolean): { text: string
 
 const lastSteps = (detail: SessionDetail) => detail.agents.find((a) => a.agent_id === null)?.steps.slice(-STEPS_SHOWN).reverse() ?? [];
 
-type KeptSteps = Map<string, SessionStep[]>;
+export type KeptSteps = Map<string, SessionStep[]>;
 
 function useSteps(id: string, stamp: string | null, kept: KeptSteps) {
   const [seen, setSeen] = useState<{ steps: SessionStep[] | null; failed: boolean }>(() => ({ steps: kept.get(id) ?? null, failed: false }));
@@ -153,12 +153,12 @@ function Steps({ unit, kept, nowMs }: { unit: LiveOpenUnit; kept: KeptSteps; now
   );
 }
 
-function Opened({ unit, nowMs, lost, kept }: { unit: LiveOpenUnit; nowMs: number; lost: boolean; kept: KeptSteps }) {
+export function Opened({ unit, nowMs, lost, kept, flat }: { unit: LiveOpenUnit; nowMs: number; lost: boolean; kept: KeptSteps; flat?: boolean }) {
   const full = unit.state === "needs_you" ? unit.asks : unit.doing;
   const waits = unit.state !== "working";
   return (
-    <div className="flex flex-col gap-3 border-t border-line px-3 py-3 pl-11 text-meta text-ink-2 md:px-4 md:pl-12">
-      {full && full.length > CUT_AFTER && <p className="text-ink [overflow-wrap:anywhere]">{full}</p>}
+    <div className={cn("flex flex-col gap-3 text-meta text-ink-2", !flat && "border-t border-line px-3 py-3 pl-11 md:px-4 md:pl-12")}>
+      {full && (flat || full.length > CUT_AFTER) && <p className="text-ink [overflow-wrap:anywhere]">{full}</p>}
       {lost && <p>Wake the {unit.computer} first, then carry on there.</p>}
       {waits && !lost && (
         <p>
@@ -188,12 +188,12 @@ interface RowProps {
   asOfMs: number;
   nowMs: number;
   lost: boolean;
-  open: boolean;
+  open?: boolean;
   onToggle: () => void;
   kept: KeptSteps;
 }
 
-function Row({ unit, asOfMs, nowMs, lost, open, onToggle, kept }: RowProps) {
+export function Row({ unit, asOfMs, nowMs, lost, open, onToggle, kept }: RowProps) {
   const nav = useLiveNav();
   const Icon = KIND_ICON[unit.kind];
   const { text, warn } = line(unit, asOfMs, lost);

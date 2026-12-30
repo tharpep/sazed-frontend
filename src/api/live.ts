@@ -17,6 +17,8 @@ export interface LiveNeed {
   act?: WaitKind | null;
   project?: string | null;
   part?: string | null;
+  short?: string | null;
+  source_short?: string | null;
 }
 
 export interface LiveHelper {
@@ -65,6 +67,12 @@ export interface LiveProject {
   title: string;
   state: LiveProjectState;
   step: LiveStep | null;
+  parts?: LivePart[];
+}
+
+export interface LivePart {
+  id: string;
+  name: string;
 }
 
 export interface LiveMap {

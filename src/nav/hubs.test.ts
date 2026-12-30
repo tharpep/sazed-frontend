@@ -9,8 +9,9 @@ import { LivePanel } from "@/features/live/LivePanel";
 import { HUBS, viewDef } from "./hubs";
 
 describe("the Work hub's pages", () => {
-  it("maps now to the live panel", () => {
-    expect(viewDef("work", "now").component).toBe(LivePanel);
+  it("maps now to the Now page, not the separate window's panel", () => {
+    expect(viewDef("work", "now").component).not.toBe(LivePanel);
+    expect(viewDef("work", "now").component.name).toBe("NowPage");
   });
 
   it("keeps Board on the backlog page", () => {
@@ -25,7 +26,7 @@ describe("the Work hub's pages", () => {
     ]);
   });
 
-  it("falls back to the live panel for a view Work does not have", () => {
-    expect(viewDef("work", "nope").component).toBe(LivePanel);
+  it("falls back to the Now page for a view Work does not have", () => {
+    expect(viewDef("work", "nope").component.name).toBe("NowPage");
   });
 });
