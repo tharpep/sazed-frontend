@@ -3,6 +3,10 @@ import { createContext, useContext } from "react";
 import type { HubId } from "@/nav/hubViews";
 import { useNavStore, type ItemRef } from "@/store/navStore";
 
+export function cardRef(id: string): ItemRef {
+  return id.startsWith("job:") ? { kind: "job", id: id.slice("job:".length) } : { kind: "backlog", id: id.replace(/^item:/, "") };
+}
+
 export interface LiveNav {
   openItem: (ref: ItemRef) => void;
   go: (hub: HubId, view: string) => void;

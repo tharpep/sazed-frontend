@@ -9,13 +9,13 @@ const WORDS: Record<string, string> = {
   plan: "Read the plan and say yes",
 };
 
-export function waitWords(wait: Wait): string {
+export function waitWords(wait: Pick<Wait, "kind" | "text">): string {
   return Object.prototype.hasOwnProperty.call(WORDS, wait.kind) ? WORDS[wait.kind] : (wait.text ?? "");
 }
 
 export const waitName = (wait: Wait) => wait.short ?? wait.title;
 
-export const waitSince = (wait: Wait) => (wait.since ? `since ${dayWithYear(wait.since)}` : "");
+export const waitSince = (wait: Pick<Wait, "since">) =>(wait.since ? `since ${dayWithYear(wait.since)}` : "");
 
 export function splitWaits(all: readonly Wait[] = []) {
   const waits = all.filter((w) => w.kind !== "plan");

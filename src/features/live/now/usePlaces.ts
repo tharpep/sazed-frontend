@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-import type { ProjectFrame } from "./place";
+import type { ProjectFrame } from "./model";
 
 const TWO_FROM = 760;
 const THREE_FROM = 1560;
@@ -21,12 +21,7 @@ export function useColumns(ref: RefObject<HTMLElement | null>): number {
   return columns;
 }
 
-function roughHeight(f: ProjectFrame): number {
-  const boxes = [...f.boxes.map((b) => 1 + Math.min(4, b.waits.length) * 1.3), ...(f.loose.length ? [1 + Math.min(4, f.loose.length) * 1.3] : [])];
-  let rows = 0;
-  for (let i = 0; i < boxes.length; i += 2) rows += Math.max(boxes[i], boxes[i + 1] ?? 0);
-  return 1.5 + f.units.length * 2 + rows;
-}
+const roughHeight = (f: ProjectFrame) => 1.5 + f.units.length * 2 + Math.ceil(f.boxes.length / 2) * 1.5;
 
 export function usePlaces(frames: ProjectFrame[], columns: number): ProjectFrame[][] {
   const kept = useRef<{ columns: number; at: Map<string, number> }>({ columns: 0, at: new Map() });

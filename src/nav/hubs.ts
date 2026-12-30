@@ -13,7 +13,7 @@ import { HomePage } from "@/features/home/HomePage";
 import { HomelabPage } from "@/features/homelab/HomelabPage";
 import { JournalPage } from "@/features/journal/JournalPage";
 import { KnowledgePage } from "@/features/kb/KnowledgePage";
-import { LivePanel } from "@/features/live/LivePanel";
+import { NowPage } from "@/features/live/now/NowPage";
 import { NotesPage } from "@/features/notes/NotesPage";
 import { PlansPage } from "@/features/plans/PlansPage";
 import { RunsPage } from "@/features/plans/RunsPage";
@@ -27,7 +27,7 @@ const COMPONENTS: Record<ViewKey, ComponentType> = {
   "home:home": HomePage,
   "chat:list": MessageList,
   "chat:conversation": MessageList,
-  "work:now": LivePanel,
+  "work:now": NowPage,
   "work:board": BacklogPage,
   "work:projects": ProjectsPage,
   "work:plans": PlansPage,
