@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 
 import type { Change, Comment } from "@/api/comments";
 import type { ProjectMap } from "@/api/projectMap";
@@ -52,6 +52,17 @@ export function Said({ say, data, comment, where, onAnswer }: SaidProps) {
   const press = comment.press ? data.cards.filter((c) => c.id === comment.press) : [];
   const canUndo = changes.length > 0 && !undone && !closed;
   const canAct = closed || !withSazed(comment);
+  const running = say.running(id);
+  const [width, setWidth] = useState(0);
+  const pressed = (act: string, label: string, word: string, run: (act: string) => void) => ({
+    disabled: !!running,
+    style: running === act ? { minWidth: width } : undefined,
+    onClick: (e: MouseEvent<HTMLElement>) => {
+      setWidth(e.currentTarget.offsetWidth);
+      run(act);
+    },
+    children: running === act ? word : label,
+  });
   return (
     <li data-comment={id} className="flex scroll-my-3 flex-col gap-2 py-3 first:pt-1.5">
       <div>
@@ -81,48 +92,55 @@ export function Said({ say, data, comment, where, onAnswer }: SaidProps) {
           {state === "asks" && !closed && (
             <div className="flex flex-col items-start gap-2">
               {comment.choices?.map((choice) => (
-                <Button key={choice} variant="outline" onClick={() => say.reply(id, choice)} className={CHOICE_CLASS}>
-                  {choice}
-                </Button>
+                <Button
+                  key={choice}
+                  variant="outline"
+                  {...pressed(`choice:${choice}`, choice, "Sending…", (act) => say.reply(id, act, choice))}
+                  className={CHOICE_CLASS}
+                />
               ))}
             </div>
           )}
           {canAct && (
             <div className="flex flex-wrap gap-2">
               {canUndo && (
-                <Button variant="outline" onClick={() => say.undo(id)} className={ACTION_CLASS}>
-                  Undo
-                </Button>
+                <Button variant="outline" {...pressed("undo", "Undo", "Undoing…", (act) => say.undo(id, act))} className={ACTION_CLASS} />
               )}
               {state === "failed" && !closed && (
                 <>
-                  <Button variant="outline" onClick={() => say.handTo(id, reader)} className={ACTION_CLASS}>
-                    Try again
-                  </Button>
+                  <Button
+                    variant="outline"
+                    {...pressed("try", "Try again", "Trying…", (act) => say.handTo(id, act, reader))}
+                    className={ACTION_CLASS}
+                  />
                   {reader === "sazed" && (
-                    <Button variant="outline" onClick={() => say.handTo(id, "claude")} className={ACTION_CLASS}>
-                      Keep for Claude
-                    </Button>
+                    <Button
+                      variant="outline"
+                      {...pressed("keep", "Keep for Claude", "Sending…", (act) => say.handTo(id, act, "claude"))}
+                      className={ACTION_CLASS}
+                    />
                   )}
                 </>
               )}
               {state === "kept" && reader === "claude" && !closed && (
-                <Button variant="outline" onClick={() => say.handTo(id, "sazed")} className={ACTION_CLASS}>
-                  Ask Sazed now
-                </Button>
+                <Button
+                  variant="outline"
+                  {...pressed("ask", "Ask Sazed now", "Sending…", (act) => say.handTo(id, act, "sazed"))}
+                  className={ACTION_CLASS}
+                />
               )}
               {state === "asks" && !closed && (
-                <Button variant="ghost" onClick={() => onAnswer(comment)} className={cn(ACTION_CLASS, "-ml-2.5")}>
+                <Button variant="ghost" disabled={!!running} onClick={() => onAnswer(comment)} className={cn(ACTION_CLASS, "-ml-2.5")}>
                   Answer in words
                 </Button>
               )}
               <Button
                 variant="ghost"
-                onClick={() => (closed ? say.reopen(id) : say.close(id))}
+                {...(closed
+                  ? pressed("open", "Open again", "Opening…", (act) => say.reopen(id, act))
+                  : pressed("close", "Close", "Closing…", (act) => say.close(id, act)))}
                 className={cn(ACTION_CLASS, "ml-auto")}
-              >
-                {closed ? "Open again" : "Close"}
-              </Button>
+              />
             </div>
           )}
           {say.refused?.id === id && (

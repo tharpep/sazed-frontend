@@ -20,6 +20,7 @@ import { isMarked, movedAt } from "./moved";
 import { MovedLine } from "./MovedLine";
 import { PartMap } from "./PartMap";
 import { Road } from "./Road";
+import { CommentsRoom } from "./say/CommentsButton";
 import { useSay } from "./say/useSay";
 import { useSayExtras } from "./say/useSayExtras";
 import { useLit } from "./useLit";
@@ -103,7 +104,7 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, onChang
           moved={data?.moved !== undefined && <MovedLine data={data} onOpen={() => open({ kind: "moved" })} />}
           waiting={waiting}
           needs={data && pillOf(data, open)}
-          extra={extras?.head(open)}
+          extra={extras?.head(open) ?? (say.pending && <CommentsRoom />)}
         />
         {!data && !failedAt && <p className="pt-3 text-meta text-muted-foreground">Loading…</p>}
         {!data && failedAt !== null && (
@@ -157,7 +158,16 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap, onChang
         )}
         {data?.map && <MapKey data={data} extra={extras?.entry} />}
       </div>
-      <MapPanel data={data} trail={trail} opener={opener} onGo={push} onBack={back} onClose={close} extras={extras?.panel} />
+      <MapPanel
+        data={data}
+        trail={trail}
+        opener={opener}
+        onGo={push}
+        onBack={back}
+        onClose={close}
+        extras={extras?.panel}
+        commentsPending={say.pending}
+      />
       <DetailOnTopContext.Provider value>
         {data && <CardSheet view="work:projects" cards={null} onChanged={reload} />}
       </DetailOnTopContext.Provider>

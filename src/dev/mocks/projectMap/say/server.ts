@@ -61,7 +61,6 @@ function resultOf(comment: Comment, data: ProjectMap): Partial<Comment> {
 
 export function createSayServer(set: SaySet, moved: boolean) {
   const comments = seeds(set);
-  let made = 0;
   let sends = 0;
 
   const map = (): ProjectMap => {
@@ -85,8 +84,10 @@ export function createSayServer(set: SaySet, moved: boolean) {
     if (/^\/board\/projects\/[^/]+\/comments$/.test(path)) {
       if (method === "GET") return json({ comments });
       if (set === "failed" && sends++ === 0) return json({ detail: "offline" }, 500);
-      const { on, text, reader } = body as NewComment;
-      const next = said(`new-${++made}`, on, 0, reader === "claude" ? "kept" : "sent", text, { reader });
+      const { id, on, text, reader } = body as NewComment;
+      const before = comments.find((c) => c.id === id);
+      if (before) return json(before);
+      const next = said(id, on, 0, reader === "claude" ? "kept" : "sent", text, { reader });
       comments.unshift(next);
       if (reader === "sazed") work(next);
       return json(next, 201);

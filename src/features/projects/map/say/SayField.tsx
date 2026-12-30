@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
 
-import { READER_NAME, answerOf } from "./comments";
+import { READER_NAME, answerKey, answerOf, placeKey } from "./comments";
 import type { Say } from "./useSay";
 
 const READER_LINE: Record<Reader, string> = {
@@ -63,18 +63,20 @@ interface SayFieldProps {
 
 export function SayField({ say, on, field, answering, onStopAnswering, onSent }: SayFieldProps) {
   const isMobile = useIsMobile();
-  const text = say.draft(on);
+  const draftKey = answering ? answerKey(answering.id) : placeKey(on);
+  const text = say.draft(draftKey);
   const [touched, setTouched] = useState(false);
-  const sending = say.sending(on);
-  const failed = say.unsent(on);
+  const sending = say.sending(draftKey);
+  const failed = say.unsent(draftKey);
   const open = touched || !!text || !!answering;
   const ready = !!text.trim();
 
   async function send() {
-    const id = answering ? await say.answerInWords(on, answering.id) : await say.send(on);
+    const box = field.current;
+    const id = answering ? await say.answerInWords(answering.id) : await say.send(on);
     if (id === null) return;
     setTouched(false);
-    field.current?.blur();
+    box?.blur();
     onStopAnswering();
     onSent(id);
   }
@@ -87,13 +89,17 @@ export function SayField({ say, on, field, answering, onStopAnswering, onSent }:
 
   const name = answering ? `Answer ${READER_NAME[answering.reader]}` : `Say something about ${on.name}`;
   return (
-    <div className="flex w-full min-w-0 flex-col gap-1.5">
+    <div className="flex w-full min-w-0 flex-col gap-1.5 in-data-[keyboard=up]:gap-1">
       {failed && (
         <p role="alert" className="text-meta text-err">
           Couldn't send it. Your words are still here.
         </p>
       )}
-      {answering && <p className="line-clamp-2 text-meta text-warn [overflow-wrap:anywhere]">{answerOf(answering)}</p>}
+      {answering && (
+        <p className={cn("line-clamp-2 text-meta text-warn [overflow-wrap:anywhere]", failed && "in-data-[keyboard=up]:line-clamp-1")}>
+          {answerOf(answering)}
+        </p>
+      )}
       <Textarea
         ref={field}
         rows={1}
@@ -103,9 +109,12 @@ export function SayField({ say, on, field, answering, onStopAnswering, onSent }:
         value={text}
         readOnly={sending}
         onFocus={() => setTouched(true)}
-        onChange={(e) => say.setDraft(on, e.target.value)}
+        onChange={(e) => say.setDraft(draftKey, e.target.value)}
         onKeyDown={onKeyDown}
-        className={cn("max-h-36 min-h-11 resize-none py-2.5 [overflow-wrap:anywhere] desk:min-h-10", sending && "text-ink-2")}
+        className={cn(
+          "max-h-36 min-h-11 resize-none py-2.5 [overflow-wrap:anywhere] in-data-[keyboard=up]:max-h-[7.375rem] desk:min-h-10",
+          sending && "text-ink-2"
+        )}
       />
       {open && (
         <div className="flex items-center justify-between gap-2">

@@ -60,9 +60,10 @@ interface MapPanelProps {
   onBack: () => void;
   onClose: () => void;
   extras?: MapExtras["panel"];
+  commentsPending?: boolean;
 }
 
-export function MapPanel({ data, trail, opener, onGo, onBack, onClose, extras }: MapPanelProps) {
+export function MapPanel({ data, trail, opener, onGo, onBack, onClose, extras, commentsPending }: MapPanelProps) {
   const target = trail[trail.length - 1];
   const [held, setHeld] = useState(target);
   if (target && target !== held) setHeld(target);
@@ -70,7 +71,7 @@ export function MapPanel({ data, trail, opener, onGo, onBack, onClose, extras }:
   const extra = data && held ? extras?.(data, held, onGo) : undefined;
   const shown = own ?? (extra?.title ? { title: extra.title, body: null } : null);
   const key = held && `${held.kind}:${"id" in held ? held.id : ""}`;
-  const unheard = target?.kind === "moved" && data?.moved === undefined;
+  const unheard = (target?.kind === "moved" && data?.moved === undefined) || (target?.kind === "comments" && commentsPending);
   const gone = !!data && !!target && !shown && !unheard;
 
   useEffect(() => {

@@ -46,6 +46,7 @@ export interface Comment {
 }
 
 export interface NewComment {
+  id: string;
   on: Place;
   text: string;
   reader: Reader;
@@ -66,14 +67,41 @@ export async function listComments(slug: string, signal?: AbortSignal): Promise<
   return answer.comments;
 }
 
+const WRITE_LIMIT_MS = 30_000;
+
+export function newCommentId(): string {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+async function write(path: string, init: RequestInit): Promise<Comment> {
+  const stop = new AbortController();
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    limit = setTimeout(() => {
+      stop.abort();
+      reject(new Error("no answer in time"));
+    }, WRITE_LIMIT_MS);
+  });
+  try {
+    return (await Promise.race([apiFetch(path, { ...init, signal: stop.signal }), late])) as Comment;
+  } finally {
+    clearTimeout(limit);
+  }
+}
+
 export function postComment(slug: string, comment: NewComment): Promise<Comment> {
-  return apiFetch(listOf(slug), { method: "POST", body: JSON.stringify(comment) }) as Promise<Comment>;
+  return write(listOf(slug), { method: "POST", body: JSON.stringify(comment) });
 }
 
 export function patchComment(id: string, patch: CommentPatch): Promise<Comment> {
-  return apiFetch(one(id), { method: "PATCH", body: JSON.stringify(patch) }) as Promise<Comment>;
+  return write(one(id), { method: "PATCH", body: JSON.stringify(patch) });
 }
 
 export function undoComment(id: string): Promise<Comment> {
-  return apiFetch(`${one(id)}/undo`, { method: "POST" }) as Promise<Comment>;
+  return write(`${one(id)}/undo`, { method: "POST" });
 }

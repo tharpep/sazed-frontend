@@ -51,9 +51,19 @@ export const answerOf = (c: Comment) => (unread(c) && c.picked === null ? null :
 
 export const placeKey = (place: Pick<Place, "kind" | "id">) => `${place.kind}:${place.id}`;
 
+export const answerKey = (id: string) => `answer:${id}`;
+
+export const isAnswerKey = (key: string) => key.startsWith(answerKey(""));
+
 const partName = (data: ProjectMap, id: string | null) => data.map?.parts.find((p) => p.id === id)?.name ?? null;
 
-export function nameNow(data: ProjectMap, on: Place): string | null {
+export function nowAt(data: ProjectMap, on: Place): Place {
+  const finished = on.kind === "step" && !data.road.steps.some((s) => s.id === on.id) && data.past.some((e) => e.id === on.id);
+  return finished ? { ...on, kind: "past" } : on;
+}
+
+export function nameNow(data: ProjectMap, place: Place): string | null {
+  const on = nowAt(data, place);
   if (on.kind === "project") return data.title;
   if (on.kind === "part") return partName(data, on.id);
   if (on.kind === "step") return data.road.steps.find((s) => s.id === on.id)?.title ?? null;

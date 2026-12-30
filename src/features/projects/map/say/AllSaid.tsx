@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 import { Rows, Section } from "../panel/rows";
 import type { Target } from "../usePanelTrail";
-import { calledThen, nameNow, stateWords } from "./comments";
+import { calledThen, nameNow, nowAt, stateWords } from "./comments";
 import { ClosedFold, Said, SaidList } from "./Said";
 import { SpeechMark } from "./SpeechMark";
 import type { Say } from "./useSay";
@@ -18,7 +18,8 @@ interface AllSaidProps {
 }
 
 function PlaceRow({ data, comment, onGo }: { data: ProjectMap; comment: Comment; onGo: (target: Target) => void }) {
-  const { on, state } = comment;
+  const { state } = comment;
+  const on = nowAt(data, comment.on);
   const then = calledThen(data, comment);
   return (
     <li>

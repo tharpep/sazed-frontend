@@ -1,13 +1,12 @@
 import { useRef, useState } from "react";
 
 import type { Comment } from "@/api/comments";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 import type { MapExtras } from "../extras";
 import type { Target } from "../usePanelTrail";
 import { AllSaid } from "./AllSaid";
-import { READER_NAME, placeKey, placeOf } from "./comments";
+import { CommentsButton } from "./CommentsButton";
+import { READER_NAME, nowAt, placeKey, placeOf } from "./comments";
 import { ClosedFold, SaidList } from "./Said";
 import { SayField } from "./SayField";
 import { SpeechMark } from "./SpeechMark";
@@ -16,7 +15,8 @@ import type { Say } from "./useSay";
 const bringUp = (id: string) =>
   requestAnimationFrame(() => document.querySelector(`[data-comment="${id}"]`)?.scrollIntoView?.({ block: "nearest" }));
 
-const onTarget = (target: Target) => (c: Comment) => "id" in target && c.on.kind === target.kind && c.on.id === target.id;
+const onTarget = (target: Target) => (c: Comment) =>
+  "id" in target && c.on.id === target.id && (c.on.kind === target.kind || (target.kind === "past" && c.on.kind === "step"));
 
 export function useSayExtras(say: Say): MapExtras | undefined {
   const [answeringId, setAnswering] = useState<string | null>(null);
@@ -33,18 +33,7 @@ export function useSayExtras(say: Say): MapExtras | undefined {
   };
 
   return {
-    head: (show) => (
-      <Button
-        variant="ghost"
-        aria-label={open.length ? `Comments, ${open.length} open${waits ? ", one waits for your answer" : ""}` : "Comments"}
-        onClick={() => show({ kind: "comments" })}
-        className="h-11 min-w-11 gap-1.5 rounded-full px-2.5 text-meta font-normal desk:h-9"
-      >
-        <SpeechMark waits={waits} className={cn(!waits && "fill-none")} />
-        <span className="@max-[1100px]:hidden">Comments</span>
-        {open.length > 0 && <span className="font-mono tabular-nums">{open.length}</span>}
-      </Button>
-    ),
+    head: (show) => <CommentsButton waits={waits} count={open.length} onClick={() => show({ kind: "comments" })} />,
     mark: (targets) => {
       const here = targets.flatMap((target) => open.filter(onTarget(target)));
       if (!here.length) return null;
@@ -68,8 +57,8 @@ export function useSayExtras(say: Say): MapExtras | undefined {
       const parts = { say, data, onAnswer: answer };
       const here = say.comments.filter(onTarget(target));
       const all = target.kind === "comments";
-      const asked = answering && (all || placeKey(answering.on) === placeKey(on)) ? answering : null;
-      const to = asked?.on ?? on;
+      const asked = answering && (all || placeKey(nowAt(data, answering.on)) === placeKey(on)) ? answering : null;
+      const to = asked ? nowAt(data, asked.on) : on;
       return {
         title: all ? "Comments" : undefined,
         first: all ? (
@@ -89,7 +78,7 @@ export function useSayExtras(say: Say): MapExtras | undefined {
             on={to}
             field={field}
             answering={asked}
-            onStopAnswering={() => setAnswering(null)}
+            onStopAnswering={() => setAnswering((was) => (was === asked?.id ? null : was))}
             onSent={bringUp}
           />
         ),
