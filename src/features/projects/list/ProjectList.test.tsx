@@ -276,6 +276,26 @@ describe("what waits for you, as Sazed sends it", () => {
     ]);
     expect(clean(fold("Paused or parked"))).toBe("Paused or parked 1");
   });
+
+  it.each<[string, Wait[]]>([
+    ["1 thing waits for you", [...waits(1, "say"), ...waits(2, "plan")]],
+    ["3 things wait for you", waits(3)],
+  ])("says after a Next that is none of them: %s, in amber", async (words, sent) => {
+    await mount([sending("kite", sent, { landed: null, half: null })]);
+    const { cell } = line("kite", "Next");
+    expect(clean(cell)).toMatch(new RegExp(`Start it, the plan has your yes.*${words}`));
+    const said = [...cell.querySelectorAll(".text-warn")].map(clean).join(" ");
+    expect(said).toContain(words);
+  });
+
+  it.each<[string, string, string]>([
+    ["the wait on Next's card", "item:c-next", "since 10 Dec"],
+    ["Next itself, with no wait on its card", "item:other", "since 22 Dec"],
+  ])("dates Next by %s", async (_whose, card_id, date) => {
+    const next = nextLine({ act: "merge", since: "2026-12-22" });
+    await mount([sending("kite", [wait({ card_id, since: "2026-12-10T12:00:00Z" })], { group: "you", next })]);
+    expect(line("kite", "Next").note).toContain(`Merge it, waiting ${date}`);
+  });
 });
 
 describe("the squares", () => {

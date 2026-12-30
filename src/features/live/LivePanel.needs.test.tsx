@@ -154,6 +154,21 @@ describe.each(VIEWPORTS)("LivePanel needs you, counted by act, on a %s", (viewpo
     expect(text()).not.toMatch(/ready to merge|to approve|title \d/);
   });
 
+  it("counts a row with no act it knows by its kind, once any row carries an act", async () => {
+    const quiet = { blocking: false, ref: {} };
+    const needs = [
+      need({ kind: "card", act: "answer", title: "Pick a colour", ref: { card_id: "item:card-9" } }),
+      need({ ...quiet, kind: "card" }),
+      need({ ...quiet, kind: "card", act: "rehearse" as never }),
+      need({ ...quiet, kind: "plan", act: null }),
+    ];
+    serve(payload({ needs_you: needs }));
+    await mount();
+    expect(one("2 to answer")).toBeTruthy();
+    expect(one("1 plan to read")).toBeTruthy();
+    expect(text()).not.toMatch(/ready to merge|to approve/);
+  });
+
   it("counts one plan in the singular", async () => {
     serve(payload({ needs_you: acting("plan", 1) }));
     await mount();

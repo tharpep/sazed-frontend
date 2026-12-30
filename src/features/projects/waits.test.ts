@@ -17,6 +17,15 @@ describe("the words for a wait", () => {
   });
 });
 
+describe("the words for a kind it does not know", () => {
+  const unknown = (text: string | null) => waitWords(wait({ kind: "rehearse" as never, text }));
+
+  it("are the wait's text, or nothing", () => {
+    expect(unknown("a rain gauge")).toBe("a rain gauge");
+    expect(unknown(null) || "").toBe("");
+  });
+});
+
 describe("the split", () => {
   it("puts plans apart from what waits, keeping the order given", () => {
     const merge = wait({ card_id: "item:a" });

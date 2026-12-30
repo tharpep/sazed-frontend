@@ -1110,4 +1110,68 @@ describe("what waits for you, as Sazed sends it", () => {
       expect(key()).not.toContain("needs you now");
     });
   });
+
+  const nowhere = (title: string, text = "a spare key") => wait({ kind: "say", card_id: null, step: null, title, text });
+  const item = (title: string) => [...openPanel().querySelectorAll("li")].find((li) => clean(li).includes(title))!;
+
+  describe("a wait with no card and no step", () => {
+    it("is opened by the pill as the panel, where its row is plain text", async () => {
+      await withWaits([nowhere("Hand over the shed")]);
+
+      expect(pills()).toEqual(["Waits for you: Hand over the shed"]);
+      await press(button("Waits for you: Hand over the shed"));
+      expect(panelTitle()).toBe("Waits for you");
+      expect(clean(item("Hand over the shed"))).toContain("a spare key");
+      expect(hasRow("Hand over the shed")).toBe(false);
+      expect(item("Hand over the shed").querySelector('button, [role="button"], [class*="chevron"]')).toBeNull();
+    });
+
+    it("keeps its own row key beside another such wait", async () => {
+      const errors = vi.spyOn(console, "error");
+      await withWaits([nowhere("Hand over the shed"), nowhere("Name the new path")]);
+      await press(button("2 wait for you"));
+
+      expect(clean(openPanel())).toContain("Hand over the shed");
+      expect(clean(openPanel())).toContain("Name the new path");
+      expect(errors.mock.calls.filter((call) => String(call[0]).includes("same key"))).toEqual([]);
+    });
+  });
+
+  describe("a box's panel", () => {
+    it("lists under Needs you every wait that made it amber, each card once", async () => {
+      await withWaits([
+        wait({ card_id: "item:aaaa0007", part: "trail", title: "Sketch a tide table" }),
+        merge,
+        { ...answer, step: "gate" },
+        say,
+        { ...legend, part: "weather" },
+        wait({ card_id: "item:aaaa0012", part: "atlas", title: "Choose a compass rose" }),
+      ]);
+      await press(box(WHAT.trail));
+
+      const needs = lines(/^Needs you/);
+      expect(needs).toHaveLength(4);
+      for (const title of ["Sketch a tide table", "Cut a new key", "Paint the well covers", "Warn about rain"]) {
+        expect([title, needs.filter((line) => line.includes(title)).length]).toEqual([title, 1]);
+      }
+      expect(buttons(openPanel()).filter((b) => clean(b).includes("Paint the well covers"))).toHaveLength(1);
+    });
+  });
+
+  describe("a later step", () => {
+    const onNight = { step: "night", part: "place" };
+
+    it("is amber for a card on it, without saying what it needs", async () => {
+      await withWaits([wait({ ...onNight, card_id: "item:aaaa0003", title: "Add a picnic spot" })]);
+
+      expect(marker("Light the night path")).toBe("Needs you");
+      expect(clean(roadStep("Light the night path"))).not.toContain("needs");
+    });
+
+    it("says what it needs when the wait is its own say", async () => {
+      await withWaits([wait({ ...onNight, kind: "say", card_id: null, title: "Light the night path", text: "your pick of lamp" })]);
+
+      expect(clean(roadStep("Light the night path"))).toContain("needs your pick of lamp");
+    });
+  });
 });
