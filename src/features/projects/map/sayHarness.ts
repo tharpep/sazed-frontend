@@ -83,6 +83,9 @@ function routeOf(method: string, path: string): { route: Route; id: string } | n
   return one ? { route: (one[2] as Route | undefined) ?? "patch", id: decodeURIComponent(one[1]) } : null;
 }
 
+const cut = (signal: AbortSignal) =>
+  new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+
 export function sazed(...start: Said[]) {
   let made = 0;
   const server = {
@@ -109,8 +112,10 @@ export function sazed(...start: Said[]) {
   function handle({ route, id, body }: Call): unknown {
     if (route === "list") return { comments: structuredClone(server.comments) };
     if (route === "post") {
-      const { on, text, reader } = body as unknown as Pick<Said, "on" | "text" | "reader">;
-      const next = said(`new-${++made}`, on, { text, reader, state: reader === "claude" ? "kept" : "sent" }, 0);
+      const { id: own, on, text, reader } = body as unknown as Pick<Said, "on" | "text" | "reader"> & { id?: string };
+      const stored = server.comments.find((c) => c.id === own);
+      if (stored) return structuredClone(stored);
+      const next = said(own ?? `new-${++made}`, on, { text, reader, state: reader === "claude" ? "kept" : "sent" }, 0);
       server.comments.unshift(next);
       return structuredClone(next);
     }
@@ -137,7 +142,8 @@ export function sazed(...start: Said[]) {
     const call = { ...found, body };
     server.calls.push(call);
     const own = server.on[call.route];
-    return own ? own(call) : handle(call);
+    const answer = own ? own(call) : handle(call);
+    return init?.signal ? Promise.race([answer, cut(init.signal)]) : answer;
   });
 
   return server;

@@ -101,6 +101,7 @@ import {
   tap,
   typeIn,
   writes,
+  type Call,
   type Route,
   type Said,
 } from "./map/sayHarness";
@@ -739,7 +740,7 @@ describe("comments on the page", () => {
       expect(clean(openPanel())).toContain("Sazed reads it and answers here");
       await press(button("Send"));
 
-      expect(server.bodies("post")).toEqual([{ on: ON.signs, text: "Say where the forks are.", reader: "sazed" }]);
+      expect(server.bodies("post")).toEqual([{ id: expect.any(String), on: ON.signs, text: "Say where the forks are.", reader: "sazed" }]);
       expect(field().value).toBe("");
       expect(exactly(note("Say where the forks are."), "Sent to Sazed")).toBe(true);
       expect(commented(box(WHAT.signs))).toBe(true);
@@ -758,7 +759,7 @@ describe("comments on the page", () => {
       await typeIn("A word about this.");
       await press(button("Send"));
 
-      expect(server.bodies("post")).toEqual([{ on, text: "A word about this.", reader: "sazed" }]);
+      expect(server.bodies("post")).toEqual([{ id: expect.any(String), on, text: "A word about this.", reader: "sazed" }]);
       expect(hasNote("A word about this.")).toBe(true);
     });
 
@@ -770,7 +771,7 @@ describe("comments on the page", () => {
       await press(button("Send"));
       await pass(6_000);
 
-      expect(server.bodies("post")).toEqual([{ on: ON.signs, text: "Count the boards.", reader: "claude" }]);
+      expect(server.bodies("post")).toEqual([{ id: expect.any(String), on: ON.signs, text: "Count the boards.", reader: "claude" }]);
       expect(exactly(note("Count the boards."), "Kept for the next Claude session")).toBe(true);
       expect(server.count("list")).toBeLessThanOrEqual(2);
     });
@@ -780,7 +781,7 @@ describe("comments on the page", () => {
       await press(box(WHAT.signs));
       await typeIn("Read this now.");
       await press(button("Send"));
-      server.set("new-1", { state: "reading" });
+      server.set(server.comments[0].id, { state: "reading" });
       await pass(2_100);
 
       expect(exactly(note("Read this now."), "Sazed is reading")).toBe(true);
@@ -792,7 +793,7 @@ describe("comments on the page", () => {
       await press(box(WHAT.signs));
       await typeIn("And this one.");
       await press(button("Send"));
-      server.set("new-1", { state: "done", answer: "Answered at once." });
+      server.set(server.comments[0].id, { state: "done", answer: "Answered at once." });
       await pass(2_100);
 
       expect(clean(note("And this one."))).toContain("Answered at once.");
@@ -1278,6 +1279,354 @@ describe("comments on the page", () => {
 
       expect(panelTitle()).toBe("Places");
       expect(server.opened).toEqual(["part:place"]);
+    });
+  });
+
+  const SEND = /^(Send|Try again)$/;
+  const UUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+  const NOT_SENT = "Couldn't send it. Your words are still here.";
+  const ids = (server: ReturnType<typeof sazed>) => server.bodies("post").map((body) => body.id);
+  const disabled = (el: Element) => el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true";
+  const send = async (words: string, post?: (server: ReturnType<typeof sazed>) => (call: Call) => unknown) => {
+    const server = await visit();
+    if (post) server.on.post = post(server);
+    await press(box(WHAT.signs));
+    await typeIn(words);
+    await press(button("Send"));
+    return server;
+  };
+
+  describe("the words of an answer", () => {
+    const answering = async () => {
+      const server = await under(ASKS);
+      await typeIn("Half a comment.");
+      await press(action(C1, "Answer in words"));
+      return server;
+    };
+
+    it("are typed apart from the comment half typed there, and each comes back", async () => {
+      const server = await answering();
+      expect(field().value).toBe("");
+      await typeIn("Half an answer");
+      await press(button("Not now"));
+      expect(field().value).toBe("Half a comment.");
+      expect(writes()).toEqual([]);
+
+      await press(action(C1, "Answer in words"));
+      expect(field().value).toBe("Half an answer");
+      await press(button("Send"));
+      expect(server.bodies("patch")).toEqual([{ picked: "Half an answer" }]);
+      expect(field().value).toBe("Half a comment.");
+    });
+
+    it("never post as a comment once the question is answered elsewhere", async () => {
+      const server = await answering();
+      await typeIn("Half an answer");
+      server.set("c1", { state: "done", picked: "All of them", choices: null });
+      await poll();
+      expect(fieldName()).toBe("Say something about Signs");
+      expect(field().value).toBe("Half a comment.");
+      await press(button("Send"));
+
+      expect(server.bodies("post").map((body) => body.text)).toEqual(["Half a comment."]);
+    });
+
+    it.each(["no longer asks", "is gone"])("are dropped when the question's comment %s", async (how) => {
+      const server = await answering();
+      await typeIn("Half an answer");
+      const asked = server.view("c1");
+      if (how === "is gone") server.comments = [];
+      else server.set("c1", { state: "done", choices: null });
+      await poll();
+      server.comments = [asked];
+      await poll();
+      await press(action(C1, "Answer in words"));
+
+      expect(field().value).toBe("");
+    });
+  });
+
+  describe("a comment stored once", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const refusing = () => () => Promise.reject(down());
+    const storedThen = (answer: () => Promise<never>) => (server: ReturnType<typeof sazed>) => (call: Call) => {
+      server.handle(call);
+      return answer();
+    };
+
+    it("is posted with an id that every retry of the same words keeps, a reload between", async () => {
+      const server = await send("Only once.", refusing);
+      await advance(100);
+      await press(button("Try again"));
+      await revisit();
+      await press(box(WHAT.signs));
+      await press(button(SEND));
+
+      expect(ids(server)).toHaveLength(3);
+      expect(ids(server)[0]).toMatch(UUID);
+      expect(new Set(ids(server)).size).toBe(1);
+    });
+
+    it.each([
+      ["the words", () => typeIn("Other words.")],
+      ["the reader", pickClaude],
+      [
+        "the place",
+        async () => {
+          await press(box(WHAT.place));
+          await typeIn("Only once.");
+        },
+      ],
+    ] as [string, () => Promise<void>][])("gets a new id when %s changed", async (_what, change) => {
+      const server = await send("Only once.", refusing);
+      await change();
+      await press(button(SEND));
+
+      expect(ids(server)).toHaveLength(2);
+      expect(ids(server)[1]).toMatch(UUID);
+      expect(ids(server)[1]).not.toBe(ids(server)[0]);
+    });
+
+    it("gives the same words a new id once they are stored", async () => {
+      const server = await send("Again.");
+      await typeIn("Again.");
+      await press(button("Send"));
+
+      expect(new Set(ids(server)).size).toBe(2);
+      expect(ids(server)[1]).toMatch(UUID);
+    });
+
+    it("has an id on plain http, where crypto.randomUUID is missing", async () => {
+      const real = globalThis.crypto;
+      vi.stubGlobal("crypto", { getRandomValues: real.getRandomValues.bind(real) });
+      const server = await send("Over plain http.");
+
+      expect(ids(server)[0]).toMatch(UUID);
+    });
+
+    it("counts as sent when the reply is lost and the list holds it", async () => {
+      const server = await send("Only once.", storedThen(() => Promise.reject(new TypeError("Failed to fetch"))));
+
+      expect(field().value).toBe("");
+      expect(clean(openPanel())).not.toContain("Couldn't send it");
+      expect(hasNote("Only once.")).toBe(true);
+      expect(server.count("post")).toBe(1);
+    });
+
+    it("clears the draft and the error when a later list holds it", async () => {
+      const server = await send("Only once.", refusing);
+      expect(clean(openPanel())).toContain(NOT_SENT);
+      server.handle(server.calls.find((c) => c.route === "post")!);
+      await poll();
+
+      expect(field().value).toBe("");
+      expect(clean(openPanel())).not.toContain("Couldn't send it");
+    });
+
+    it("keeps its id when he leaves the page mid-send and sends again", async () => {
+      const server = await send("Only once.", () => hang);
+      await revisit();
+      await press(box(WHAT.signs));
+      expect(field().value).toBe("Only once.");
+      await press(button(SEND));
+
+      expect(ids(server)).toHaveLength(2);
+      expect(ids(server)[0]).toMatch(UUID);
+      expect(ids(server)[1]).toBe(ids(server)[0]);
+    });
+
+    it("has its draft cleared when the send finished after he left", async () => {
+      const server = await send("Only once.", storedThen(hang));
+      await revisit();
+      await press(box(WHAT.signs));
+
+      expect(field().value).toBe("");
+      expect(hasNote("Only once.")).toBe(true);
+      expect(server.count("post")).toBe(1);
+    });
+  });
+
+  describe("a write that never answers", () => {
+    it("ends a send after 30 seconds, keeps his words and reads the list again", async () => {
+      const server = await send("Still here.", () => hang);
+      await pass(25_000);
+      expect(clean(openPanel())).not.toContain("Couldn't send it");
+      const lists = server.count("list");
+      await pass(6_000);
+
+      expect(clean(openPanel())).toContain(NOT_SENT);
+      expect(field().value).toBe("Still here.");
+      expect(server.count("list")).toBeGreaterThan(lists);
+      expect(disabled(button("Try again"))).toBe(false);
+      await press(button("Try again"));
+      expect(server.count("post")).toBe(2);
+    });
+
+    it.each([
+      ["Close", {}, "Close", "patch"],
+      ["Undo", { changes: [WORDS] }, "Undo", "undo"],
+      ["a choice", ASKS, "All of them", "patch"],
+    ] as [string, Partial<Said>, string, Route][])("ends %s after 30 seconds, and every button works again", async (_what, over, name, route) => {
+      const server = await under(over);
+      server.on[route] = hang;
+      await press(action(C1, name));
+      await pass(25_000);
+      expect(clean(note(C1))).not.toContain("Couldn't do that");
+      const lists = server.count("list");
+      await pass(6_000);
+
+      expect(clean(note(C1))).toContain("Couldn't do that. Try again.");
+      expect(server.count("list")).toBeGreaterThan(lists);
+      expect(buttons(note(C1)).filter(disabled)).toEqual([]);
+      await press(action(C1, name));
+      expect(server.count(route)).toBe(2);
+    });
+  });
+
+  describe("an action under way", () => {
+    it.each([
+      ["Undo", { changes: [WORDS] }, "Undo", "undo", "Undoing…"],
+      ["Close", {}, "Close", "patch", "Closing…"],
+      ["Open again", { closed: true }, "Open again", "patch", "Opening…"],
+      ["Try again", { state: "failed" }, "Try again", "patch", "Trying…"],
+      ["Keep for Claude", { state: "failed" }, "Keep for Claude", "patch", "Sending…"],
+      ["Ask Sazed now", CLAUDES, "Ask Sazed now", "patch", "Sending…"],
+      ["a choice", ASKS, "All of them", "patch", "Sending…"],
+    ] as [string, Partial<Said>, string, Route, string][])("says so on %s, and disables the comment's buttons", async (_what, over, name, route, word) => {
+      const server = await under(over);
+      if (over.closed) await press(button("Closed comments · 1"));
+      server.on[route] = hang;
+      await press(action(C1, name));
+      const all = buttons(note(C1));
+
+      expect(all.filter((b) => nameOf(b).includes(word))).toHaveLength(1);
+      expect(all.filter((b) => !disabled(b)).map(nameOf)).toEqual([]);
+    });
+
+    it("is not undone by a list asked for before it that arrives after", async () => {
+      const server = await visit(said("c1", ON.signs, { state: "sent" }), said("c2", ON.signs));
+      await press(box(WHAT.signs));
+      const stale = { comments: [server.view("c1"), server.view("c2")] };
+      const held = deferred<unknown>();
+      server.on.list = () => held.promise;
+      await pass(2_100);
+      delete server.on.list;
+      await press(action(C2, "Close"));
+      await act(async () => held.resolve(stale));
+      await advance(0);
+
+      expect(hasNote(C2)).toBe(false);
+    });
+  });
+
+  describe("a comment on a step that has finished", () => {
+    const AS_STEP = { kind: "step", id: "ws-3", name: "Somewhere to park" } as const;
+
+    it.each([
+      ["its own stop", AS_STEP, "Somewhere to park"],
+      ["the earlier stop it is folded into", { kind: "step", id: "ws-0", name: "Paper sketches" } as const, "2 earlier"],
+    ])("marks %s", async (_what, on, stop) => {
+      await visit(said("c1", on));
+
+      expect(commented(roadStep(stop))).toBe(true);
+    });
+
+    it("shows in that entry's panel, and a new one there is posted as past", async () => {
+      const server = await visit(said("c1", AS_STEP));
+      await press(roadStep("Somewhere to park"));
+      expect(hasNote(C1)).toBe(true);
+      await typeIn("And another.");
+      await press(button("Send"));
+
+      expect(server.bodies("post").map((body) => body.on)).toEqual([ON.parking]);
+    });
+
+    it("keeps its name in All comments, not among the boxes that are gone", async () => {
+      await visit(said("c1", AS_STEP));
+      await openComments();
+
+      expect(sectionNames().filter((name) => /gone/.test(name))).toEqual([]);
+      expect(clean(note(C1))).toContain("Somewhere to park");
+      expect(clean(note(C1))).not.toContain("was on");
+    });
+  });
+
+  describe("the first list", () => {
+    it("has not come yet: the Comments panel stays open over a reload", async () => {
+      const server = await visit(said("c1", ON.signs));
+      await openComments();
+      const held = deferred<unknown>();
+      server.on.list = () => held.promise;
+      await revisit();
+      await advance(500);
+      await act(async () => held.resolve({ comments: [server.view("c1")] }));
+      await advance(500);
+
+      expect(panel()).not.toBeNull();
+      expect(panelTitle()).toBe("Comments");
+      expect(hasNote(C1)).toBe(true);
+    });
+
+    it("moves nothing in the header when it comes", async () => {
+      const server = sazed(said("c1", ON.signs));
+      const held = deferred<unknown>();
+      server.on.list = () => held.promise;
+      await render(<ProjectsPage />);
+      const around = (el: Element) => {
+        const found: string[] = [];
+        for (let up = el.parentElement; up; up = up.parentElement) {
+          found.push(`${up.tagName} ${up.className} ${up.childElementCount}`);
+          if (up.tagName === "HEADER") break;
+        }
+        return found;
+      };
+      const shape = () => [around(document.querySelector("header h2")!), around(button("As lists"))];
+      const before = shape();
+      await act(async () => held.resolve({ comments: [server.view("c1")] }));
+      await advance(500);
+
+      expect(nameOf(commentsButton())).toBe("Comments, 1 open");
+      expect(shape()).toEqual(before);
+    });
+  });
+
+  describe("two tabs", () => {
+    it("keep each other's drafts", async () => {
+      await visit();
+      await press(roadStep("Open the gate"));
+      await typeIn("From the other tab");
+      const theirs = Object.keys(localStorage).map((key) => [key, localStorage.getItem(key)!]);
+      localStorage.clear();
+      await revisit();
+      await press(box(WHAT.signs));
+      for (const [key, value] of theirs) localStorage.setItem(key, value);
+      await typeIn("From this tab");
+      await revisit();
+      await press(box(WHAT.signs));
+      expect(field().value).toBe("From this tab");
+      await press(closeButton());
+      await press(roadStep("Open the gate"));
+
+      expect(field().value).toBe("From the other tab");
+    });
+  });
+
+  describe("a send that ends after he moved on", () => {
+    it("leaves the focus in the field he is in", async () => {
+      const held = deferred<unknown>();
+      const server = await send("Slow one.", (fake) => (call) => held.promise.then(() => fake.handle(call)));
+      await press(box(WHAT.place));
+      await typeIn("Now writing here.");
+      const here = field();
+      expect(document.activeElement).toBe(here);
+      await act(async () => held.resolve(null));
+      await advance(500);
+
+      expect(server.comments).toHaveLength(1);
+      expect(document.activeElement).toBe(here);
     });
   });
 });
