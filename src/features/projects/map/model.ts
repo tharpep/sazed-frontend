@@ -1,4 +1,7 @@
 import type { MapList, MapPart, ProjectMap, RoadStep } from "@/api/projectMap";
+import type { Wait } from "@/api/projects";
+
+import { splitWaits } from "../waits";
 
 export type Zone = "left" | "middle" | "right" | "below";
 export type PartState = "needs_me" | "in_flight" | "none" | "";
@@ -19,13 +22,31 @@ export function stepsOn(data: ProjectMap, id: string): RoadStep[] {
   return data.road.steps.filter((s) => s.parts.includes(id));
 }
 
-export function waitsOnYou(step: RoadStep): boolean {
+export function waitsOnYou(step: RoadStep, waits?: readonly Wait[]): boolean {
+  if (waits) return splitWaits(waits).waits.some((w) => w.step === step.id);
   return step.status === "needs_me" && !step.later;
+}
+
+export function withWaits(data: ProjectMap): ProjectMap {
+  const { waits } = data;
+  if (!waits) return data;
+  const steps = data.road.steps.map((step): RoadStep => {
+    if (waitsOnYou(step, waits)) return { ...step, status: "needs_me", later: false };
+    return step.status === "needs_me" && !step.later ? { ...step, status: "next" } : step;
+  });
+  return { ...data, road: { ...data.road, steps } };
+}
+
+function partWaits(data: ProjectMap, id: string): boolean {
+  if (!data.waits) return stepsOn(data, id).some((s) => waitsOnYou(s));
+  const inside = data.map ? under(data.map, id) : [id];
+  const onSteps = inside.flatMap((part) => stepsOn(data, part)).some((s) => waitsOnYou(s, data.waits));
+  return onSteps || splitWaits(data.waits).waits.some((w) => w.part !== null && inside.includes(w.part));
 }
 
 export function partState(data: ProjectMap, id: string): PartState {
   const steps = stepsOn(data, id);
-  if (steps.some(waitsOnYou)) return "needs_me";
+  if (partWaits(data, id)) return "needs_me";
   if (steps.some((s) => s.status === "in_flight")) return "in_flight";
   if (data.map?.parts.find((p) => p.id === id)?.now?.length) return "";
   const cards = data.cards.filter((c) => c.part === id);

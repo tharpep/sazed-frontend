@@ -2,12 +2,15 @@ import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 
 import type { MapCard, MapPart, ProjectMap, RoadStep } from "@/api/projectMap";
+import type { Wait } from "@/api/projects";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { openCardSheet } from "@/features/backlog/CardSheet";
 
+import { waitName, waitSince, waitWords } from "../../waits";
 import { Glyph } from "../Glyph";
 import { partState, under } from "../model";
+import { openWait } from "../openWait";
 import type { Target } from "../usePanelTrail";
 import { cardLook, day, stepLook, waitText } from "../words";
 
@@ -111,4 +114,24 @@ export function CardRows({ cards }: { cards: MapCard[] }) {
   );
 }
 
-export const newestFirst = (cards: MapCard[]) => [...cards].sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? ""));
+export function WaitRows({ waits, onGo }: { waits: Wait[]; onGo: (target: Target) => void }) {
+  return (
+    <Rows>
+      {waits.map((w) => {
+        const since = waitSince(w);
+        return (
+          <Row
+            key={w.card_id ?? `${w.kind}:${w.step}`}
+            mark={w.kind !== "plan" && <Glyph look="needs_me" size="sm" />}
+            title={waitName(w)}
+            small={waitWords(w)}
+            end={since ? <span className="text-caption whitespace-nowrap text-muted-foreground">{since}</span> : undefined}
+            onClick={() => openWait(w, onGo)}
+          />
+        );
+      })}
+    </Rows>
+  );
+}
+
+export const newestFirst =(cards: MapCard[]) => [...cards].sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? ""));

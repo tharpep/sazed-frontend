@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronRight } from "lucide-react";
 
 import type { Project, ProjectCard, Workstream, WorkstreamStatus } from "@/api/projects";
 import { Button } from "@/components/ui/button";
+import { dayWithYear } from "@/features/projects/map/words";
 import { cn } from "@/lib/utils";
 
 import { CardAnswer, CardFrame, CardHeader, Num } from "./card/frame";
@@ -181,7 +182,14 @@ function ProjectCardView(project: Project) {
           </div>
         </>
       )}
-      {update && <p className="mt-1.5 mb-0 line-clamp-2 text-caption [overflow-wrap:anywhere] text-card-ink-3">{update}</p>}
+      {update && (
+        <p className="mt-1.5 mb-0 line-clamp-2 text-caption [overflow-wrap:anywhere] text-card-ink-3">
+          {project.latest_update && project.latest_update_at && (
+            <span className="whitespace-nowrap">{dayWithYear(project.latest_update_at)} · </span>
+          )}
+          {update}
+        </p>
+      )}
     </CardFrame>
   );
 }

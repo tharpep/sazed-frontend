@@ -1,6 +1,7 @@
 import type { HalfLine, LandedLine, LineAct, LineGroup, NextLine, Project } from "@/api/projects";
 
-import { count, day } from "../map/words";
+import { count, dayWithYear } from "../map/words";
+import { splitWaits } from "../waits";
 
 export type ListGroup = LineGroup | "plain";
 
@@ -19,7 +20,15 @@ const MINE: ReadonlySet<string> = new Set<LineAct>(["merge", "answer", "hand"]);
 
 export const isMine = (next: NextLine) => MINE.has(next.act);
 
-export const waitsForYou = (project: Project) => !!project.lines && isMine(project.lines.next);
+export function thingsWaiting(project: Project): number {
+  if (project.waits) return splitWaits(project.waits).waits.length;
+  return project.lines && isMine(project.lines.next) ? 1 : 0;
+}
+
+export function moreWaiting(project: Project): number {
+  if (!project.waits || !project.lines || !isMine(project.lines.next)) return 0;
+  return Math.max(0, thingsWaiting(project) - 1);
+}
 
 export const isPlain = (next: NextLine) => next.act === "wait";
 
@@ -35,23 +44,29 @@ export function groupProjects(projects: readonly Project[]): Grouped {
     if (group && Object.prototype.hasOwnProperty.call(grouped, group)) grouped[group].push(project);
     else grouped[project.state === "paused" || project.tier === "parked" ? "rest" : "plain"].push(project);
   }
-  grouped.rest.sort((a, b) => Number(waitsForYou(b)) - Number(waitsForYou(a)) || activity(b) - activity(a));
+  grouped.rest.sort((a, b) => Number(thingsWaiting(b) > 0) - Number(thingsWaiting(a) > 0) || activity(b) - activity(a));
   return grouped;
 }
 
+function thingsLine(grouped: Grouped): string {
+  const outside = GROUPS.flatMap(({ id }) => (id === "rest" ? [] : grouped[id]));
+  const things = outside.reduce((n, p) => n + thingsWaiting(p), 0);
+  const inProjects = outside.filter((p) => thingsWaiting(p) > 0).length;
+  const plans = outside.reduce((n, p) => n + splitWaits(p.waits).plans.length, 0);
+  const waiting = things
+    ? `${count(things, "thing waits", "things wait")} for you in ${count(inProjects, "project")}`
+    : "Nothing waits for you";
+  const moving = count(grouped.moving.length, "project is", "projects are");
+  return `${waiting}, ${moving} moving.${plans ? ` ${count(plans, "plan")} to read.` : ""}`;
+}
+
 export function summaryLine(grouped: Grouped): string | null {
-  if (!Object.values(grouped).some((list) => list.some((p) => p.lines))) return null;
+  const all = Object.values(grouped).flat();
+  if (!all.some((p) => p.lines)) return null;
+  if (all.some((p) => p.waits)) return thingsLine(grouped);
   const you = grouped.you.length;
   const waiting = you ? `${count(you, "waits", "wait")} for you` : "None wait for you";
   return `${waiting}, ${count(grouped.moving.length, "is", "are")} moving.`;
-}
-
-const HALF_YEAR_MS = 183 * 86_400_000;
-
-function dayWithYear(iso: string | null): string {
-  if (!iso) return "";
-  const recent = Date.now() - Date.parse(iso) < HALF_YEAR_MS;
-  return recent ? day(iso) : `${day(iso)} ${iso.slice(0, 4)}`;
 }
 
 const dated = (words: string, iso: string | null) => (iso ? `${words} since ${dayWithYear(iso)}` : words);

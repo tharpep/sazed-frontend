@@ -18,8 +18,8 @@ const TEXT_CLASS = "col-start-1 line-clamp-2 min-w-0 text-body font-medium text-
 
 const WORDS_CLASS = "col-start-1 min-w-0 text-meta";
 
-export function NextCell({ next, onOpenProject }: { next: NextLine; onOpenProject: () => void }) {
-  const words = actWords(next);
+export function NextCell({ next, more, onOpenProject }: { next: NextLine; more: number; onOpenProject: () => void }) {
+  const words = [actWords(next), more > 0 ? `and ${more} more` : null].filter(Boolean).join(" · ");
   const mine = isMine(next);
   const lines = (
     <>

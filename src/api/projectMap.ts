@@ -1,4 +1,4 @@
-import type { CardStage, WorkstreamStatus } from "./projects";
+import type { CardStage, Wait, WorkstreamStatus } from "./projects";
 import { apiFetch } from "./client";
 
 export interface MapPart {
@@ -64,6 +64,7 @@ export interface ProjectMap {
   past: PastEntry[];
   cards: MapCard[];
   problems: string[];
+  waits?: Wait[];
 }
 
 export function getProjectMap(slug: string): Promise<ProjectMap> {

@@ -21,7 +21,10 @@ export function MapKey({ data }: { data: ProjectMap }) {
   const { steps } = data.road;
   const stalled = cards.includes("stalled");
   const building = cards.includes("in_flight") || steps.some((s) => s.status === "in_flight");
-  const now = cards.includes("needs_me") || steps.some(waitsOnYou);
+  const now =
+    cards.includes("needs_me") ||
+    steps.some((s) => waitsOnYou(s, data.waits)) ||
+    map.parts.some((p) => partState(data, p.id) === "needs_me");
   const later = steps.some((s) => s.later);
   const bare = map.parts.some((p) => !childrenOf(map, p.id).length && partState(data, p.id) === "none");
   return (

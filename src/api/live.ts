@@ -1,4 +1,5 @@
 import { apiFetch } from "./client";
+import type { WaitKind } from "./projects";
 
 export type LiveNeedKind = "question" | "held" | "job" | "card" | "dispatch" | "plan" | "confirmations";
 export type LiveUnitKind = "session" | "job" | "dispatch" | "automation";
@@ -13,6 +14,9 @@ export interface LiveNeed {
   since: string | null;
   ref: Record<string, string | null | undefined>;
   blocking: boolean;
+  act?: WaitKind | null;
+  project?: string | null;
+  part?: string | null;
 }
 
 export interface LiveHelper {
@@ -32,6 +36,7 @@ export interface LiveOpenUnit {
   helpers: LiveHelper[];
   pulse: number[] | null;
   computer: string | null;
+  project?: string | null;
 }
 
 export interface LiveComputer {
