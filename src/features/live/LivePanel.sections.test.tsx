@@ -8,7 +8,7 @@ vi.mock("@/api/live", async (importOriginal) => ({
 
 import { useNavStore } from "@/store/navStore";
 
-import { done, payload, planMap, project, secondsAgo, unit } from "./liveFixtures";
+import { done, payload, planMap, project, secondsAgo } from "./liveFixtures";
 import {
   VIEWPORTS,
   headings,
@@ -21,81 +21,8 @@ import {
   rowOf,
   serve,
   tappable,
-  text,
   type Viewport,
 } from "./liveHarness";
-
-describe.each(VIEWPORTS)("LivePanel running now on a %s", (viewport: Viewport) => {
-  installHarness(viewport);
-
-  const UNITS = [
-    unit({ id: "u1", title: "Wire the live feed", doing: "Editing live.py", elapsed_s: 725 }),
-    unit({ id: "u2", kind: "job", title: "Review the plan", doing: "Reading plan.md", elapsed_s: 45 }),
-    unit({ id: "u3", kind: "dispatch", title: "Build the panel", doing: "Running the tests", elapsed_s: 3900 }),
-  ];
-  const TITLES = UNITS.map((u) => u.title);
-
-  it("shows each unit's title, doing line and elapsed time, in the feed's order", async () => {
-    serve(payload({ running: UNITS }));
-    await mount();
-    expect(headings()).toContain("Running now");
-    const [first, second, third] = TITLES.map((title) => rowOf(title, TITLES));
-    expect(first.textContent).toContain("Editing live.py");
-    expect(first.textContent).toContain("12m");
-    expect(second.textContent).toContain("Reading plan.md");
-    expect(second.textContent).toContain("45s");
-    expect(third.textContent).toContain("Running the tests");
-    expect(third.textContent).toContain("1h 5m");
-    expect(inOrder(first, second, third)).toBe(true);
-  });
-
-  it("marks a quiet unit with how long it has been quiet and that it may be stuck", async () => {
-    serve(payload({ running: [UNITS[0], { ...UNITS[1], quiet: true, quiet_s: 360 }] }));
-    await mount();
-    const quiet = rowOf("Review the plan", ["Wire the live feed", "Review the plan"]);
-    const active = rowOf("Wire the live feed", ["Wire the live feed", "Review the plan"]);
-    expect(quiet.textContent).toContain("Quiet 6m · may be stuck");
-    expect(active.textContent).not.toContain("Quiet");
-    expect(active.textContent).not.toContain("may be stuck");
-  });
-
-  it("marks a unit with no activity data and gives the others a pulse that counts their events", async () => {
-    serve(payload({ running: [UNITS[0], { ...UNITS[1], has_activity_data: false, pulse: Array(12).fill(0) }] }));
-    await mount();
-    const bare = rowOf("Review the plan", ["Wire the live feed", "Review the plan"]);
-    const live = rowOf("Wire the live feed", ["Wire the live feed", "Review the plan"]);
-    expect(images(bare)).toContain("no step data");
-    expect(images(live)).not.toContain("no step data");
-    expect(images(live)).toContain("18 events in the last 5 minutes");
-  });
-
-  it.each([
-    [3, "3 sessions paused"],
-    [1, "1 session paused"],
-  ])("says how many sessions are paused when there are %i", async (paused_sessions, line) => {
-    serve(payload({ running: UNITS, paused_sessions }));
-    await mount();
-    expect(text()).toContain(line);
-  });
-
-  it("leaves the paused line out when no session is paused", async () => {
-    serve(payload({ running: UNITS, paused_sessions: 0 }));
-    await mount();
-    expect(text()).not.toContain("paused");
-  });
-
-  it("shows a calm empty line when nothing is running, and not otherwise", async () => {
-    serve(payload({ running: [] }));
-    await mount();
-    expect(text()).toMatch(/nothing (is )?running/i);
-  });
-
-  it("does not show the empty line while something runs", async () => {
-    serve(payload({ running: [UNITS[0]] }));
-    await mount();
-    expect(text()).not.toMatch(/nothing (is )?running/i);
-  });
-});
 
 describe.each(VIEWPORTS)("LivePanel recent on a %s", (viewport: Viewport) => {
   installHarness(viewport);
@@ -118,13 +45,28 @@ describe.each(VIEWPORTS)("LivePanel recent on a %s", (viewport: Viewport) => {
     expect(c.textContent).toContain("2h ago");
   });
 
-  it("marks a failed row and no other", async () => {
-    serve(payload({ recent: ROWS }));
+  it("says how each one ended and how long ago", async () => {
+    const rows = [...ROWS, done({ id: "a1", kind: "automation", title: "Weekly tidy", outcome: "timed_out", finished_at: secondsAgo(10_800) })];
+    const titles = rows.map((r) => r.title);
+    serve(payload({ recent: rows }));
     await mount();
-    const [a, b, c] = TITLES.map((title) => rowOf(title, TITLES));
-    expect(images(b)).toContain("Failed");
-    expect(images(a)).not.toContain("Failed");
-    expect(images(c)).not.toContain("Failed");
+    const [a, b, , d] = titles.map((title) => rowOf(title, titles));
+    expect(a.textContent).toContain("Done 5m ago");
+    expect(b.textContent).toContain("Failed 30m ago");
+    expect(a.textContent).not.toContain("Failed");
+    expect(d.textContent).toContain("Timed out 3h ago");
+  });
+
+  it("calls a session's row closed, with the grey dot, whatever its outcome word", async () => {
+    const rows = [done({ id: "s1", kind: "session", title: "Seed catalogue sorter", finished_at: secondsAgo(16 * 60) }), ROWS[1]];
+    const titles = rows.map((r) => r.title);
+    serve(payload({ recent: rows }));
+    await mount();
+    const [session, job] = titles.map((title) => rowOf(title, titles));
+    expect(session.textContent).toContain("Closed 16m ago");
+    expect(session.textContent).not.toContain("Done");
+    expect(session.querySelector(".bg-muted-foreground")).not.toBeNull();
+    expect(job.querySelector(".bg-muted-foreground")).toBeNull();
   });
 });
 

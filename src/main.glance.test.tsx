@@ -12,7 +12,7 @@ vi.mock("./App", () => ({ default: () => <div data-testid="console-app">console<
 vi.mock("./features/display/DisplayPage", () => ({ DisplayPage: () => <div data-testid="display-page">display</div> }));
 vi.mock("./nav/history", () => ({ HistorySync: () => null }));
 
-import { NOW, payload, unit } from "./features/live/liveFixtures";
+import { NOW, openUnit, payload } from "./features/live/liveFixtures";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.setConfig({ testTimeout: 60_000 });
@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(NOW));
   getLiveMock.mockReset();
-  getLiveMock.mockResolvedValue(payload({ running: [unit({ title: "Wire the live feed" })] }));
+  getLiveMock.mockResolvedValue(payload({ open: [openUnit({ title: "Wire the live feed" })] }));
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     writable: true,
@@ -51,7 +51,7 @@ describe("the /glance route", () => {
   it("renders the live panel", async () => {
     await open("/glance");
     expect(document.body.textContent).toContain("Wire the live feed");
-    expect(document.body.textContent).toContain("last event");
+    expect(document.body.textContent).toContain("Running now");
     expect(getLiveMock).toHaveBeenCalled();
   });
 

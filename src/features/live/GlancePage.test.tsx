@@ -14,7 +14,7 @@ import { parseDeepLink } from "@/nav/deepLinks";
 import { useNavStore } from "@/store/navStore";
 
 import { GlancePage } from "./GlancePage";
-import { need, payload, planMap, project } from "./liveFixtures";
+import { need, openUnit, payload, planMap, project } from "./liveFixtures";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -90,6 +90,14 @@ describe("GlancePage taps", () => {
     await mountGlance();
     tapOn("Approve the job");
     expect(new URL(opened[0][0], "http://console.test").search).toBe(search);
+  });
+
+  it("opens a running job in the console in a new tab", async () => {
+    vi.mocked(getLive).mockResolvedValue(payload({ open: [openUnit({ kind: "job", id: "j-5", title: "Compare note tools", computer: null })] }));
+    await mountGlance();
+    tapOn("Compare note tools");
+    expect(opened).toHaveLength(1);
+    expect(new URL(opened[0][0], "http://console.test").search).toBe("?open=job%3Aj-5");
   });
 
   it("opens a map's plan in the console in a new tab", async () => {
