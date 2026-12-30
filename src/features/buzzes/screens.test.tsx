@@ -6,11 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Buzz, Buzzes, BuzzKind } from "@/api/buzzes";
 import { ApiError, apiFetch } from "@/api/client";
 
+import { followOpenLink } from "@/nav/openLink";
+
 import { BuzzesPage } from "./BuzzesPage";
+import { clock } from "./clock";
 import { ruleText } from "./rule";
 
 vi.mock("@/api/client", async (original) => ({ ...(await original<typeof import("@/api/client")>()), apiFetch: vi.fn() }));
-vi.mock("@/nav/openLink", () => ({ followOpenLink: vi.fn(async () => false) }));
+vi.mock("@/nav/openLink", () => ({ followOpenLink: vi.fn() }));
 
 const kind = (id: string, name: string, over: Partial<BuzzKind> = {}): BuzzKind => ({
   id,
@@ -46,6 +49,7 @@ const MUTED = all({ kinds: [DOWN, { ...DEPLOY, on: false, muted_at: "2026-12-29T
 
 let root: Root;
 const api = vi.mocked(apiFetch);
+const follow = vi.mocked(followOpenLink);
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const words = () => document.body.textContent ?? "";
 const button = (name: string) => [...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name)!;
@@ -66,6 +70,7 @@ const show = async (first: Buzzes) => {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-12-29T20:00:00-05:00") });
+  follow.mockReset().mockResolvedValue(false);
   document.body.innerHTML = "<div></div>";
   root = createRoot(document.body.firstElementChild!);
 });
@@ -87,6 +92,18 @@ describe("the rule in words", () => {
   });
 });
 
+describe("when it was", () => {
+  const now = new Date(2026, 11, 29, 20, 0);
+  it.each([
+    [new Date(2026, 11, 29, 3, 5), "03:05"],
+    [new Date(2026, 11, 28, 23, 50), "Yesterday 23:50"],
+    [new Date(2026, 11, 26, 9, 0), "Sat 09:00"],
+    [new Date(2026, 11, 22, 21, 0), "22 Dec 21:00"],
+  ])("%s reads as %s", (at, text) => {
+    expect(clock(at.toISOString(), now)).toBe(text);
+  });
+});
+
 describe("a correction", () => {
   it("shows what Sazed says changed, and Undo", async () => {
     await show(all());
@@ -101,6 +118,16 @@ describe("a correction", () => {
     api.mockRejectedValue(new ApiError("no", 422));
     await press("Should buzz: Notes");
     expect(words()).toContain("That didn't save");
+  });
+
+  it("keeps saying a change was refused until the next tap", async () => {
+    await show(all());
+    api.mockRejectedValueOnce(new ApiError("no", 422));
+    await press("Should buzz: Notes");
+    await wait(61_000);
+    expect(words()).toContain("That didn't save");
+    await press("Should buzz: Notes");
+    expect(words()).not.toContain("That didn't save");
   });
 
   it("names the row and the state it showed, so a stale tap can't do something else", async () => {
@@ -166,6 +193,14 @@ describe("a kind that muted itself", () => {
     expect(button("Undo: A deploy failed")).toBeTruthy();
   });
 
+  it("stays quiet for good when left muted", async () => {
+    await show(MUTED);
+    api.mockResolvedValue(all({ kinds: [DOWN, { ...DEPLOY, on: false }] }));
+    await press("Leave muted: A deploy failed");
+    expect(sent("PATCH")).toEqual([["/buzzes/kinds/deploy", { on: false }]]);
+    expect(words()).toContain("Held back for good");
+  });
+
   it("still says it buzzes again when Undo fails", async () => {
     await show(MUTED);
     api.mockResolvedValue(all());
@@ -188,7 +223,7 @@ describe("the page", () => {
   });
 
   it("does not count a night message already seen", async () => {
-    await show(all({ quiet_until: "2026-12-30T07:00:00-05:00", waiting: [row("w1", "One", { state: "waiting" }), row("w2", "Two", { state: "waiting", corrected: "This one won't buzz at 07:00." })] }));
+    await show(all({ quiet_until: "07:00", waiting: [row("w1", "One", { state: "waiting" }), row("w2", "Two", { state: "waiting", corrected: "This one won't buzz at 07:00." })] }));
     expect(words()).toContain("Will buzz at 07:001");
   });
 
@@ -203,6 +238,54 @@ describe("the page", () => {
     await tapRow("Notes");
     expect(words()).toContain("It's gone");
     expect(words()).toContain("Exit code 1");
+    expect(sent("POST")).toEqual([["/buzzes/h/opened", null]]);
+  });
+
+  it("does not open a link nobody tapped, or count a line that showed nothing", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    open.mockClear();
+    await show(all({ held: [row("h", "Notes", { open: "job:1", url: "/api/buzzes/h/go" })] }));
+    await tapRow("Notes");
+    expect(words()).toContain("It's gone");
+    expect(open).not.toHaveBeenCalled();
+    expect(sent("POST")).toEqual([]);
+  });
+
+  it("opens a line's screen and tells Sazed", async () => {
+    follow.mockImplementation(async (_, stillWanted) => (stillWanted?.(), true));
+    await show(all({ held: [row("h", "Notes", { open: "job:1" })] }));
+    await tapRow("Notes");
+    expect(follow.mock.calls[0][0]).toEqual({ kind: "job", id: "1" });
+    expect(words()).not.toContain("It's gone");
+    expect(sent("POST")).toEqual([["/buzzes/h/opened", null]]);
+  });
+
+  it("gives up on a screen that takes too long, and no longer wants it", async () => {
+    let wanted: (() => boolean) | undefined;
+    follow.mockImplementation((_, stillWanted) => ((wanted = stillWanted), new Promise(() => {})));
+    await show(all({ held: [row("h", "Notes", { open: "job:1" })] }));
+    await tapRow("Notes");
+    expect(words()).toContain("Opening");
+    await tapRow("Notes");
+    expect(follow).toHaveBeenCalledTimes(1);
+    await wait(15_000);
+    expect(words()).toContain("It's gone");
+    expect(wanted?.()).toBe(false);
+  });
+
+  it("does not promise 07:00 for a kind that may buzz at night", async () => {
+    const waiting = [row("w1", "One", { state: "waiting", kind: "down" }), row("w2", "Two", { state: "waiting" })];
+    await show(all({ quiet_until: "07:00", waiting }));
+    expect(words()).toContain("Will buzz at 07:001");
+    expect(words()).toContain("Waiting to be sent1");
+  });
+
+  it("lets a long title be read in full when there is no text", async () => {
+    const title = "A very long title ".repeat(8);
+    await show(all({ held: [row("h", title)] }));
+    expect(document.querySelectorAll(".line-clamp-2")).toHaveLength(1);
+    await tapRow(title);
+    expect(document.querySelectorAll(".line-clamp-2")).toHaveLength(0);
   });
 
   it("tells Sazed a line was opened", async () => {
@@ -235,7 +318,7 @@ describe("a kind's settings", () => {
     act(() => [...document.querySelectorAll("button")].filter((b) => b.textContent?.includes("A deploy failed")).pop()!.click());
     await wait(300);
   };
-  const choice = (name: string) => [...document.querySelectorAll<HTMLElement>("[role=radio], fieldset button")].find((b) => b.textContent === name)!;
+  const choice = (name: string) => [...document.querySelectorAll<HTMLElement>("[role=radio], [aria-disabled] button")].find((b) => b.textContent === name)!;
 
   it("sends only what was changed, once", async () => {
     await openKind();
@@ -252,7 +335,9 @@ describe("a kind's settings", () => {
     api.mockReturnValue(new Promise(() => {}));
     act(() => choice("Hold it back").click());
     await wait(300);
-    expect(choice("Buzz me").matches(":disabled, fieldset:disabled *")).toBe(true);
     expect(words()).toContain("Saving");
+    act(() => choice("Buzz anyway").click());
+    await wait(300);
+    expect(sent("PATCH")).toHaveLength(1);
   });
 });

@@ -38,7 +38,7 @@ export interface Buzzes {
   kinds: BuzzKind[];
 }
 
-export type KindChange = Partial<Pick<BuzzKind, "on" | "repeats" | "at_night">> & { muted?: boolean };
+export type KindChange = Partial<Pick<BuzzKind, "on" | "repeats" | "at_night">> & { muted?: true };
 
 const send = (path: string, method: string, body?: unknown) =>
   apiFetch(`/buzzes${path}`, { method, ...(body !== undefined && { body: JSON.stringify(body) }) }) as Promise<Buzzes>;

@@ -30,6 +30,9 @@ export function BuzzesPage() {
   const { buzzes } = state;
   const now = new Date();
   const shared = { kinds: buzzes?.kinds ?? [], state, now };
+  const waitsForMorning = (buzz: Buzz) => buzzes?.quiet_until != null && !buzzes.kinds.find((kind) => kind.id === buzz.kind)?.at_night;
+  const morning = buzzes?.waiting.filter(waitsForMorning) ?? [];
+  const sending = buzzes?.waiting.filter((buzz) => !waitsForMorning(buzz)) ?? [];
   const listed = new Set(buzzes && [...buzzes.waiting, ...buzzes.held, ...buzzes.buzzed, ...buzzes.kinds].map((item) => item.id));
   const adrift = new Set(Object.entries(state.problems).flatMap(([key, problem]) => (listed.has(key) ? [] : [problem.text])));
   return (
@@ -74,9 +77,8 @@ export function BuzzesPage() {
               <MutedList kinds={buzzes.kinds} state={state} />
               <div className="grid items-start gap-6 @[800px]:grid-cols-[minmax(0,1fr)_340px] @[800px]:gap-8">
                 <div className="flex min-w-0 flex-col gap-6">
-                  {buzzes.waiting.length > 0 && (
-                    <Section title={buzzes.quiet_until ? "Will buzz at 07:00" : "Waiting to be sent"} rows={buzzes.waiting} {...shared} empty="" />
-                  )}
+                  {sending.length > 0 && <Section title="Waiting to be sent" rows={sending} {...shared} empty="" />}
+                  {morning.length > 0 && <Section title="Will buzz at 07:00" rows={morning} {...shared} empty="" />}
                   <Section title="Held back this week" rows={buzzes.held} {...shared} empty="Nothing was held back this week." />
                   <Section title="Buzzed this week" rows={buzzes.buzzed} {...shared} empty="Nothing buzzed this week." />
                 </div>

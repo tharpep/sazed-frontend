@@ -12,9 +12,9 @@ function Choice({ label, disabled, children }: { label: string; disabled: boolea
   return (
     <div className="flex flex-col items-start gap-1.5">
       <span className="text-body font-medium text-ink">{label}</span>
-      <fieldset disabled={disabled} className="disabled:opacity-50">
+      <div aria-disabled={disabled} className="aria-disabled:pointer-events-none aria-disabled:opacity-50">
         {children}
-      </fieldset>
+      </div>
     </div>
   );
 }

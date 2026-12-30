@@ -10,6 +10,7 @@ import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 const REFRESH_MS = 60_000;
 const HOLD_MS = 600;
 const CHANGED = "This had already changed.";
+const REFUSED = "That didn't save. Try it again.";
 
 interface Problem {
   text: string;
@@ -62,7 +63,7 @@ export function useBuzzes() {
       const now = await giveUp(getBuzzes());
       if (mine !== asked.current) return;
       take(now);
-      setProblems((all) => keep(all, (_, problem) => problem.asked >= mine));
+      setProblems((all) => keep(all, (_, problem) => problem.asked >= mine || problem.text === REFUSED));
       setSaid("");
     } catch {
       if (mine === asked.current) setFailed(true);
@@ -106,7 +107,7 @@ export function useBuzzes() {
       setSaid(tell?.(now) ?? "");
     } catch (error) {
       if (hadChanged(error)) await settle(key, CHANGED, CHANGED, card);
-      else if (wasRefused(error)) fail(key, "That didn't save. Try it again.", card);
+      else if (wasRefused(error)) fail(key, REFUSED, card);
       else {
         const how = rejected ? "Sazed didn't answer." : "Sazed was slow to answer.";
         await settle(key, `${how} This is how it stands now.`, "Sazed didn't answer, so this may not have saved.", card);
