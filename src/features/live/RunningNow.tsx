@@ -158,7 +158,7 @@ export function Opened({ unit, nowMs, lost, kept, flat }: { unit: LiveOpenUnit; 
   const waits = unit.state !== "working";
   return (
     <div className={cn("flex flex-col gap-3 text-meta text-ink-2", !flat && "border-t border-line px-3 py-3 pl-11 md:px-4 md:pl-12")}>
-      {full && full.length > CUT_AFTER && <p className="text-ink [overflow-wrap:anywhere]">{full}</p>}
+      {full && (flat || full.length > CUT_AFTER) && <p className="text-ink [overflow-wrap:anywhere]">{full}</p>}
       {lost && <p>Wake the {unit.computer} first, then carry on there.</p>}
       {waits && !lost && (
         <p>

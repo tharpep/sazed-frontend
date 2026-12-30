@@ -3,9 +3,9 @@ import { Hand, Map as MapIcon, MessageSquare, Server, ShieldQuestionMark, Workfl
 
 import type { LiveNeed, LiveNeedKind } from "@/api/live";
 import { Button } from "@/components/ui/button";
-import type { ItemRef } from "@/store/navStore";
+import { actCounts } from "./acts";
 import { plural, secondsBetween, span } from "./format";
-import { useLiveNav, type LiveNav } from "./liveNav";
+import { cardRef, useLiveNav, type LiveNav } from "./liveNav";
 
 const ICON: Record<LiveNeedKind, typeof Hand> = {
   question: Hand,
@@ -16,10 +16,6 @@ const ICON: Record<LiveNeedKind, typeof Hand> = {
   plan: MapIcon,
   confirmations: MessageSquare,
 };
-
-function cardRef(id: string): ItemRef {
-  return id.startsWith("job:") ? { kind: "job", id: id.slice("job:".length) } : { kind: "backlog", id: id.replace(/^item:/, "") };
-}
 
 const ROW = "flex w-full items-center gap-3 px-3 py-2.5 text-left";
 
@@ -87,44 +83,14 @@ function cardsOpener(rows: LiveNeed[], nav: LiveNav): () => void {
   return () => (only ? nav.openItem(cardRef(only)) : nav.go("work", "board"));
 }
 
-const ACT_WORDS = [
-  ["merge", "to merge"],
-  ["hand", "by hand"],
-  ["answer", "to answer"],
-  ["say", "to say"],
-] as const;
-
-function actOf(need: LiveNeed): string | null {
-  if (need.act === "plan" || ACT_WORDS.some(([act]) => act === need.act)) return need.act ?? null;
-  if (need.kind === "card") return "answer";
-  return need.kind === "plan" ? "plan" : null;
-}
-
-function actParts(waiting: LiveNeed[], nav: LiveNav): Part[] {
-  const parts: Part[] = ACT_WORDS.flatMap(([act, words]) => {
-    const rows = waiting.filter((n) => actOf(n) === act);
-    return rows.length ? [{ key: act, label: `${rows.length} ${words}`, open: cardsOpener(rows, nav) }] : [];
-  });
-  const plans = waiting.filter((n) => actOf(n) === "plan").length;
-  if (plans > 0)
-    parts.push({ key: "plans", label: `${plural(plans, "plan", "plans")} to read`, open: () => nav.go("work", "plans") });
-  return parts;
-}
-
-function kindParts(waiting: LiveNeed[], nav: LiveNav): Part[] {
-  const plans = waiting.filter((n) => n.kind === "plan");
-  const ready = waiting.filter((n) => n.kind === "card");
-  const parts: Part[] = [];
-  if (plans.length > 0)
-    parts.push({ key: "plans", label: `${plural(plans.length, "plan", "plans")} to approve`, open: () => nav.go("work", "plans") });
-  if (ready.length > 0) parts.push({ key: "ready", label: `${ready.length} ready to merge`, open: cardsOpener(ready, nav) });
-  return parts;
-}
-
 function lineParts(needs: LiveNeed[], nav: LiveNav): Part[] {
   const waiting = needs.filter((n) => !n.blocking);
   const confirmations = waiting.filter((n) => n.kind === "confirmations").reduce((sum, n) => sum + confirmationCount(n), 0);
-  const parts = needs.some((n) => n.act) ? actParts(waiting, nav) : kindParts(waiting, nav);
+  const parts: Part[] = actCounts(needs).map(({ act, label, rows }) => ({
+    key: act,
+    label,
+    open: act === "plan" ? () => nav.go("work", "plans") : cardsOpener(rows, nav),
+  }));
   if (confirmations > 0)
     parts.push({
       key: "confirmations",

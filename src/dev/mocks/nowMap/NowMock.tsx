@@ -4,11 +4,11 @@ import { useSearchParams } from "react-router-dom";
 import { HubContent } from "@/components/shell/HubContent";
 import { HubFrame } from "@/components/shell/HubFrame";
 import { LivePanel } from "@/features/live/LivePanel";
+import { NowPage } from "@/features/live/now/NowPage";
 import { HistorySync } from "@/nav/history";
 import { useNavStore } from "@/store/navStore";
 
 import { createNowAnswers, DATA_SETS, NOW_FAILS } from "./data";
-import { NowPage } from "./NowPage";
 
 export function NowMock() {
   const [search] = useSearchParams();

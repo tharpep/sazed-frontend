@@ -11,11 +11,16 @@ export type Target =
   | { kind: "waits" }
   | { kind: "moved" };
 
-export const refOf = (t: Target) => ("id" in t ? `${t.kind}:${t.id}` : t.kind);
+interface Ref {
+  kind: string;
+  id?: string;
+}
 
-function targetOf(ref: string): Target {
+export const refOf = (t: Ref) => ("id" in t ? `${t.kind}:${t.id}` : t.kind);
+
+function targetOf<T extends Ref>(ref: string): T {
   const [kind, ...id] = ref.split(":");
-  return (id.length ? { kind, id: id.join(":") } : { kind }) as Target;
+  return (id.length ? { kind, id: id.join(":") } : { kind }) as T;
 }
 
 const trailNow = () => {
@@ -26,16 +31,16 @@ const setPanel = (trail: string[]) => useNavStore.getState().setPanel(trail);
 
 let pages = 0;
 
-export function usePanelTrail() {
+export function usePanelTrail<T extends Ref = Target>() {
   const stored = useNavStore((s) => (s.panel?.on === screenOf(s) ? s.panel.trail : null));
-  const trail = useMemo(() => (stored ?? []).map(targetOf), [stored]);
+  const trail = useMemo(() => (stored ?? []).map((ref) => targetOf<T>(ref)), [stored]);
   const opener = useRef<HTMLElement | null>(null);
 
-  const open = useCallback((target: Target) => {
+  const open = useCallback((target: T) => {
     opener.current = document.activeElement as HTMLElement | null;
     setPanel([refOf(target)]);
   }, []);
-  const push = useCallback((target: Target) => setPanel([...trailNow(), refOf(target)]), []);
+  const push = useCallback((target: T) => setPanel([...trailNow(), refOf(target)]), []);
   const back = useCallback(() => setPanel(trailNow().slice(0, -1)), []);
   const close = useCallback(() => setPanel([]), []);
 
