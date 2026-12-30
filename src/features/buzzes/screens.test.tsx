@@ -33,6 +33,8 @@ const row = (id: string, title: string, over: Partial<Buzz> = {}): Buzz => ({
   times: 1,
   state: "held",
   open: null,
+  url: null,
+  message: "",
   corrected: null,
   can_correct: true,
   ...over,
@@ -49,6 +51,10 @@ const words = () => document.body.textContent ?? "";
 const button = (name: string) => [...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name)!;
 const press = async (name: string) => {
   act(() => button(name).click());
+  await wait(300);
+};
+const tapRow = async (title: string) => {
+  act(() => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(title) && !b.getAttribute("aria-label"))!.click());
   await wait(300);
 };
 const show = async (first: Buzzes) => {
@@ -156,8 +162,24 @@ describe("the page", () => {
 
   it("says so when a line's item can't be opened", async () => {
     await show(all({ held: [row("h", "Notes", { open: "job:1" })] }));
-    act(() => ([...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Notes") && !b.getAttribute("aria-label")) as HTMLElement).click());
-    await wait(300);
+    await tapRow("Notes");
     expect(words()).toContain("It's gone");
+  });
+
+  it("opens a line's link when it has no screen of its own", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    await show(all({ held: [row("h", "Notes", { url: "/api/buzzes/h/go", message: "Two pages" })] }));
+    await tapRow("Notes");
+    expect(open).toHaveBeenCalledWith("/api/buzzes/h/go", "_blank", "noopener,noreferrer");
+    expect(words()).not.toContain("Two pages");
+  });
+
+  it("unfolds and folds the text of a line with nothing to open", async () => {
+    await show(all({ held: [row("h", "Notes", { message: "The library closes at 20:00" })] }));
+    expect(words()).not.toContain("The library closes");
+    await tapRow("Notes");
+    expect(words()).toContain("The library closes at 20:00");
+    await tapRow("Notes");
+    expect(words()).not.toContain("The library closes");
   });
 });

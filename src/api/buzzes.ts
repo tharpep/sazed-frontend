@@ -24,6 +24,8 @@ export interface Buzz {
   times: number;
   state: "waiting" | "buzzed" | "held";
   open: string | null;
+  url: string | null;
+  message: string;
   corrected: string | null;
   can_correct: boolean;
 }

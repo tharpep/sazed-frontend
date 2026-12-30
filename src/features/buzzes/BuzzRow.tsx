@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { Buzz, BuzzKind } from "@/api/buzzes";
 import { ListRow } from "@/components/system";
 import { Button } from "@/components/ui/button";
@@ -18,6 +20,12 @@ interface BuzzRowProps {
 
 export function BuzzRow({ buzz, kind, state, now }: BuzzRowProps) {
   const fix = FIX[buzz.state];
+  const [unfolded, setUnfolded] = useState(false);
+  const tap = () => {
+    if (buzz.open) void state.open(buzz);
+    else if (buzz.url) window.open(buzz.url, "_blank", "noopener,noreferrer");
+    else setUnfolded(!unfolded);
+  };
   return (
     <ListRow
       flush
@@ -31,6 +39,7 @@ export function BuzzRow({ buzz, kind, state, now }: BuzzRowProps) {
             {clock(buzz.at, now)}
             {buzz.times > 1 && ` · ${buzz.times} times`}
           </span>
+          {unfolded && <span className="whitespace-pre-line text-ink">{buzz.message}</span>}
           {buzz.corrected && <span role="status">{buzz.corrected}</span>}
           {state.problem?.key === buzz.id && (
             <span role="alert" className="text-warn">
@@ -39,7 +48,7 @@ export function BuzzRow({ buzz, kind, state, now }: BuzzRowProps) {
           )}
         </span>
       }
-      onClick={buzz.open ? () => void state.open(buzz) : undefined}
+      onClick={buzz.open || buzz.url || buzz.message ? tap : undefined}
       action={
         buzz.can_correct && (
           <Button

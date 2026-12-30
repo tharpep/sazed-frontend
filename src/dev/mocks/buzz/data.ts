@@ -59,6 +59,8 @@ const buzz = (id: string, at: string, title: string, why: string, kindId: string
   times: 1,
   state: "held",
   open: `job:${id}`,
+  url: null,
+  message: `${title}. ${why}.`,
   corrected: null,
   can_correct: true,
   ...over,
@@ -81,6 +83,11 @@ const REAL: Buzzes = {
     buzz("b2", at(0, "07:00"), "Media storage is 85% full", "Something broke. Waited from 03:01", "storage_warning", loud),
     buzz("b3", at(-3, "07:03"), "Daily scout failed", "Something broke", "run_failed", loud),
     buzz("b4", at(-5, "15:14"), "Research needs your input", "Something needs you", "question", loud),
+    buzz("b5", at(-6, "18:20"), "Sazed's answer", "Something needs you", "asked", {
+      ...loud,
+      open: null,
+      message: "The library closes at 20:00 today.\nIt opens again tomorrow at 10:00.",
+    }),
   ],
   kinds: KINDS,
 };
