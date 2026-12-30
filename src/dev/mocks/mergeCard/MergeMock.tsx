@@ -1,10 +1,13 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 
 import { DetailOnTopContext } from "@/components/shell/detailSlot";
 import { DetailPanel } from "@/components/shell/DetailPanel";
 import { HubContent } from "@/components/shell/HubContent";
 import { HubFrame } from "@/components/shell/HubFrame";
+import { Button } from "@/components/ui/button";
 import { NowPage } from "@/features/live/now/NowPage";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { HistorySync } from "@/nav/history";
@@ -14,9 +17,9 @@ import { createMergeAnswers } from "./answers";
 import { CardBody } from "./CardBody";
 import { CardFooter } from "./CardFooter";
 import { DATA_SETS, openedBy, type DataSet } from "./data";
-import { ListBody, listWords } from "./ListBody";
+import { ListBody } from "./ListBody";
 import { closeCard, closeList, openCard, openList, placeItems, usePlace } from "./place";
-import { isMerged, MOMENTS, useMerging, type Merging, type Moment } from "./useMerging";
+import { MOMENTS, useMerging, type Merging, type Moment } from "./useMerging";
 import { whereWords } from "./words";
 
 const MERGE_LIST = "waits:merge";
@@ -26,7 +29,7 @@ function CardPanel({ id, merging }: { id: string | null; merging: Merging }) {
   if (id && id !== held) setHeld(id);
   const card = held ? merging.shownFor(held) : null;
   if (!card) return null;
-  const { phase, at } = merging.stepOf(card.id);
+  const step = merging.stepOf(card.id);
   const close = () => {
     merging.leave(card.id);
     closeCard();
@@ -35,12 +38,12 @@ function CardPanel({ id, merging }: { id: string | null; merging: Merging }) {
     <DetailPanel
       open={id !== null}
       title={card.name}
-      description={<span className="[overflow-wrap:anywhere]">{whereWords(card, phase, isMerged(phase) ? at : null)}</span>}
-      itemKey={card.id}
+      description={<span className="[overflow-wrap:anywhere]">{whereWords(card, step)}</span>}
+      itemKey={`${card.id}:${!!step.overtaken}`}
       onClose={close}
       footer={<CardFooter card={card} merging={merging} />}
     >
-      <CardBody card={card} phase={phase} />
+      <CardBody card={card} phase={step.phase} />
     </DetailPanel>
   );
 }
@@ -55,7 +58,7 @@ function Panels({ merging }: { merging: Merging }) {
       <DetailPanel
         open={list && (isMobile || !card)}
         title="Ready to merge"
-        description={listWords(merging)}
+        description={`${merging.waiting.length || "Nothing"} ${merging.waiting.length > 1 ? "wait" : "waits"} for you`}
         onClose={() => {
           if (!card) closeList();
         }}
@@ -66,6 +69,38 @@ function Panels({ merging }: { merging: Merging }) {
         <CardPanel id={card} merging={merging} />
       </DetailOnTopContext.Provider>
     </>
+  );
+}
+
+function NowWithFailures({ stuck }: { stuck: Merging["stuck"] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [head, setHead] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const find = () => setHead(box.current?.querySelector("header") ?? null);
+    find();
+    const watch = new MutationObserver(find);
+    watch.observe(box.current!, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <div ref={box} className="contents">
+      <NowPage />
+      {head &&
+        stuck.length > 0 &&
+        createPortal(
+          <div className="order-last -my-1 w-full">
+            <Button
+              variant="ghost"
+              onClick={() => (stuck.length > 1 ? openList() : openCard(stuck[0].id))}
+              className="-ml-2 h-11 gap-1 px-2 text-err hover:text-err desk:h-8"
+            >
+              {stuck.length} did not go live
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </div>,
+          head
+        )}
+    </div>
   );
 }
 
@@ -106,7 +141,7 @@ function Stage({ set, moment, onlyList }: { set: DataSet; moment: Moment | null;
     <>
       <HubFrame>
         <HubContent scrollKey={null}>
-          <NowPage />
+          <NowWithFailures stuck={merging.stuck} />
           <Panels merging={merging} />
         </HubContent>
       </HubFrame>

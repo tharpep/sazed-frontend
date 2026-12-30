@@ -9,6 +9,9 @@ export const DATA_SETS = [
   "refused",
   "failing",
   "offline",
+  "lostmerged",
+  "lostunknown",
+  "overtaken",
   "deployfailed",
   "long",
 ] as const;
@@ -48,8 +51,8 @@ export interface MergeCard {
   changed?: boolean;
   clash?: boolean;
   clashesAfter?: string;
-  outcome?: "refused" | "offline" | "deployfailed";
-  undoes?: { number: number; at: string };
+  outcome?: "refused" | "lostnothing" | "lostmerged" | "lostunknown" | "overtaken" | "deployfailed";
+  undoes?: { number: number; wasLive: boolean };
 }
 
 const SOUP = "merge-soup";
@@ -130,21 +133,22 @@ const ridge: MergeCard = {
   why: "Walkers cannot tell how steep the ridge is before they set out.",
 };
 
-const paths: MergeCard = {
+const sunset: MergeCard = {
   ...base,
-  id: "merge-paths",
-  slug: "trail-maps",
+  id: "merge-sunset",
+  slug: "lantern",
   part: "part-0",
-  repo: "trail-maps",
-  number: 60,
-  name: "Path colours match the signs",
+  repo: "lantern",
+  number: 17,
+  name: "The lamp timer follows sunset",
   hours: 12.5,
-  changes: [{ text: "Red, blue and yellow paths use the colours on the signs." }],
-  checks: { passed: 6 },
+  changes: [{ text: "The lamp turns on at sunset, and no longer at six." }],
+  checks: { passed: 4 },
   added: 40,
   removed: 38,
-  tryIt: ["Open the map and hold it next to a sign."],
-  why: "The blue path is green on the map.",
+  tryIt: ["After you deploy it, look at the time the lamp shows for tonight."],
+  why: "In summer the lamp turns on three hours before dark.",
+  goesLive: false,
 };
 
 const tools: MergeCard = {
@@ -202,20 +206,25 @@ const lamp: MergeCard = {
   goesLive: false,
 };
 
-const ALL: MergeCard[] = [ridge, paths, tools, stars, lamp, ...RECIPES];
+const ALL: MergeCard[] = [ridge, tools, stars, lamp, ...RECIPES, sunset];
+
+export const CHANGED = {
+  changed: true,
+  changes: [...soup.changes, { text: "The soup's photo loads faster on the phone.", fresh: true }],
+  review: { by: "Claude Opus", hours: 3, stale: true },
+  added: 251,
+  removed: 98,
+} satisfies Partial<MergeCard>;
 
 const ON_SOUP: Partial<Record<DataSet, Partial<MergeCard>>> = {
-  changed: {
-    changed: true,
-    changes: [...soup.changes, { text: "The soup's photo loads faster on the phone.", fresh: true }],
-    review: { by: "Claude Opus", hours: 3, stale: true },
-    added: 251,
-    removed: 98,
-  },
+  changed: CHANGED,
   conflict: { clash: true },
   refused: { outcome: "refused" },
   failing: { checks: { passed: 5, failed: "Phone sizes" } },
-  offline: { outcome: "offline" },
+  offline: { outcome: "lostnothing" },
+  lostmerged: { outcome: "lostmerged" },
+  lostunknown: { outcome: "lostunknown" },
+  overtaken: { outcome: "overtaken" },
   deployfailed: { outcome: "deployfailed" },
   long: {
     name: "The front page shows the soup of the day, the bread that goes with it and who is cooking, for every kitchen in the house",
@@ -255,14 +264,14 @@ export const cardsFor = (set: DataSet): MergeCard[] => ALL.map((card) => (card.i
 
 export const undoId = (id: string) => `${id}-undo`;
 
-export function undoOf(card: MergeCard, at: string): MergeCard {
+export function undoOf(card: MergeCard, wasLive: boolean): MergeCard {
   return {
     ...card,
     id: undoId(card.id),
     number: card.number + 40,
     name: `Take back: ${card.name}`,
     hours: 0,
-    changes: [{ text: `Everything goes back to how it was before ${at}.` }, { text: "Nothing else changes." }],
+    changes: [{ text: "Only this change is removed." }, { text: "Anything merged since stays." }],
     review: null,
     checks: { passed: card.checks?.passed ?? 0 },
     added: card.removed,
@@ -272,6 +281,6 @@ export function undoOf(card: MergeCard, at: string): MergeCard {
     changed: false,
     clash: false,
     outcome: undefined,
-    undoes: { number: card.number, at },
+    undoes: { number: card.number, wasLive },
   };
 }

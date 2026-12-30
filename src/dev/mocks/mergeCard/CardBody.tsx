@@ -70,7 +70,7 @@ function Changes({ changes }: { changes: MergeCard["changes"] }) {
   );
 }
 
-function Checked({ facts }: { facts: Fact[] }) {
+function Facts({ facts }: { facts: Fact[] }) {
   return (
     <ul className="flex flex-col gap-2">
       {facts.map(({ key, tone, text, aside }) => (
@@ -85,14 +85,18 @@ function Checked({ facts }: { facts: Fact[] }) {
 }
 
 export function CardBody({ card, phase }: { card: MergeCard; phase: Phase }) {
+  const { warnings, checked } = factsOf(card, phase);
   return (
     <>
+      {warnings.length > 0 && <Facts facts={warnings} />}
       <Section title="What changes">
         <Changes changes={card.changes} />
       </Section>
-      <Section title="Checked">
-        <Checked facts={factsOf(card, phase)} />
-      </Section>
+      {checked.length > 0 && (
+        <Section title="Checked">
+          <Facts facts={checked} />
+        </Section>
+      )}
       {card.tryIt.length > 0 && (
         <Section title="How to try it">
           {card.tryIt.map((line) => (
