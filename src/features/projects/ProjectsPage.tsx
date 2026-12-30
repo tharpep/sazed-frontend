@@ -14,7 +14,7 @@ import { ProjectPlans } from "@/features/plans/ProjectPlans";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { ListFailed, ListLoading, ListSummary } from "./list/ListStates";
 import { groupProjects, summaryLine } from "./list/model";
-import { ProjectList, type Folds } from "./list/ProjectList";
+import { ProjectList } from "./list/ProjectList";
 import { ProjectMapPage } from "./map/ProjectMapPage";
 import { ProjectDispatchRuns } from "./ProjectDispatchRuns";
 import { NewProjectForm } from "./NewProjectForm";
@@ -32,8 +32,6 @@ export function ProjectsPage() {
   const [error, setError] = useState<string | null>(null);
   const [readAt, setReadAt] = useState(0);
   const [, setFailedAt] = useState(0);
-  const [folds, setFolds] = useState<Folds>({});
-  const listPlace = useRef(0);
   const phone = useIsMobile();
   // Tied to the project it was started on, so a project opened from a link or the palette opens
   // read-only even while another was being edited.
@@ -77,8 +75,15 @@ export function ProjectsPage() {
 
   // Previous data stays on screen while a refetch runs, so a poll never flashes a spinner.
   useEffect(() => {
-    load();
-    const tick = () => !document.hidden && load();
+    let running = false;
+    const run = async () => {
+      running = true;
+      await load();
+      running = false;
+    };
+    run();
+    // Never skip a project's own poll: its request has no timeout, so one hang would end them all.
+    const tick = () => !document.hidden && (slug || !running) && run();
     const id = setInterval(tick, REFRESH_MS);
     document.addEventListener("visibilitychange", tick);
     window.addEventListener("focus", tick);
@@ -87,7 +92,7 @@ export function ProjectsPage() {
       document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("focus", tick);
     };
-  }, [load]);
+  }, [load, slug]);
 
   function open(next: string, edit = false) {
     setProject(null);
@@ -156,14 +161,7 @@ export function ProjectsPage() {
               <ListLoading />
             )
           ) : listed ? (
-            <ProjectList
-              grouped={grouped}
-              phone={phone}
-              folds={folds}
-              onFold={(group, value) => setFolds((f) => ({ ...f, [group]: value }))}
-              onOpen={(s) => open(s)}
-              place={listPlace}
-            />
+            <ProjectList grouped={grouped} phone={phone} onOpen={(s) => open(s)} />
           ) : (
             <EmptyState title="No projects yet">Projects group a plan's workstreams and their cards.</EmptyState>
           )}

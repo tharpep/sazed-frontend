@@ -15,17 +15,19 @@ interface LineCellProps {
   mark: Mark;
   text: string;
   note?: string;
+  said?: string;
   moving?: boolean;
   cardId: string | null;
 }
 
-export function LineCell({ label, mark, text, note, moving, cardId }: LineCellProps) {
+export function LineCell({ label, mark, text, note, said, moving, cardId }: LineCellProps) {
   const body = (
     <>
       <Glyph mark={mark} className="mt-0.5 @min-[44rem]:hidden" />
       <span className="line-clamp-2 min-w-0 text-body text-ink [overflow-wrap:anywhere] phone:line-clamp-3">
         <span className="sr-only">{label}: </span>
         {text}
+        {said && <span className="sr-only">, {said}</span>}
       </span>
       {note && (
         <span

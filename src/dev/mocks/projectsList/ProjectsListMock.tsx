@@ -11,9 +11,16 @@ import { useNavStore } from "@/store/navStore";
 
 import { DATA_SETS, mockProjects, type DataSet } from "./data";
 
-export const MOCK_FAILS = ["refresh"] as const;
+export const MOCK_FAILS = ["refresh", "hang"] as const;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+const never = () => new Promise<Response>(() => undefined);
+
+function abortable(reply: Promise<Response>, signal: AbortSignal | null | undefined): Promise<Response> {
+  if (!signal) return reply;
+  return Promise.race([reply, new Promise<Response>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)))]);
+}
 
 function cardTitle(projects: Project[], id: string): string {
   for (const { lines } of projects) {
@@ -82,8 +89,9 @@ function createAnswers(set: DataSet, fail: string | null) {
   return (url: URL): Promise<Response> => {
     const path = decodeURIComponent(url.pathname.replace(/^\/(api|gw)(?=\/)/, "").replace(/\/$/, ""));
     if (path === "/board/projects") {
-      if (set === "loading") return new Promise(() => undefined);
-      if (set === "error" || (fail === "refresh" && Date.now() > failsAt)) return Promise.resolve(json({ detail: "offline" }, 500));
+      const failing = Date.now() > failsAt;
+      if (set === "loading" || (fail === "hang" && failing)) return never();
+      if (set === "error" || (fail === "refresh" && failing)) return Promise.resolve(json({ detail: "offline" }, 500));
       return Promise.resolve(json({ projects }));
     }
     const map = path.match(/^\/board\/projects\/([^/]+)\/map$/);
@@ -104,6 +112,17 @@ function createAnswers(set: DataSet, fail: string | null) {
   };
 }
 
+function Views() {
+  const hub = useNavStore((s) => s.hub);
+  const view = useNavStore((s) => s.view[s.hub]);
+  const retaps = useNavStore((s) => s.retaps);
+  return (
+    <HubContent key={`${hub}:${view}:${retaps}`} scrollKey={`${hub}:${view}`}>
+      {hub === "work" && view === "projects" ? <ProjectsPage /> : <p className="p-4 text-body text-ink-2">Another view</p>}
+    </HubContent>
+  );
+}
+
 export function ProjectsListMock() {
   const [search] = useSearchParams();
   const set = DATA_SETS.find((s) => s === search.get("data")) ?? "real";
@@ -115,10 +134,10 @@ export function ProjectsListMock() {
     window.fetch = async (input, init) => {
       const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const url = new URL(raw, window.location.href);
-      return /^\/(src|node_modules|@)/.test(url.pathname) ? original(input, init) : answer(url);
+      return /^\/(src|node_modules|@)/.test(url.pathname) ? original(input, init) : abortable(answer(url), init?.signal);
     };
     const nav = useNavStore.getState();
-    useNavStore.setState({ hub: "work", view: { ...nav.view, work: "projects" }, open: {}, read: {}, sheet: {} });
+    useNavStore.setState({ hub: "work", view: { ...nav.view, work: "projects" }, open: {}, read: {}, sheet: {}, scroll: {} });
     setReady(true);
     return () => {
       window.fetch = original;
@@ -128,9 +147,7 @@ export function ProjectsListMock() {
   if (!ready) return null;
   return (
     <HubFrame>
-      <HubContent scrollKey={null}>
-        <ProjectsPage />
-      </HubContent>
+      <Views />
       <HistorySync />
     </HubFrame>
   );

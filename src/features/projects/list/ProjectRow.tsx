@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 import { COLUMNS_CLASS } from "./columns";
 import { LineCell } from "./LineCell";
-import { halfNote, halfTone, landedNote } from "./model";
+import { halfNote, halfSaid, halfTone, landedNote } from "./model";
 import { NextCell } from "./NextCell";
 import { Squares } from "./Squares";
 
@@ -30,6 +30,7 @@ function Lines({ lines, phone, onOpen }: { lines: ProjectLines; phone: boolean; 
             mark={tone}
             text={half.text}
             note={halfNote(half, phone)}
+            said={phone ? halfSaid(half) : undefined}
             moving={tone === "moving"}
             cardId={half.card_id}
           />

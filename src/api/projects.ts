@@ -1,4 +1,4 @@
-import { ApiError, apiFetch } from "./client";
+import { apiFetch } from "./client";
 import type { DispatchPlanSummary } from "./dispatch";
 
 export type ProjectTier = "active" | "parked" | (string & {}) | null;
@@ -213,12 +213,14 @@ export interface Project {
   lines?: ProjectLines;
 }
 
+const LIST_TIMEOUT_MS = 8_000;
+
 export async function listProjects(): Promise<Project[]> {
   try {
-    const data = (await apiFetch("/board/projects")) as { projects: Project[] };
+    const data = (await apiFetch("/board/projects", { signal: AbortSignal.timeout(LIST_TIMEOUT_MS) })) as { projects: Project[] };
     return data.projects;
   } catch (err) {
-    if (!import.meta.env.DEV || err instanceof ApiError) throw err;
+    if (!import.meta.env.DEV || !(err instanceof TypeError)) throw err;
     return (await import("@/mock/projects")).mockProjects();
   }
 }

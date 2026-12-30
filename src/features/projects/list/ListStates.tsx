@@ -9,7 +9,9 @@ export function ListSummary({ text, staleSince }: { text: string | null; staleSi
   if (staleSince !== null)
     return (
       <p role="status" className="min-w-0 text-body text-warn">
-        Couldn't refresh. This is from {ago(new Date(staleSince).toISOString())}.
+        {Date.now() - staleSince < 60_000
+          ? "Couldn't refresh a moment ago."
+          : `Couldn't refresh. This is from ${ago(new Date(staleSince).toISOString())}.`}
       </p>
     );
   return <p className="min-h-5 min-w-0 text-body text-ink-2">{text}</p>;

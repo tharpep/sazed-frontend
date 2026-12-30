@@ -2,35 +2,38 @@ import type { HalfLine, LandedLine, LineAct, LineGroup, NextLine, Project } from
 
 import { count, day } from "../map/words";
 
-export const GROUPS: readonly { id: LineGroup; title: string }[] = [
+export type ListGroup = LineGroup | "plain";
+
+export const GROUPS: readonly { id: ListGroup; title: string }[] = [
   { id: "you", title: "Waiting for you" },
   { id: "moving", title: "Moving" },
   { id: "stopped", title: "Stopped half way" },
   { id: "open", title: "Nothing started" },
+  { id: "plain", title: "Other projects" },
   { id: "rest", title: "Paused or parked" },
 ];
 
-export type Grouped = Record<LineGroup, Project[]>;
+export type Grouped = Record<ListGroup, Project[]>;
 
 const MINE: ReadonlySet<string> = new Set<LineAct>(["merge", "answer", "hand"]);
-const PLAIN: ReadonlySet<string> = new Set<LineAct>(["wait", "finish"]);
 
 export const isMine = (next: NextLine) => MINE.has(next.act);
 
 export const waitsForYou = (project: Project) => !!project.lines && isMine(project.lines.next);
 
-export const isPlain = (next: NextLine) => PLAIN.has(next.act);
+export const isPlain = (next: NextLine) => next.act === "wait";
 
 const byRank = (a: Project, b: Project) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER);
 
 const activity = (project: Project) => (project.last_activity_at ? Date.parse(project.last_activity_at) : 0);
 
 export function groupProjects(projects: readonly Project[]): Grouped {
-  const grouped: Grouped = { you: [], moving: [], stopped: [], open: [], rest: [] };
+  const grouped: Grouped = { you: [], moving: [], stopped: [], open: [], plain: [], rest: [] };
   const listed = projects.filter((p) => p.state !== "done" && p.state !== "dropped").sort(byRank);
   for (const project of listed) {
     const group = project.lines?.group;
-    (group && Object.prototype.hasOwnProperty.call(grouped, group) ? grouped[group] : grouped.open).push(project);
+    if (group && Object.prototype.hasOwnProperty.call(grouped, group)) grouped[group].push(project);
+    else grouped[project.state === "paused" || project.tier === "parked" ? "rest" : "plain"].push(project);
   }
   grouped.rest.sort((a, b) => Number(waitsForYou(b)) - Number(waitsForYou(a)) || activity(b) - activity(a));
   return grouped;
@@ -43,7 +46,13 @@ export function summaryLine(grouped: Grouped): string | null {
   return `${waiting}, ${count(grouped.moving.length, "is", "are")} moving.`;
 }
 
-const dated = (words: string, iso: string | null) => (iso ? `${words} since ${day(iso)}` : words);
+function dayWithYear(iso: string | null): string {
+  if (!iso) return "";
+  const year = Number(iso.slice(0, 4));
+  return year === new Date().getFullYear() ? day(iso) : `${day(iso)} ${year}`;
+}
+
+const dated = (words: string, iso: string | null) => (iso ? `${words} since ${dayWithYear(iso)}` : words);
 
 const ACT_WORDS: Record<LineAct, (next: NextLine) => string> = {
   merge: (n) => dated("Merge it, waiting", n.since),
@@ -70,7 +79,7 @@ export function landedNote(landed: LandedLine, phone: boolean): string {
   if (landed.count === 0) return phone ? "step" : "A step, no date kept";
   const more = landed.count - 1;
   const earlier = more > 0 ? (phone ? `+${more}` : `and ${more} more`) : "";
-  return [earlier, day(landed.to)].filter(Boolean).join(" · ");
+  return [earlier, dayWithYear(landed.to)].filter(Boolean).join(" · ");
 }
 
 export type HalfTone = "moving" | "yours" | "stopped";
@@ -80,27 +89,33 @@ export function halfTone(half: HalfLine): HalfTone {
   return half.state === "yours" ? "yours" : "stopped";
 }
 
+const movingWords = (half: HalfLine) => (half.moving === half.count ? "moving" : `${half.moving} moving`);
+
 export function halfNote(half: HalfLine, phone: boolean): string {
   const more = half.count - 1;
   if (phone) return more > 0 ? `+${more}` : "";
   const state = {
-    moving: half.moving === half.count ? "moving" : `${half.moving} moving`,
+    moving: movingWords(half),
     yours: "also waits for you",
-    stopped: half.since ? `stopped ${day(half.since)}` : "stopped",
+    stopped: half.since ? `stopped ${dayWithYear(half.since)}` : "stopped",
   }[halfTone(half)];
   return [more > 0 ? `and ${more} more` : "", state].filter(Boolean).join(" · ");
+}
+
+export function halfSaid(half: HalfLine): string {
+  return { moving: movingWords(half), yours: "waits for you", stopped: dated("stopped", half.since) }[halfTone(half)];
 }
 
 export type SquareLook = "done" | "yours" | "moving" | "open";
 
 export function stepSquares(project: Project): { id: string; look: SquareLook }[] {
-  const moving = (project.lines?.half?.moving ?? 0) > 0;
-  return project.workstreams
-    .filter((w) => w.state !== "dropped" && w.status !== "dropped")
+  const steps = project.workstreams.filter((w) => w.state !== "dropped" && w.status !== "dropped");
+  const oneMoves = (project.lines?.half?.moving ?? 0) > 0 && steps.filter((w) => w.status === "in_flight").length === 1;
+  return steps
     .sort((a, b) => Number(a.status !== "done") - Number(b.status !== "done") || a.position - b.position)
     .map((w) => ({
       id: w.id,
       look:
-        w.status === "done" ? "done" : w.status === "needs_me" ? "yours" : w.status === "in_flight" && moving ? "moving" : "open",
+        w.status === "done" ? "done" : w.status === "needs_me" ? "yours" : w.status === "in_flight" && oneMoves ? "moving" : "open",
     }));
 }
