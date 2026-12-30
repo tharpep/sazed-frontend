@@ -5,8 +5,10 @@ import type { ProjectMap } from "@/api/projectMap";
 import { DetailPanel } from "@/components/shell/DetailPanel";
 import { Button } from "@/components/ui/button";
 
+import { sinceWords } from "../moved";
 import type { Target } from "../usePanelTrail";
 import { EarlierPanel, LoosePanel, PastPanel } from "./CardPanels";
+import { MovedHere, MovedPanel } from "./MovedPanels";
 import { PartPanel } from "./PartPanel";
 import { StepPanel } from "./StepPanel";
 import { WaitsPanel } from "./WaitsPanel";
@@ -33,6 +35,8 @@ function content(data: ProjectMap, target: Target, onGo: (target: Target) => voi
       return { title: "Not planned yet", body: <LoosePanel data={data} /> };
     case "waits":
       return data.waits ? { title: "Waits for you", body: <WaitsPanel data={data} onGo={onGo} /> } : null;
+    case "moved":
+      return data.moved ? { title: `Since ${sinceWords(data.moved)}`, body: <MovedPanel data={data} onGo={onGo} /> } : null;
   }
 }
 
@@ -60,7 +64,8 @@ export function MapPanel({ data, trail, opener, onGo, onBack, onClose }: MapPane
   if (target && target !== held) setHeld(target);
   const shown = data && held ? content(data, held, onGo) : null;
   const key = held && `${held.kind}:${"id" in held ? held.id : ""}`;
-  const gone = !!data && !!target && !shown;
+  const unheard = target?.kind === "moved" && data?.moved === undefined;
+  const gone = !!data && !!target && !shown && !unheard;
 
   useEffect(() => {
     if (gone) onBack();
@@ -84,6 +89,7 @@ export function MapPanel({ data, trail, opener, onGo, onBack, onClose }: MapPane
       onClose={onClose}
     >
       <HoldFocus key={key} />
+      {data?.moved && held && <MovedHere key={`moved ${key}`} data={data} target={held} />}
       {shown?.body}
     </DetailPanel>
   );

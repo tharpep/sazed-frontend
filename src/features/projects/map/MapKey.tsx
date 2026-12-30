@@ -3,8 +3,10 @@ import type { ReactNode } from "react";
 import type { ProjectMap } from "@/api/projectMap";
 
 import { Square } from "./Box";
+import { Dot } from "./Dot";
 import { Glyph } from "./Glyph";
 import { childrenOf, partState, waitsOnYou } from "./model";
+import { anyMarked } from "./moved";
 
 function Entry({ mark, children }: { mark: ReactNode; children: ReactNode }) {
   return (
@@ -37,6 +39,18 @@ export function MapKey({ data }: { data: ProjectMap }) {
       {now && <Entry mark={<Glyph look="needs_me" size="sm" />}>needs you now</Entry>}
       {later && <Entry mark={<Glyph look="later" size="sm" />}>needs you later</Entry>}
       {steps.some((s) => s.status === "blocked") && <Entry mark={<Glyph look="blocked" size="sm" />}>blocked</Entry>}
+      {anyMarked(data) && (
+        <Entry
+          mark={
+            <>
+              <Dot />
+              <Square status="done" moved />
+            </>
+          }
+        >
+          moved since your last visit
+        </Entry>
+      )}
     </ul>
   );
 }

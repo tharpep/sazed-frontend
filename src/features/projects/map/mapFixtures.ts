@@ -208,6 +208,28 @@ export function trail(): Body {
   return body({ map, road: { plan: "trail-map-next", steps }, past, cards });
 }
 
+export type Moved = NonNullable<Body["moved"]>;
+
+export const SINCE = new Date("2026-12-29T14:10:00").toISOString();
+
+export const moved = (over: Partial<Moved> = {}): Moved => ({ since: SINCE, cards: [], steps: [], parts: [], opened: [], ...over });
+
+export function stirred(over: Partial<Moved> = {}): Body {
+  const data = trail();
+  data.cards = data.cards.map((c): Card => {
+    if (c.id === "item:aaaa0004") return { ...c, done_at: new Date("2026-12-29T16:00:00").toISOString() };
+    if (c.id === "item:aaaa0007") return { ...c, stage: "doing", status: "in_flight" };
+    return c;
+  });
+  data.moved = moved({
+    cards: ["item:aaaa0004", "item:aaaa0007", "item:aaaa0011", "item:aaaa0013"],
+    steps: ["ws-3", "gate"],
+    parts: ["atlas"],
+    ...over,
+  });
+  return data;
+}
+
 export function changed(changes: Record<string, Partial<Step>>): Body {
   const data = trail();
   data.road.steps = data.road.steps.map((s) => ({ ...s, ...changes[s.id] }));

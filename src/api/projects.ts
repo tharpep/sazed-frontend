@@ -225,6 +225,7 @@ export interface Project {
   affected_by?: AffectedBy[];
   lines?: ProjectLines;
   waits?: Wait[];
+  moved?: { since: string; count: number } | null;
 }
 
 const LIST_TIMEOUT_MS = 8_000;

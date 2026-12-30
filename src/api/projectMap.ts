@@ -53,6 +53,14 @@ export interface MapCard {
   step: string | null;
 }
 
+export interface Moved {
+  since: string;
+  cards: string[];
+  steps: string[];
+  parts: string[];
+  opened: string[];
+}
+
 export interface ProjectMap {
   slug: string;
   title: string;
@@ -65,8 +73,17 @@ export interface ProjectMap {
   cards: MapCard[];
   problems: string[];
   waits?: Wait[];
+  moved?: Moved | null;
 }
 
 export function getProjectMap(slug: string): Promise<ProjectMap> {
   return apiFetch(`/board/projects/${encodeURIComponent(slug)}/map`) as Promise<ProjectMap>;
+}
+
+export async function lookAtProject(slug: string, opened?: string): Promise<Moved | null | undefined> {
+  const answer = (await apiFetch(`/board/projects/${encodeURIComponent(slug)}/look`, {
+    method: "POST",
+    body: JSON.stringify({ opened }),
+  })) as { moved?: Moved | null } | null;
+  return answer?.moved;
 }

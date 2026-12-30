@@ -8,13 +8,14 @@ export type Target =
   | { kind: "past"; id: string }
   | { kind: "earlier" }
   | { kind: "loose" }
-  | { kind: "waits" };
+  | { kind: "waits" }
+  | { kind: "moved" };
 
-const refOf = (t: Target) => ("id" in t ? `${t.kind}:${t.id}` : t.kind);
+export const refOf = (t: Target) => ("id" in t ? `${t.kind}:${t.id}` : t.kind);
 
 function targetOf(ref: string): Target {
   const [kind, ...id] = ref.split(":");
-  return { kind, id: id.join(":") } as Target;
+  return (id.length ? { kind, id: id.join(":") } : { kind }) as Target;
 }
 
 const trailNow = () => {

@@ -147,6 +147,87 @@ describe("a row", () => {
   });
 });
 
+describe.each([PHONE, 1440])("what moved, on a row at %i px", (width) => {
+  useWidth(width);
+
+  const SINCE = "2026-12-29T14:10:00Z";
+  const walked = [step(1, "done", "done"), step(2, "next")];
+  const movedBy = (count: number, over: Partial<Project> = {}): Partial<Project> => ({
+    workstreams: walked,
+    moved: { since: SINCE, count },
+    ...over,
+  });
+  const shown = (slug: string, over: Partial<Project>) => project(slug, { group: "stopped" }, over);
+  const beside = (slug: string) => row(slug).querySelector('[role="img"]')!.parentElement!;
+  const saying = (slug: string, words: string) =>
+    [...row(slug).querySelectorAll<HTMLElement>("*")].reverse().find((el) => clean(el).includes(words))!;
+
+  it("is a dot and the count beside the squares, said as since your last visit", async () => {
+    await mount([shown("kite", movedBy(4)), shown("drum", movedBy(1))]);
+
+    expect(clean(beside("kite"))).toContain("4 moved");
+    expect(clean(beside("kite"))).toContain("since your last visit");
+    expect(beside("kite").querySelector(".rounded-full.bg-ink")).not.toBeNull();
+    expect(clean(beside("drum"))).toContain("1 moved");
+    expect(squares("kite")).toEqual(["done", "open"]);
+  });
+
+  it("is in quiet ink", async () => {
+    await mount([shown("kite", movedBy(4))]);
+    const words = saying("kite", "4 moved");
+
+    expect(words.closest(".text-muted-foreground, .text-ink-2")).not.toBeNull();
+    expect(words.closest(".text-warn, .text-primary")).toBeNull();
+  });
+
+  it("is there for a project with no squares", async () => {
+    await mount([shown("kite", { moved: { since: SINCE, count: 3 } })]);
+
+    expect(clean(row("kite"))).toContain("3 moved");
+  });
+
+  it.each([
+    ["Sazed says nothing moved", { moved: null }],
+    ["an older Sazed does not say", {}],
+  ] as [string, Partial<Project>][])("is not there at all when %s", async (_why, over) => {
+    await mount([shown("kite", { workstreams: walked, ...over })]);
+
+    expect(row("kite").textContent).not.toMatch(/\bmoved\b|since your last visit/i);
+    expect(row("kite").querySelector(".rounded-full.bg-ink")).toBeNull();
+    expect(squares("kite")).toEqual(["done", "open"]);
+  });
+
+  it("goes when the next read of the list no longer says it", async () => {
+    await mount([shown("kite", movedBy(4))], [shown("kite", { workstreams: walked, moved: null })]);
+    expect(clean(row("kite"))).toContain("4 moved");
+    await advance(10_000);
+
+    expect(row("kite").textContent).not.toContain("4 moved");
+  });
+
+  it("changes neither the order nor the groups", async () => {
+    await mount([
+      project("first", {}, { rank: 1 }),
+      project("busy", {}, movedBy(9, { rank: 2 })),
+      project("stuck", { group: "stopped" }, movedBy(2)),
+      project("asleep", { group: "rest" }, movedBy(5, { tier: "parked" })),
+    ]);
+
+    expect(listing()).toEqual([
+      ["Stopped half way", ["stuck"]],
+      width === PHONE ? ["Nothing started 2", []] : ["Nothing started", ["first", "busy"]],
+      ["Paused or parked 1", []],
+    ]);
+  });
+
+  it("sends no look from the list", async () => {
+    await mount([shown("kite", movedBy(4))]);
+    await advance(10 * 60_000);
+
+    expect(vi.mocked(apiFetch).mock.calls.filter(([path]) => String(path).endsWith("/look"))).toEqual([]);
+  });
+});
+
 describe("the groups", () => {
   const all = [
     project("rest-moved", { group: "rest" }, { state: "paused", last_activity_at: "2026-12-29T10:00:00Z" }),
@@ -397,7 +478,7 @@ describe("a tap", () => {
     expect(line("kite", "Landed").cell.tagName).not.toBe("BUTTON");
   });
 
-  it("never writes, whatever is pressed", async () => {
+  it("never writes, whatever is pressed, but to say a project was looked at", async () => {
     const acts = ["merge", "answer", "fix", "resume", "hand", "start", "plan", "ask", "close", "close_step", "split", "unpark", "finish"];
     await mount(acts.map((name) => project(name, { next: nextLine({ act: name }) })));
     for (const slug of acts) {
@@ -409,7 +490,8 @@ describe("a tap", () => {
     await press(button(/^Project merge/));
     const sent = [...vi.mocked(apiFetch).mock.calls, ...vi.mocked(gatewayFetch).mock.calls];
     expect(sent.length).toBeGreaterThan(1);
-    expect(sent.filter(([, options]) => (options?.method ?? "GET") !== "GET")).toEqual([]);
+    const looked = ([path, options]: (typeof sent)[number]) => String(path).endsWith("/look") && options?.body === "{}";
+    expect(sent.filter((call) => (call[1]?.method ?? "GET") !== "GET" && !looked(call))).toEqual([]);
     expect(network).not.toHaveBeenCalled();
   });
 });
