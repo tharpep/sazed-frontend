@@ -1242,7 +1242,6 @@ function expectNoMarks() {
 function expectAsToday() {
   expectNoMarks();
   expect(pageText()).not.toMatch(/since yesterday|Nothing moved|first look/i);
-  expect(pageText()).toContain("Updated");
 }
 
 async function shut() {
@@ -1847,5 +1846,206 @@ describe("what a later answer says", () => {
 
     expect(clean(movedLine())).toContain(STIRRED_LINE);
     expect(dotted(box(WHAT.place))).toBe(true);
+  });
+
+  it("keeps a newer answer over an older one that lands after it, with the visit shared", async () => {
+    const { useVisit } = await import("./useVisit");
+    function Shared() {
+      const visit = useVisit("trail-map");
+      return <ProjectMapPage slug="trail-map" visit={visit} onLists={onLists} onEdit={onEdit} />;
+    }
+    const older = deferred<Moved | null>();
+    sazed(older.promise, moved());
+    serve({ ...stirred(), moved: moved() });
+    await render(<Shared />);
+    await advance(5 * 60_000 + 15_000);
+    expect(looks()).toHaveLength(2);
+    await act(async () => older.resolve(stirred().moved!));
+
+    expect(pageText()).toContain("Nothing moved since yesterday 14:10");
+    expectNoMarks();
+  });
+});
+
+describe("a card or a step that moved in any other way", () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2026-12-30T12:00:00"));
+  });
+
+  const latch = (status: string) =>
+    card("aaaa0099", "Oil the latch", { status: status as "next", stage: status === "stalled" ? "doing" : "next", part: "base", step: "share" });
+
+  it.each(["next", "stalled", "a word not known yet"])("reads as changed when the only moved card of its box and step is %s", async (status) => {
+    const data = trail();
+    data.cards.push(latch(status));
+    data.moved = moved({ cards: ["item:aaaa0099"] });
+    await visit(data);
+    await press(movedLine()!);
+    expect(clean(row("Underneath"))).toMatch(/1 changed/i);
+    expect(clean(row("Share a walk"))).toMatch(/1 changed/i);
+
+    for (const find of [() => box(WHAT.base), () => roadStep("Share a walk")]) {
+      await shut();
+      await press(find());
+      const found = lines(/^Since/);
+      expect(found).toHaveLength(1);
+      expect(found[0]).toContain("Changed");
+      expect(found[0]).not.toMatch(/Finished|Started|waits/);
+    }
+  });
+
+  it("counts the changed beside the finished", async () => {
+    const data = trail();
+    const done = card("aaaa0098", "Sand the latch", { status: "done", stage: "done", part: "base", done_at: "2026-12-29T12:00:00Z" });
+    data.cards.push(done, latch("next"), { ...latch("stalled"), id: "item:aaaa0097" });
+    data.moved = moved({ cards: ["item:aaaa0097", "item:aaaa0098", "item:aaaa0099"] });
+    await visit(data);
+    await press(movedLine()!);
+
+    expect(clean(row("Underneath"))).toMatch(/1 finished/i);
+    expect(clean(row("Underneath"))).toMatch(/2 changed/i);
+  });
+
+  it.each([
+    ["planned", "Changed"],
+    ["next", "Changed"],
+    ["blocked", "Changed"],
+    ["done", "Finished"],
+    ["a word not known yet", "Changed"],
+  ])("says of a moved step that is %s, with no moved card, %s", async (status, words) => {
+    const data = changed({ share: { status: status as "next" } });
+    data.moved = moved({ steps: ["share"] });
+    await visit(data);
+    await press(movedLine()!);
+    expect(clean(row("Share a walk"))).toContain(words);
+
+    await press(row("Share a walk"));
+    expect(clean(section(/^Since/).parentElement)).toContain(words);
+  });
+});
+
+describe("the Since panel once nothing has moved", () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2026-12-30T12:00:00"));
+  });
+
+  it("stays open, says so, and offers nothing to press", async () => {
+    sazed(stirred().moved!);
+    await mount(stirred(), { ...stirred(), moved: moved() });
+    await press(movedLine()!);
+    await poll();
+
+    expect(panelTitle()).toBe("Since yesterday 14:10");
+    expect(clean(openPanel())).toContain("Nothing moved since then.");
+    expect(buttons(openPanel()).filter((b) => !/^close/i.test(nameOf(b)))).toEqual([]);
+  });
+});
+
+describe("opening the earlier milestones", () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2026-12-30T12:00:00"));
+  });
+
+  const older = (over: Partial<Moved> = {}) => stirred({ cards: [], steps: ["ws-0", "ws-1"], parts: [], ...over });
+  const lineDot = () => movedLine()!.querySelector(".rounded-full.bg-ink");
+
+  it.each([
+    ["two milestones", {}],
+    ["two milestones and a card on no part", { cards: ["item:aaaa0011"] }],
+  ] as [string, Partial<Moved>][])("leaves no dot on the line and no key for %s", async (_what, over) => {
+    await visit(older(over));
+    expect(lineDot()).not.toBeNull();
+    expect(keyText()).toContain("moved since your last visit");
+    await press(earlierStop());
+    await shut();
+
+    expect(dotted(earlierStop())).toBe(false);
+    expect(lineDot()).toBeNull();
+    expect(keyText()).not.toContain("moved");
+    await press(movedLine()!);
+    expect(["Paper sketches", "A first walk"].map((title) => dotted(row(title)))).toEqual([false, false]);
+  });
+
+  it("has neither when Sazed already lists the fold as opened", async () => {
+    await visit(older({ opened: ["earlier"] }));
+
+    expect(dotted(earlierStop())).toBe(false);
+    expect(lineDot()).toBeNull();
+    expect(keyText()).not.toContain("moved");
+  });
+
+  it("keeps both for a milestone the fold does not hold", async () => {
+    await visit(older({ steps: ["ws-0", "ws-3"] }));
+    await press(earlierStop());
+    await shut();
+
+    expect(dotted(roadStep("Somewhere to park"))).toBe(true);
+    expect(lineDot()).not.toBeNull();
+    expect(keyText()).toContain("moved since your last visit");
+  });
+});
+
+describe("a page that is not visible", () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2026-12-30T12:00:00"));
+  });
+
+  it("sends no first look until it is", async () => {
+    await tab("hidden");
+    await visit();
+    await advance(20 * 60_000);
+    expect(sent()).toEqual([]);
+
+    await tab("visible");
+    expect(sent().map((s) => s.body)).toEqual([{}]);
+    expect(clean(movedLine())).toContain(STIRRED_LINE);
+  });
+});
+
+describe("two things of the same name", () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2026-12-30T12:00:00"));
+  });
+
+  it("each get a row of their own in the Since panel", async () => {
+    const errors = vi.spyOn(console, "error");
+    const data = stirred();
+    data.map = { ...data.map!, parts: data.map!.parts.map((p) => (p.id === "signs" ? { ...p, name: "Places" } : p)) };
+    data.road.steps = data.road.steps.map((s) => (s.id === "stile" ? { ...s, title: "Open the gate" } : s));
+    await visit(data);
+    await press(movedLine()!);
+
+    expect(rows(/^On the map/).filter((r) => clean(r).includes("Places"))).toHaveLength(2);
+    expect(rows(/^On the road/).filter((r) => clean(r).includes("Open the gate"))).toHaveLength(2);
+    expect(errors.mock.calls.filter((call) => String(call[0]).includes("same key"))).toEqual([]);
+  });
+});
+
+describe("the line's place", () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2026-12-30T12:00:00"));
+  });
+
+  const updatedShown = () =>
+    [...document.querySelectorAll("header *")].some(
+      (el) => !el.children.length && /^Updated /.test(clean(el)) && !el.closest('.invisible, .opacity-0, [aria-hidden="true"], [hidden]'),
+    );
+
+  it.each([PHONE, 1100, 1440])("never shows Updated first and swaps it for the line, at any width (%i)", async () => {
+    const answer = deferred<Moved | null>();
+    sazed(answer.promise);
+    await mount(stirred());
+    expect(updatedShown()).toBe(false);
+    await act(async () => answer.resolve(stirred().moved!));
+
+    expect(updatedShown()).toBe(false);
+    expect(clean(movedLine())).toContain(STIRRED_LINE);
+  });
+
+  it("shows Updated once the first look has failed", async () => {
+    sazed(DOWN);
+    await mount(stirred());
+
+    expect(updatedShown()).toBe(true);
   });
 });
