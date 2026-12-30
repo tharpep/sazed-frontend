@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/client", async (importOriginal) => ({
@@ -9,13 +7,11 @@ vi.mock("@/api/client", async (importOriginal) => ({
 }));
 
 import { apiFetch } from "@/api/client";
-import type { Tier } from "@/features/display/usePresence";
+import { TWO_PANES } from "@/features/chat/chatLayout";
 import { PHONE_QUERY } from "@/hooks/useIsMobile";
 import { loadViews, useNavStore } from "@/store/navStore";
 
-import { cameNear, countConsoleOpens, stepStay, useWallOpens, type Stay } from "./countOpens";
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { countConsoleOpens } from "./countOpens";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -28,134 +24,17 @@ const sent = () =>
   });
 const pages = () => sent().map((s) => s.page);
 
-beforeEach(() => {
-  vi.mocked(apiFetch).mockReset().mockResolvedValue(null);
-});
-
-describe("stepStay", () => {
-  type Look = [at: number, page: string, visible: boolean];
-
-  function countedWithNoTimer(...looks: Look[]) {
-    let stay: Stay | null = null;
-    const opens: string[] = [];
-    for (const [at, page, visible] of looks) {
-      const next: ReturnType<typeof stepStay> = stepStay(stay, page, visible, at);
-      stay = next.stay;
-      if (next.open) opens.push(next.open);
-    }
-    return opens;
-  }
-
-  it("counts nothing under 3 seconds", () => {
-    expect(countedWithNoTimer([0, "a:x", true], [2999, "a:x", true])).toEqual([]);
-    expect(countedWithNoTimer([0, "a:x", true], [2999, "b:y", true])).toEqual([]);
-    expect(countedWithNoTimer([0, "a:x", true], [2999, "a:x", false])).toEqual([]);
-  });
-
-  it("counts one open at 3 seconds", () => {
-    expect(countedWithNoTimer([0, "a:x", true], [3000, "a:x", true])).toEqual(["a:x"]);
-  });
-
-  it("says how long is left to wait, and nothing once counted or hidden", () => {
-    const first = stepStay(null, "a:x", true, 0);
-    expect(first.wait).toBe(3000);
-    const later = stepStay(first.stay, "a:x", true, 1000);
-    expect(later.wait).toBe(2000);
-    expect(stepStay(later.stay, "a:x", true, 3000).wait).toBeNull();
-    expect(stepStay(later.stay, "a:x", false, 2000).wait).toBeNull();
-  });
-
-  it("counts a page left open once", () => {
-    expect(countedWithNoTimer([0, "a:x", true], [3000, "a:x", true], [6000, "a:x", true], [60 * MINUTE, "a:x", true])).toEqual([
-      "a:x",
-    ]);
-  });
-
-  it("counts again after leaving and coming back", () => {
-    expect(
-      countedWithNoTimer([0, "a:x", true], [3000, "a:x", true], [4000, "b:y", true], [5000, "a:x", true], [8000, "a:x", true]),
-    ).toEqual(["a:x", "a:x"]);
-  });
-
-  it("starts over when the tab is hidden before 3 seconds", () => {
-    const looks: Look[] = [
-      [0, "a:x", true],
-      [2000, "a:x", false],
-      [2500, "a:x", true],
-    ];
-    expect(countedWithNoTimer(...looks, [5499, "a:x", true])).toEqual([]);
-    expect(countedWithNoTimer(...looks, [5500, "a:x", true])).toEqual(["a:x"]);
-  });
-
-  const counted: Look[] = [
-    [0, "a:x", true],
-    [3000, "a:x", true],
-    [4000, "a:x", false],
-  ];
-
-  it("counts again 3 seconds after coming back from 5 minutes hidden", () => {
-    const back = 4000 + 5 * MINUTE;
-    expect(countedWithNoTimer(...counted, [back, "a:x", true], [back + 2999, "a:x", true])).toEqual(["a:x"]);
-    expect(countedWithNoTimer(...counted, [back, "a:x", true], [back + 3000, "a:x", true])).toEqual(["a:x", "a:x"]);
-  });
-
-  it("does not count again after a look away of one millisecond less", () => {
-    const back = 4000 + 5 * MINUTE - 1;
-    expect(countedWithNoTimer(...counted, [back, "a:x", true], [back + 3000, "a:x", true], [back + MINUTE, "a:x", true])).toEqual([
-      "a:x",
-    ]);
-  });
-
-  it("measures the time away from when the tab was first hidden", () => {
-    const back = 4000 + 5 * MINUTE;
-    expect(countedWithNoTimer(...counted, [back - 1000, "a:x", false], [back, "a:x", true], [back + 3000, "a:x", true])).toEqual([
-      "a:x",
-      "a:x",
-    ]);
-  });
-
-  it("does not add two short looks away together", () => {
-    expect(
-      countedWithNoTimer(
-        ...counted,
-        [4 * MINUTE, "a:x", true],
-        [4 * MINUTE + 1000, "a:x", false],
-        [8 * MINUTE, "a:x", true],
-        [9 * MINUTE, "a:x", true],
-      ),
-    ).toEqual(["a:x"]);
-  });
-
-  it("counts the first page on moving away after 3 seconds, when no timer fired", () => {
-    expect(countedWithNoTimer([0, "a:x", true], [3000, "b:y", true])).toEqual(["a:x"]);
-    expect(countedWithNoTimer([0, "a:x", true], [3000, "b:y", true], [6000, "b:y", true])).toEqual(["a:x", "b:y"]);
-  });
-
-  it("counts the page on hiding the tab after 3 seconds, when no timer fired", () => {
-    expect(countedWithNoTimer([0, "a:x", true], [3500, "a:x", false], [4000, "a:x", true], [8000, "a:x", true])).toEqual(["a:x"]);
-  });
-
-  it("counts nothing for a page changed to while the tab is hidden, until it is seen", () => {
-    const looks: Look[] = [
-      [0, "a:x", false],
-      [MINUTE, "b:y", false],
-      [2 * MINUTE, "b:y", true],
-    ];
-    expect(countedWithNoTimer(...looks, [2 * MINUTE + 2999, "b:y", true])).toEqual([]);
-    expect(countedWithNoTimer(...looks, [2 * MINUTE + 3000, "b:y", true])).toEqual(["b:y"]);
-  });
-});
-
 const realMatchMedia = window.matchMedia;
 let visibility: DocumentVisibilityState;
+let stop: (() => void) | undefined;
 
-function screenIs({ narrow, coarse }: { narrow: boolean; coarse: boolean }) {
+function screenIs({ narrow, coarse, wide = !narrow }: { narrow: boolean; coarse: boolean; wide?: boolean }) {
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     writable: true,
     value: (query: string) =>
       ({
-        matches: query === PHONE_QUERY ? narrow : query === "(pointer: coarse)" ? coarse : false,
+        matches: { [PHONE_QUERY]: narrow, [TWO_PANES]: wide, "(pointer: coarse)": coarse }[query] ?? false,
         media: query,
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
@@ -168,41 +47,44 @@ function turn(to: DocumentVisibilityState) {
   document.dispatchEvent(new Event("visibilitychange"));
 }
 
+const start = () => {
+  stop = countConsoleOpens();
+};
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+const passWithNoTimer = (ms: number) => vi.setSystemTime(Date.now() + ms);
 const go = (...to: Parameters<ReturnType<typeof useNavStore.getState>["go"]>) => useNavStore.getState().go(...to);
+const somethingElseChanges = () => useNavStore.getState().setScroll("home:home", Date.now());
 
-describe("countConsoleOpens", () => {
-  let stop: (() => void) | undefined;
-  const start = () => {
-    stop = countConsoleOpens();
-  };
+beforeEach(() => {
+  vi.mocked(apiFetch).mockReset().mockResolvedValue(null);
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+  vi.stubEnv("PROD", true);
+  vi.spyOn(navigator, "webdriver", "get").mockReturnValue(false);
+  visibility = "visible";
+  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+  screenIs({ narrow: false, coarse: false });
+  useNavStore.setState({ hub: "home", view: loadViews(null), open: {}, read: {}, sheet: {}, scroll: {} });
+});
 
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
-    vi.stubEnv("PROD", true);
-    visibility = "visible";
-    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
-    screenIs({ narrow: false, coarse: false });
-    useNavStore.setState({ hub: "home", view: loadViews(null), open: {}, read: {}, sheet: {} });
-  });
+afterEach(() => {
+  stop?.();
+  stop = undefined;
+  Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: realMatchMedia });
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
-  afterEach(() => {
-    stop?.();
-    stop = undefined;
-    Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: realMatchMedia });
-    vi.unstubAllEnvs();
-    vi.restoreAllMocks();
-    vi.useRealTimers();
-  });
-
-  it("posts the page on screen as hub:view after 3 seconds, and once", async () => {
+describe("what counts as an open", () => {
+  it("posts the page on screen as hub:view at 3 seconds and not before, and once", async () => {
     start();
     await wait(2999);
     expect(sent()).toEqual([]);
     await wait(1);
     expect(sent()).toEqual([{ page: "home:home", device: "pc" }]);
     await wait(60 * MINUTE);
+    somethingElseChanges();
     expect(sent()).toHaveLength(1);
   });
 
@@ -231,21 +113,28 @@ describe("countConsoleOpens", () => {
   it("does not restart the 3 seconds when something else in the console changes", async () => {
     start();
     await wait(2000);
-    useNavStore.getState().setScroll("home:home", 40);
+    somethingElseChanges();
     await wait(1000);
     expect(pages()).toEqual(["home:home"]);
   });
 
-  it.each([
-    ["a phone-sized touch screen", true, true, "phone"],
-    ["a narrow window with a mouse", true, false, "pc"],
-    ["a large touch screen", false, true, "pc"],
-    ["a desktop", false, false, "pc"],
-  ])("calls %s by its device", async (_name, narrow, coarse, device) => {
-    screenIs({ narrow, coarse });
+  it("counts the first page on moving away after 3 seconds, when no timer fired", async () => {
     start();
+    passWithNoTimer(3000);
+    go("work", "board");
+    expect(pages()).toEqual(["home:home"]);
     await wait(3000);
-    expect(sent()).toEqual([{ page: "home:home", device }]);
+    expect(pages()).toEqual(["home:home", "work:board"]);
+  });
+
+  it("counts the page on hiding the tab after 3 seconds, when no timer fired", async () => {
+    start();
+    passWithNoTimer(3500);
+    turn("hidden");
+    expect(pages()).toEqual(["home:home"]);
+    turn("visible");
+    await wait(MINUTE);
+    expect(pages()).toEqual(["home:home"]);
   });
 
   it("counts nothing while the tab is hidden, and starts over when it shows", async () => {
@@ -264,15 +153,27 @@ describe("countConsoleOpens", () => {
     expect(pages()).toEqual(["home:home"]);
   });
 
-  it("counts again after 5 minutes away, and not after less", async () => {
+  it("counts nothing for a page changed to while the tab is hidden, until it is seen", async () => {
+    visibility = "hidden";
+    start();
+    await wait(MINUTE);
+    go("work", "board");
+    await wait(MINUTE);
+    expect(sent()).toEqual([]);
+    turn("visible");
+    await wait(3000);
+    expect(pages()).toEqual(["work:board"]);
+  });
+});
+
+describe("coming back to a hidden tab", () => {
+  beforeEach(async () => {
     start();
     await wait(3000);
     turn("hidden");
-    await wait(5 * MINUTE - 1);
-    turn("visible");
-    await wait(MINUTE);
-    expect(pages()).toEqual(["home:home"]);
-    turn("hidden");
+  });
+
+  it("counts again 3 seconds after coming back from 5 minutes away", async () => {
     await wait(5 * MINUTE);
     turn("visible");
     await wait(2999);
@@ -281,6 +182,110 @@ describe("countConsoleOpens", () => {
     expect(pages()).toEqual(["home:home", "home:home"]);
   });
 
+  it("does not count again after one millisecond less", async () => {
+    await wait(5 * MINUTE - 1);
+    turn("visible");
+    await wait(10 * MINUTE);
+    expect(pages()).toEqual(["home:home"]);
+  });
+
+  it("measures the time away from when the tab was first hidden", async () => {
+    await wait(4 * MINUTE);
+    somethingElseChanges();
+    turn("hidden");
+    await wait(MINUTE);
+    turn("visible");
+    await wait(3000);
+    expect(pages()).toEqual(["home:home", "home:home"]);
+  });
+
+  it("does not add two short looks away together", async () => {
+    await wait(4 * MINUTE);
+    turn("visible");
+    await wait(1000);
+    turn("hidden");
+    await wait(4 * MINUTE);
+    turn("visible");
+    await wait(MINUTE);
+    expect(pages()).toEqual(["home:home"]);
+  });
+});
+
+describe("the device", () => {
+  it.each([
+    ["a phone-sized touch screen", true, true, "phone"],
+    ["a narrow window with a mouse", true, false, "pc"],
+    ["a large touch screen", false, true, "pc"],
+    ["a desktop", false, false, "pc"],
+  ])("calls %s by its name", async (_name, narrow, coarse, device) => {
+    screenIs({ narrow, coarse });
+    start();
+    await wait(3000);
+    expect(sent()).toEqual([{ page: "home:home", device }]);
+  });
+});
+
+describe("Chat on a wide screen, where both halves show", () => {
+  const BOTH = ["chat:conversation", "chat:list"];
+
+  it.each(["list", "conversation"])("counts the list and the conversation with %s selected", async (view) => {
+    go("chat", view);
+    start();
+    await wait(2999);
+    expect(sent()).toEqual([]);
+    await wait(1);
+    expect(pages().sort()).toEqual(BOTH);
+    expect(sent().map((s) => s.device)).toEqual(["pc", "pc"]);
+  });
+
+  it("counts neither again for selecting the other", async () => {
+    go("chat", "list");
+    start();
+    await wait(3000);
+    go("chat", "conversation");
+    await wait(MINUTE);
+    expect(pages().sort()).toEqual(BOTH);
+  });
+
+  it("counts both again after leaving Chat and coming back", async () => {
+    go("chat", "list");
+    start();
+    await wait(3000);
+    go("home");
+    await wait(3000);
+    go("chat", "conversation");
+    await wait(3000);
+    expect(pages().sort()).toEqual([...BOTH, ...BOTH, "home:home"].sort());
+  });
+
+  it("counts neither for Chat passed through", async () => {
+    go("chat", "list");
+    start();
+    await wait(2999);
+    go("home");
+    await wait(3000);
+    expect(pages()).toEqual(["home:home"]);
+  });
+});
+
+describe.each([
+  ["a phone", { narrow: true, coarse: true }],
+  ["a window too narrow for both halves", { narrow: false, coarse: false, wide: false }],
+])("Chat on %s", (_name, screen) => {
+  beforeEach(() => screenIs(screen));
+
+  it("counts only the selected page", async () => {
+    go("chat", "list");
+    start();
+    await wait(3000);
+    expect(pages()).toEqual(["chat:list"]);
+    go("chat", "conversation");
+    await wait(3000);
+    expect(pages()).toEqual(["chat:list", "chat:conversation"]);
+  });
+});
+
+describe("sending", () => {
   it("drops an open that can't be sent, showing and throwing nothing", async () => {
     vi.mocked(apiFetch).mockRejectedValue(new Error("offline"));
     const errors = vi.spyOn(console, "error");
@@ -321,79 +326,13 @@ describe("countConsoleOpens", () => {
     await wait(3000);
     expect(apiFetch).not.toHaveBeenCalled();
   });
-});
 
-describe("cameNear", () => {
-  it.each<[Tier | null, Tier | null, boolean]>([
-    ["idle", "near", true],
-    ["far", "near", true],
-    ["near", "near", false],
-    [null, "near", false],
-    [null, null, false],
-    ["near", "far", false],
-    ["idle", "far", false],
-    ["far", "idle", false],
-    ["far", null, false],
-  ])("from %s to %s is %s", (from, to, near) => {
-    expect(cameNear(from, to)).toBe(near);
-  });
-});
-
-describe("useWallOpens", () => {
-  let root: Root;
-
-  function Wall({ tier }: { tier: Tier | null }) {
-    useWallOpens(tier);
-    return null;
-  }
-  const show = (tier: Tier | null) => act(async () => root.render(createElement(Wall, { tier })));
-  const walk = async (...tiers: (Tier | null)[]) => {
-    for (const tier of tiers) await show(tier);
-  };
-
-  beforeEach(() => {
-    vi.stubEnv("PROD", true);
-    root = createRoot(document.createElement("div"));
-  });
-
-  afterEach(() => {
-    act(() => root.unmount());
-    vi.unstubAllEnvs();
-  });
-
-  it("counts none for the first reading or for staying near", async () => {
-    await walk("near", "near", "near");
-    expect(sent()).toEqual([]);
-  });
-
-  it("counts one wall open each time someone comes near", async () => {
-    await walk("idle", "near");
-    expect(sent()).toEqual([{ page: "display", device: "wall" }]);
-    await walk("near", "far");
-    expect(sent()).toHaveLength(1);
-    await walk("near", "near");
-    expect(sent()).toHaveLength(2);
-  });
-
-  it("counts none while the display runs by itself", async () => {
-    await walk("near", "far", "idle", "far", "idle");
-    expect(sent()).toEqual([]);
-  });
-
-  it("takes the first reading after none as a first reading", async () => {
-    await walk(null, "near");
-    expect(sent()).toEqual([]);
-  });
-
-  it("drops an open that can't be sent", async () => {
-    vi.mocked(apiFetch).mockRejectedValue(new Error("offline"));
-    await walk("far", "near", "far");
-    expect(sent()).toHaveLength(1);
-  });
-
-  it("sends nothing outside a production build", async () => {
-    vi.stubEnv("PROD", false);
-    await walk("far", "near");
+  it("sends nothing when a program drives the browser", async () => {
+    vi.spyOn(navigator, "webdriver", "get").mockReturnValue(true);
+    start();
+    await wait(3000);
+    go("work", "board");
+    await wait(3000);
     expect(apiFetch).not.toHaveBeenCalled();
   });
 });

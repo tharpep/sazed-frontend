@@ -115,6 +115,11 @@ function headline() {
   return [title.textContent, title.nextElementSibling?.textContent];
 }
 
+const listed = () =>
+  [...host.querySelectorAll("section")]
+    .filter((s) => !["Notes still kept", "Buzzes"].includes(s.getAttribute("aria-label")!))
+    .flatMap((s) => [...s.querySelectorAll("li")].map((li) => sightedText(li)[0]));
+
 const header = () => sightedText(host.querySelector("header")!);
 const status = () => host.querySelector('[role="status"]')?.textContent;
 
@@ -325,46 +330,162 @@ describe("refreshing", () => {
 });
 
 describe("the device filter", () => {
+  const CONSOLE = PAGES - 1;
   beforeEach(() => show(WEEK));
 
-  it("changes the numbers and the headline for the phone", async () => {
+  it("lists every page under All, the Display among them", () => {
+    expect(listed()).toHaveLength(PAGES);
+    expect(listed()).toContain("Display");
+    expect(headline()[0]).toContain(`of ${PAGES} pages`);
+  });
+
+  it("leaves the Display out for the phone, and changes the numbers and the headline", async () => {
     await pick("Phone");
+    expect(listed()).toHaveLength(CONSOLE);
+    expect(listed()).not.toContain("Display");
     expect(headline()).toEqual([
-      `${PAGES - 2} of ${PAGES} pages not opened on the phone`,
-      `${PAGES - 2} of them not the week before either. 81 opens, 21 more than the week before.`,
+      `${CONSOLE - 2} of ${CONSOLE} pages not opened on the phone`,
+      `${CONSOLE - 2} of them not the week before either. 81 opens, 21 more than the week before.`,
     ]);
     expect(pageRow("Home", "Home")).toEqual(["Home", "+17", "58"]);
     expect(pageRow("System", "Counts")).toEqual(["Counts", "0"]);
-    expect(pageRow("Wall", "Display")).toEqual(["Display", "0"]);
   });
 
-  it("changes them for the PC", async () => {
+  it("leaves the Display out for the PC too", async () => {
     await pick("PC");
+    expect(listed()).toHaveLength(CONSOLE);
+    expect(listed()).not.toContain("Display");
     expect(headline()).toEqual([
-      `${PAGES - 3} of ${PAGES} pages not opened on the PC`,
-      `${PAGES - 4} of them not the week before either. 34 opens, 3 more than the week before.`,
+      `${CONSOLE - 3} of ${CONSOLE} pages not opened on the PC`,
+      `${CONSOLE - 4} of them not the week before either. 34 opens, 3 more than the week before.`,
     ]);
     expect(pageRow("Home", "Home")).toEqual(["Home", "+2", "14"]);
     expect(pageRow("Work", "Plans")).toEqual(["Plans", "−5", "0"]);
   });
 
-  it("changes them for the wall", async () => {
+  it("lists only the Display for the wall, and counts no console page against it", async () => {
     await pick("Wall");
-    expect(headline()).toEqual([
-      `${PAGES - 1} of ${PAGES} pages not opened on the wall`,
-      `${PAGES - 1} of them not the week before either. 12 opens, 3 more than the week before.`,
-    ]);
-    expect(pageRow("Home", "Home")).toEqual(["Home", "0"]);
+    expect(listed()).toEqual(["Display"]);
     expect(pageRow("Wall", "Display")).toEqual(["Display", "+3", "12"]);
+    const [title, detail] = headline();
+    expect(title).not.toMatch(new RegExp(`\\b(${PAGES}|${CONSOLE})\\b`));
+    expect(title).not.toMatch(/[1-9]\d* (of \d+ )?pages? not opened/);
+    expect(detail).toContain("12 opens, 3 more than the week before.");
+    expect(detail).not.toContain("of them");
   });
 
   it("goes back to every device, without asking Sazed again or touching the notes", async () => {
     await pick("Phone");
     expect(items("Notes still kept")[0]).toEqual(["14", "Share sheet", "+6"]);
     await pick("All");
+    expect(listed()).toHaveLength(PAGES);
     expect(headline()[0]).toBe(`${PAGES - 4} of ${PAGES} pages not opened`);
     expect(pageRow("Home", "Home")).toEqual(["Home", "+19", "72"]);
     expect(apiFetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe.each(["All", "Phone", "PC"] as const)("a page the console does not list, under %s", (device) => {
+  it("changes neither the total nor the bars", async () => {
+    const unlisted = { "work:gone": on(900, 700), "old:page": on(500, 400, 300) };
+    await show(WEEK, {
+      ...WEEK,
+      opens: { now: { ...WEEK.opens.now, ...unlisted }, before: { ...WEEK.opens.before!, "work:gone": on(50, 40) } },
+    });
+    await pick(device);
+    const drawn = () => ({
+      headline: headline(),
+      boxes: [...host.querySelectorAll("section")].map((s) => s.outerHTML),
+    });
+    const without = drawn();
+    await press("Refresh");
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+    expect(drawn()).toEqual(without);
+  });
+});
+
+describe("an empty week after counting began", () => {
+  const empty: Use = { ...NOTHING, from: "2026-12-28", notes: WEEK.notes, buzzes: WEEK.buzzes };
+
+  it.each([
+    ["with notes and buzzes", empty],
+    ["with none either", { ...NOTHING, from: "2026-12-28" }],
+  ])("shows 0 opens, %s", async (_name, use) => {
+    await show(use);
+    expect(text()).not.toContain("No pages counted yet");
+    expect(text()).not.toContain("Nothing counted yet");
+    expect(headline()[0]).toBe(`${PAGES} of ${PAGES} pages not opened`);
+    expect(headline()[1]).toContain("0 opens. No week before yet.");
+    expect(pageRow("Home", "Home")).toEqual(["Home", "0"]);
+    expect(header()).toEqual(["What gets used", "28 Dec to 30 Dec"]);
+  });
+});
+
+describe("the rule of a count", () => {
+  it("is on the page", async () => {
+    await show(WEEK);
+    expect(text()).toContain("A page counts after 3 seconds on screen.");
+  });
+});
+
+describe.each([
+  ["notes", "Notes still kept", "buzzes", "Buzzes"],
+  ["buzzes", "Buzzes", "notes", "Notes still kept"],
+] as const)("a refresh whose %s is null", (key, label, _otherKey, other) => {
+  const opens = { ...WEEK.opens, now: { "home:home": on(90, 14) } };
+  const missing: Use = { ...WEEK, opens, [key]: null };
+  const later: Use = {
+    ...WEEK,
+    opens,
+    notes: { now: { share: 41, key: 42, typed: 43, link: 44 }, before: null },
+    buzzes: { now: { reached: 61, opened: 62, wrong: 63 }, before: null },
+  };
+  const said = () => `${section(label).textContent} ${status()}`;
+  const again = () => {
+    const found = [...host.querySelectorAll("button")].filter((b) => /^(Refresh|Try again)$/.test(b.textContent!.trim()));
+    return act(async () => void found[found.length - 1].dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  };
+
+  it("keeps the earlier numbers and says that part couldn't refresh", async () => {
+    await show(WEEK, missing);
+    const earlier = items(label);
+    await press("Refresh");
+    expect(items(label)).toEqual(earlier);
+    expect(said()).toMatch(/couldn't refresh/i);
+    expect(section(other).textContent).not.toMatch(/couldn't/i);
+    expect(pageRow("Home", "Home")).toEqual(["Home", "+51", "104"]);
+  });
+
+  it("still keeps them on the next one, and takes new ones when they come", async () => {
+    await show(WEEK, missing, missing, later);
+    const earlier = items(label);
+    await press("Refresh");
+    await again();
+    expect(apiFetch).toHaveBeenCalledTimes(3);
+    expect(items(label)).toEqual(earlier);
+    await again();
+    expect(items(label)[0][0]).toBe(String(Object.values(later[key]!.now)[0]));
+    expect(said()).not.toMatch(/couldn't/i);
+  });
+});
+
+describe("while refreshing", () => {
+  it("the button says so and keeps focus", async () => {
+    await show(WEEK);
+    let finish!: (use: Use) => void;
+    vi.mocked(apiFetch).mockImplementationOnce(() => new Promise((done) => (finish = done)));
+    const refresh = button("Refresh");
+    refresh.focus();
+    await press("Refresh");
+
+    expect(refresh.isConnected).toBe(true);
+    expect(refresh.textContent).toMatch(/refreshing|trying/i);
+    expect(refresh.disabled).toBe(false);
+    expect(document.activeElement).toBe(refresh);
+
+    await act(async () => finish(structuredClone(WEEK)));
+    expect(refresh.textContent?.trim()).toBe("Refresh");
+    expect(document.activeElement).toBe(refresh);
   });
 });
 
