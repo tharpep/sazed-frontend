@@ -129,5 +129,7 @@ export const images = (within: Element) =>
   [...within.querySelectorAll('[role="img"]')].map((el) => el.getAttribute("aria-label"));
 
 export function pill(): HTMLElement {
-  return one(/last event|no events yet/).closest<HTMLElement>('[role="status"]')!;
+  const found = host.querySelectorAll<HTMLElement>('[role="status"]');
+  if (found.length !== 1) throw new Error(`expected one status pill, found ${found.length}`);
+  return found[0];
 }

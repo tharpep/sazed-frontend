@@ -1,7 +1,8 @@
 import type { LivePayload } from "@/api/live";
 
 type Needs = LivePayload["needs_you"][number];
-type Unit = LivePayload["running"][number];
+type OpenUnit = LivePayload["open"][number];
+type Computer = LivePayload["computers"][number];
 type Done = LivePayload["recent"][number];
 type Project = LivePayload["projects"][number];
 type PlanMap = LivePayload["maps"][number];
@@ -17,8 +18,8 @@ export function payload(over: Partial<LivePayload> = {}): LivePayload {
     pulse_end: "2026-12-19T15:00:00+00:00",
     last_event_at: secondsAgo(4),
     needs_you: [],
-    running: [],
-    paused_sessions: 0,
+    open: [],
+    computers: [computer()],
     recent: [],
     projects: [],
     maps: [],
@@ -39,21 +40,25 @@ export function need(over: Partial<Needs> = {}): Needs {
   };
 }
 
-export function unit(over: Partial<Unit> = {}): Unit {
+export function openUnit(over: Partial<OpenUnit> = {}): OpenUnit {
   return {
     kind: "session",
     id: "u1",
-    title: "Wire the live feed",
-    project: "board",
-    doing: "Editing live.py",
-    elapsed_s: 725,
-    quiet: false,
-    quiet_s: 8,
-    status: "working",
+    title: "Trail map runner setup",
+    state: "working",
+    since: secondsAgo(725),
+    doing: "Step 2 of 7: Try it",
+    asks: null,
+    last_step_at: secondsAgo(8),
+    helpers: [],
     pulse: [0, 0, 1, 0, 2, 3, 0, 1, 4, 2, 0, 5],
-    has_activity_data: true,
+    computer: "PC",
     ...over,
   };
+}
+
+export function computer(over: Partial<Computer> = {}): Computer {
+  return { name: "PC", heard_at: secondsAgo(3), ...over };
 }
 
 export function done(over: Partial<Done> = {}): Done {

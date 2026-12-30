@@ -56,25 +56,39 @@ describe.each(VIEWPORTS)("LivePanel needs you on a %s", (viewport: Viewport) => 
   installHarness(viewport);
 
   it("lists the blocking entries as rows, in the order the feed gives them", async () => {
-    serve(payload({ needs_you: [ASK, HELD, CARD] }));
+    serve(payload({ needs_you: [HELD, CARD, DISPATCH] }));
     await mount();
-    const rows = [ASK, HELD, CARD].map((entry) => one(entry.title));
+    const rows = [HELD, CARD, DISPATCH].map((entry) => one(entry.title));
     expect(inOrder(...rows)).toBe(true);
-    expect(text()).toContain("sazed");
+    expect(text()).toContain("sazed-worker");
     expect(text()).toContain("Fix the login redirect");
   });
 
-  it(viewport === "phone" ? "puts the pill in the Running now head, off the needs line" : "puts the pill on the needs line", async () => {
+  it("puts the pill in the Running now head, off the needs line", async () => {
     serve(payload({ needs_you: NOT_BLOCKING }));
     await mount();
-    expect(inOrder(pill(), one("Running now"))).toBe(viewport === "desktop");
+    expect(inOrder(one(/2 plans to approve/), one("Running now"), pill())).toBe(true);
+  });
+
+  it("leaves a question out of the top box, which is for everything else", async () => {
+    serve(payload({ needs_you: [ASK, HELD, JOB, DISPATCH] }));
+    await mount();
+    expect(text()).not.toContain(ASK.title);
+    for (const entry of [HELD, JOB, DISPATCH]) expect(text()).toContain(entry.title);
+  });
+
+  it("shows no question when questions are all that wait", async () => {
+    serve(payload({ needs_you: [ASK] }));
+    await mount();
+    expect(text()).toContain("Running now");
+    expect(text()).not.toContain(ASK.title);
   });
 
   it("collapses the entries that do not block into one line that counts them by kind", async () => {
-    serve(payload({ needs_you: [ASK, ...NOT_BLOCKING] }));
+    serve(payload({ needs_you: [HELD, ...NOT_BLOCKING] }));
     await mount();
     const line = commonAncestor(lineParts());
-    expect(line.textContent).not.toContain(ASK.title);
+    expect(line.textContent).not.toContain(HELD.title);
     for (const hidden of ["Add dark mode", "Cache the board", "Plan one title", "Plan two title", "sazed-frontend"]) {
       expect(text()).not.toContain(hidden);
     }
@@ -94,9 +108,9 @@ describe.each(VIEWPORTS)("LivePanel needs you on a %s", (viewport: Viewport) => 
   });
 
   it("shows only the rows when nothing else is waiting", async () => {
-    serve(payload({ needs_you: [ASK, HELD] }));
+    serve(payload({ needs_you: [JOB, HELD] }));
     await mount();
-    expect(text()).toContain(ASK.title);
+    expect(text()).toContain(JOB.title);
     expect(text()).not.toMatch(/to approve|ready to merge|confirmation/);
   });
 
@@ -157,7 +171,6 @@ describe.each(VIEWPORTS)("LivePanel needs you links on a %s", (viewport: Viewpor
   });
 
   it.each([
-    ["question", ASK],
     ["held action", HELD],
     ["job", JOB],
     ["dispatch", DISPATCH],

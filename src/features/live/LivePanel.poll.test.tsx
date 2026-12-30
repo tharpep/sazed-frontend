@@ -9,8 +9,8 @@ vi.mock("@/api/live", async (importOriginal) => ({
 
 import { getLive } from "@/api/live";
 
-import { done, payload, secondsAgo, unit } from "./liveFixtures";
-import { advance, installHarness, mount, one, pill, serve, text } from "./liveHarness";
+import { computer, done, openUnit, payload, secondsAgo } from "./liveFixtures";
+import { advance, installHarness, mount, one, pill, press, serve, tappable, text } from "./liveHarness";
 
 installHarness("phone");
 
@@ -76,7 +76,7 @@ describe("LivePanel on a slow feed", () => {
     expect(text()).not.toContain("First answer");
   });
 
-  it("does not read stale on waking, before the new answer has had its time", async () => {
+  it("does not read old on waking, before the new answer has had its time", async () => {
     await mount();
     await answer(0, "First answer");
     hide(true);
@@ -85,10 +85,10 @@ describe("LivePanel on a slow feed", () => {
     await advance(1000);
     expect(pill().textContent).toContain("live");
     await advance(16_000);
-    expect(pill().textContent).toContain("stale");
+    expect(pill().textContent).toContain("old");
   });
 
-  it("does not read stale after a freeze that sent no visibility event", async () => {
+  it("does not read old after a freeze that sent no visibility event", async () => {
     await mount();
     await answer(0, "First answer");
     vi.setSystemTime(Date.now() + 60_000);
@@ -96,83 +96,119 @@ describe("LivePanel on a slow feed", () => {
     expect(pill().textContent).toContain("live");
   });
 
-  it("reads stale once answers stop coming, and live when they resume", async () => {
+  it("reads how old it is once answers stop coming, and live when they resume", async () => {
     await mount();
     await answer(0, "First answer");
     await advance(15_000);
     expect(pill().textContent).toContain("live");
     await advance(1000);
-    expect(pill().textContent).toContain("stale");
+    expect(pill().textContent).toContain("16s old");
     await answer(answers.length - 1, "Later answer");
     expect(pill().textContent).toContain("live");
   });
 });
 
 describe("LivePanel pill", () => {
-  it("reads live with the age of the last event, measured from the payload's now", async () => {
-    serve(payload({ last_event_at: secondsAgo(4) }));
+  const retries = () => [...pill().parentElement!.querySelectorAll("button")];
+
+  it("reads live, with no event age and nothing to retry", async () => {
+    serve(payload());
     await mount();
-    expect(pill().textContent).toContain("live");
-    expect(pill().textContent).toContain("last event 4s ago");
+    expect(pill().textContent?.trim()).toBe("live");
+    expect(text()).not.toContain("last event");
+    expect(retries()).toHaveLength(0);
   });
 
-  it("ticks the age and the elapsed times between polls", async () => {
-    serve(payload({ last_event_at: secondsAgo(4), running: [unit({ title: "Wire the feed", elapsed_s: 118 })] }));
+  it("ticks how long a row has been in its state between polls", async () => {
+    serve(payload({ open: [openUnit({ since: secondsAgo(118) })] }));
     await mount();
-    expect(pill().textContent).toContain("last event 4s ago");
-    expect(text()).toContain("1m");
+    const row = () => tappable(one("Trail map runner setup"))!.textContent;
+    expect(row()).toContain("1m");
     await advance(3000);
     expect(calls()).toBe(1);
-    expect(pill().textContent).toContain("last event 7s ago");
-    expect(text()).toContain("2m");
+    expect(row()).toContain("2m");
   });
 
-  it("keeps the last payload on screen and reads stale when a poll fails", async () => {
+  it("keeps the last payload on screen, says how old it is and offers to try again when a poll fails", async () => {
     serve(payload({ recent: [done({ title: "Backfill the digest" })] }), new Error("down"));
     await mount();
     expect(text()).toContain("Backfill the digest");
-    expect(pill().textContent).not.toContain("stale");
     await advance(5000);
     expect(calls()).toBe(2);
     expect(text()).toContain("Backfill the digest");
-    expect(pill().textContent).toContain("stale");
+    expect(pill().textContent?.trim()).toBe("5s old");
+    const again = retries();
+    expect(again.map((b) => b.textContent)).toEqual(["Try again"]);
+    press(again[0]);
+    expect(calls()).toBe(3);
   });
 
   it("reads live again once a later poll succeeds", async () => {
     serve(payload(), new Error("down"), payload());
     await mount();
     await advance(5000);
-    expect(pill().textContent).toContain("stale");
+    expect(pill().textContent).toContain("old");
     await advance(5000);
-    expect(pill().textContent).not.toContain("stale");
-    expect(pill().textContent).toContain("live");
+    expect(pill().textContent?.trim()).toBe("live");
   });
 
-  it("reads stale while degraded is not empty, and the panel names the failed sources in words", async () => {
+  it("names the sources that failed in words, and still reads live", async () => {
     serve(payload({ degraded: ["session_events", "held"] }));
     await mount();
-    expect(pill().textContent).toContain("stale");
+    expect(pill().textContent?.trim()).toBe("live");
     expect(text()).toContain("Couldn't load session activity, held actions.");
   });
 
-  it("reads live when degraded is empty", async () => {
+  it("says nothing about loading when degraded is empty", async () => {
     serve(payload({ degraded: [] }));
     await mount();
-    expect(pill().textContent).not.toContain("stale");
+    expect(pill().textContent).toContain("live");
     expect(text()).not.toContain("Couldn't load");
   });
 
-  it("does not call the board quiet when running work failed to load", async () => {
+  it("keeps today's words when running work failed to load", async () => {
     serve(payload({ degraded: ["command"] }));
     await mount();
     expect(text()).toContain("Couldn't load running work and what needs you.");
-    expect(text()).not.toMatch(/Nothing is running|Running now0/);
   });
 
-  it("keeps the ticking age out of what a screen reader announces", async () => {
-    serve(payload());
+  const announced = () => {
+    expect(pill().closest('[aria-live="off"]')).toBeNull();
+    const heard = pill().cloneNode(true) as HTMLElement;
+    heard.querySelectorAll('[aria-live="off"], [aria-hidden="true"]').forEach((el) => el.remove());
+    return heard.textContent?.trim();
+  };
+  const muted = () => [...pill().querySelectorAll('[aria-live="off"]')].map((el) => el.textContent).join("");
+
+  it.each([
+    ["live", () => payload()],
+    ["PC silent", () => payload({ computers: [computer({ heard_at: secondsAgo(61) })] })],
+  ])("announces the pill's word %j to a screen reader", async (word, feed) => {
+    serve(feed());
     await mount();
-    expect(one(/last event/).closest('[aria-live="off"]')).not.toBeNull();
-    expect(pill().contains(one(/last event/))).toBe(true);
+    expect(announced()).toBe(word);
+  });
+
+  it("announces that the page is old, and keeps only the ticking age quiet", async () => {
+    serve(payload(), new Error("down"));
+    await mount();
+    await advance(5000);
+    expect(muted()).toContain("5s");
+    expect(announced()).toBe("old");
+  });
+
+  it("does not read live while which sessions are open failed to load", async () => {
+    serve(payload({ degraded: ["open_sessions"] }));
+    await mount();
+    expect(pill().textContent).not.toContain("live");
+  });
+
+  it("says it couldn't load what is running when there is nothing to show", async () => {
+    serve(new Error("down"), payload());
+    await mount();
+    expect(text()).toContain("Couldn't load what is running");
+    press(one("Try again"));
+    await advance(0);
+    expect(text()).toContain("Running now");
   });
 });

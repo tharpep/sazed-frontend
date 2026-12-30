@@ -2,19 +2,21 @@ import type { ReactNode } from "react";
 
 import { StatusPill } from "@/components/system";
 import { Button } from "@/components/ui/button";
-import type { LivePayload } from "@/api/live";
+import type { LiveComputer, LivePayload } from "@/api/live";
 
 import { Maps } from "./Maps";
 import { NeedsYou, showsNeeds } from "./NeedsYou";
 import { Projects } from "./Projects";
 import { Recent } from "./Recent";
-import { Running } from "./Running";
+import { RunningNow } from "./RunningNow";
 import { secondsBetween, span } from "./format";
 import { usePanelSize, type PanelSize } from "./size";
 import { useLive } from "./useLive";
 
 const SOURCE_WORDS: Record<string, string> = {
   command: "running work and what needs you",
+  open_sessions: "which sessions are open",
+  helpers: "helper agents",
   session_events: "session activity",
   job_events: "job activity",
   dispatch_steps: "dispatch steps",
@@ -23,31 +25,50 @@ const SOURCE_WORDS: Record<string, string> = {
   recent: "recent results",
 };
 
-function staleReason(payload: LivePayload, failed: boolean): string | null {
-  const lines = [];
-  if (failed) lines.push("The last update didn't load, so this is older.");
-  if (payload.degraded.length > 0) lines.push(`Couldn't load ${payload.degraded.map((name) => SOURCE_WORDS[name] ?? name).join(", ")}.`);
-  return lines.length > 0 ? lines.join(" ") : null;
+const LIST_SOURCES = ["command", "open_sessions"];
+const SILENT_AFTER_S = 60;
+
+function newestByName(computers: LiveComputer[]): LiveComputer[] {
+  const newest = new Map<string, LiveComputer>();
+  for (const computer of computers) {
+    const kept = newest.get(computer.name);
+    if (!kept || Date.parse(computer.heard_at) > Date.parse(kept.heard_at)) newest.set(computer.name, computer);
+  }
+  return [...newest.values()];
 }
 
-function LiveStatus({ payload, nowMs, stale }: { payload: LivePayload; nowMs: number; stale: boolean }) {
-  const lastEvent = payload.last_event_at
-    ? `last event ${span(secondsBetween(payload.last_event_at, nowMs))} ago`
-    : "no events yet";
+interface LiveStatusProps {
+  payload: LivePayload;
+  silent: LiveComputer[];
+  nowMs: number;
+  failed: boolean;
+  retry: () => void;
+}
+
+function LiveStatus({ payload, silent, nowMs, failed, retry }: LiveStatusProps) {
+  const unlisted = payload.degraded.includes("open_sessions");
+  const status = failed ? "old" : silent.length > 0 ? `${silent[0].name} silent` : unlisted ? "incomplete" : "live";
   return (
-    <StatusPill tone={stale ? "warn" : "ok"} pulse={!stale}>
-      <span>
-        {stale ? "stale" : "live"}
-        <span aria-live="off"> · {lastEvent}</span>
-      </span>
-    </StatusPill>
+    <span className="flex items-center gap-2">
+      {failed && (
+        <Button variant="ghost" size="sm" className="phone:min-h-11" onClick={retry}>
+          Try again
+        </Button>
+      )}
+      <StatusPill tone={status === "live" ? "ok" : "warn"} pulse={status === "live"}>
+        <span>
+          {failed && <span aria-live="off">{span(secondsBetween(payload.now, nowMs))} </span>}
+          {status}
+        </span>
+      </StatusPill>
+    </span>
   );
 }
 
 function Unreachable({ retry }: { retry: () => void }) {
   return (
     <div className="flex items-center gap-3 px-4 py-4 desk:px-8">
-      <p className="text-meta text-muted-foreground">Can&apos;t reach the board</p>
+      <p className="text-meta text-ink-2">Couldn&apos;t load what is running</p>
       <Button variant="outline" size="sm" className="phone:min-h-11" onClick={retry}>
         Try again
       </Button>
@@ -55,9 +76,18 @@ function Unreachable({ retry }: { retry: () => void }) {
   );
 }
 
-function Columns({ payload, nowMs, size, pill }: { payload: LivePayload; nowMs: number; size: PanelSize; pill: ReactNode }) {
-  const sinceReceipt = Math.max(0, Math.floor((nowMs - Date.parse(payload.now)) / 1000));
-  const running = <Running loaded={!payload.degraded.includes("command")} units={payload.running} paused={payload.paused_sessions} size={size} sinceReceipt={sinceReceipt} pill={pill} />;
+interface ColumnsProps {
+  payload: LivePayload;
+  computers: LiveComputer[];
+  silent: LiveComputer[];
+  nowMs: number;
+  size: PanelSize;
+  pill: ReactNode;
+}
+
+function Columns({ payload, computers, silent, nowMs, size, pill }: ColumnsProps) {
+  const loaded = !payload.degraded.some((name) => LIST_SOURCES.includes(name));
+  const running = <RunningNow units={payload.open} computers={computers} silent={silent} loaded={loaded} asOfMs={Date.parse(payload.now)} nowMs={nowMs} pill={pill} />;
   const recent = <Recent rows={payload.recent} nowMs={nowMs} />;
   const projects = <Projects projects={payload.projects} size={size} />;
   const maps = <Maps maps={payload.maps} nowMs={nowMs} />;
@@ -91,10 +121,10 @@ export function LivePanel() {
   if (!payload) {
     return failed ? <Unreachable retry={retry} /> : <p className="px-4 py-4 text-meta text-muted-foreground desk:px-8">Loading…</p>;
   }
-  const reason = staleReason(payload, failed);
-  const pill = <LiveStatus payload={payload} nowMs={nowMs} stale={reason !== null} />;
-  const needsRow = showsNeeds(payload.needs_you);
-  const pillInNeeds = needsRow && size === "wide";
+  const needs = payload.needs_you.filter((need) => need.kind !== "question" || payload.degraded.includes("open_sessions"));
+  const computers = newestByName(payload.computers);
+  const silent = computers.filter((c) => secondsBetween(c.heard_at, Date.parse(payload.now)) > SILENT_AFTER_S);
+  const missing = payload.degraded.map((name) => SOURCE_WORDS[name] ?? name).join(", ");
   return (
     <div className="@container h-full min-h-0 overflow-y-auto bg-bg">
       <div
@@ -104,9 +134,16 @@ export function LivePanel() {
             : "flex flex-col gap-4 px-8 pt-3 pb-6"
         }
       >
-        {needsRow && <NeedsYou needs={payload.needs_you} nowMs={nowMs} pill={pillInNeeds ? pill : undefined} />}
-        {reason && <p className="text-meta text-warn">{reason}</p>}
-        <Columns payload={payload} nowMs={nowMs} size={size} pill={pillInNeeds ? undefined : pill} />
+        {showsNeeds(needs) && <NeedsYou needs={needs} nowMs={nowMs} />}
+        {missing && <p className="text-meta text-warn">Couldn&apos;t load {missing}.</p>}
+        <Columns
+          payload={payload}
+          computers={computers}
+          silent={silent}
+          nowMs={nowMs}
+          size={size}
+          pill={<LiveStatus payload={payload} silent={silent} nowMs={nowMs} failed={failed} retry={retry} />}
+        />
       </div>
     </div>
   );
