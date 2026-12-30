@@ -105,6 +105,7 @@ function NextLine({ next, today, fixed }: { next: Day; today: Day; fixed: boolea
 interface RoutinePanelProps {
   open: boolean;
   routine: Routine | null;
+  stoppedElsewhere: boolean;
   draft: Draft;
   today: Day;
   state: ReturnsState;
@@ -113,23 +114,26 @@ interface RoutinePanelProps {
   onSaved: () => void;
 }
 
-export function RoutinePanel({ open, routine, draft, today, state, onDraft, onClose, onSaved }: RoutinePanelProps) {
+export function RoutinePanel({ open, routine, stoppedElsewhere, draft, today, state, onDraft, onClose, onSaved }: RoutinePanelProps) {
   const [tried, setTried] = useState(false);
   const set = (change: Partial<Draft>) => onDraft({ ...draft, ...change });
   const rhythm = rhythmOf(draft);
-  const last = draft.last || null;
-  const lastIsWrong = draft.from === "done" && last !== null && last > today;
+  const typedLast = draft.last || null;
+  const lastIsLater = typedLast !== null && typedLast > today;
+  const lastIsWrong = draft.from === "done" && lastIsLater;
+  const last = lastIsLater ? (routine?.last_done ?? null) : typedLast;
   const named = draft.title.trim() !== "";
   const timing = rhythm && { rhythm, last_done: last };
   const next = timing && !lastIsWrong && (routine && sameTiming(timing, routine) ? routine.next : firstNext(timing, today));
-  const problem = state.problem?.key === (routine?.key ?? NEW_ROUTINE) ? state.problem.text : null;
+  const said = state.problem?.key === (routine?.key ?? NEW_ROUTINE) ? state.problem.text : null;
+  const problem = stoppedElsewhere ? "This routine was stopped on another screen." : said;
   const gap = routine && realGap(routine);
 
   const save = async () => {
     setTried(true);
     if (!rhythm || !named || lastIsWrong) return;
     const body: RoutineDraft = { title: draft.title.trim(), rhythm, last_done: last };
-    if (await state.save(routine && { key: routine.key, rev: draft.rev }, body)) {
+    if (await (routine ? state.edit({ key: routine.key, rev: draft.rev }, body) : state.create(body))) {
       setTried(false);
       onSaved();
     }
@@ -149,14 +153,14 @@ export function RoutinePanel({ open, routine, draft, today, state, onDraft, onCl
           ) : (
             next && <NextLine next={next} today={today} fixed={draft.from !== "done"} />
           )}
-          <Button className={TAP} disabled={state.busy} onClick={() => void save()}>
+          <Button className={TAP} disabled={state.busy || stoppedElsewhere} onClick={() => void save()}>
             {routine ? "Save" : "Add routine"}
           </Button>
           {routine && (
             <Button
               variant="outline"
               className={TAP}
-              disabled={state.busy}
+              disabled={state.busy || stoppedElsewhere}
               onClick={() => void state.stop(routine).then((ok) => ok && onClose())}
             >
               Stop this routine

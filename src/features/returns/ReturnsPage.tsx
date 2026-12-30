@@ -10,6 +10,7 @@ import { localDay } from "@/features/home/swaps";
 import { requestNote } from "@/features/notes/noteRequest";
 import { cn } from "@/lib/utils";
 
+import { Missing } from "./Missing";
 import { byNext, bySoonest, isBack, lastText, left, lower, rhythmText, shortDay, whenText } from "./returns";
 import { draftOf, NEW_DRAFT, RoutinePanel, type Draft } from "./RoutinePanel";
 import { NEW_ROUTINE, useReturns, type ReturnsState, type Said } from "./useReturns";
@@ -20,13 +21,15 @@ const GROUP = "flex flex-col divide-y divide-line overflow-hidden rounded-lg bor
 
 export function ReturnsPage() {
   const state = useReturns();
-  const [editing, setEditing] = useState(NEW_ROUTINE);
+  const [edited, setEdited] = useState<Routine | null>(null);
   const [panel, setPanel] = useState(false);
   const [unsent, setUnsent] = useState<Record<string, Draft>>({});
   const [order, setOrder] = useState<string[] | null>(null);
   const today = localDay(new Date());
   const { returns } = state;
-  const editingRoutine = returns?.routines.find((r) => r.key === editing) ?? null;
+  const editing = edited?.key ?? NEW_ROUTINE;
+  const current = returns?.routines.find((r) => r.key === editing);
+  const stoppedElsewhere = edited !== null && !current && !state.acted.some((s) => s.key === editing);
 
   if (returns && order === null) setOrder(byNext(returns.routines).map((r) => r.key));
   const place = (r: Routine) => {
@@ -41,20 +44,18 @@ export function ReturnsPage() {
     if (at >= 0 && !routines.some((r) => r.key === said.key)) rows.splice(at, 0, said);
   }
 
-  const edit = (key: string) => {
+  const edit = (routine: Routine | null) => {
     state.forgetProblem();
-    const now = returns?.routines.find((r) => r.key === key);
-    if (now && unsent[key] && unsent[key].rev !== now.rev) setUnsent(({ [key]: _old, ...rest }) => rest);
-    setEditing(key);
+    if (routine && unsent[routine.key] && unsent[routine.key].rev !== routine.rev) setUnsent(({ [routine.key]: _old, ...rest }) => rest);
+    setEdited(routine);
     setPanel(true);
   };
-  const add = () => edit(NEW_ROUTINE);
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg">
       <div className="@container min-h-0 flex-1 overflow-y-auto">
         <div className="flex w-full max-w-5xl flex-col px-4 py-4 pb-[calc(2rem+var(--view-strip-space,0px)+var(--capture-space,0px))] md:px-8">
-          <ToolsRow action={{ label: "Add a routine", icon: Plus, onClick: add }} />
+          <ToolsRow action={{ label: "Add a routine", icon: Plus, onClick: () => edit(null) }} />
           {state.failed && returns === null && (
             <div className="flex flex-col items-start gap-3">
               <Note tone="err" lead="Couldn't load what comes back." role="alert" className="w-full">
@@ -75,9 +76,11 @@ export function ReturnsPage() {
               )}
               <div className="grid items-start gap-6 @[800px]:grid-cols-[minmax(0,1fr)_320px] @[800px]:gap-8">
                 <section className="flex min-w-0 flex-col gap-2">
-                  <SectionHead title="Routines" count={state.missing.includes("routines") ? undefined : routines.length} />
+                  <SectionHead title="Routines" count={state.missing.includes("routines") || state.loading.includes("routines") ? undefined : routines.length} />
                   {state.missing.includes("routines") ? (
-                    <Missing what="your routines" onRetry={() => void state.load()} />
+                    <Missing half="routines" state={state} />
+                  ) : state.loading.includes("routines") ? (
+                    <Loading />
                   ) : rows.length === 0 ? (
                     <EmptyState title="No routines yet">
                       Things you do again and again, such as a water filter or the bins. Each one shows on Home when it is due.
@@ -86,7 +89,7 @@ export function ReturnsPage() {
                     <div className={GROUP}>
                       {rows.map((r) =>
                         "rhythm" in r ? (
-                          <RoutineRow key={r.key} routine={r} today={today} state={state} onOpen={() => edit(r.key)} />
+                          <RoutineRow key={r.key} routine={r} today={today} state={state} onOpen={() => edit(r)} />
                         ) : (
                           <StoppedRow key={r.key} said={r} state={state} />
                         )
@@ -102,8 +105,9 @@ export function ReturnsPage() {
       </div>
       <RoutinePanel
         open={panel}
-        routine={editingRoutine}
-        draft={unsent[editing] ?? (editingRoutine ? draftOf(editingRoutine) : NEW_DRAFT)}
+        routine={current ?? edited}
+        stoppedElsewhere={stoppedElsewhere}
+        draft={unsent[editing] ?? (edited ? draftOf(current ?? edited) : NEW_DRAFT)}
         today={today}
         state={state}
         onDraft={(draft) => setUnsent((all) => ({ ...all, [editing]: draft }))}
@@ -126,7 +130,7 @@ function StoppedRow({ said, state }: { said: Said; state: ReturnsState }) {
       title={<span className="font-normal text-ink-2">{said.text}</span>}
       detail={state.problem?.key === said.key ? <Failed text={state.problem.text} /> : undefined}
       action={
-        <Button variant="outline" className={cn(TAP, "w-16")} disabled={state.busy} onClick={() => void state.undo(said.key)}>
+        <Button variant="outline" className={cn(TAP, "w-16")} disabled={state.busy} onClick={() => void state.undo(said)}>
           Undo
         </Button>
       }
@@ -191,25 +195,12 @@ function RoutineRow({ routine, today, state, onOpen }: RoutineRowProps) {
           className={cn(TAP, "w-16")}
           disabled={state.busy}
           aria-label={justDone ? `Undo: ${routine.title}` : `Done: ${routine.title}`}
-          onClick={() => void (justDone ? state.undo(routine.key, routine.rev) : state.done(routine))}
+          onClick={() => void (justDone ? state.untick(routine) : state.done(routine))}
         >
           {justDone ? "Undo" : "Done"}
         </Button>
       }
     />
-  );
-}
-
-function Missing({ what, onRetry }: { what: string; onRetry: () => void }) {
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <Note tone="err" role="alert" className="w-full">
-        Couldn't load {what}.
-      </Note>
-      <Button variant="outline" className={TAP} onClick={onRetry}>
-        Try again
-      </Button>
-    </div>
   );
 }
 
@@ -219,9 +210,11 @@ function NotesBack({ state, notes, today }: { state: ReturnsState; notes: NoteBa
   const shown = all ? sorted : sorted.slice(0, NOTES_SHOWN);
   return (
     <section className="flex min-w-0 flex-col gap-2">
-      <SectionHead title="Notes" count={state.missing.includes("notes") ? undefined : notes.length} />
+      <SectionHead title="Notes" count={state.missing.includes("notes") || state.loading.includes("notes") ? undefined : notes.length} />
       {state.missing.includes("notes") ? (
-        <Missing what="the notes" onRetry={() => void state.load()} />
+        <Missing half="notes" state={state} />
+      ) : state.loading.includes("notes") ? (
+        <Loading />
       ) : notes.length === 0 ? (
         <EmptyState title="No notes on their way back">Open a note and choose when to bring it back.</EmptyState>
       ) : (

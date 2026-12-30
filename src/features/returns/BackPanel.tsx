@@ -1,9 +1,12 @@
 import { useState } from "react";
 
-import type { Back, Day, Returns } from "@/api/returns";
+import type { Back, Day } from "@/api/returns";
 import { DetailPanel } from "@/components/shell/DetailPanel";
+import { Note } from "@/components/system";
 import { Button } from "@/components/ui/button";
+import { staleText } from "@/features/home/morning";
 
+import { Missing } from "./Missing";
 import { backToday, lower, shortDay, whyText } from "./returns";
 import type { ReturnsState } from "./useReturns";
 import { WhenPicker } from "./WhenPicker";
@@ -23,13 +26,17 @@ export function BackPanel({ state, today, open, onClose, onOpenNote, onAll }: Ba
   const [held, setHeld] = useState<Back[] | null>(null);
   if (!open && held !== null) setHeld(null);
   if (open && held === null && state.returns) setHeld(backToday(state.returns, today));
-  const items = held ?? [];
   const waiting = state.returns ? backToday(state.returns, today) : [];
+  const added = held ? waiting.filter((w) => !held.some((h) => h.key === w.key)) : [];
+  if (held && added.length > 0) setHeld([...held, ...added]);
+  const items = held ?? [];
+  const left = waiting.length === 1 ? "1 thing" : `${waiting.length} things`;
+  const whole = state.missing.length === 0 && state.loading.length === 0;
   return (
     <DetailPanel
       open={open}
       title="Back today"
-      description={waiting.length === 0 ? "Nothing is left" : waiting.length === 1 ? "1 thing" : `${waiting.length} things`}
+      description={waiting.length > 0 ? left : whole ? "Nothing is left" : "Not everything has loaded"}
       onClose={onClose}
       footer={
         <Button variant="outline" className={TAP} onClick={onAll}>
@@ -37,16 +44,29 @@ export function BackPanel({ state, today, open, onClose, onOpenNote, onAll }: Ba
         </Button>
       }
     >
+      {state.failed && state.loadedAt && (
+        <Note tone="warn" role="status">
+          {staleText(state.loadedAt, new Date())}
+        </Note>
+      )}
       <ul className="flex flex-col divide-y divide-line">
         {items.map((item) => (
-          <BackItem key={item.key} item={waiting.find((w) => w.key === item.key) ?? item} state={state} today={today} here={isHere(item, waiting, state.returns)} onOpenNote={onOpenNote} />
+          <BackItem
+            key={item.key}
+            item={waiting.find((w) => w.key === item.key) ?? item}
+            state={state}
+            today={today}
+            here={waiting.some((w) => w.key === item.key)}
+            onOpenNote={onOpenNote}
+          />
         ))}
       </ul>
+      {state.missing.map((half) => (
+        <Missing key={half} half={half} state={state} />
+      ))}
     </DetailPanel>
   );
 }
-
-const isHere = (item: Back, waiting: Back[], returns: Returns | null) => returns === null || waiting.some((w) => w.key === item.key);
 
 interface BackItemProps {
   item: Back;
@@ -59,6 +79,7 @@ interface BackItemProps {
 function BackItem({ item, state, today, here, onOpenNote }: BackItemProps) {
   const [picking, setPicking] = useState(false);
   const [outcome, setOutcome] = useState<string | null>(null);
+  const said = state.acted.find((s) => s.key === item.key);
   const fixed = item.kind === "routine" && item.rhythm.from !== "done" ? item : null;
 
   return (
@@ -72,10 +93,12 @@ function BackItem({ item, state, today, here, onOpenNote }: BackItemProps) {
       </div>
       {!here ? (
         <div className="flex min-h-11 items-center gap-2 desk:min-h-8">
-          <span className="min-w-0 flex-1 text-meta text-ink-2">{outcome}</span>
-          <Button variant="outline" className={TAP} disabled={state.busy} aria-label={`Undo: ${item.title}`} onClick={() => void state.undo(item.key)}>
-            Undo
-          </Button>
+          <span className="min-w-0 flex-1 text-meta text-ink-2">{said ? outcome : "No longer waiting"}</span>
+          {said && (
+            <Button variant="outline" className={TAP} disabled={state.busy} aria-label={`Undo: ${item.title}`} onClick={() => void state.undo(said)}>
+              Undo
+            </Button>
+          )}
         </div>
       ) : picking ? (
         <WhenPicker

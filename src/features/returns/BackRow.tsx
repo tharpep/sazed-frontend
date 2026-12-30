@@ -61,13 +61,18 @@ export function BackRow({ state, today, onOpen }: BackRowProps) {
 }
 
 function useSettled(key: string | undefined): boolean {
-  const [first] = useState(key);
-  const [settledOn, setSettledOn] = useState(key);
+  const [shown, setShown] = useState(key);
+  const [settled, setSettled] = useState(true);
+  if (shown !== key) {
+    setShown(key);
+    setSettled(shown === undefined);
+  }
   useEffect(() => {
-    const timer = window.setTimeout(() => setSettledOn(key), NEW_ITEM_MS);
+    if (settled) return;
+    const timer = window.setTimeout(() => setSettled(true), NEW_ITEM_MS);
     return () => window.clearTimeout(timer);
-  }, [key]);
-  return settledOn === key || first === undefined;
+  }, [key, settled]);
+  return settled && shown === key;
 }
 
 export function BackSaid({ state }: { state: ReturnsState }) {
@@ -83,7 +88,7 @@ export function BackSaid({ state }: { state: ReturnsState }) {
   return (
     <div className="flex min-h-11 items-center gap-2 pl-3 md:pl-4">
       <span className="line-clamp-2 min-w-0 flex-1 text-meta text-ink-2">{last.text}</span>
-      <Button variant="outline" className={TAP} disabled={state.busy} onClick={() => void state.undo(last.key)}>
+      <Button variant="outline" className={TAP} disabled={state.busy} onClick={() => void state.undo(last)}>
         Undo
       </Button>
     </div>

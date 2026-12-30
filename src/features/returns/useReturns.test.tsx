@@ -16,6 +16,8 @@ vi.mock("@/api/client", async (original) => ({
 const BINS = { id: "b", title: "Bins", rhythm: { from: "weekday", weekday: 3 }, last_done: null, next: "2026-12-30", gaps: [], ticked_today: false, rev: 4 };
 const SOUP = { path: "inbox/soup.md", folder: "inbox", title: "Soup", time: "2026-12-20T12:00:00Z", source: null, excerpt: "Soup", match: null, back_on: "2026-12-29" };
 
+const DRAFT = { title: "Filter", rhythm: { from: "weekday", weekday: 1 } as const, last_done: null };
+
 let root: Root;
 let state: ReturnsState;
 
@@ -87,7 +89,7 @@ describe("useReturns", () => {
     vi.mocked(gatewayFetch).mockResolvedValue({});
     expect(await does(() => state.done(state.returns!.notes[0]))).toBe(true);
     expect(state.returns?.notes).toEqual([]);
-    expect(await does(() => state.undo("note:inbox/soup.md"))).toBe(true);
+    expect(await does(() => state.undo(state.acted[0]))).toBe(true);
     expect(state.returns?.notes[0].on).toBe("2026-12-29");
     expect(sent(gatewayFetch)).toEqual([
       ["POST", "/vault/mark", { path: "inbox/soup.md", back_on: "" }],
@@ -98,7 +100,7 @@ describe("useReturns", () => {
   it("taps a routine with what the screen showed, and undoes its own tap only", async () => {
     await open();
     await does(() => state.done(state.returns!.routines[0]));
-    await does(() => state.undo("b"));
+    await does(() => state.undo(state.acted[0]));
     expect(sent(apiFetch)).toEqual([
       ["POST", "/routines/b/done", { day: "2026-12-29", rev: 4, next: "2026-12-30" }],
       ["POST", "/routines/b/undo", { day: "2026-12-29", rev: 5 }],
@@ -113,15 +115,89 @@ describe("useReturns", () => {
     expect(state.returns?.routines[0].next).toBe("2027-01-06");
   });
 
-  it("sends a new routine again under the same id until it is saved", async () => {
+  it("counts a tap as saved when its answer was lost but the routine shows it", async () => {
     await open();
-    const draft = { title: "Filter", rhythm: { from: "weekday", weekday: 1 } as const, last_done: null };
+    const ticked = { ...BINS, rev: 5, last_done: "2026-12-29", next: "2027-01-06", ticked_today: true };
+    vi.mocked(apiFetch).mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue({ routines: [ticked] });
+    expect(await does(() => state.done(state.returns!.routines[0]))).toBe(true);
+    expect(state.problem).toBeNull();
+    expect(state.acted[0]).toMatchObject({ text: "Done: Bins", rev: 5 });
+  });
+
+  it("does not take another screen's change for its own", async () => {
+    await open();
+    vi.mocked(apiFetch).mockRejectedValueOnce(new ApiError("changed", 409)).mockResolvedValue({ routines: [{ ...BINS, rev: 5, title: "Bins and paper" }] });
+    expect(await does(() => state.done(state.returns!.routines[0]))).toBe(false);
+    expect(state.problem?.text).toBe("This changed somewhere else, so nothing was saved.");
+    expect(state.acted).toEqual([]);
+  });
+
+  it("says it may not have saved when nothing answers", async () => {
+    await open();
+    vi.mocked(apiFetch).mockRejectedValue(new TypeError("Failed to fetch"));
+    expect(await does(() => state.done(state.returns!.routines[0]))).toBe(false);
+    expect(state.problem?.text).toBe("No answer, so this may not have saved.");
+  });
+
+  it("does not call an answer to a bad form a change elsewhere", async () => {
+    await open();
+    vi.mocked(apiFetch).mockRejectedValueOnce(new ApiError("bad", 422));
+    expect(await does(() => state.edit({ key: "b", rev: 4 }, DRAFT))).toBe(false);
+    expect(state.problem?.text).toBe("That can't be saved as it is.");
+  });
+
+  it("holds a refresh asked for during a save until the save is in", async () => {
+    await open();
+    let answer = (_: unknown) => {};
+    vi.mocked(apiFetch).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const reads = () => vi.mocked(apiFetch).mock.calls.filter(([path]) => path.startsWith("/routines?")).length;
+    const before = reads();
+    let saved: Promise<boolean>;
+    act(() => void (saved = state.done(state.returns!.routines[0])));
+    await act(async () => void (await state.load()));
+    expect(reads()).toBe(before);
+    await act(async () => {
+      answer({ routines: [] });
+      await saved;
+    });
+    await settle();
+    expect(reads()).toBe(before + 1);
+  });
+
+  it("loads the notes after a routine saved before they had arrived", async () => {
+    vi.mocked(gatewayFetch).mockImplementationOnce(() => new Promise(() => {}));
+    act(() => root.render(<Probe />));
+    let ok = false;
+    await act(async () => {
+      ok = await state.create(DRAFT);
+    });
+    expect(ok).toBe(true);
+    await settle();
+    expect(state.returns?.notes).toHaveLength(1);
+    expect(state.loading).toEqual([]);
+  });
+
+  it("sends the same new routine again under one id, and another under its own", async () => {
+    await open();
     vi.mocked(apiFetch).mockRejectedValueOnce(new TypeError("Failed to fetch"));
-    expect(await does(() => state.save(null, draft))).toBe(false);
-    expect(await does(() => state.save(null, draft))).toBe(true);
-    expect(await does(() => state.save(null, draft))).toBe(true);
-    const paths = sent(apiFetch).map(([, path]) => path);
-    expect(paths[0]).toBe(paths[1]);
-    expect(paths[2]).not.toBe(paths[1]);
+    expect(await does(() => state.create(DRAFT))).toBe(false);
+    vi.mocked(apiFetch).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    expect(await does(() => state.create(DRAFT))).toBe(false);
+    expect(await does(() => state.create({ ...DRAFT, title: "Toothbrush" }))).toBe(true);
+    const [first, second, other] = sent(apiFetch).map(([, path]) => path);
+    expect(second).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
+  it("knows a new routine is in when only its answer was lost", async () => {
+    await open();
+    let id = "";
+    vi.mocked(apiFetch).mockImplementation(async (path) => {
+      if (path.startsWith("/routines?")) return { routines: [BINS, ...(id ? [{ ...BINS, ...DRAFT, id }] : [])] };
+      id = path.split("/")[2];
+      throw new TypeError("Failed to fetch");
+    });
+    expect(await does(() => state.create(DRAFT))).toBe(true);
+    expect(state.returns?.routines.map((r) => r.title)).toEqual(["Bins", "Filter"]);
   });
 });

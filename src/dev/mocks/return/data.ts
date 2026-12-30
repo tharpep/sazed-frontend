@@ -142,8 +142,8 @@ function act(r: Routine, verb: string, on?: string): Routine {
   return { ...r, last_done: today, next: nextAfter(r), ticked_today: true, gaps: r.last_done ? [...r.gaps, daysBetween(r.last_done, today)] : r.gaps };
 }
 
-export function createReturnAnswers(set: DataSet, fail: Fail | "returns" | "act" | "before" | "changed" | "routines" | "dates") {
-  const own = ["returns", "act", "before", "changed", "routines", "dates"].some((f) => f === fail);
+export function createReturnAnswers(set: DataSet, fail: Fail | "returns" | "act" | "before" | "changed" | "routines" | "dates" | "lost") {
+  const own = ["returns", "act", "before", "changed", "routines", "dates", "lost"].some((f) => f === fail);
   const base = createAnswers(set, own ? null : (fail as Fail));
   let state = START[fail === "before" ? "empty" : set]();
   const before = new Map<string, Routine>();
@@ -180,6 +180,12 @@ export function createReturnAnswers(set: DataSet, fail: Fail | "returns" | "act"
   }
 
   return async (url: URL, init?: RequestInit): Promise<Response> => {
+    const answer = await reply(url, init);
+    const saves = url.pathname.includes("/routines") || url.pathname.includes("/vault/mark");
+    return fail === "lost" && saves && init?.method && init.method !== "GET" ? down() : answer;
+  };
+
+  async function reply(url: URL, init?: RequestInit): Promise<Response> {
     const path = decodeURIComponent(url.pathname).replace(/^\/(api|gw)(?=\/)/, "").replace(/\/$/, "");
     const dated = path === "/vault/notes" && url.searchParams.get("back") === "true";
     const routines = path.startsWith("/routines");
@@ -214,5 +220,5 @@ export function createReturnAnswers(set: DataSet, fail: Fail | "returns" | "act"
       return json({ notes, total: notes.length });
     }
     return base(url, init);
-  };
+  }
 }

@@ -83,10 +83,13 @@ export function nearItems({ lines, priorities, back, now }: Morning): Item[] {
   ]);
 }
 
-export function farItems({ lines, priorities }: Morning): Item[] {
+const FAR_LINES = 3;
+
+export function farItems({ lines, priorities, back, now }: Morning): Item[] {
   if (!lines) return [];
   const [first, second] = priorities.map(priorityItem);
-  return present([first ?? unloadedItem(lines), datedItem(lines), farAlert(lines) ?? second]);
+  const items = present([first ?? unloadedItem(lines), datedItem(lines), farAlert(lines) ?? second]);
+  return items.length < FAR_LINES ? present([...items, backItem({ back, now })]) : items;
 }
 
 export const EMPTY_WALL = { ready: "Nothing is lined up for today.", loading: "Loading…", error: "Couldn't load today." };
