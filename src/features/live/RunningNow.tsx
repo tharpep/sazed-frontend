@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Server, Terminal, Workflow, Zap } from "lucide-react";
 
 import { ApiError } from "@/api/client";
@@ -20,7 +20,6 @@ const STATE_DOT: Record<LiveOpenState, string> = { needs_you: "bg-warn", working
 const ORDER: Record<LiveOpenState, number> = { needs_you: 0, working: 1, your_turn: 2 };
 
 const STEP = /^Step \d+ of \d+: /;
-export const SILENT_AFTER_S = 60;
 const NO_STEP_AFTER_S = 15 * 60;
 const LONG_AFTER_S = 2 * 3600;
 const YOUR_TURN_SHOWN = 3;
@@ -58,11 +57,11 @@ function Helpers({ unit }: { unit: LiveOpenUnit }) {
   );
 }
 
-const stillFor = (unit: LiveOpenUnit, nowMs: number) =>
-  unit.state === "working" && unit.kind !== "automation" && unit.last_step_at ? secondsBetween(unit.last_step_at, nowMs) : 0;
+const stillFor = (unit: LiveOpenUnit, asOfMs: number) =>
+  unit.state === "working" && unit.kind !== "automation" && unit.last_step_at ? secondsBetween(unit.last_step_at, asOfMs) : 0;
 
-function rank(unit: LiveOpenUnit, nowMs: number): number {
-  if (unit.state === "working" && stillFor(unit, nowMs) > LONG_AFTER_S) return 0.5;
+function rank(unit: LiveOpenUnit, asOfMs: number): number {
+  if (unit.state === "working" && stillFor(unit, asOfMs) > LONG_AFTER_S) return 0.5;
   return ORDER[unit.state];
 }
 
@@ -73,11 +72,11 @@ function summary(units: LiveOpenUnit[]): { text: string; warn: boolean } | null 
   return count("working") > 0 ? { text: `${count("working")} working`, warn: false } : null;
 }
 
-function line(unit: LiveOpenUnit, nowMs: number, lost: boolean): { text: string; warn: boolean } {
+function line(unit: LiveOpenUnit, asOfMs: number, lost: boolean): { text: string; warn: boolean } {
   if (unit.state === "needs_you" && lost) return { text: "It was waiting for you", warn: false };
   if (unit.state === "needs_you") return { text: unit.asks ?? "Waits for your answer", warn: true };
   if (unit.state === "your_turn") return { text: unit.doing ? `Last on: ${unit.doing.replace(STEP, "")}` : "Finished its turn", warn: false };
-  const still = lost ? 0 : stillFor(unit, nowMs);
+  const still = lost ? 0 : stillFor(unit, asOfMs);
   if (still > LONG_AFTER_S) return { text: "May be stuck", warn: true };
   if (still > NO_STEP_AFTER_S) return { text: `No new step for ${span(still)}`, warn: false };
   return { text: unit.doing ?? KIND_WORD[unit.kind], warn: false };
@@ -85,19 +84,34 @@ function line(unit: LiveOpenUnit, nowMs: number, lost: boolean): { text: string;
 
 const lastSteps = (detail: SessionDetail) => detail.agents.find((a) => a.agent_id === null)?.steps.slice(-STEPS_SHOWN).reverse() ?? [];
 
-function useSteps(id: string) {
-  const [seen, setSeen] = useState<{ steps: SessionStep[] | null; failed: boolean }>({ steps: null, failed: false });
+type KeptSteps = Map<string, SessionStep[]>;
+
+function useSteps(id: string, stamp: string | null, kept: KeptSteps) {
+  const [seen, setSeen] = useState<{ steps: SessionStep[] | null; failed: boolean }>(() => ({ steps: kept.get(id) ?? null, failed: false }));
   const [tries, setTries] = useState(0);
+  const sent = useRef(0);
+  const applied = useRef(0);
   useEffect(() => {
-    let left = false;
-    getSession(id).then(
-      (detail) => !left && setSeen({ steps: lastSteps(detail), failed: false }),
-      (error) => !left && setSeen(error instanceof ApiError && error.status === 404 ? { steps: [], failed: false } : { steps: null, failed: true }),
-    );
-    return () => {
-      left = true;
+    const n = ++sent.current;
+    const isNews = () => {
+      if (n < applied.current) return false;
+      applied.current = n;
+      return true;
     };
-  }, [id, tries]);
+    getSession(id).then(
+      (detail) => {
+        if (!isNews()) return;
+        const steps = lastSteps(detail);
+        kept.set(id, steps);
+        setSeen({ steps, failed: false });
+      },
+      (error) => {
+        if (!isNews()) return;
+        const none = error instanceof ApiError && error.status === 404;
+        setSeen((prev) => (prev.steps?.length ? prev : { steps: none ? [] : null, failed: !none }));
+      },
+    );
+  }, [id, stamp, tries, kept]);
   return {
     ...seen,
     retry: () => {
@@ -107,8 +121,9 @@ function useSteps(id: string) {
   };
 }
 
-function Steps({ id, title, nowMs }: { id: string; title: string; nowMs: number }) {
-  const { steps, failed, retry } = useSteps(id);
+function Steps({ unit, kept, nowMs }: { unit: LiveOpenUnit; kept: KeptSteps; nowMs: number }) {
+  const { steps, failed, retry } = useSteps(unit.id, unit.last_step_at, kept);
+  const title = unit.state === "needs_you" ? "Before this" : "Last steps";
   if (failed)
     return (
       <span className="flex items-center gap-3">
@@ -138,7 +153,7 @@ function Steps({ id, title, nowMs }: { id: string; title: string; nowMs: number 
   );
 }
 
-function Opened({ unit, nowMs, lost }: { unit: LiveOpenUnit; nowMs: number; lost: boolean }) {
+function Opened({ unit, nowMs, lost, kept }: { unit: LiveOpenUnit; nowMs: number; lost: boolean; kept: KeptSteps }) {
   const full = unit.state === "needs_you" ? unit.asks : unit.doing;
   const waits = unit.state !== "working";
   return (
@@ -150,7 +165,7 @@ function Opened({ unit, nowMs, lost }: { unit: LiveOpenUnit; nowMs: number; lost
           {unit.state === "needs_you" ? "See the request and answer it" : "Carry on"} on the {unit.computer ?? "computer it runs on"}, or in the Claude app on your phone if Remote Control is on.
         </p>
       )}
-      {unit.helpers.length > 0 && (
+      {!lost && unit.helpers.length > 0 && (
         <ul aria-label="Helpers" className="flex flex-col gap-1">
           {unit.helpers.map((helper, i) => (
             <li key={i} className="flex justify-between gap-3">
@@ -163,22 +178,31 @@ function Opened({ unit, nowMs, lost }: { unit: LiveOpenUnit; nowMs: number; lost
           ))}
         </ul>
       )}
-      <Steps id={unit.id} title={unit.state === "needs_you" ? "Before this" : "Last steps"} nowMs={nowMs} />
+      <Steps unit={unit} kept={kept} nowMs={nowMs} />
     </div>
   );
 }
 
-function Row({ unit, nowMs, lost }: { unit: LiveOpenUnit; nowMs: number; lost: boolean }) {
-  const [open, setOpen] = useState(false);
+interface RowProps {
+  unit: LiveOpenUnit;
+  asOfMs: number;
+  nowMs: number;
+  lost: boolean;
+  open: boolean;
+  onToggle: () => void;
+  kept: KeptSteps;
+}
+
+function Row({ unit, asOfMs, nowMs, lost, open, onToggle, kept }: RowProps) {
   const nav = useLiveNav();
   const Icon = KIND_ICON[unit.kind];
-  const { text, warn } = line(unit, nowMs, lost);
-  const stuck = !lost && stillFor(unit, nowMs) > LONG_AFTER_S;
+  const { text, warn } = line(unit, asOfMs, lost);
+  const stuck = !lost && stillFor(unit, asOfMs) > LONG_AFTER_S;
   const asks = unit.state === "needs_you" && !lost;
   const from = stuck ? unit.last_step_at : unit.since;
   const time = from && span(secondsBetween(from, nowMs));
   const opens = unit.kind === "session";
-  const tap = opens ? () => setOpen(!open) : unit.kind === "job" ? () => nav.openItem({ kind: "job", id: unit.id }) : undefined;
+  const tap = opens ? onToggle : unit.kind === "job" ? () => nav.openItem({ kind: "job", id: unit.id }) : undefined;
   return (
     <div className={cn(asks && "bg-warn/10")}>
       <ListRow
@@ -198,7 +222,7 @@ function Row({ unit, nowMs, lost }: { unit: LiveOpenUnit; nowMs: number; lost: b
         onClick={tap}
         expanded={opens ? open : undefined}
       />
-      {open && <Opened unit={unit} nowMs={nowMs} lost={lost} />}
+      {open && <Opened unit={unit} nowMs={nowMs} lost={lost} kept={kept} />}
     </div>
   );
 }
@@ -206,23 +230,34 @@ function Row({ unit, nowMs, lost }: { unit: LiveOpenUnit; nowMs: number; lost: b
 interface RunningNowProps {
   units: LiveOpenUnit[];
   computers: LiveComputer[];
+  silent: LiveComputer[];
   loaded: boolean;
+  asOfMs: number;
   nowMs: number;
   pill?: ReactNode;
 }
 
-export function RunningNow({ units, computers, loaded, nowMs, pill }: RunningNowProps) {
+export function RunningNow({ units, computers, silent, loaded, asOfMs, nowMs, pill }: RunningNowProps) {
   const [all, setAll] = useState(false);
-  const silent = computers.filter((c) => secondsBetween(c.heard_at, nowMs) > SILENT_AFTER_S);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [kept] = useState<KeptSteps>(() => new Map());
+  const toggle = (id: string) => {
+    const next = new Set(opened);
+    if (next.delete(id)) kept.delete(id);
+    else next.add(id);
+    setOpened(next);
+  };
   const isLost = (unit: LiveOpenUnit) => silent.some((c) => c.name === unit.computer);
-  const ranked = [...units].sort((a, b) => Number(isLost(a)) - Number(isLost(b)) || rank(a, nowMs) - rank(b, nowMs));
+  const ranked = [...units].sort((a, b) => Number(isLost(a)) - Number(isLost(b)) || rank(a, asOfMs) - rank(b, asOfMs));
   const known = ranked.filter((u) => !isLost(u));
   const lost = ranked.filter(isLost);
   const asking = known.filter((u) => u.state === "needs_you");
   const working = known.filter((u) => u.state === "working");
   const turns = known.filter((u) => u.state === "your_turn");
-  const shownTurns = all || turns.length <= YOUR_TURN_SHOWN + 1 ? turns : turns.slice(0, YOUR_TURN_SHOWN);
-  const row = (unit: LiveOpenUnit) => <Row key={`${unit.kind}:${unit.id}`} unit={unit} nowMs={nowMs} lost={isLost(unit)} />;
+  const shownTurns = all || turns.length <= YOUR_TURN_SHOWN + 1 ? turns : turns.filter((u, i) => i < YOUR_TURN_SHOWN || opened.has(u.id));
+  const row = (unit: LiveOpenUnit) => (
+    <Row key={`${unit.kind}:${unit.id}`} unit={unit} asOfMs={asOfMs} nowMs={nowMs} lost={isLost(unit)} open={opened.has(unit.id)} onToggle={() => toggle(unit.id)} kept={kept} />
+  );
   const told = summary(known);
   const lostAsking = (computer: LiveComputer) => lost.some((u) => u.computer === computer.name && u.state === "needs_you");
   const silence = (computer: LiveComputer) => (

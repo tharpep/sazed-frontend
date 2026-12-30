@@ -85,5 +85,6 @@ const TIMEOUT_MS = 10_000;
 
 export async function getLive(): Promise<LivePayload> {
   const raw = (await apiFetch("/board/live", { signal: AbortSignal.timeout(TIMEOUT_MS) })) as LivePayload;
-  return { ...raw, open: raw.open ?? [], computers: raw.computers ?? [] };
+  const degraded = raw.open ? raw.degraded : [...raw.degraded, "open_sessions"];
+  return { ...raw, open: raw.open ?? [], computers: raw.computers ?? [], degraded };
 }
