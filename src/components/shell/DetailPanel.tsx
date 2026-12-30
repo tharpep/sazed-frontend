@@ -4,7 +4,7 @@ import { XIcon } from "lucide-react";
 
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
-import { DetailSlotContext } from "./detailSlot";
+import { DetailOnTopContext, DetailSlotContext } from "./detailSlot";
 
 interface DetailPanelProps {
   open: boolean;
@@ -80,8 +80,10 @@ export function DetailPanel({
   // The hub shell names its row outright, so a page with its own <main> (Journal) cannot misplace it.
   const slot = useContext(DetailSlotContext);
   const target = slot === undefined ? row : slot;
+  const onTop = useContext(DetailOnTopContext);
 
-  const mode: Mode = isMobile ? "sheet" : wide && target ? "inline" : "overlay";
+  const mode: Mode = isMobile ? "sheet" : wide && target && !onTop ? "inline" : "overlay";
+  const layer = mode === "sheet" ? (onTop ? "z-51" : "z-50") : onTop ? "z-40" : "z-30";
 
   // The grabber goes away on close or a mode change, possibly mid-drag, so its end event may never
   // come; a leftover offset would show on the next open with no slide-in.
@@ -135,13 +137,15 @@ export function DetailPanel({
 
   const popupClass = {
     sheet: cn(
-      "fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border-t border-line",
+      "fixed inset-x-0 bottom-0 rounded-t-2xl border-t border-line",
+      layer,
       "transition-[translate,transform,height,max-height] duration-[240ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]",
       "data-starting-style:translate-y-full data-ending-style:translate-y-full",
       dragY !== null && "transition-none"
     ),
     overlay: cn(
-      "fixed inset-y-0 right-0 z-30 w-[min(400px,100%)] border-l border-line pr-[env(safe-area-inset-right)] shadow-lg",
+      "fixed inset-y-0 right-0 w-[min(400px,100%)] border-l border-line pr-[env(safe-area-inset-right)] shadow-lg",
+      layer,
       "transition-transform duration-[180ms] ease-out",
       "data-starting-style:translate-x-full data-ending-style:translate-x-full"
     ),
@@ -175,7 +179,7 @@ export function DetailPanel({
             <Dialog.Backdrop
               className={cn(
                 "fixed inset-0 bg-black/35 transition-opacity duration-[180ms] data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
-                mode === "sheet" ? "z-50" : "z-30"
+                layer
               )}
             />
           )}

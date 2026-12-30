@@ -59,7 +59,7 @@ function Stop({ target, glyph, title, small, first, past, look, selected, dim, l
     >
       {!first && <Line done={past} />}
       <span className="relative">{glyph}</span>
-      <span className={cn("block max-w-full text-balance [overflow-wrap:anywhere]", TITLE_CLASS[look])}>
+      <span className={cn("block max-w-full min-w-20 text-balance @max-[720px]:min-w-22", TITLE_CLASS[look])}>
         {title}
         {small && (
           <span
@@ -145,8 +145,8 @@ export function Road({ data, selected, dim, onOpen }: RoadProps) {
       tabIndex={0}
       onScroll={measure}
       className={cn(
-        "relative mt-3 mb-4 grid auto-cols-[minmax(76px,1fr)] grid-flow-col overflow-x-auto pt-1 pb-1 [scrollbar-width:thin]",
-        "@max-[720px]:-mx-4 @max-[720px]:mt-1.5 @max-[720px]:mb-2.5 @max-[720px]:snap-x @max-[720px]:auto-cols-[92px] @max-[720px]:px-3 @max-[720px]:pb-1.5",
+        "relative mt-3 mb-4 grid auto-cols-[minmax(min-content,1fr)] grid-flow-col overflow-x-auto pt-1 pb-1 [scrollbar-width:thin]",
+        "@max-[720px]:-mx-4 @max-[720px]:mt-1.5 @max-[720px]:mb-2.5 @max-[720px]:snap-x @max-[720px]:auto-cols-[minmax(min-content,92px)] @max-[720px]:px-3 @max-[720px]:pb-1.5",
         fade === "right" && "[mask-image:linear-gradient(90deg,#000_calc(100%-28px),transparent)]",
         fade === "left" && "[mask-image:linear-gradient(90deg,transparent,#000_28px)]"
       )}

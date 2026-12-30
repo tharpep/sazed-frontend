@@ -1,6 +1,7 @@
 import type { MapList } from "@/api/projectMap";
 
 import { under } from "./model";
+import { crosses, findRoute, take, type Point } from "./route";
 
 export interface Rect {
   l: number;
@@ -21,9 +22,22 @@ function tip(x: number, y: number, across: number, down: number): string {
   return `M${x - across * 7 - down * 5} ${y - down * 7 - across * 5}L${x} ${y}L${x - across * 7 + down * 5} ${y - down * 7 + across * 5}`;
 }
 
+function draw(points: Point[]): string {
+  const [x, y] = points[0];
+  const moves = points.slice(1).map(([px, py], n) => (py === points[n][1] ? `H${px}` : `V${py}`));
+  const [ex, ey] = points[points.length - 1];
+  const [bx, by] = points[points.length - 2];
+  return `M${x} ${y}${moves.join("")}${tip(ex, ey, Math.sign(ex - bx), Math.sign(ey - by))}`;
+}
+
 export function routeLinks(map: MapList, rects: Record<string, Rect>): Wire[] {
   const used: number[] = [];
+  const taken = new Set<string>();
   const parent = (id: string) => map.parts.find((p) => p.id === id)?.in ?? null;
+  const holders = (id: string): string[] => {
+    const up = parent(id);
+    return up ? [up, ...holders(up)] : [];
+  };
 
   const free = (lo: number, hi: number) => {
     let y = (lo + hi) / 2;
@@ -50,33 +64,47 @@ export function routeLinks(map: MapList, rects: Record<string, Rect>): Wire[] {
     return climb(up, other, towards);
   };
 
+  const join = (i: string, j: string): Point[] | null => {
+    const ends = [rects[i], rects[j]];
+    const above = new Set([...holders(i), ...holders(j)]);
+    const inside = new Set([...under(map, i), ...under(map, j)]);
+    const boxes = (ids: string[]) => ids.flatMap((id) => (rects[id] ? [rects[id]] : []));
+    const blocks = boxes(map.parts.map((p) => p.id).filter((id) => !above.has(id) && !inside.has(id)));
+    const walls = boxes([...above]);
+    const straight = path(ends[0], ends[1], free);
+    const clear = straight.slice(1).every((p, n) => !blocks.some((box) => crosses(straight[n], p, box)));
+    const points = clear ? straight : findRoute(ends[0], ends[1], blocks, walls, taken);
+    if (points) take(points, blocks, walls, ends, taken);
+    return points;
+  };
+
   return map.links.flatMap((link) => {
     const [from, to] = link.split(" > ");
     if (!rects[from] || !rects[to]) return [];
     const i = climb(from, to, rects[to]);
     const j = climb(to, i, rects[i]);
-    const a = rects[i];
-    const b = rects[j];
-    return [{ from, to, d: path(a, b, free) }];
+    const points = join(i, j);
+    return points ? [{ from, to, d: draw(points) }] : [];
   });
 }
 
-function path(a: Rect, b: Rect, free: (lo: number, hi: number) => number): string {
+function path(a: Rect, b: Rect, free: (lo: number, hi: number) => number): Point[] {
   if (a.r <= b.l || b.r <= a.l) {
     const forward = a.r <= b.l;
     const x1 = forward ? a.r : a.l;
     const x2 = forward ? b.l : b.r;
-    const way = forward ? 1 : -1;
     const lo = Math.max(a.t, b.t) + 14;
     const hi = Math.min(a.b, b.b) - 14;
     if (lo <= hi) {
       const y = free(lo, hi);
-      return `M${x1} ${y}H${x2}${tip(x2, y, way, 0)}`;
+      return [[x1, y], [x2, y]];
     }
     const y1 = free(a.t + 16, a.b - 16);
     const y2 = a.b < b.t ? b.t + 20 : b.b - 20;
-    return `M${x1} ${y1}H${x1 + way * 22}V${y2}H${x2}${tip(x2, y2, way, 0)}`;
+    const x = x1 + (forward ? 22 : -22);
+    return [[x1, y1], [x, y1], [x, y2], [x2, y2]];
   }
   const x = (Math.max(a.l, b.l) + Math.min(a.r, b.r)) / 2;
-  return a.b <= b.t ? `M${x} ${a.b}V${b.t}${tip(x, b.t, 0, 1)}` : `M${x} ${a.t}V${b.b}${tip(x, b.b, 0, -1)}`;
+  const down = a.b <= b.t;
+  return [[x, down ? a.b : a.t], [x, down ? b.t : b.b]];
 }

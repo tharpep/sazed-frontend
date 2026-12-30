@@ -40,14 +40,20 @@ export function waitsFor(step: RoadStep, steps: RoadStep[]): RoadStep[] {
   return steps.filter((s) => step.waits_for.includes(s.id));
 }
 
+export function progress(step: RoadStep): string {
+  return step.total > 1 && step.done < step.total ? `${step.done} of ${step.total} done` : "";
+}
+
 export function waitText(step: RoadStep, steps: RoadStep[]): string {
   if (step.needs) return step.later ? step.needs : `needs ${step.needs}`;
   const before = waitsFor(step, steps);
-  if (before.length) return `after ${listed(before.map((s) => s.n))}`;
+  const after = before.length ? `after ${listed(before.map((s) => s.n))}` : "";
+  if (step.status === "blocked") return after ? `blocked, ${after}` : "blocked";
+  if (after) return after;
   if (step.status === "needs_me") return "needs you";
-  if (step.done > 0 && step.total > 1) return `${step.done} of ${step.total} done`;
-  if (step.status === "in_flight") return "being built";
-  return step.status === "blocked" ? "blocked" : "";
+  const counted = step.done > 0 ? progress(step) : "";
+  if (counted) return counted;
+  return step.status === "in_flight" ? "being built" : "";
 }
 
 export function sentence(text: string): string {

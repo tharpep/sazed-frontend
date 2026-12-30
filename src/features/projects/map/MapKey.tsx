@@ -33,6 +33,7 @@ export function MapKey({ data }: { data: ProjectMap }) {
       {building && <Entry mark={<Glyph look="in_flight" size="sm" />}>being built</Entry>}
       {now && <Entry mark={<Glyph look="needs_me" size="sm" />}>needs you now</Entry>}
       {later && <Entry mark={<Glyph look="later" size="sm" />}>needs you later</Entry>}
+      {steps.some((s) => s.status === "blocked") && <Entry mark={<Glyph look="blocked" size="sm" />}>blocked</Entry>}
     </ul>
   );
 }

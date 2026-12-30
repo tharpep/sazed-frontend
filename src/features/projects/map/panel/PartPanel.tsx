@@ -10,32 +10,51 @@ import type { Target } from "../usePanelTrail";
 import { sentence } from "../words";
 import { CardRows, Fold, PartRows, Rows, Section, StepRows, newestFirst } from "./rows";
 
-function Picture({ part, picture }: { part: MapPart; picture: NonNullable<MapPart["picture"]> }) {
+function Facts({ part }: { part: MapPart }) {
   const [large, setLarge] = useState(false);
-  const caption = picture.caption;
+  const [failed, setFailed] = useState(false);
+  const picture = failed ? null : part.picture;
+  const now = part.now ?? [];
+  if (!picture && !now.length) return null;
   return (
-    <figure className={cn("min-w-0", large && "col-span-full")}>
-      <Button
-        variant="ghost"
-        aria-pressed={large}
-        aria-label="Show the picture large"
-        onClick={() => setLarge((v) => !v)}
-        className="block h-auto w-full p-0"
-      >
-        <img
-          src={attachmentUrl(picture.src, 1080)}
-          alt={caption || part.name}
-          className={cn(
-            "block rounded-[10px] border border-line",
-            large ? "h-auto w-full object-contain" : "h-59 w-32 object-cover object-top"
-          )}
-        />
-      </Button>
-      <figcaption className="mt-1 text-caption text-muted-foreground [overflow-wrap:anywhere]">
-        {caption ? `${sentence(caption)} ` : ""}
-        {large ? "Tap to shrink." : "Tap to enlarge."}
-      </figcaption>
-    </figure>
+    <div className={cn("grid gap-3.5", picture && now.length > 0 && !large && "grid-cols-[128px_minmax(0,1fr)]")}>
+      {picture && (
+        <figure className="min-w-0">
+          <Button
+            variant="ghost"
+            aria-pressed={large}
+            aria-label="Show the picture large"
+            onClick={() => setLarge((v) => !v)}
+            className="block h-auto w-full p-0"
+          >
+            <img
+              src={attachmentUrl(picture.src, 1080)}
+              alt={picture.caption || part.name}
+              onError={() => setFailed(true)}
+              className={cn(
+                "block rounded-[10px] border border-line",
+                large ? "h-auto w-full object-contain" : "h-59 w-32 object-cover object-top"
+              )}
+            />
+          </Button>
+          <figcaption className="mt-1 text-caption text-muted-foreground [overflow-wrap:anywhere]">
+            {picture.caption ? `${sentence(picture.caption)} ` : ""}
+            {large ? "Tap to shrink." : "Tap to enlarge."}
+          </figcaption>
+        </figure>
+      )}
+      {now.length > 0 && (
+        <Section title="Works today">
+          <Rows>
+            {now.map((line) => (
+              <li key={line} className="py-1.5 text-body leading-[19px] [overflow-wrap:anywhere]">
+                {line}
+              </li>
+            ))}
+          </Rows>
+        </Section>
+      )}
+    </div>
   );
 }
 
@@ -49,31 +68,16 @@ export function PartPanel({ data, part, onGo }: { data: ProjectMap; part: MapPar
   const coming = new Set(steps.map((s) => s.id));
   const cards = data.cards.filter((c) => c.part && inside.includes(c.part));
   const loose = (status: MapCardStatus) => cards.filter((c) => c.status === status && !(c.step && coming.has(c.step)));
-  const [needs, building, stalled, waiting] = (["needs_me", "in_flight", "stalled", "next"] as const).map(loose);
+  const [needs, building, stalled] = (["needs_me", "in_flight", "stalled"] as const).map(loose);
+  const waiting = cards.filter((c) => c.status === "next" && !c.step);
   const finished = newestFirst(cards.filter((c) => c.status === "done"));
   const kids = childrenOf(map, part.id);
   const linked = neighbours(map, part.id).flatMap((id) => map.parts.filter((p) => p.id === id));
-  const now = part.now ?? [];
 
   return (
     <>
       <p className="text-body text-ink-2 [overflow-wrap:anywhere]">{sentence(part.what)}</p>
-      {(part.picture || now.length > 0) && (
-        <div className={cn("grid gap-3.5", part.picture && now.length > 0 && "grid-cols-[128px_minmax(0,1fr)]")}>
-          {part.picture && <Picture part={part} picture={part.picture} />}
-          {now.length > 0 && (
-            <Section title="Works today">
-              <Rows>
-                {now.map((line) => (
-                  <li key={line} className="py-1.5 text-body leading-[19px] [overflow-wrap:anywhere]">
-                    {line}
-                  </li>
-                ))}
-              </Rows>
-            </Section>
-          )}
-        </div>
-      )}
+      <Facts part={part} />
       {part.quote && (
         <Section title={quoteTitle(part.quote.from)}>
           <blockquote className="border-l-3 border-line py-0.5 pl-3 text-body leading-[21px] [overflow-wrap:anywhere]">

@@ -1,3 +1,6 @@
+import { useLayoutEffect, useRef } from "react";
+
+import { DetailOnTopContext } from "@/components/shell/detailSlot";
 import { EmptyState } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { ago } from "@/features/automations/format";
@@ -23,13 +26,21 @@ interface ProjectMapPageProps {
   onLists: () => void;
   onEdit: () => void;
   onBack?: () => void;
+  onNoMap?: () => void;
 }
 
-export function ProjectMapPage({ slug, onLists, onEdit, onBack }: ProjectMapPageProps) {
+export function ProjectMapPage({ slug, onLists, onEdit, onBack, onNoMap }: ProjectMapPageProps) {
   const { data: seen, readAt, failedAt, reload } = useProjectMap(slug);
   const data = seen?.slug === slug ? seen : null;
   const { trail, opener, open, push, back, close } = usePanelTrail();
   const { dim, handlers } = useLit(data, useIsMobile());
+
+  const read = useRef(false);
+  useLayoutEffect(() => {
+    if (!data || read.current) return;
+    read.current = true;
+    if (!data.map) onNoMap?.();
+  }, [data, onNoMap]);
 
   const top = trail[trail.length - 1];
   const actions = { onLists, onEdit, onBack };
@@ -97,7 +108,9 @@ export function ProjectMapPage({ slug, onLists, onEdit, onBack }: ProjectMapPage
         )}
       </div>
       <MapPanel data={data} trail={trail} opener={opener} onGo={push} onBack={back} onClose={close} />
-      <CardSheet view="work:projects" cards={null} onChanged={reload} />
+      <DetailOnTopContext.Provider value>
+        {data && <CardSheet view="work:projects" cards={null} onChanged={reload} />}
+      </DetailOnTopContext.Provider>
     </>
   );
 }

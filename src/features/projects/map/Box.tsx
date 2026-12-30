@@ -74,7 +74,7 @@ const STATE_CLASS: Record<PartState, string> = {
   "": "",
   in_flight: "border-primary shadow-[inset_0_0_0_1px_var(--color-primary)] hover:border-primary",
   needs_me: "border-warn shadow-[inset_0_0_0_1px_var(--color-warn)] hover:border-warn",
-  none: "border-dashed border-muted-foreground bg-transparent hover:bg-transparent",
+  none: "border-dashed border-muted-foreground bg-bg hover:bg-bg",
 };
 
 const SELECTED_CLASS = "outline-3 outline-offset-2 outline-ink outline-solid";
@@ -105,7 +105,7 @@ export function Box(props: BoxProps) {
       <div
         data-part={part.id}
         className={cn(
-          "flex flex-col gap-3 rounded-[14px] border-[1.5px] border-ink-2 p-3 @max-[720px]:p-2.5",
+          "flex flex-col gap-3 rounded-[14px] border-[1.5px] border-ink-2 bg-bg p-3 @max-[720px]:p-2.5",
           part.in && "basis-full! rounded-xl border-line bg-raised",
           selected === part.id && SELECTED_CLASS
         )}
@@ -113,7 +113,7 @@ export function Box(props: BoxProps) {
         <Button
           variant="ghost"
           {...press}
-          className="h-auto min-h-11 w-full shrink flex-col items-stretch justify-center gap-1.5 px-1 py-0 text-left font-normal whitespace-normal text-ink desk:min-h-6 @max-[720px]:-my-2"
+          className="h-auto min-h-11 w-full shrink flex-col items-stretch justify-center gap-1.5 px-1 py-0 text-left font-normal whitespace-normal text-ink desk:min-h-6 @max-[720px]:-my-2 @max-[720px]:py-2"
         >
           <span className="flex flex-wrap items-baseline gap-x-2.5">
             <span className="text-title leading-5 font-semibold [overflow-wrap:anywhere]">{part.name}</span>

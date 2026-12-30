@@ -27,7 +27,9 @@ export function partState(data: ProjectMap, id: string): PartState {
   const steps = stepsOn(data, id);
   if (steps.some(waitsOnYou)) return "needs_me";
   if (steps.some((s) => s.status === "in_flight")) return "in_flight";
-  return data.cards.some((c) => c.part === id && c.status === "done") ? "" : "none";
+  if (data.map?.parts.find((p) => p.id === id)?.now?.length) return "";
+  const cards = data.cards.filter((c) => c.part === id);
+  return cards.length && cards.every((c) => c.status !== "done") ? "none" : "";
 }
 
 function ends(link: string): [string, string] {

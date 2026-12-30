@@ -69,7 +69,9 @@ export function PartMap({ data, map, selected, dim, onOpen }: PartMapProps) {
             <Flow map={map} from="left" to="middle" />
           </>
         )}
-        <div className={ZONE_CLASS}>{middle}</div>
+        <div className="flex min-w-0 flex-wrap gap-4 *:grow *:basis-[max(124px,calc((100%-2rem)/3))] @max-[850px]:gap-3 [&>div]:basis-full">
+          {middle}
+        </div>
         {right.length > 0 && (
           <>
             <Flow map={map} from="middle" to="right" />

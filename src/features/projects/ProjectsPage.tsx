@@ -32,12 +32,15 @@ export function ProjectsPage({ parkedOpen = false }: { parkedOpen?: boolean }) {
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
   const editing = slug !== null && editingSlug === slug;
   const [listsSlug, setListsSlug] = useState<string | null>(null);
-  const drawn = slug !== null && !editing && listsSlug !== slug;
+  const [mapless, setMapless] = useState<string | null>(null);
+  const unmapped = slug !== null && mapless === slug;
+  const drawn = slug !== null && !editing && listsSlug !== slug && !unmapped;
   const [creating, setCreating] = useState(false);
   const [creatingOn, setCreatingOn] = useState(slug);
   if (creatingOn !== slug) {
     setCreatingOn(slug);
     setCreating(false);
+    setMapless(null);
   }
   const requestId = useRef(0);
 
@@ -97,6 +100,7 @@ export function ProjectsPage({ parkedOpen = false }: { parkedOpen?: boolean }) {
             onBack={back}
             onLists={() => setListsSlug(slug)}
             onEdit={() => setEditingSlug(slug)}
+            onNoMap={() => setMapless(slug)}
           />
         </PageBody>
       </Page>
@@ -108,7 +112,8 @@ export function ProjectsPage({ parkedOpen = false }: { parkedOpen?: boolean }) {
         <ToolsRow
           picker={
             slug &&
-            !editing && (
+            !editing &&
+            !unmapped && (
               <Button variant="outline" onClick={() => setListsSlug(null)} className="h-11 text-meta font-normal desk:h-7">
                 As map
               </Button>

@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+
+import { screenOf, useNavStore } from "@/store/navStore";
 
 export type Target =
   | { kind: "part"; id: string }
@@ -7,33 +9,42 @@ export type Target =
   | { kind: "earlier" }
   | { kind: "loose" };
 
-const FLAG = "sazedPanel";
+const refOf = (t: Target) => ("id" in t ? `${t.kind}:${t.id}` : t.kind);
+
+function targetOf(ref: string): Target {
+  const [kind, ...id] = ref.split(":");
+  return { kind, id: id.join(":") } as Target;
+}
+
+const trailNow = () => {
+  const s = useNavStore.getState();
+  return s.panel?.on === screenOf(s) ? s.panel.trail : [];
+};
+const setPanel = (trail: string[]) => useNavStore.getState().setPanel(trail);
+
+let pages = 0;
 
 export function usePanelTrail() {
-  const [trail, setTrail] = useState<Target[]>([]);
+  const stored = useNavStore((s) => (s.panel?.on === screenOf(s) ? s.panel.trail : null));
+  const trail = useMemo(() => (stored ?? []).map(targetOf), [stored]);
   const opener = useRef<HTMLElement | null>(null);
-  const isOpen = trail.length > 0;
 
   const open = useCallback((target: Target) => {
     opener.current = document.activeElement as HTMLElement | null;
-    setTrail([target]);
+    setPanel([refOf(target)]);
   }, []);
-  const push = useCallback((target: Target) => setTrail((t) => [...t, target]), []);
-  const back = useCallback(() => setTrail((t) => t.slice(0, -1)), []);
-  const close = useCallback(() => {
-    setTrail([]);
-    if (window.history.state?.[FLAG]) window.history.back();
-  }, []);
+  const push = useCallback((target: Target) => setPanel([...trailNow(), refOf(target)]), []);
+  const back = useCallback(() => setPanel(trailNow().slice(0, -1)), []);
+  const close = useCallback(() => setPanel([]), []);
 
+  // Never clear in the cleanup itself: a restored panel would be lost when the page remounts.
   useEffect(() => {
-    if (!isOpen) return;
-    if (!window.history.state?.[FLAG]) window.history.pushState({ ...window.history.state, [FLAG]: true }, "");
-    const onPop = (e: PopStateEvent) => {
-      if (!e.state?.[FLAG]) setTrail([]);
+    pages++;
+    return () => {
+      pages--;
+      queueMicrotask(() => pages === 0 && setPanel([]));
     };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, [isOpen]);
+  }, []);
 
   return { trail, opener, open, push, back, close };
 }

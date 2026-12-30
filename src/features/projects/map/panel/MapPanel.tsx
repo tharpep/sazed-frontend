@@ -57,11 +57,11 @@ export function MapPanel({ data, trail, opener, onGo, onBack, onClose }: MapPane
   if (target && target !== held) setHeld(target);
   const shown = data && held ? content(data, held, onGo) : null;
   const key = held && `${held.kind}:${"id" in held ? held.id : ""}`;
-  const gone = !!target && !shown;
+  const gone = !!data && !!target && !shown;
 
   useEffect(() => {
-    if (gone) onClose();
-  }, [gone, onClose]);
+    if (gone) onBack();
+  }, [gone, key, onBack]);
 
   return (
     <DetailPanel
