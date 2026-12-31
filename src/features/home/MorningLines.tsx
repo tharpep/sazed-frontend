@@ -29,7 +29,7 @@ interface LinesProps {
   onOpen: Open;
 }
 
-const COLUMN_CLASS = "flex w-full max-w-[680px] flex-col gap-3 px-4 pt-4 pb-6 desk:max-w-[1344px] desk:px-8 desk:pt-6";
+const COLUMN_CLASS = "flex w-full max-w-[680px] flex-col gap-3 px-4 pt-4 pb-[calc(1.5rem+var(--capture-space,0px))] desk:max-w-[1344px] desk:px-8 desk:pt-6";
 
 const hasAlerts = ({ lines }: Morning) =>
   lines !== null && (lines.down.length > 0 || lines.waiting.length > 0 || lines.missing.services !== null || lines.missing.waiting !== null);
