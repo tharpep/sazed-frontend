@@ -9,7 +9,8 @@ const WORDS: Record<string, string> = {
   plan: "Read the plan and say yes",
 };
 
-export function waitWords(wait: Pick<Wait, "kind" | "text">): string {
+export function waitWords(wait: Pick<Wait, "kind" | "text" | "look">): string {
+  if (wait.look?.includes("not_live")) return "It did not go live";
   return Object.prototype.hasOwnProperty.call(WORDS, wait.kind) ? WORDS[wait.kind] : (wait.text ?? "");
 }
 
