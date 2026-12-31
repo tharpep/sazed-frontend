@@ -26,11 +26,6 @@ export const PROJECTS = {
 } as const;
 export type Slug = keyof typeof PROJECTS;
 
-export interface Change {
-  text: string;
-  fresh?: boolean;
-}
-
 export interface MergeCard {
   id: string;
   slug: Slug;
@@ -39,8 +34,8 @@ export interface MergeCard {
   number: number;
   name: string;
   hours: number;
-  changes: Change[];
-  review: { by: string; hours: number; stale?: boolean } | null;
+  changes: { text: string }[];
+  review: { by: string } | null;
   checks: { passed: number; failed?: string } | null;
   added: number;
   removed: number;
@@ -48,7 +43,6 @@ export interface MergeCard {
   tryIt: string[];
   why: string;
   goesLive: boolean;
-  changed?: boolean;
   clash?: boolean;
   clashesAfter?: string;
   outcome?: "refused" | "lostnothing" | "lostmerged" | "lostunknown" | "overtaken" | "deployfailed";
@@ -57,7 +51,7 @@ export interface MergeCard {
 
 const SOUP = "merge-soup";
 
-const base = { review: { by: "Claude Opus", hours: 3 }, checks: { passed: 1 }, goesLive: true } satisfies Partial<MergeCard>;
+const base = { review: { by: "Claude Opus" }, checks: { passed: 1 }, goesLive: true } satisfies Partial<MergeCard>;
 
 const soup: MergeCard = {
   ...base,
@@ -209,9 +203,7 @@ const lamp: MergeCard = {
 const ALL: MergeCard[] = [ridge, tools, stars, lamp, ...RECIPES, sunset];
 
 export const CHANGED = {
-  changed: true,
-  changes: [...soup.changes, { text: "The soup's photo loads faster on the phone.", fresh: true }],
-  review: { by: "Claude Opus", hours: 3, stale: true },
+  changes: [...soup.changes, { text: "The soup's photo loads faster on the phone." }],
   added: 251,
   removed: 98,
 } satisfies Partial<MergeCard>;
@@ -278,7 +270,6 @@ export function undoOf(card: MergeCard, wasLive: boolean): MergeCard {
     removed: card.added,
     tryIt: [],
     why: "",
-    changed: false,
     clash: false,
     outcome: undefined,
     undoes: { number: card.number, wasLive },

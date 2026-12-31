@@ -1,78 +1,74 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronRight } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 
-import { DetailOnTopContext } from "@/components/shell/detailSlot";
 import { DetailPanel } from "@/components/shell/DetailPanel";
 import { HubContent } from "@/components/shell/HubContent";
 import { HubFrame } from "@/components/shell/HubFrame";
 import { Button } from "@/components/ui/button";
 import { NowPage } from "@/features/live/now/NowPage";
+import { useFlows } from "@/features/merging/useMerging";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { HistorySync } from "@/nav/history";
 import { useNavStore } from "@/store/navStore";
 
-import { createMergeAnswers } from "./answers";
-import { CardBody } from "./CardBody";
-import { CardFooter } from "./CardFooter";
-import { DATA_SETS, openedBy, type DataSet } from "./data";
+import { createMergeServer, MOMENTS, type MergeServer, type Moment } from "./answers";
+import { DATA_SETS, type DataSet } from "./data";
 import { ListBody } from "./ListBody";
-import { closeCard, closeList, openCard, openList, placeItems, usePlace } from "./place";
-import { MOMENTS, useMerging, type Merging, type Moment } from "./useMerging";
-import { whereWords } from "./words";
+import { closeList, listItems, openCard, openList, swapToList, useListOpen } from "./place";
 
 const MERGE_LIST = "waits:merge";
+const PRESS_EVERY_MS = 300;
+const AFTER_CHANGE_MS = 1_200;
+const PRESSED_ON_OPEN: readonly DataSet[] = ["offline", "lostmerged", "lostunknown"];
+const MERGE = ["Merge", "Merge now"];
 
-function CardPanel({ id, merging }: { id: string | null; merging: Merging }) {
-  const [held, setHeld] = useState(id);
-  if (id && id !== held) setHeld(id);
-  const card = held ? merging.shownFor(held) : null;
-  if (!card) return null;
-  const step = merging.stepOf(card.id);
-  const close = () => {
-    merging.leave(card.id);
-    closeCard();
-  };
+function pressesFor(set: DataSet, moment: Moment | null): string[] {
+  if (moment === "asked") return ["Merge"];
+  if (moment === "noteasked") return ["Ask Claude to fix it"];
+  if (moment === "live" || moment === "back") return [];
+  return moment || PRESSED_ON_OPEN.includes(set) ? MERGE : [];
+}
+
+function usePresses(ready: boolean, presses: string[], every: number) {
+  useEffect(() => {
+    if (!ready || !presses.length) return;
+    let done = 0;
+    const timer = setInterval(() => {
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-slot="detail-panel"] footer button')];
+      const button = buttons.find((b) => b.textContent === presses[done] && !b.disabled);
+      if (!button) return;
+      button.click();
+      if (++done === presses.length) clearInterval(timer);
+    }, every);
+    return () => clearInterval(timer);
+  }, [ready, presses, every]);
+}
+
+function ListPanel({ server }: { server: MergeServer }) {
+  useSyncExternalStore(server.subscribe, server.version);
+  const list = useListOpen();
+  const cardOpen = useNavStore((s) => !!s.sheet["work:now"]);
+  const isMobile = useIsMobile();
+  const scroll = useRef(0);
+  const waiting = server.waiting().length;
   return (
     <DetailPanel
-      open={id !== null}
-      title={card.name}
-      description={<span className="[overflow-wrap:anywhere]">{whereWords(card, step)}</span>}
-      itemKey={`${card.id}:${!!step.overtaken}`}
-      onClose={close}
-      footer={<CardFooter card={card} merging={merging} />}
+      open={list && (isMobile || !cardOpen)}
+      title="Ready to merge"
+      description={`${waiting || "Nothing"} ${waiting > 1 ? "wait" : "waits"} for you`}
+      onClose={() => {
+        if (!cardOpen) closeList();
+      }}
     >
-      <CardBody card={card} phase={step.phase} />
+      <ListBody server={server} scroll={scroll} />
     </DetailPanel>
   );
 }
 
-function Panels({ merging }: { merging: Merging }) {
-  const { list, card } = usePlace();
-  const isMobile = useIsMobile();
-  const overPanel = useNavStore((s) => s.panel !== null);
-  const scroll = useRef(0);
-  return (
-    <>
-      <DetailPanel
-        open={list && (isMobile || !card)}
-        title="Ready to merge"
-        description={`${merging.waiting.length || "Nothing"} ${merging.waiting.length > 1 ? "wait" : "waits"} for you`}
-        onClose={() => {
-          if (!card) closeList();
-        }}
-      >
-        <ListBody merging={merging} scroll={scroll} />
-      </DetailPanel>
-      <DetailOnTopContext.Provider value={overPanel || (isMobile && list)}>
-        <CardPanel id={card} merging={merging} />
-      </DetailOnTopContext.Provider>
-    </>
-  );
-}
-
-function NowWithFailures({ stuck }: { stuck: Merging["stuck"] }) {
+function NowWithFailures({ server }: { server: MergeServer }) {
+  useSyncExternalStore(server.subscribe, server.version);
   const box = useRef<HTMLDivElement>(null);
   const [head, setHead] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -82,6 +78,7 @@ function NowWithFailures({ stuck }: { stuck: Merging["stuck"] }) {
     watch.observe(box.current!, { childList: true, subtree: true });
     return () => watch.disconnect();
   }, []);
+  const stuck = server.waiting().filter((view) => view.live?.state === "failed");
   return (
     <div ref={box} className="contents">
       <NowPage />
@@ -91,7 +88,7 @@ function NowWithFailures({ stuck }: { stuck: Merging["stuck"] }) {
           <div className="order-last -my-1 w-full">
             <Button
               variant="ghost"
-              onClick={() => (stuck.length > 1 ? openList() : openCard(stuck[0].id))}
+              onClick={() => (stuck.length > 1 ? openList() : openCard(stuck[0].card_id))}
               className="-ml-2 h-11 gap-1 px-2 text-err hover:text-err desk:h-8"
             >
               {stuck.length} did not go live
@@ -105,44 +102,41 @@ function NowWithFailures({ stuck }: { stuck: Merging["stuck"] }) {
 }
 
 function Stage({ set, moment, onlyList }: { set: DataSet; moment: Moment | null; onlyList: boolean }) {
-  const merging = useMerging(set, moment);
-  const waiting = useRef(merging.waiting);
+  const [server] = useState(() => createMergeServer(set, moment, window.fetch));
+  const [presses] = useState(() => (onlyList ? [] : pressesFor(set, moment)));
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
-    waiting.current = merging.waiting;
-  });
-  useLayoutEffect(() => {
     const original = window.fetch;
-    const answer = createMergeAnswers(() => waiting.current, original);
     window.fetch = async (input, init) => {
       const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const url = new URL(raw, window.location.href);
-      return /^\/(src|node_modules|@)/.test(url.pathname) ? original(input, init) : answer(url);
+      return /^\/(src|node_modules|@)/.test(url.pathname) ? original(input, init) : server.answer(url, init);
     };
-    const { view, openSheet, setPanel } = useNavStore.getState();
+    const { view, setPanel } = useNavStore.getState();
+    useFlows.setState({ flows: {} });
     useNavStore.setState({
       hub: "work",
       view: { ...view, work: "now" },
-      open: placeItems(onlyList ? { list: true, card: null } : { list: false, card: openedBy(set) }),
+      open: listItems(onlyList),
       read: {},
-      sheet: {},
-      openSheet: (ref) => (ref.id.startsWith("merge-") ? openCard(ref.id) : openSheet(ref)),
-      setPanel: (trail) => (trail.length === 1 && trail[0] === MERGE_LIST ? openList() : setPanel(trail)),
+      sheet: onlyList ? {} : { "work:now": { kind: "backlog", id: server.opens } },
+      setPanel: (trail) => (trail.length === 1 && trail[0] === MERGE_LIST ? swapToList() : setPanel(trail)),
     });
     setReady(true);
     return () => {
       window.fetch = original;
-      useNavStore.setState({ open: {}, openSheet, setPanel });
+      useNavStore.setState({ open: {}, sheet: {}, setPanel });
       setReady(false);
     };
-  }, [set, onlyList]);
+  }, [server, onlyList]);
+  usePresses(ready, presses, set === "changed" ? AFTER_CHANGE_MS : PRESS_EVERY_MS);
   if (!ready) return null;
   return (
     <>
       <HubFrame>
         <HubContent scrollKey={null}>
-          <NowWithFailures stuck={merging.stuck} />
-          <Panels merging={merging} />
+          <NowWithFailures server={server} />
+          <ListPanel server={server} />
         </HubContent>
       </HubFrame>
       <HistorySync />
