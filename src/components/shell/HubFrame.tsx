@@ -152,7 +152,7 @@ function PhoneFrame({
       <main
         ref={setMain}
         className={cn(
-          "relative flex min-h-0 flex-1 flex-col overflow-hidden [--capture-space:72px]",
+          "relative flex min-h-0 flex-1 flex-col overflow-hidden [--capture-space:72px] in-data-[keyboard=up]:[--capture-space:0px]",
           strip && "[--view-strip-space:var(--view-strip-h)]"
         )}
       >
