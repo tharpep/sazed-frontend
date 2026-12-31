@@ -26,7 +26,7 @@ export interface Flow {
   failed: boolean;
   press: Press;
   sent: string | null;
-  told: boolean;
+  heardAt: number;
   outcome: Outcome | null;
   changed: { fresh: string[]; reviewStale: boolean } | null;
   noted: string | null;
@@ -34,13 +34,13 @@ export interface Flow {
 
 export type FlowEvent =
   | { type: "read"; view: MergeView; at: number }
-  | { type: "readFailed" }
+  | { type: "readFailed"; at: number }
+  | { type: "followed"; live: MergeView["live"]; undo: string | null; at: number }
   | { type: "ask" }
   | { type: "notYet" }
   | { type: "merge"; head: string }
   | { type: "merged"; view: MergeView; at: number }
   | { type: "mergeFailed"; refusal: MergeRefusal | null; at: number }
-  | { type: "looked"; view: MergeView | null; at: number }
   | { type: "askUndo" }
   | { type: "undo" }
   | { type: "undone"; card: string }
@@ -86,7 +86,7 @@ export const FRESH: Flow = {
   failed: false,
   press: "idle",
   sent: null,
-  told: false,
+  heardAt: 0,
   outcome: null,
   changed: null,
   noted: null,
@@ -94,12 +94,16 @@ export const FRESH: Flow = {
 
 export const BUSY: ReadonlySet<Press> = new Set<Press>(["merging", "looking", "undoing", "noting", "unnoting"]);
 
-const LIVE_EVERY_MS = 5_000;
-const CHECKS_EVERY_MS = 15_000;
+export const LOOK_EVERY_MS = 5_000;
+export const LOOK_LIMIT_MS = 90_000;
+export const LIVE_EVERY_MS = 10_000;
+export const CHECKS_EVERY_MS = 15_000;
 
 export const canMerge = (view: MergeView) => view.state === "open" && view.can_merge && !view.blocked && !view.refused;
 
 const moved = (flow: Flow, view: MergeView) => !!flow.view && view.state !== "merged" && flow.view.head_sha !== view.head_sha;
+
+const isSending = (view: MergeView) => view.state !== "merged" && view.blocked === "sending";
 
 function changedBy(flow: Flow, view: MergeView): NonNullable<Flow["changed"]> {
   const before = flow.view!;
@@ -115,11 +119,12 @@ function read(flow: Flow, view: MergeView, at: number): Flow {
   if (held && held.card_id !== view.card_id) return flow;
   if (held?.state === "merged" && view.state !== "merged") return flow.failed ? { ...flow, failed: false } : flow;
   const next: Flow = { ...flow, view, readAt: at, failed: false };
-  if (flow.press === "merging" || flow.press === "looking") return view.state === "merged" ? next : flow;
+  if (flow.press === "merging") return view.state === "merged" ? next : flow;
   const kind = flow.outcome?.kind;
+  if (flow.press === "looking" || kind === "unknown" || (isSending(view) && !BUSY.has(flow.press))) return looked(flow, view, at);
   if (view.state === "merged") {
     if (flow.press === "asked" || flow.press === "noteAsked") next.press = "idle";
-    if (kind === "unknown" || kind === "offline") next.outcome = { kind: "lost" };
+    if (kind === "offline") next.outcome = { kind: "lost" };
     else if (kind !== "lost" && kind !== "undoFailed") next.outcome = null;
     return next;
   }
@@ -127,29 +132,32 @@ function read(flow: Flow, view: MergeView, at: number): Flow {
     if (flow.press === "asked" || flow.press === "noteAsked") next.press = "idle";
     return { ...next, outcome: { kind: "changed", overtaken: false }, changed: changedBy(flow, view) };
   }
-  if (kind === "unknown") next.outcome = { kind: "offline", answering: true };
   if (kind === "blocked" && view.can_merge) next.outcome = null;
   if (flow.press === "asked" && !canMerge(view)) next.press = "idle";
   return next;
 }
 
 function mergeFailed(flow: Flow, refusal: MergeRefusal | null, at: number): Flow {
-  if (!refusal || refusal.code === "not_merged" || refusal.code === "unknown")
-    return { ...flow, press: "looking", told: refusal?.code === "not_merged" };
+  if (!refusal || refusal.code === "not_merged" || refusal.code === "unknown") {
+    if (flow.view?.state === "merged") return { ...flow, press: "idle", outcome: { kind: "lost" } };
+    if (refusal?.code === "not_merged") return { ...flow, press: "idle", outcome: { kind: "offline", answering: false } };
+    return { ...flow, press: "looking", heardAt: at };
+  }
   const view = refusal.code === "refused" ? { ...refusal.view, refused: refusal.view.refused ?? refusal.reason } : refusal.view;
+  if (isSending(view)) return looked(flow, view, at);
   const next: Flow = { ...flow, press: "idle", view, readAt: at, failed: false, outcome: null };
   if (view.state === "merged") return next;
   if (moved(flow, view)) return { ...next, outcome: { kind: "changed", overtaken: true }, changed: changedBy(flow, view) };
   return refusal.code === "refused" ? next : { ...next, outcome: { kind: "blocked" } };
 }
 
-function looked(flow: Flow, found: MergeView | null, at: number): Flow {
-  const view = flow.view?.state === "merged" ? flow.view : found;
-  if (!view)return { ...flow, press: "idle", outcome: flow.told ? { kind: "offline", answering: false } : { kind: "unknown" } };
+function looked(flow: Flow, view: MergeView, at: number): Flow {
   const next: Flow = { ...flow, press: "idle", view, readAt: at, failed: false };
+  if (isSending(view))
+    return { ...next, press: "looking", view: moved(flow, view) ? flow.view : view, heardAt: at, outcome: null };
   if (view.state === "merged") return { ...next, outcome: { kind: "lost" } };
   if (moved(flow, view)) return { ...next, outcome: { kind: "changed", overtaken: true }, changed: changedBy(flow, view) };
-  return { ...next, outcome: { kind: "offline", answering: true } };
+  return { ...next, outcome: view.blocked || view.refused ? { kind: "blocked" } : { kind: "offline", answering: true } };
 }
 
 export function flowReducer(flow: Flow, event: FlowEvent): Flow {
@@ -158,7 +166,12 @@ export function flowReducer(flow: Flow, event: FlowEvent): Flow {
     case "read":
       return read(flow, event.view, event.at);
     case "readFailed":
+      if (press === "looking" && event.at - flow.heardAt >= LOOK_LIMIT_MS)
+        return { ...flow, press: "idle", failed: true, outcome: { kind: "unknown" } };
       return flow.failed ? flow : { ...flow, failed: true };
+    case "followed":
+      if (view?.state !== "merged") return flow;
+      return { ...flow, view: { ...view, live: event.live, undo: event.undo }, readAt: event.at, failed: false };
     case "ask":
       if (press !== "idle" || !view || !canMerge(view) || flow.outcome?.kind === "unknown") return flow;
       return { ...flow, press: "asked" };
@@ -168,16 +181,14 @@ export function flowReducer(flow: Flow, event: FlowEvent): Flow {
     case "merge": {
       const again = press === "idle" && flow.outcome?.kind === "offline";
       if ((press !== "asked" && !again) || !view || !canMerge(view) || event.head !== view.head_sha) return flow;
-      return { ...flow, press: "merging", sent: event.head, told: false, outcome: null };
+      return { ...flow, press: "merging", sent: event.head, outcome: null };
     }
     case "merged":
       if (press !== "merging") return flow;
-      if (event.view.state !== "merged") return { ...flow, press: "looking" };
+      if (event.view.state !== "merged") return { ...flow, press: "looking", heardAt: event.at };
       return { ...flow, press: "idle", view: event.view, readAt: event.at, failed: false, outcome: null };
     case "mergeFailed":
       return press === "merging" ? mergeFailed(flow, event.refusal, event.at) : flow;
-    case "looked":
-      return press === "looking" ? looked(flow, event.view, event.at) : flow;
     case "askUndo":
       if (press !== "idle" || view?.state !== "merged" || view.undo || view.undoes) return flow;
       return { ...flow, press: "undoAsked", outcome: null };
@@ -202,7 +213,7 @@ export function flowReducer(flow: Flow, event: FlowEvent): Flow {
     case "unnoteFailed":
       return press === "unnoting" ? { ...flow, press: "idle", outcome: { kind: "noteFailed" } } : flow;
     case "leave":
-      if (BUSY.has(press)) return flow;
+      if (BUSY.has(press) && press !== "looking") return flow;
       return flow.noted ? { ...FRESH, noted: flow.noted } : FRESH;
   }
 }
@@ -214,6 +225,7 @@ const BLOCKED_PHASE: Record<string, Phase> = {
   running: "running",
   draft: "draft",
   closed: "closed",
+  sending: "looking",
 };
 
 const LIVE_PHASE: Record<string, Phase> = { waiting: "waiting", live: "live", failed: "stuck", none: "merged" };
@@ -235,7 +247,9 @@ export function phaseOf({ view, failed, press, outcome, noted }: Flow): Phase {
 }
 
 export function pollEvery({ view, press }: Flow): number | null {
-  if (!view || BUSY.has(press)) return null;
+  if (!view) return null;
+  if (press === "looking") return LOOK_EVERY_MS;
+  if (BUSY.has(press)) return null;
   if (view.state === "merged") return !view.live || view.live.state === "waiting" ? LIVE_EVERY_MS : null;
   if (view.state === "closed") return null;
   return view.checks.state === "running" || view.blocked === "running" ? CHECKS_EVERY_MS : null;

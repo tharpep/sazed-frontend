@@ -35,6 +35,8 @@ export interface MergeView {
   left: number;
 }
 
+export type MergeFollow = Pick<MergeView, "live" | "undo">;
+
 export type MergeRefusal =
   | { code: "changed"; view: MergeView }
   | { code: "blocked" | "refused"; reason: string; view: MergeView }
@@ -46,7 +48,7 @@ const PRESS_LIMIT_MS = 60_000;
 
 const pathOf = (cardId: string) => `/board/${encodeURIComponent(cardId)}/merge`;
 
-async function call(path: string, init: RequestInit, limitMs: number): Promise<MergeView> {
+async function within(path: string, init: RequestInit, limitMs: number): Promise<unknown> {
   const stop = new AbortController();
   let limit: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
@@ -56,15 +58,25 @@ async function call(path: string, init: RequestInit, limitMs: number): Promise<M
     }, limitMs);
   });
   try {
-    const view = (await Promise.race([apiFetch(path, { ...init, signal: stop.signal }), late])) as MergeView;
-    if (!view?.state || !view.head_sha) throw new Error("no pull request in the answer");
-    return view;
+    return await Promise.race([apiFetch(path, { ...init, signal: stop.signal }), late]);
   } finally {
     clearTimeout(limit);
   }
 }
 
+async function call(path: string, init: RequestInit, limitMs: number): Promise<MergeView> {
+  const view = (await within(path, init, limitMs)) as MergeView;
+  if (!view?.state || !view.head_sha) throw new Error("no pull request in the answer");
+  return view;
+}
+
 export const getMergeView = (cardId: string) => call(pathOf(cardId), {}, READ_LIMIT_MS);
+
+export async function getMergeLive(cardId: string): Promise<MergeFollow> {
+  const found = (await within(`${pathOf(cardId)}/live`, {}, READ_LIMIT_MS)) as MergeFollow;
+  if (!found?.live?.state) throw new Error("no live state in the answer");
+  return found;
+}
 
 export const mergeCard = (cardId: string, headSha: string) =>
   call(pathOf(cardId), { method: "POST", body: JSON.stringify({ head_sha: headSha }) }, PRESS_LIMIT_MS);

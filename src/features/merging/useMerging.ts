@@ -2,15 +2,13 @@ import { useEffect } from "react";
 import { create } from "zustand";
 
 import { newCommentId, patchComment, postComment, type Place } from "@/api/comments";
-import { getMergeView, mergeCard, refusalOf, undoMerge, undoRefusalOf, type MergeView } from "@/api/merging";
+import { getMergeLive, getMergeView, mergeCard, refusalOf, undoMerge, undoRefusalOf, type MergeView } from "@/api/merging";
 import { getProjectMap } from "@/api/projectMap";
 
 import { flowReducer, FRESH, pollEvery, type Flow, type FlowEvent } from "./flow";
 import { askWords } from "./words";
 
-const LOOKS = 3;
-const LOOK_AGAIN_MS = 3_000;
-const FOLLOW_MS = 15 * 60_000;
+export const FOLLOW_MS = 15 * 60_000;
 const PART_LIMIT_MS = 5_000;
 
 export const useFlows = create<{ flows: Record<string, Flow> }>(() => ({ flows: {} }));
@@ -32,29 +30,24 @@ let reads = 0;
 const outdate = (id: string) => epochs.set(id, (epochs.get(id) ?? 0) + 1);
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-export async function readMerge(id: string) {
+async function hear(id: string, ask: () => Promise<FlowEvent>) {
   const epoch = epochs.get(id);
   const turn = ++reads;
   const stale = () => epochs.get(id) !== epoch || turn < (applied.get(id) ?? 0);
   try {
-    const view = await getMergeView(id);
+    const event = await ask();
     if (stale()) return;
     applied.set(id, turn);
-    send(id, { type: "read", view, at: Date.now() });
+    send(id, event);
   } catch {
-    if (!stale()) send(id, { type: "readFailed" });
+    if (!stale()) send(id, { type: "readFailed", at: Date.now() });
   }
 }
 
-async function look(id: string) {
-  let found: MergeView | null = null;
-  for (let i = 0; i < LOOKS && found?.state !== "merged"; i++) {
-    if (i) await pause(LOOK_AGAIN_MS);
-    found = await getMergeView(id).catch(() => found);
-  }
-  outdate(id);
-  send(id, { type: "looked", view: found, at: Date.now() });
-}
+export const readMerge = (id: string) => hear(id, async () => ({ type: "read", view: await getMergeView(id), at: Date.now() }));
+
+export const followMerge = (id: string) =>
+  hear(id, async () => ({ type: "followed", ...(await getMergeLive(id)), at: Date.now() }));
 
 export async function pressMerge(id: string, head: string) {
   if (!send(id, { type: "merge", head })) return;
@@ -67,7 +60,6 @@ export async function pressMerge(id: string, head: string) {
     outdate(id);
     send(id, { type: "mergeFailed", refusal: refusalOf(err), at: Date.now() });
   }
-  if (flowOf(id).press === "looking") await look(id);
 }
 
 export async function pressUndo(id: string): Promise<string | null> {
@@ -147,9 +139,10 @@ export function useMergeFlow(id: string | null): Flow {
   useEffect(() => {
     if (!id || !every) return;
     const until = merged ? Date.now() + FOLLOW_MS : Infinity;
+    const ask = merged ? followMerge : readMerge;
     const timer = setInterval(() => {
       if (Date.now() > until) clearInterval(timer);
-      else if (!document.hidden) void readMerge(id);
+      else if (!document.hidden) void ask(id);
     }, every);
     return () => clearInterval(timer);
   }, [id, every, merged]);
