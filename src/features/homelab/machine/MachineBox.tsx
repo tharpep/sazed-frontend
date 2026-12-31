@@ -108,7 +108,7 @@ export function MachineBox({ box, selected, lit, onOpen }: MachineBoxProps) {
       )}
     >
       <Button variant="ghost" aria-current={chosen || undefined} onClick={() => onOpen(target)} className={NAME_CLASS}>
-        <span className={cn("line-clamp-3 text-meta leading-[17px] font-semibold [overflow-wrap:anywhere] desk:text-body desk:leading-[18px]", dim && "font-normal text-muted-foreground")}>
+        <span className={cn("line-clamp-3 text-meta leading-[17px] font-semibold [overflow-wrap:anywhere] @min-[801px]:text-body @min-[801px]:leading-[18px]", dim && "font-normal text-muted-foreground")}>
           {box.name}
         </span>
         {box.line ? (

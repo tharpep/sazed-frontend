@@ -19,6 +19,8 @@ import {
   clock,
   hitWords,
   itemOf,
+  nearlyFull,
+  percent,
   sideOf,
   stateWords,
   type Box,
@@ -109,21 +111,31 @@ function HostFacts({ machine }: { machine: Machine }) {
   const { memory, cpu, pools } = machine.host;
   if (!memory && !pools.length) return <p className="text-meta text-ink-2">Memory and disk can't be read right now.</p>;
   return (
-    <Section title="It uses">
-      <dl className="flex flex-col gap-3 pt-1">
-        {memory && <FillBar label="Memory" fill={memory} />}
-        {cpu !== null && <FactBar label="Processor" words={`${Math.round(cpu)}%`} part={cpu} />}
-        {pools.map((p) => (
-          <FactBar
-            key={p.name}
-            label={`Disk ${p.name}`}
-            words={`${Math.round(p.free / 1024 ** 3)} GB free of ${Math.round(p.total / 1024 ** 3)}`}
-            part={(p.used / p.total) * 100}
-            warn={p.used / p.total >= 0.85}
-          />
-        ))}
-      </dl>
-    </Section>
+    <>
+      {memory && (
+        <Section title="It uses">
+          <dl className="flex flex-col gap-3 pt-1">
+            <FillBar label="Memory" fill={memory} />
+            {cpu !== null && <FactBar label="Processor" words={`${Math.round(cpu)}%`} part={cpu} />}
+          </dl>
+        </Section>
+      )}
+      {pools.length > 0 && (
+        <Section title="Its disks">
+          <dl className="flex flex-col gap-3 pt-1">
+            {pools.map((p) => (
+              <FactBar
+                key={p.name}
+                label={p.name}
+                words={`${Math.round(p.free / 1024 ** 3)} GB free of ${Math.round(p.total / 1024 ** 3)}`}
+                part={percent(p)}
+                warn={nearlyFull(p)}
+              />
+            ))}
+          </dl>
+        </Section>
+      )}
+    </>
   );
 }
 
@@ -158,7 +170,7 @@ function PartBody({ machine, target, now, reads, problems, onGo, onPress, onSave
             {state.text}
           </p>
         )}
-        <p className="text-body text-ink-2 [overflow-wrap:anywhere]">
+        <p className="text-body text-ink-2 [overflow-wrap:anywhere] phone:leading-7">
           <Words bits={hitWords(machine, target)} onGo={onGo} />
         </p>
       </div>
@@ -177,7 +189,11 @@ function PartBody({ machine, target, now, reads, problems, onGo, onPress, onSave
       )}
       {box && <BoxFacts machine={machine} box={box} item={!!item} />}
       {onHost && <HostFacts machine={machine} />}
-      {!side && <Happened told={told} now={now} />}
+      {!side && (
+        <div className="min-h-[216px] shrink-0">
+          <Happened told={told} now={now} />
+        </div>
+      )}
     </>
   );
 }

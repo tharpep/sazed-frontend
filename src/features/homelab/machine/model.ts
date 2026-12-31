@@ -18,6 +18,9 @@ const CONSOLE_ID = "sazed-console";
 const NO_RESTART = [108];
 export const NEARLY_FULL = 0.85;
 
+export type Power = "restart" | "start";
+export const MOVE_WORD: Record<Power, string> = { restart: "Restarting", start: "Starting" };
+
 export type Cell = readonly [column: 1 | 2 | 3 | 4, row: 1 | 2 | 3 | 4];
 
 const PLACES: { vmid: number; cell: Cell; name?: string }[] = [
@@ -82,6 +85,7 @@ export interface Box {
   stopped: boolean;
   listed: boolean;
   cell: Cell | null;
+  move: Power | null;
 }
 
 export interface Side {
@@ -167,7 +171,7 @@ function boxState(services: Item[], stopped: boolean): State {
 
 function boxLine(box: Box, now: number): Box["line"] {
   const { services } = box;
-  if (box.state === "restarting") return { text: "Restarting", tone: "warn" };
+  if (box.move) return { text: MOVE_WORD[box.move], tone: "warn" };
   if (box.stopped) return { text: "Stopped", tone: "err" };
   const down = services.filter((s) => s.state === "down");
   if (down.length > 1) return { text: `${down.length} of ${services.length} are down`, tone: "err" };
@@ -185,7 +189,7 @@ function boxLine(box: Box, now: number): Box["line"] {
   return null;
 }
 
-function boxesOf(data: MachineData, revealed: boolean, moving: ReadonlySet<number>, now: number): Box[] {
+function boxesOf(data: MachineData, revealed: boolean, moving: ReadonlyMap<number, Power>, now: number): Box[] {
   const live = new Map<number, MapContainer>(data.map?.nodes.flatMap((n) => n.containers.map((c) => [c.vmid, c] as const)));
   const disks = new Map(data.storage?.containers.map((c) => [c.vmid, c] as const));
   const known = data.services.services.filter((s) => s.lifecycle !== "planned" && s.id !== HOST_ID);
@@ -222,6 +226,7 @@ function boxesOf(data: MachineData, revealed: boolean, moving: ReadonlySet<numbe
       stopped,
       listed: items.length > 0,
       cell: home?.cell ?? null,
+      move: (vmid !== null && moving.get(vmid)) || null,
     };
   });
   const place = (b: Box) => {
@@ -315,7 +320,7 @@ function hostOf({ services, host, storage }: MachineData): Host {
   };
 }
 
-export function buildMachine(data: MachineData, revealed: boolean, moving: ReadonlySet<number>, now: number): Machine {
+export function buildMachine(data: MachineData, revealed: boolean, moving: ReadonlyMap<number, Power>, now: number): Machine {
   const boxes = boxesOf(data, revealed, moving, now);
   const owned = new Set(data.services.services.map((s) => s.container));
   return {
@@ -404,10 +409,10 @@ const loses = (n: number) => (n === 1 ? "loses part of what it does" : "lose par
 export function headline(m: Machine, now: number): Bit[] {
   const whole = m.boxes.filter((b) => b.services.length > 1 && b.services.every((s) => s.state === "down"));
   const single = itemsOf(m).filter((s) => s.state === "down" && !whole.some((b) => b.key === s.box));
-  const moving = m.boxes.filter((b) => b.state === "restarting");
+  const moving = m.boxes.filter((b) => b.move);
   const sentences: Bit[][] = [];
   if (m.host.down) sentences.push(["Proxmox isn't answering, so memory and disk are missing."]);
-  if (moving.length) sentences.push([`${listed(moving.map((b) => b.name))} ${moving.length === 1 ? "is" : "are"} restarting.`]);
+  for (const b of moving) sentences.push([`${b.name} is ${MOVE_WORD[b.move!].toLowerCase()}.`]);
   const down: Bit[] = [...whole.map((b): Bit => ({ text: b.name, to: targetOfBox(b) })), ...single.map(link)];
   if (down.length === 1) {
     const since = single[0]?.since;
@@ -461,7 +466,7 @@ export function stateWords(m: Machine, target: Target, now: number): { text: str
   const muted = item.muted ? ". Alerts are muted" : "";
   switch (item.state) {
     case "restarting":
-      return { text: "Restarting", tone: "warn" };
+      return { text: MOVE_WORD[box.move ?? "restart"], tone: "warn" };
     case "down":
       return { text: `${box.stopped ? "Stopped" : "Down"}${item.since ? ` since ${clock(item.since, now)}` : ""}${muted}`, tone: "err" };
     case "maintenance":
@@ -496,11 +501,9 @@ export function hitWords(m: Machine, target: Target): Bit[] {
   }
   const shared = box.services.length > 1 ? [` Restarting it restarts everything in ${box.name}.`] : [];
   if (!hit.length) return ["Nothing else needs it.", ...reach, ...shared];
-  if (item.state === "down") return [...names(hit), hit.length === 1 ? " is missing it now." : " are missing it now.", ...reach, ...shared];
+  if (item.state === "down" || item.state === "restarting") return [...names(hit), hit.length === 1 ? " is missing it now." : " are missing it now.", ...reach, ...shared];
   return ["If this stops, ", ...names(hit), ` ${loses(hit.length)}.`, ...reach, ...shared];
 }
-
-export type Power = "restart" | "start";
 
 export function powerOf(box: Box): Power | null {
   if (box.vmid === null || !box.listed || NO_RESTART.includes(box.vmid)) return null;

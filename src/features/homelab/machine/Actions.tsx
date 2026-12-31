@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
-import { confirmWords, noPowerWords, powerOf, type Box, type Item, type Machine, type Power } from "./model";
+import { confirmWords, MOVE_WORD, noPowerWords, powerOf, type Box, type Item, type Machine, type Power } from "./model";
 
 const SIZE_CLASS = "h-11 px-4 desk:h-9";
 const CHOICE_CLASS = "min-h-11 px-2 desk:min-h-8";
@@ -73,7 +73,7 @@ function PowerButton({ machine, box, power, onPress }: { machine: Machine; box: 
   return (
     <>
       <Button variant={wrong ? "default" : "outline"} disabled={busy} className={cn(SIZE_CLASS, "max-w-full shrink")} onClick={() => setAsking(true)}>
-        <span className="truncate">{busy ? "Restarting…" : `Restart${name}`}</span>
+        <span className="truncate">{box.move ? `${MOVE_WORD[box.move]}…` :`Restart${name}`}</span>
       </Button>
       <Dialog open={asking} onOpenChange={setAsking}>
         <DialogContent>

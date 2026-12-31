@@ -58,8 +58,11 @@ function Stage({ set, at }: { set: DataSet; at: string | null }) {
   const [act] = useState<(() => boolean) | null>(() => {
     if (set === "restarting" || set === "restartfailed") return presses([ASK, AGREE]);
     if (at === "confirm") return presses([ASK]);
-    if (set !== "stale") return null;
+    const panel = PANEL_AT[at ?? ""];
+    if (set !== "stale" && !panel) return null;
     return () => {
+      if (panel) useNavStore.getState().setPanel([panel]);
+      if (set !== "stale") return true;
       server.goOffline();
       document.dispatchEvent(new Event("visibilitychange"));
       return true;
@@ -85,8 +88,6 @@ function Stage({ set, at }: { set: DataSet; at: string | null }) {
       sheet: {},
       panel: null,
     });
-    const panel = PANEL_AT[at ?? ""];
-    if (panel) useNavStore.getState().setPanel([panel]);
     setReady(true);
     return () => {
       window.fetch = original;

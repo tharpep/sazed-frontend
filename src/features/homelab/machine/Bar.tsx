@@ -27,12 +27,12 @@ export function HeadBar({ fill, what, whole }: { fill: Fill; what: string; whole
 
 export function FactBar({ label, words, part, warn }: { label: string; words: string; part: number; warn?: boolean }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex justify-between gap-3 text-meta">
-        <dt className="min-w-0 text-ink-2 [overflow-wrap:anywhere]">{label}</dt>
-        <dd className={cn("shrink-0 tabular-nums", warn ? "font-medium text-warn" : "text-ink")}>{words}</dd>
-      </div>
-      <Track part={part} warn={warn} />
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 text-meta">
+      <dt className="text-ink-2 [overflow-wrap:anywhere]">{label}</dt>
+      <dd className={cn("tabular-nums", warn ? "font-medium text-warn" : "text-ink")}>{words}</dd>
+      <dd className="col-span-2">
+        <Track part={part} warn={warn} />
+      </dd>
     </div>
   );
 }

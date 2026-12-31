@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button";
 import type { Bit, Item, Target } from "./model";
 
 const NAME_CLASS =
-  "inline h-auto rounded-sm border-0 p-0 text-left text-[length:inherit] leading-[inherit] font-medium whitespace-normal text-ink underline decoration-muted-foreground/60 underline-offset-3 [overflow-wrap:anywhere] hover:bg-transparent hover:decoration-ink";
+  "inline h-auto cursor-pointer rounded-sm border-0 p-0 text-left text-[length:inherit] leading-[inherit] font-medium whitespace-normal text-ink underline decoration-muted-foreground/60 underline-offset-3 [overflow-wrap:anywhere] hover:bg-transparent hover:decoration-ink";
 
 function Name({ text, onClick }: { text: string; onClick: () => void }) {
   return (
-    <Button variant="ghost" onClick={onClick} className={NAME_CLASS}>
+    <Button variant="ghost" nativeButton={false} render={<span />} onClick={onClick} className={NAME_CLASS}>
       {text}
     </Button>
   );

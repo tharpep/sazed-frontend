@@ -87,7 +87,7 @@ export function useMachine() {
 
   const forget = useCallback(() => setProblems({}), []);
 
-  const moving = useMemo(() => new Set(Object.keys(moves).map(Number)), [moves]);
+  const moving = useMemo(() => new Map(Object.entries(moves).map(([vmid, m]) => [Number(vmid), m.power])), [moves]);
   const machine = useMemo(() => data && buildMachine(data, revealed, moving, now), [data, revealed, moving, now]);
 
   return { machine, failed, loading, now, reads, problems, load, press, forget };

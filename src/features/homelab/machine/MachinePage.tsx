@@ -41,9 +41,9 @@ export function MachinePage({ onList }: { onList: () => void }) {
 
   useEffect(() => {
     if (!buzzed) return;
-    withoutEntry(() => {
+    queueMicrotask(() => {
       const nav = useNavStore.getState();
-      nav.closeItem("service");
+      withoutEntry(() => nav.closeItem("service"));
       nav.setPanel([buzzed === "proxmox" ? "machine" : `service:${buzzed}`]);
     });
   }, [buzzed]);
@@ -71,6 +71,7 @@ export function MachinePage({ onList }: { onList: () => void }) {
               {!machine && (failed ? "Couldn't load the machine" : "Checking the machine…")}
             </h2>
             {checked && !failed && !empty && <p className={cn("text-meta", checked.warn ? "text-warn" : "text-muted-foreground")}>{checked.text}</p>}
+            {!machine && !failed && <p className="h-[18px]" />}
             {machine && failed && (
               <p role="status" className="text-meta text-warn">
                 Couldn't refresh. This is how it stood {machine.readAt ? ago(machine.readAt) : "earlier"}.
