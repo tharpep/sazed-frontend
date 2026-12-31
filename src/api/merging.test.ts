@@ -5,10 +5,10 @@ vi.mock("./client", async (importOriginal) => ({
   apiFetch: vi.fn(),
 }));
 
-import { HEAD, mergeView } from "@/features/merging/mergeFixtures";
+import { HEAD, mergeView, undoFirstView } from "@/features/merging/mergeFixtures";
 
 import { ApiError, apiFetch } from "./client";
-import { mergeCard, refusalOf } from "./merging";
+import { getMergeView, mergeCard, refusalOf, undoMerge } from "./merging";
 
 beforeEach(() => {
   vi.mocked(apiFetch).mockReset();
@@ -51,6 +51,13 @@ describe("mergeCard", () => {
     expect(ended).toBeInstanceOf(Error);
     expect(refusalOf(ended)).toBeNull();
     expect(init?.signal?.aborted).toBe(true);
+  });
+
+  it("takes the undo's first view with its nulls", async () => {
+    const first = undoFirstView();
+    vi.mocked(apiFetch).mockResolvedValue(first);
+    await expect(undoMerge("item:card-1")).resolves.toEqual(first);
+    await expect(getMergeView("item:card-3")).resolves.toEqual(first);
   });
 
   it("does not take an answer without a pull request for a merge", async () => {

@@ -3,16 +3,18 @@ import { describe, expect, it } from "vitest";
 import type { MergeRefusal, MergeView } from "@/api/merging";
 
 import { flowReducer, FRESH, phaseOf, pollEvery, type Flow, type FlowEvent } from "./flow";
-import { HEAD, mergedView, mergeView, NEWER } from "./mergeFixtures";
+import { HEAD, mergedView, mergeView, NEWER, undoFirstView } from "./mergeFixtures";
 
 const run = (flow: Flow, ...events: FlowEvent[]) => events.reduce(flowReducer, flow);
 const read = (view: MergeView, at = 0): FlowEvent => ({ type: "read", view, at });
-const press = (head = HEAD): FlowEvent => ({ type: "merge", head });
+const press = (head = HEAD) => ({ type: "merge", head, at: 0 }) as FlowEvent;
 const failed = (refusal: MergeRefusal | null, at = 0): FlowEvent => ({ type: "mergeFailed", refusal, at });
 
 const opened = run(FRESH, read(mergeView()));
 const merging = run(opened, { type: "ask" }, press());
 const sending = mergeView({ can_merge: false, blocked: "sending" });
+const unreadable = (flow: Flow, from: number, to: number): Flow =>
+  from > to ? flow : unreadable(run(flow, { type: "readFailed", at: from }), from + 5_000, to);
 const newer = mergeView({ head_sha: NEWER, changes: ["The front page opens with the soup.", "The old photos are gone."] });
 
 describe("a press on its way", () => {
@@ -72,6 +74,7 @@ describe("merged", () => {
   it.each<[string, MergeRefusal]>([
     ["blocked", { code: "blocked", reason: "sending", view: sending }],
     ["refused", { code: "refused", reason: "Merge already in progress", view: mergeView() }],
+    ["changed", { code: "changed", view: newer }],
   ])("never goes back to open on a %s answer that comes after a read said merged", (_name, refusal) => {
     const after = run(merging, read(mergedView(), 1), failed(refusal, 2));
     expect(after.view?.state).toBe("merged");
@@ -97,7 +100,27 @@ describe("a merge that was not answered with merged", () => {
     const after = run(merging, failed(refusal));
     expect(phaseOf(after)).toBe(phase);
     expect(pollEvery(after) === 5_000).toBe(looks);
-    if (phase !== "offline") expect(flowReducer(after, press())).toBe(after);
+    if (phase !== "offline" && phase !== "refused") expect(flowReducer(after, press())).toBe(after);
+  });
+
+  it.each([
+    ["GitHub's answer", run(merging, failed({ code: "refused", reason: "Not up to date", view: mergeView() }))],
+    ["a later read", run(FRESH, read(mergeView({ refused: "Not up to date" })))],
+  ])("sends the head on screen at once on Try again after a refusal from %s", (_name, refused) => {
+    expect(phaseOf(refused)).toBe("refused");
+    expect(flowReducer(refused, press(NEWER))).toBe(refused);
+    const again = run(refused, press());
+    expect([again.press, again.sent]).toEqual(["merging", HEAD]);
+  });
+
+  it("does not try a refused one again when it can't be merged", () => {
+    const refused = run(FRESH, read(mergeView({ refused: "Not up to date", can_merge: false })));
+    expect(flowReducer(refused, press())).toBe(refused);
+  });
+
+  it("has Merge off with no head", () => {
+    const headless = run(FRESH, read(undoFirstView({ checks: mergeView().checks, blocked: null })));
+    expect(flowReducer(headless, { type: "ask" })).toBe(headless);
   });
 
   it("says a changed refusal overtook the press", () => {
@@ -121,7 +144,7 @@ describe("looking whether it was merged", () => {
   });
 
   it("says nothing was merged once the pull request is open and no longer sending", () => {
-    const after = run(looking, read(sending, 2_000), read(mergeView(), 3_000));
+    const after = run(looking, read(sending, 2_000), read(mergeView(), 30_000));
     expect(phaseOf(after)).toBe("offline");
     expect(after.outcome).toEqual({ kind: "offline", answering: true });
   });
@@ -133,16 +156,16 @@ describe("looking whether it was merged", () => {
   });
 
   it("gives up after 90 s without a readable view, and allows no press", () => {
-    expect(phaseOf(run(looking, { type: "readFailed", at: 90_999 }))).toBe("looking");
-    const gone = run(looking, { type: "readFailed", at: 91_000 });
+    expect(phaseOf(unreadable(looking, 6_000, 86_000))).toBe("looking");
+    const gone = unreadable(looking, 6_000, 101_000);
     expect(phaseOf(gone)).toBe("unknown");
     for (const event of [{ type: "ask" }, press()] as FlowEvent[]) expect(flowReducer(gone, event)).toBe(gone);
   });
 
   it("counts the 90 s from the last readable view", () => {
-    const heard = run(looking, read(sending, 60_000));
-    expect(phaseOf(run(heard, { type: "readFailed", at: 149_999 }))).toBe("looking");
-    expect(phaseOf(run(heard, { type: "readFailed", at: 150_000 }))).toBe("unknown");
+    const heard = run(unreadable(looking, 6_000, 56_000), read(sending, 60_000));
+    expect(phaseOf(unreadable(heard, 65_000, 145_000))).toBe("looking");
+    expect(phaseOf(unreadable(heard, 65_000, 165_000))).toBe("unknown");
   });
 });
 

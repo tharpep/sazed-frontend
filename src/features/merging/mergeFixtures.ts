@@ -37,5 +37,26 @@ export function mergeView(over: Partial<MergeView> = {}): MergeView {
   };
 }
 
-export const mergedView = (over: Partial<MergeView> = {}) =>
+export const undoFirstView = (over: Partial<MergeView> = {}) =>
+  mergeView({
+    ...({ url: null, head_sha: null, additions: null, deletions: null } as unknown as Partial<MergeView>),
+    title: "Take back: The front page shows the soup",
+    waiting_since: null,
+    why: null,
+    review: null,
+    refused: null,
+    merged_at: null,
+    live: null,
+    undo: null,
+    next: null,
+    changes: ["Only this change is removed.", "Anything merged since stays."],
+    checks: { state: "running", passed: 0, total: 0, failed: [] },
+    warnings: ["undo"],
+    can_merge: false,
+    blocked: "running",
+    undoes: { number: 214, was_live: true },
+    ...over,
+  });
+
+export const mergedView =(over: Partial<MergeView> = {}) =>
   mergeView({ state: "merged", can_merge: false, live: { state: "waiting", at: null, url: null }, ...over });

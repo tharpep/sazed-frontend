@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { MergeView } from "@/api/merging";
 
 import { FRESH, type Flow } from "./flow";
-import { mergedView, mergeView, NEWER } from "./mergeFixtures";
+import { mergedView, mergeView, NEWER, undoFirstView } from "./mergeFixtures";
 import { factsOf, footerWords, type FooterWords } from "./words";
 
 const NOW = new Date(2026, 11, 30, 15, 0).getTime();
@@ -15,6 +15,8 @@ const SIZE = "214 lines added, 96 removed";
 const UNDO = "This opens a pull request that undoes it. Nothing changes until you merge that one.";
 
 const live = (state: "live" | "failed" | "none") => ({ state, at: AT, url: null });
+const ago = (ms: number) => new Date(NOW - ms).toISOString();
+const fresh = () => mergedView({ merged_at: ago(60_000) });
 const blocked = (code: string, over: Partial<MergeView> = {}) => mergeView({ blocked: code, can_merge: false, ...over });
 const failing = blocked("failing", { checks: { state: "failing", passed: 5, total: 6, failed: ["build"] } });
 const undoing = mergeView({ review: null, undoes: { number: 200, was_live: true }, warnings: ["undo"] });
@@ -127,10 +129,10 @@ const ROWS: Row[] = [
     [],
     ["Not reviewed: it only undoes #200", PASSED, SIZE],
   ],
-  ["waiting", mergedView(), {}, { tone: "busy", lead: "Merged.", text: "It goes live in about 2 minutes. You can close this." }, [], usual],
+  ["waiting", fresh(), {}, { tone: "busy", lead: "Merged.", text: "It goes live in about 2 minutes. You can close this." }, [], usual],
   [
     "waiting, merge found by looking",
-    mergedView(),
+    fresh(),
     { outcome: { kind: "lost" } },
     { tone: "busy", lead: "It was merged.", text: "It goes live in about 2 minutes. You can close this." },
     [],
@@ -191,5 +193,41 @@ describe("the words of each state", () => {
     const facts = factsOf(view, flow.changed);
     expect(facts.warnings.map((f) => f.text)).toEqual(warnings);
     expect(facts.checked.map((f) => f.text)).toEqual(checked);
+  });
+});
+
+describe("how long it has been going live", () => {
+  const said = (merged: number) => {
+    const { lead, text } = footerWords({ ...FRESH, view: mergedView({ merged_at: ago(merged) }) }, NOW);
+    return `${lead ?? ""} ${text ?? ""}`;
+  };
+
+  it.each([
+    ["just under 2 minutes", 119_000, "It goes live in about 2 minutes"],
+    ["just over 2 minutes", 121_000, "Going live. This is taking longer than usual."],
+    ["past the server's limit", 8 * 86_400_000, "Merged. Not seen live yet."],
+  ])("%s", (_name, merged, words) => {
+    expect(said(merged)).toContain(words);
+    if (merged > 120_000) expect(said(merged)).not.toContain("in about");
+  });
+});
+
+describe("nulls in the view", () => {
+  it.each([
+    ["both line counts", { additions: null, deletions: null }],
+    ["the added lines", { additions: null }],
+    ["the removed lines", { deletions: null }],
+  ])("leaves the size out without %s", (_name, over) => {
+    const { warnings, checked } = factsOf(mergeView(over as unknown as Partial<MergeView>), null);
+    expect([...warnings, ...checked].map((f) => f.text)).toEqual([APPROVED, PASSED]);
+  });
+
+  it("words the undo's first view", () => {
+    const view = undoFirstView();
+    const facts = factsOf(view, null);
+    const footer = footerWords({ ...FRESH, view }, NOW);
+    expect(facts.checked.map((f) => f.text)).toEqual(["Not reviewed: it only undoes #214", "Checks are running"]);
+    expect(facts.warnings).toEqual([]);
+    expect(JSON.stringify([facts, footer])).not.toMatch(/null|undefined|NaN|added|removed/);
   });
 });
