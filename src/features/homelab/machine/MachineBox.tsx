@@ -1,5 +1,4 @@
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
 
@@ -31,26 +30,23 @@ export function Square({ state, faint, className }: { state: State; faint?: bool
   return <i aria-hidden="true" className={cn("block size-3 shrink-0 rounded-[3px]", SQUARE_CLASS[state], faint && state === "up" && "opacity-40", className)} />;
 }
 
-function ServiceSquare({ item, selected, faint, onOpen }: { item: Item; selected: boolean; faint: boolean; onOpen: () => void }) {
-  const words = `${item.name}, ${STATE_WORD[item.state]}`;
+function NamedService({ item, selected, faint, onOpen }: { item: Item; selected: boolean; faint: boolean; onOpen: () => void }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={words}
-            aria-current={selected || undefined}
-            onClick={onOpen}
-            className="relative z-[1] size-6 rounded-[6px] hover:bg-line"
-          />
-        }
-      >
-        <Square state={item.state} faint={faint} className={cn("size-3.5", selected && "outline-2 outline-offset-2 outline-ink outline-solid")} />
-      </TooltipTrigger>
-      <TooltipContent>{words}</TooltipContent>
-    </Tooltip>
+    <Button
+      variant="ghost"
+      aria-label={`${item.name}, ${STATE_WORD[item.state]}`}
+      aria-current={selected || undefined}
+      onClick={onOpen}
+      className={cn(
+        "relative z-[1] h-6 min-w-0 gap-1.5 rounded-[6px] px-1.5 text-meta font-normal text-ink-2 hover:bg-line hover:text-ink",
+        item.state === "down" && "font-medium text-destructive hover:text-destructive",
+        faint && item.state !== "down" && "text-muted-foreground",
+        selected && SELECTED_CLASS
+      )}
+    >
+      <Square state={item.state} faint={faint} />
+      <span className="truncate">{item.name}</span>
+    </Button>
   );
 }
 
@@ -118,10 +114,10 @@ export function MachineBox({ box, selected, lit, onOpen }: MachineBoxProps) {
         )}
       </Button>
       {box.services.length > 0 && (
-        <div className={cn("mt-auto flex flex-wrap", several && !isMobile ? "-mx-[5px] -mb-[5px]" : "gap-1.5")}>
+        <div className={cn("mt-auto flex flex-wrap", several && !isMobile ? "-mx-1.5 -mb-1 gap-x-2 gap-y-0.5" : "gap-1.5")}>
           {box.services.map((s) =>
             several && !isMobile ? (
-              <ServiceSquare
+              <NamedService
                 key={s.id}
                 item={s}
                 selected={selected?.kind === "service" && selected.id === s.id}
