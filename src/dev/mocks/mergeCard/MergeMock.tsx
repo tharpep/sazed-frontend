@@ -1,22 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronRight } from "lucide-react";
-import { createPortal } from "react-dom";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { DetailPanel } from "@/components/shell/DetailPanel";
 import { HubContent } from "@/components/shell/HubContent";
 import { HubFrame } from "@/components/shell/HubFrame";
-import { Button } from "@/components/ui/button";
 import { NowPage } from "@/features/live/now/NowPage";
 import { useFlows } from "@/features/merging/useMerging";
-import { useIsMobile } from "@/hooks/useIsMobile";
 import { HistorySync } from "@/nav/history";
 import { useNavStore } from "@/store/navStore";
 
-import { createMergeServer, MOMENTS, type MergeServer, type Moment } from "./answers";
+import { createMergeServer, MOMENTS, type Moment } from "./answers";
 import { DATA_SETS, type DataSet } from "./data";
-import { ListBody } from "./ListBody";
-import { closeList, listItems, openCard, openList, swapToList, useListOpen } from "./place";
 
 const MERGE_LIST = "waits:merge";
 const PRESS_EVERY_MS = 300;
@@ -46,61 +39,6 @@ function usePresses(ready: boolean, presses: string[], every: number) {
   }, [ready, presses, every]);
 }
 
-function ListPanel({ server }: { server: MergeServer }) {
-  useSyncExternalStore(server.subscribe, server.version);
-  const list = useListOpen();
-  const cardOpen = useNavStore((s) => !!s.sheet["work:now"]);
-  const isMobile = useIsMobile();
-  const scroll = useRef(0);
-  const waiting = server.waiting().length;
-  return (
-    <DetailPanel
-      open={list && (isMobile || !cardOpen)}
-      title="Ready to merge"
-      description={`${waiting || "Nothing"} ${waiting > 1 ? "wait" : "waits"} for you`}
-      onClose={() => {
-        if (!cardOpen) closeList();
-      }}
-    >
-      <ListBody server={server} scroll={scroll} />
-    </DetailPanel>
-  );
-}
-
-function NowWithFailures({ server }: { server: MergeServer }) {
-  useSyncExternalStore(server.subscribe, server.version);
-  const box = useRef<HTMLDivElement>(null);
-  const [head, setHead] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    const find = () => setHead(box.current?.querySelector("header") ?? null);
-    find();
-    const watch = new MutationObserver(find);
-    watch.observe(box.current!, { childList: true, subtree: true });
-    return () => watch.disconnect();
-  }, []);
-  const stuck = server.waiting().filter((view) => view.live?.state === "failed");
-  return (
-    <div ref={box} className="contents">
-      <NowPage />
-      {head &&
-        stuck.length > 0 &&
-        createPortal(
-          <div className="order-last -my-1 w-full">
-            <Button
-              variant="ghost"
-              onClick={() => (stuck.length > 1 ? openList() : openCard(stuck[0].card_id))}
-              className="-ml-2 h-11 gap-1 px-2 text-err hover:text-err desk:h-8"
-            >
-              {stuck.length} did not go live
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </div>,
-          head
-        )}
-    </div>
-  );
-}
-
 function Stage({ set, moment, onlyList }: { set: DataSet; moment: Moment | null; onlyList: boolean }) {
   const [server] = useState(() => createMergeServer(set, moment, window.fetch));
   const [presses] = useState(() => (onlyList ? [] : pressesFor(set, moment)));
@@ -112,20 +50,21 @@ function Stage({ set, moment, onlyList }: { set: DataSet; moment: Moment | null;
       const url = new URL(raw, window.location.href);
       return /^\/(src|node_modules|@)/.test(url.pathname) ? original(input, init) : server.answer(url, init);
     };
-    const { view, setPanel } = useNavStore.getState();
+    const { view } = useNavStore.getState();
     useFlows.setState({ flows: {} });
     useNavStore.setState({
       hub: "work",
       view: { ...view, work: "now" },
-      open: listItems(onlyList),
+      open: {},
       read: {},
       sheet: onlyList ? {} : { "work:now": { kind: "backlog", id: server.opens } },
-      setPanel: (trail) => (trail.length === 1 && trail[0] === MERGE_LIST ? swapToList() : setPanel(trail)),
+      panel: null,
     });
+    if (onlyList) useNavStore.getState().setPanel([MERGE_LIST]);
     setReady(true);
     return () => {
       window.fetch = original;
-      useNavStore.setState({ open: {}, sheet: {}, setPanel });
+      useNavStore.setState({ sheet: {}, panel: null });
       setReady(false);
     };
   }, [server, onlyList]);
@@ -135,8 +74,7 @@ function Stage({ set, moment, onlyList }: { set: DataSet; moment: Moment | null;
     <>
       <HubFrame>
         <HubContent scrollKey={null}>
-          <NowWithFailures server={server} />
-          <ListPanel server={server} />
+          <NowPage />
         </HubContent>
       </HubFrame>
       <HistorySync />
