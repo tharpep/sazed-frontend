@@ -53,7 +53,7 @@ export type FlowEvent =
   | { type: "undoFailed"; reason: string | null }
   | { type: "askNote" }
   | { type: "note" }
-  | { type: "noted" }
+  | { type: "noted"; about: string }
   | { type: "noteFailed" }
   | { type: "unnote" }
   | { type: "unnoted" }
@@ -121,7 +121,7 @@ const moved = (flow: Flow, view: MergeView) =>
 
 const refusedAsSeen = (view: MergeView, outcome: Outcome | null) => !!view.refused && outcome?.kind !== "changed";
 
-const isSending =(view: MergeView) => view.state !== "merged" && view.blocked === "sending";
+const isSending = (view: MergeView) => view.state !== "merged" && view.blocked === "sending";
 
 const unproven = ({ pressedAt }: Flow, view: MergeView, at: number) =>
   isSending(view) || (view.state !== "merged" && pressedAt !== null && at - pressedAt < SETTLE_MS);
@@ -155,6 +155,7 @@ function read(flow: Flow, view: MergeView, at: number): Flow {
     if (flow.press === "asked" || flow.press === "noteAsked") next.press = "idle";
     return { ...next, outcome: { kind: "changed", overtaken: false }, changed: changedBy(flow, view) };
   }
+  if (flow.press === "noteAsked" && held && noteKey(held) !== noteKey(view)) next.press = "idle";
   if (kind === "blocked" && view.can_merge) next.outcome = null;
   if (flow.press === "asked" && (!canMerge(view) || refusedAsSeen(view, flow.outcome))) next.press = "idle";
   return next;
@@ -248,7 +249,7 @@ function step(flow: Flow, event: FlowEvent): Flow {
     case "note":
       return press === "noteAsked" ? { ...flow, press: "noting", outcome: null } : flow;
     case "noted":
-      return press === "noting" && view ? { ...flow, press: "idle", noted: noteKey(view) } : flow;
+      return press === "noting" ? { ...flow, press: "idle", noted: event.about } : flow;
     case "noteFailed":
       return press === "noting" ? { ...flow, press: "noteAsked", outcome: { kind: "noteFailed" } } : flow;
     case "unnote":

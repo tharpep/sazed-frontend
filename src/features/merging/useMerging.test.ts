@@ -97,6 +97,35 @@ describe("the note to Claude", () => {
     expect((api.post.mock.lastCall?.[1] as NewComment).id).not.toBe(id);
   });
 
+  it("is no longer asked for once what stood in the way is gone", async () => {
+    const m = await reload();
+    api.view.mockResolvedValue(mergeView({ can_merge: false, blocked: "conflict" }));
+    await m.readMerge(ID);
+    m.send(ID, { type: "askNote" });
+    await m.readMerge(ID);
+    expect(m.phase()).toBe("noteAsked");
+    api.view.mockResolvedValue(mergeView());
+    await m.readMerge(ID);
+    expect(m.phase()).toBe("ready");
+  });
+
+  it("takes back the note it left, though the card changed while it was sent", async () => {
+    api.post.mockImplementation(async () => {
+      api.view.mockResolvedValue(mergeView());
+      await m.readMerge(ID);
+      return {};
+    });
+    const m = await reload();
+    api.view.mockResolvedValue(mergeView({ can_merge: false, blocked: "conflict" }));
+    await m.readMerge(ID);
+    m.send(ID, { type: "askNote" });
+    await m.leaveNote(ID);
+    expect(m.phase()).toBe("ready");
+    api.patch.mockResolvedValue({});
+    await m.takeNoteBack(ID);
+    expect(api.patch).toHaveBeenCalledWith((api.post.mock.lastCall?.[1] as NewComment).id, { closed: true });
+  });
+
   it("is open when left again after Undo", async () => {
     const stored = new Map<string, { closed: boolean }>();
     api.post.mockImplementation(async (_slug: string, note: NewComment) => {

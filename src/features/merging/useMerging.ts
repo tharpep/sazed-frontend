@@ -112,7 +112,7 @@ export async function leaveNote(id: string) {
     const note = await postComment(view.project.slug, { id: noteId, on: await placeFor(view), text: askWords(view), reader: "claude" });
     if (note.closed || TAKEN.has(note.state))
       await patchComment(noteId, { closed: false, ...(!BEING_READ.has(note.state) && { reader: "claude" }) });
-    send(id, { type: "noted" });
+    send(id, { type: "noted", about });
   } catch {
     send(id, { type: "noteFailed" });
   }
@@ -122,7 +122,7 @@ export async function takeNoteBack(id: string) {
   const about = flowOf(id).noted;
   if (!about || !send(id, { type: "unnote" })) return;
   try {
-    await patchComment(noteIdOf(id, about),{ closed: true });
+    await patchComment(noteIdOf(id, about), { closed: true });
     send(id, { type: "unnoted" });
   } catch {
     send(id, { type: "unnoteFailed" });
