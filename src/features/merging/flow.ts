@@ -113,10 +113,15 @@ export const SERVER_FOLLOWS_MS = 7 * 24 * 3_600_000;
 
 export const canMerge = (view: MergeView) => view.state === "open" && view.can_merge && !view.blocked && !!view.head_sha;
 
+export const noteKey = ({ head_sha, blocked, refused, checks }: MergeView) =>
+  head_sha && JSON.stringify([head_sha, blocked, refused, blocked === "failing" ? checks.failed : []]);
+
 const moved = (flow: Flow, view: MergeView) =>
   view.state !== "merged" && !!flow.view?.head_sha && !!view.head_sha && flow.view.head_sha !== view.head_sha;
 
-const isSending = (view: MergeView) => view.state !== "merged" && view.blocked === "sending";
+const refusedAsSeen = (view: MergeView, outcome: Outcome | null) => !!view.refused && outcome?.kind !== "changed";
+
+const isSending =(view: MergeView) => view.state !== "merged" && view.blocked === "sending";
 
 const unproven = ({ pressedAt }: Flow, view: MergeView, at: number) =>
   isSending(view) || (view.state !== "merged" && pressedAt !== null && at - pressedAt < SETTLE_MS);
@@ -151,7 +156,7 @@ function read(flow: Flow, view: MergeView, at: number): Flow {
     return { ...next, outcome: { kind: "changed", overtaken: false }, changed: changedBy(flow, view) };
   }
   if (kind === "blocked" && view.can_merge) next.outcome = null;
-  if (flow.press === "asked" && (!canMerge(view) || view.refused)) next.press = "idle";
+  if (flow.press === "asked" && (!canMerge(view) || refusedAsSeen(view, flow.outcome))) next.press = "idle";
   return next;
 }
 
@@ -210,14 +215,14 @@ function step(flow: Flow, event: FlowEvent): Flow {
       if (view?.state !== "merged") return flow;
       return { ...flow, view: { ...view, live: event.live, undo: event.undo }, readAt: event.at, failed: false };
     case "ask":
-      if (press !== "idle" || !view || !canMerge(view) || view.refused || flow.outcome?.kind === "unknown") return flow;
+      if (press !== "idle" || !view || !canMerge(view) || refusedAsSeen(view, flow.outcome) || flow.outcome?.kind === "unknown") return flow;
       return { ...flow, press: "asked" };
     case "notYet":
       if (press !== "asked" && press !== "undoAsked" && press !== "noteAsked") return flow;
       return { ...flow, press: "idle", outcome: press === "asked" ? flow.outcome : null };
     case "merge": {
       const kind = flow.outcome?.kind;
-      const again = press === "idle" && (kind === "offline" || (!!view?.refused && kind !== "unknown"));
+      const again = press === "idle" && (kind === "offline" || (!!view && refusedAsSeen(view, flow.outcome) && kind !== "unknown"));
       if ((press !== "asked" && !again) || !view || !canMerge(view) || event.head !== view.head_sha) return flow;
       return { ...flow, press: "merging", sent: event.head, pressedAt: event.at, outcome: null };
     }
@@ -243,7 +248,7 @@ function step(flow: Flow, event: FlowEvent): Flow {
     case "note":
       return press === "noteAsked" ? { ...flow, press: "noting", outcome: null } : flow;
     case "noted":
-      return press === "noting" && view ? { ...flow, press: "idle", noted: view.head_sha } : flow;
+      return press === "noting" && view ? { ...flow, press: "idle", noted: noteKey(view) } : flow;
     case "noteFailed":
       return press === "noting" ? { ...flow, press: "noteAsked", outcome: { kind: "noteFailed" } } : flow;
     case "unnote":
@@ -282,10 +287,10 @@ export function phaseOf({ view, failed, press, outcome, noted }: Flow): Phase {
     return LIVE_PHASE[view.live?.state ?? "waiting"] ?? "waiting";
   }
   if (press === "merging" || press === "looking" || press === "noteAsked" || press === "noting") return press;
-  if (press === "unnoting" || (noted !== null && noted === view.head_sha)) return "noted";
+  if (press === "unnoting" || (noted !== null && noted === noteKey(view))) return "noted";
   if (outcome?.kind === "unknown") return "unknown";
   if (view.state === "closed" || view.state === "draft") return view.state;
-  if (view.refused) return "refused";
+  if (refusedAsSeen(view, outcome)) return "refused";
   if (view.blocked) return BLOCKED_PHASE[view.blocked] ?? "ready";
   if (press === "asked" && view.can_merge) return "asked";
   return outcome?.kind === "offline" && view.can_merge ? "offline" : "ready";

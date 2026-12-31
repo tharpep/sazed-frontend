@@ -113,6 +113,14 @@ describe("a merge that was not answered with merged", () => {
     expect([again.press, again.sent]).toEqual(["merging", HEAD]);
   });
 
+  it("asks first when the refused commit is new on this screen", () => {
+    const changed = run(opened, read({ ...newer, refused: "Not up to date" }));
+    expect([phaseOf(changed), changed.outcome?.kind]).toEqual(["ready", "changed"]);
+    expect(flowReducer(changed, press(NEWER))).toBe(changed);
+    const again = run(changed, { type: "ask" }, read({ ...newer, refused: "Not up to date" }, 1), press(NEWER));
+    expect([again.press, again.sent]).toEqual(["merging", NEWER]);
+  });
+
   it("does not try a refused one again when it can't be merged", () => {
     const refused = run(FRESH, read(mergeView({ refused: "Not up to date", can_merge: false })));
     expect(flowReducer(refused, press())).toBe(refused);

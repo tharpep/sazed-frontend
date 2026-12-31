@@ -77,6 +77,26 @@ describe("the note to Claude", () => {
     expect((await leave(mergeView({ card_id: "item:card-2" }))).id).not.toBe(first);
   });
 
+  it("makes way when something else stands in the way of the same commit", async () => {
+    api.post.mockResolvedValue({});
+    const failing = mergeView({ can_merge: false, blocked: "failing", checks: { state: "failing", passed: 5, total: 6, failed: ["build"] } });
+    const { m, id } = await leave(failing);
+    expect(m.phase()).toBe("noted");
+
+    api.view.mockResolvedValue(mergeView());
+    await m.readMerge(ID);
+    expect(m.phase()).toBe("ready");
+
+    const refused = mergeView({ refused: "Not up to date" });
+    api.view.mockResolvedValue(refused);
+    await m.readMerge(ID);
+    expect(m.phase()).toBe("refused");
+    m.send(ID, { type: "askNote" });
+    await m.leaveNote(ID);
+    expect(m.phase()).toBe("noted");
+    expect((api.post.mock.lastCall?.[1] as NewComment).id).not.toBe(id);
+  });
+
   it("is open when left again after Undo", async () => {
     const stored = new Map<string, { closed: boolean }>();
     api.post.mockImplementation(async (_slug: string, note: NewComment) => {

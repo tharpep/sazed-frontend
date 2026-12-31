@@ -5,7 +5,7 @@ import { patchComment, postComment, type CommentState, type Place } from "@/api/
 import { getMergeLive, getMergeView, mergeCard, refusalOf, undoMerge, undoRefusalOf, type MergeView } from "@/api/merging";
 import { getProjectMap } from "@/api/projectMap";
 
-import { flowReducer, FRESH, pollEvery, type Flow, type FlowEvent } from "./flow";
+import { flowReducer, FRESH, noteKey, pollEvery, type Flow, type FlowEvent } from "./flow";
 import { askWords } from "./words";
 
 export const FOLLOW_MS = 15 * 60_000;
@@ -81,9 +81,9 @@ export async function pressUndo(id: string): Promise<string | null> {
   }
 }
 
-function noteIdOf(card: string, head: string): string {
+function noteIdOf(card: string, about: string): string {
   let hash = 0x6c62272e07bb014262b821756295c58dn;
-  for (const byte of new TextEncoder().encode(`${card}:${head}`))
+  for (const byte of new TextEncoder().encode(`${card}:${about}`))
     hash = BigInt.asUintN(128, (hash ^ BigInt(byte)) * 0x1000000000000000000013bn);
   const hex = hash.toString(16).padStart(32, "0");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`;
@@ -105,8 +105,9 @@ async function placeFor({ project, part }: MergeView): Promise<Place> {
 
 export async function leaveNote(id: string) {
   const view = flowOf(id).view;
-  if (!view?.project || !view.head_sha || !send(id, { type: "note" })) return;
-  const noteId = noteIdOf(id, view.head_sha);
+  const about = view && noteKey(view);
+  if (!view?.project || !about || !send(id, { type: "note" })) return;
+  const noteId = noteIdOf(id, about);
   try {
     const note = await postComment(view.project.slug, { id: noteId, on: await placeFor(view), text: askWords(view), reader: "claude" });
     if (note.closed || TAKEN.has(note.state))
@@ -118,10 +119,10 @@ export async function leaveNote(id: string) {
 }
 
 export async function takeNoteBack(id: string) {
-  const head = flowOf(id).noted;
-  if (!head || !send(id, { type: "unnote" })) return;
+  const about = flowOf(id).noted;
+  if (!about || !send(id, { type: "unnote" })) return;
   try {
-    await patchComment(noteIdOf(id, head), { closed: true });
+    await patchComment(noteIdOf(id, about),{ closed: true });
     send(id, { type: "unnoted" });
   } catch {
     send(id, { type: "unnoteFailed" });
@@ -152,13 +153,13 @@ export function useMergeFlow(id: string | null): Flow {
   const merged = flow.view?.state === "merged";
   useEffect(() => {
     if (!id || !every) return;
-    const until = merged ? Date.now() + FOLLOW_MS : Infinity;
+    let left = merged ? FOLLOW_MS / every : Infinity;
     const ask = merged ? followMerge : readMerge;
     const timer = setInterval(() => {
-      if (Date.now() > until) {
-        clearInterval(timer);
-        send(id, { type: "followEnded" });
-      } else if (!document.hidden) void ask(id);
+      if (document.hidden) return;
+      if (left-- > 0) return void ask(id);
+      clearInterval(timer);
+      send(id, { type: "followEnded" });
     }, every);
     return () => clearInterval(timer);
   }, [id, every, merged]);

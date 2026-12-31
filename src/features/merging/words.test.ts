@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MergeView } from "@/api/merging";
 
-import { FRESH, type Flow } from "./flow";
+import { FRESH, noteKey, type Flow } from "./flow";
 import { mergedView, mergeView, NEWER, undoFirstView } from "./mergeFixtures";
 import { factsOf, footerWords, type FooterWords } from "./words";
 
@@ -167,7 +167,7 @@ const ROWS: Row[] = [
   [
     "note left",
     failing,
-    { noted: failing.head_sha },
+    { noted: noteKey(failing) },
     { tone: "good", lead: "Note left.", text: "The next Claude session on Recipe box reads it." },
     ["build failed"],
     [APPROVED, SIZE],

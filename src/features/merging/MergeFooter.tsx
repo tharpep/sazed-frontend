@@ -343,6 +343,7 @@ export function MergeFooter({ flow, pressed, ...ways }: Ways & { flow: Flow; pre
               </>
             )}
             {busy && <span className="sr-only"> {busy}</span>}
+            {!said && !busy && view.title}
           </p>
         </div>
         {beside}
