@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -37,6 +38,15 @@ export function NotesToast({ toast, onDone }: { toast: Toast | null; onDone: () 
           {toast.action.label}
         </Button>
       )}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Close message"
+        className="-mr-2 size-11 flex-none text-surface hover:bg-surface/15 hover:text-surface desk:hidden"
+        onClick={onDone}
+      >
+        <X aria-hidden="true" />
+      </Button>
     </div>
   );
 }
