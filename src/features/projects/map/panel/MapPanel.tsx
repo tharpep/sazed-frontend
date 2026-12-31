@@ -43,7 +43,7 @@ function content(data: ProjectMap, target: Target, onGo: (target: Target) => voi
   }
 }
 
-function HoldFocus() {
+export function HoldFocus() {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const panel = ref.current?.closest<HTMLElement>('[data-slot="detail-panel"]');

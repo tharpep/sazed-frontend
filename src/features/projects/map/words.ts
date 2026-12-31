@@ -41,7 +41,7 @@ export function count(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-const listed = (words: (string | number)[]) =>
+export const listed = (words: (string | number)[]) =>
   words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : String(words[0]);
 
 export function waitsFor(step: RoadStep, steps: RoadStep[]): RoadStep[] {
