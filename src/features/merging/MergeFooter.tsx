@@ -324,10 +324,7 @@ export function MergeFooter({ flow, pressed, ...ways }: Ways & { flow: Flow; pre
           ref={words}
           role="status"
           tabIndex={-1}
-          className={cn(
-            "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-primary",
-            said ? "flex min-w-0 flex-1 items-start gap-2 text-body text-ink-2" : "sr-only"
-          )}
+          className={cn("outline-none", said ? "flex min-w-0 flex-1 items-start gap-2 text-body text-ink-2" : "sr-only")}
         >
           {said && marked && <ToneIcon tone={tone} className="mt-0.5" />}
           <p className="min-w-0 [overflow-wrap:anywhere]">
