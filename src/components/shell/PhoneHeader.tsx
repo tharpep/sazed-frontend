@@ -1,4 +1,4 @@
-import { ChevronLeft, Plus, Search } from "lucide-react";
+import { ChevronLeft, Search, SquarePen } from "lucide-react";
 
 import { backToChats } from "@/features/chat/openSession";
 import { cn } from "@/lib/utils";
@@ -58,7 +58,7 @@ export function PhoneHeader({ onSearch, chatTitle, chatAction }: PhoneHeaderProp
         <h1 className={title}>Chats</h1>
         {chatAction && (
           <button type="button" onClick={chatAction.onClick} aria-label={chatAction.label} className={iconButton}>
-            <Plus className="size-5" aria-hidden="true" />
+            <SquarePen className="size-5" aria-hidden="true" />
           </button>
         )}
         {search}

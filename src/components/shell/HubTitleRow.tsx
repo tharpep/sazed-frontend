@@ -7,7 +7,7 @@ import { hasViewTabs, hubDef, type ShellAction } from "./hubMeta";
 
 interface HubTitleRowProps {
   onSearch: () => void;
-  onCapture?: () => void;
+  onCapture: () => void;
   action?: ShellAction;
   onActionSlot: (el: HTMLElement | null) => void;
 }
@@ -63,7 +63,7 @@ export function HubTitleRow({ onSearch, onCapture, action, onActionSlot }: HubTi
   if (hub === "home") {
     return (
       <div className="absolute top-2.5 right-3 z-10 flex items-center gap-2">
-        {onCapture && <CaptureButton onCapture={onCapture} />}
+        <CaptureButton onCapture={onCapture} />
         <SearchField onSearch={onSearch} />
       </div>
     );
@@ -102,7 +102,7 @@ export function HubTitleRow({ onSearch, onCapture, action, onActionSlot }: HubTi
       <span className="flex-1" />
       {action && <TitleAction action={action} />}
       <div ref={onActionSlot} className="contents" />
-      {onCapture && <CaptureButton onCapture={onCapture} />}
+      <CaptureButton onCapture={onCapture} />
       <SearchField onSearch={onSearch} />
     </header>
   );

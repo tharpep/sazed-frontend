@@ -113,7 +113,7 @@ function HubScroller({ children }: { children: React.ReactNode }) {
   useHubScroll(ref, "chat:list");
   return (
     <div ref={ref} className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-[calc(0.5rem+var(--capture-space,0px))]">{children}</div>
     </div>
   );
 }

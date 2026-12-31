@@ -123,7 +123,7 @@ interface RestProps {
 export function RestInOne({ morning, onOpen }: RestProps) {
   const sections = sectionsOf(morning, onOpen);
   return (
-    <Fold title="Running, approvals, notes">
+    <Fold title="Running, approvals, notes" className="not-has-data-[panel-open]:mr-(--capture-space)">
       <div className="flex flex-col gap-4 py-1">
         {sections.map((section) => (
           <section key={section.title} className="flex flex-col gap-1.5">

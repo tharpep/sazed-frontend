@@ -72,7 +72,7 @@ export function MessageList() {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={areaRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pt-6 pb-[calc(0.5rem+var(--capture-space,1rem))]">
           {messages.map((msg, i) => (
             <Fragment key={i}>
               {earlierCount > 0 && i === earlierCount && <EarlierDivider />}

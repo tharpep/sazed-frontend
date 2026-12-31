@@ -1,7 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Plus } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { startFresh, startSessionSync, useOpenChatTitle } from "@/features/chat/openSession";
 import { useSystemSummary } from "@/features/homelab/useSystemSummary";
 import { SettingsDialog } from "@/features/settings/SettingsPage";
@@ -14,7 +12,8 @@ import { openPaletteFromTap, usePaletteStore } from "@/nav/paletteSources";
 import { shownItem, useNavStore } from "@/store/navStore";
 import { useUiStore } from "@/store/uiStore";
 import { ActionSlotContext } from "./actionSlot";
-import { CAPTURE_COVERED_CLASS, showsCapture } from "./captureButton";
+import { CaptureContext } from "./captureContext";
+import { CaptureFab } from "./CaptureFab";
 import { CaptureSheet } from "./CaptureSheet";
 import { CommandPalette } from "./CommandPalette";
 import { DetailSlotContext } from "./detailSlot";
@@ -60,7 +59,6 @@ export function HubFrame({ children, docked }: HubFrameProps) {
   const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const inChat = useNavStore((s) => s.hub === "chat");
-  const capture = useNavStore((s) => showsCapture(s.hub, s.view[s.hub], isMobile));
   // Chat docks its own composer inside the conversation pane, so it is never beside the list.
   const dock = inChat ? null : docked;
 
@@ -103,9 +101,11 @@ export function HubFrame({ children, docked }: HubFrameProps) {
       {isTauri && <WindowBar />}
       <DetailSlotContext.Provider value={slot}>
         {isMobile ? (
-          <PhoneFrame docked={dock} onSettings={openSettings} onCapture={capture ? phoneCapture : undefined}>
-            {children}
-          </PhoneFrame>
+          <CaptureContext.Provider value={phoneCapture}>
+            <PhoneFrame docked={dock} onSettings={openSettings} placesCapture={inChat}>
+              {children}
+            </PhoneFrame>
+          </CaptureContext.Provider>
         ) : (
           <ActionSlotContext.Provider value={actionSlot}>
             <div ref={setSlot} className="flex min-h-0 flex-1">
@@ -113,7 +113,7 @@ export function HubFrame({ children, docked }: HubFrameProps) {
               <main className="relative my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-bg">
                 <HubTitleRow
                   onSearch={desktopSearch}
-                  onCapture={capture ? () => setCaptureOpen(true) : undefined}
+                  onCapture={() => setCaptureOpen(true)}
                   action={inChat ? FRESH_START : undefined}
                   onActionSlot={setActionSlot}
                 />
@@ -135,8 +135,8 @@ function PhoneFrame({
   children,
   docked,
   onSettings,
-  onCapture,
-}: HubFrameProps & { onSettings: () => void; onCapture?: () => void }) {
+  placesCapture,
+}: HubFrameProps & { onSettings: () => void; placesCapture: boolean }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const running = useRunningCount();
   const chatTitle = useOpenChatTitle();
@@ -152,24 +152,12 @@ function PhoneFrame({
       <main
         ref={setMain}
         className={cn(
-          "relative flex min-h-0 flex-1 flex-col overflow-hidden",
-          strip && "[--view-strip-space:var(--view-strip-h)]",
-          onCapture && "[--capture-space:72px]"
+          "relative flex min-h-0 flex-1 flex-col overflow-hidden [--capture-space:72px] in-data-[keyboard=up]:[--capture-space:0px]",
+          strip && "[--view-strip-space:var(--view-strip-h)]"
         )}
       >
         {children}
-        {onCapture && (
-          <Button
-            aria-label="Capture"
-            onClick={onCapture}
-            className={cn(
-              "absolute right-4 bottom-[calc(var(--view-strip-space,0px)+16px)] z-(--z-bar) size-14 rounded-full p-0 shadow-floating [&_svg:not([class*='size-'])]:size-6",
-              CAPTURE_COVERED_CLASS
-            )}
-          >
-            <Plus aria-hidden="true" />
-          </Button>
-        )}
+        {!placesCapture && <CaptureFab />}
         <ViewStrip root={main} />
       </main>
       {docked}

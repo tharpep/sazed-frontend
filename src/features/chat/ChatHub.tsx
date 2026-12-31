@@ -1,6 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import { create } from "zustand";
 
+import { CaptureFab } from "@/components/shell/CaptureFab";
 import { CardSheet } from "@/features/backlog/CardSheet";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useChatStore } from "@/store/chatStore";
@@ -59,13 +60,16 @@ export function ChatHub() {
           <span className="min-w-0 truncate text-meta text-ink">{title}</span>
         </div>
       )}
-      {loading ? (
-        <p role="status" className="grid flex-1 place-items-center p-6 text-meta text-muted-foreground">
-          Loading conversation…
-        </p>
-      ) : (
-        <MessageList />
-      )}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {loading ? (
+          <p role="status" className="grid flex-1 place-items-center p-6 text-meta text-muted-foreground">
+            Loading conversation…
+          </p>
+        ) : (
+          <MessageList />
+        )}
+        <CaptureFab />
+      </div>
       {!rail && <TasksButton tasks={tasks} />}
       <ChatComposer loading={loading} draftKey={openId ?? NEW_CHAT_DRAFT} />
     </div>
@@ -78,7 +82,14 @@ export function ChatHub() {
   if (!wide)
     return (
       <>
-        {view === "conversation" ? conversation : <div className="flex min-h-0 flex-1 flex-col">{list}</div>}
+        {view === "conversation" ? (
+          conversation
+        ) : (
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            {list}
+            <CaptureFab />
+          </div>
+        )}
         {sheet}
       </>
     );

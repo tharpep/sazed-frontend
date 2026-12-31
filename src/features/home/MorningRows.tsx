@@ -151,7 +151,7 @@ export function DatedRow({ morning, onOpen }: RowProps) {
 export function SwapNote({ morning }: { morning: Morning }) {
   const { lastSwap, staleSince, swapProblem } = morning;
   return (
-    <div role="status" className="flex min-h-11 flex-col justify-center">
+    <div role="status" className="mr-(--capture-space) flex min-h-11 flex-col justify-center">
       <BackSaid state={morning.back} />
       {staleSince && (
         <div className="flex min-h-11 items-center gap-2 pl-3 md:pl-4">
