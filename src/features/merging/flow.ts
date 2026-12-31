@@ -143,8 +143,9 @@ function mergeFailed(flow: Flow, refusal: MergeRefusal | null, at: number): Flow
   return refusal.code === "refused" ? next : { ...next, outcome: { kind: "blocked" } };
 }
 
-function looked(flow: Flow, view: MergeView | null, at: number): Flow {
-  if (!view) return { ...flow, press: "idle", outcome: flow.told ? { kind: "offline", answering: false } : { kind: "unknown" } };
+function looked(flow: Flow, found: MergeView | null, at: number): Flow {
+  const view = flow.view?.state === "merged" ? flow.view : found;
+  if (!view)return { ...flow, press: "idle", outcome: flow.told ? { kind: "offline", answering: false } : { kind: "unknown" } };
   const next: Flow = { ...flow, press: "idle", view, readAt: at, failed: false };
   if (view.state === "merged") return { ...next, outcome: { kind: "lost" } };
   if (moved(flow, view)) return { ...next, outcome: { kind: "changed", overtaken: true }, changed: changedBy(flow, view) };

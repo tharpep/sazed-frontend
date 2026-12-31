@@ -19,6 +19,8 @@ import { getBoard } from "@/api/board";
 import { errorText } from "@/api/homelab";
 import type { CardStage, ProjectCard } from "@/api/projects";
 import { JobSheet } from "@/features/jobs/JobSheet";
+import { useMergeSheet } from "@/features/merging/useMergeSheet";
+import { withoutEntry } from "@/nav/history";
 import { SUB_CHOICES, useNavStore, useSub, type SubValue } from "@/store/navStore";
 import { BacklogSheet } from "./BacklogSheet";
 import { CardRow, CardTile, type CardView } from "./BoardCards";
@@ -82,6 +84,10 @@ function saveStage(id: CardStage) {
 }
 
 const shortRepo = (repo: string | undefined) => repo?.split("/").pop() ?? null;
+
+function openInPlace(id: string) {
+  withoutEntry(() => useNavStore.getState().openItem({ kind: "backlog", id }));
+}
 
 function matchesType(item: BacklogItem, type: SubValue<"work:board.type">) {
   return type === "all" || item.type === type;
@@ -233,6 +239,9 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
   function close() {
     useNavStore.getState().closeItem("backlog");
   }
+
+  const openCard = openId ? (cards?.find((c) => backlogId(c) === openId) ?? null) : null;
+  const merge = useMergeSheet({ itemId: openId, card: openCard, swap: openInPlace, onClose: close, onChanged: reload });
 
   function pickStage(id: CardStage) {
     saveStage(id);
@@ -484,8 +493,9 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
       )}
 
       <BacklogSheet
+        instead={merge}
         item={openItem}
-        card={openId ? (cards?.find((c) => backlogId(c) === openId) ?? null) : null}
+        card={openCard}
         rankedCount={openItems.filter((i) => i.rank != null && isOpenStatus(i.status)).length}
         onClose={close}
         onChanged={(updated) => {
