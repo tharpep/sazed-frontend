@@ -19,6 +19,8 @@ export interface LiveNeed {
   part?: string | null;
   short?: string | null;
   source_short?: string | null;
+  look?: string[];
+  by_hand?: boolean;
 }
 
 export interface LiveHelper {
