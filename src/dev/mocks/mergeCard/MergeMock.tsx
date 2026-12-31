@@ -14,7 +14,7 @@ import { DATA_SETS, type DataSet } from "./data";
 const MERGE_LIST = "waits:merge";
 const PRESS_EVERY_MS = 300;
 const AFTER_CHANGE_MS = 1_200;
-const PRESSED_ON_OPEN: readonly DataSet[] = ["offline", "lostmerged", "lostunknown"];
+const PRESSED_ON_OPEN: readonly DataSet[] = ["offline", "lostnothing", "lostmerged", "lostunknown", "overtaken"];
 const MERGE = ["Merge", "Merge now"];
 
 function pressesFor(set: DataSet, moment: Moment | null): string[] {

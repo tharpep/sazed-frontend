@@ -9,6 +9,7 @@ export const DATA_SETS = [
   "refused",
   "failing",
   "offline",
+  "lostnothing",
   "lostmerged",
   "lostunknown",
   "overtaken",
@@ -45,7 +46,7 @@ export interface MergeCard {
   goesLive: boolean;
   clash?: boolean;
   clashesAfter?: string;
-  outcome?: "refused" | "lostnothing" | "lostmerged" | "lostunknown" | "overtaken" | "deployfailed";
+  outcome?: "refused" | "offline" | "lostnothing" | "lostmerged" | "lostunknown" | "overtaken" | "deployfailed";
   undoes?: { number: number; wasLive: boolean };
 }
 
@@ -213,7 +214,8 @@ const ON_SOUP: Partial<Record<DataSet, Partial<MergeCard>>> = {
   conflict: { clash: true },
   refused: { outcome: "refused" },
   failing: { checks: { passed: 5, failed: "Phone sizes" } },
-  offline: { outcome: "lostnothing" },
+  offline: { outcome: "offline" },
+  lostnothing: { outcome: "lostnothing" },
   lostmerged: { outcome: "lostmerged" },
   lostunknown: { outcome: "lostunknown" },
   overtaken: { outcome: "overtaken" },

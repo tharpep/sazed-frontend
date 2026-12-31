@@ -2,13 +2,13 @@ import type { BacklogItem } from "@/api/backlog";
 import type { LiveNeed, LivePayload } from "@/api/live";
 import type { MergeView } from "@/api/merging";
 import type { ProjectCard } from "@/api/projects";
-import { LOOK_LIMIT_MS } from "@/features/merging/flow";
+import { LOOK_EVERY_MS, LOOK_LIMIT_MS, SETTLE_MS } from "@/features/merging/flow";
 import { send } from "@/features/merging/useMerging";
 
 import { createNowAnswers } from "../nowMap/data";
 import { cardsFor, CHANGED, openedBy, PROJECTS, undoId, undoOf, type DataSet, type MergeCard } from "./data";
 
-export const MOMENTS = ["asked", "merging", "unsure", "merged", "live", "back", "overtaken", "noteasked"] as const;
+export const MOMENTS = ["asked", "merging", "unsure", "merged", "live", "back", "noteasked"] as const;
 export type Moment = (typeof MOMENTS)[number];
 
 const REFUSAL = "The branch must be up to date with main first.";
@@ -46,38 +46,30 @@ const fresh = (card: MergeCard): Kept => ({
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
+const pullUrl = ({ repo, number }: MergeCard) => `https://example.com/${repo}/pull/${number}`;
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 export function createMergeServer(set: DataSet, moment: Moment | null, original: typeof window.fetch) {
   const now = createNowAnswers("real", null, original);
   const cards = new Map(cardsFor(set).map((card) => [card.id, fresh(card)]));
-  const listeners = new Set<() => void>();
-  let version = 0;
   let pressed = false;
   let changeDue = set === "changed";
-
-  const told = () => {
-    version++;
-    listeners.forEach((tell) => tell());
-  };
 
   const merge = (kept: Kept, at: number) => {
     kept.mergedAt = at;
     kept.liveFrom = at + (moment === "merged" ? PICTURE_MS : DEPLOY_MS);
-    told();
   };
 
   const takeBack = (kept: Kept, checksTake: number) => {
     const card = undoOf(kept.card, kept.card.outcome !== "deployfailed");
     kept.undo = card.id;
     cards.set(card.id, { ...fresh(card), checkedFrom: Date.now() + checksTake });
-    told();
   };
 
   const change = (kept: Kept) => {
     kept.card = { ...kept.card, ...CHANGED };
     kept.head++;
-    told();
   };
 
   const first = cards.get(openedBy(set))!;
@@ -98,7 +90,8 @@ export function createMergeServer(set: DataSet, moment: Moment | null, original:
   const waiting = () => [...cards.values()].filter(waits);
 
   function ownView(kept: Kept): Omit<MergeView, "next" | "left"> {
-    const { card, head, mergedAt, checkedFrom, undo, refused, sending } = kept;
+    const { card, head, mergedAt, checkedFrom, undo, sending } = kept;
+    const refused = mergedAt ? null : kept.refused;
     const running = Date.now() < checkedFrom;
     const failed = card.checks?.failed ? [card.checks.failed] : [];
     const passed = card.checks?.passed ?? 0;
@@ -120,7 +113,7 @@ export function createMergeServer(set: DataSet, moment: Moment | null, original:
       card_id: `item:${card.id}`,
       repo: `example/${card.repo}`,
       number: card.number,
-      url: `https://example.com/${card.repo}/pull/${card.number}`,
+      url: pullUrl(card),
       title: card.name,
       project: { slug: card.slug, name: PROJECTS[card.slug] },
       part: card.part,
@@ -184,7 +177,8 @@ export function createMergeServer(set: DataSet, moment: Moment | null, original:
   }
 
   function boardCard(kept: Kept): ProjectCard {
-    const { card_id, title, repo, number, url, state } = ownView(kept);
+    const { card_id, title, repo, number, state } = ownView(kept);
+    const url = pullUrl(kept.card);
     return {
       id: card_id,
       kind: "item",
@@ -246,14 +240,19 @@ export function createMergeServer(set: DataSet, moment: Moment | null, original:
   function lose(kept: Kept): Promise<Response> | Response {
     const { id, outcome } = kept.card;
     if (outcome === "lostunknown") {
-      setTimeout(() => send(`item:${id}`, { type: "readFailed", at: Date.now() + LOOK_LIMIT_MS }), SENDING_MS);
+      setTimeout(() => {
+        const from = Date.now();
+        for (let ms = 0; ms <= LOOK_LIMIT_MS; ms += LOOK_EVERY_MS) send(`item:${id}`, { type: "readFailed", at: from + ms });
+      }, SENDING_MS);
       return noLine();
     }
     kept.sending = true;
     setTimeout(() => {
       kept.sending = false;
-      if (outcome === "lostmerged") merge(kept, Date.now());
-      readAgain();
+      if (outcome === "lostmerged") {
+        merge(kept, Date.now());
+        readAgain();
+      } else send(`item:${id}`, { type: "read", view: view(kept), at: Date.now() + SETTLE_MS });
     }, SENDING_MS);
     return outcome === "lostnothing" ? json({ detail: { code: "unknown" } }, 502) : noLine();
   }
@@ -264,6 +263,7 @@ export function createMergeServer(set: DataSet, moment: Moment | null, original:
     if (moment === "merging") return never();
     if (moment === "unsure") return noLine();
     const { outcome } = kept.card;
+    if (!again && outcome === "offline") return json({ detail: { code: "not_merged" } }, 502);
     if (!again && (outcome === "lostnothing" || outcome === "lostmerged" || outcome === "lostunknown")) return lose(kept);
     if (!again && outcome === "overtaken") {
       change(kept);
@@ -314,19 +314,5 @@ export function createMergeServer(set: DataSet, moment: Moment | null, original:
     return json(path.startsWith("/board/") ? boardCard(kept) : item(kept));
   }
 
-  return {
-    answer,
-    opens: moment === "back" ? undoId(first.card.id) : first.card.id,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    version: () => version,
-    waiting: () => waiting().map(view),
-    done: () => [...cards.values()].filter((kept) => kept.mergedAt && !waits(kept) && !kept.undo).map(view),
-  };
+  return { answer, opens: moment === "back" ? undoId(first.card.id) : first.card.id };
 }
-
-export type MergeServer = ReturnType<typeof createMergeServer>;
