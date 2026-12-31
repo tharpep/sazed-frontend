@@ -210,7 +210,6 @@ export const CHANGED = {
 } satisfies Partial<MergeCard>;
 
 const ON_SOUP: Partial<Record<DataSet, Partial<MergeCard>>> = {
-  changed: CHANGED,
   conflict: { clash: true },
   refused: { outcome: "refused" },
   failing: { checks: { passed: 5, failed: "Phone sizes" } },
