@@ -2,6 +2,8 @@ import type { BacklogItem } from "@/api/backlog";
 import type { LiveNeed, LivePayload } from "@/api/live";
 import type { MergeView } from "@/api/merging";
 import type { ProjectCard } from "@/api/projects";
+import { LOOK_LIMIT_MS } from "@/features/merging/flow";
+import { send } from "@/features/merging/useMerging";
 
 import { createNowAnswers } from "../nowMap/data";
 import { cardsFor, CHANGED, openedBy, PROJECTS, undoId, undoOf, type DataSet, type MergeCard } from "./data";
@@ -15,6 +17,7 @@ const DEPLOY_MS = 5_000;
 const PICTURE_MS = 15_000;
 const CHECKING_MS = 4_500;
 const CHANGE_MS = 600;
+const SENDING_MS = 1_500;
 const LARGE_FROM = 2000;
 
 export type Need = LiveNeed & { look: string[]; by_hand: boolean };
@@ -27,6 +30,7 @@ interface Kept {
   checkedFrom: number;
   undo: string | null;
   refused: string | null;
+  sending: boolean;
 }
 
 const fresh = (card: MergeCard): Kept => ({
@@ -37,6 +41,7 @@ const fresh = (card: MergeCard): Kept => ({
   checkedFrom: 0,
   undo: null,
   refused: card.outcome === "refused" ? REFUSAL : null,
+  sending: false,
 });
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -93,7 +98,7 @@ export function createMergeServer(set: DataSet, moment: Moment | null, original:
   const waiting = () => [...cards.values()].filter(waits);
 
   function ownView(kept: Kept): Omit<MergeView, "next" | "left"> {
-    const { card, head, mergedAt, checkedFrom, undo, refused } = kept;
+    const { card, head, mergedAt, checkedFrom, undo, refused, sending } = kept;
     const running = Date.now() < checkedFrom;
     const failed = card.checks?.failed ? [card.checks.failed] : [];
     const passed = card.checks?.passed ?? 0;
@@ -110,7 +115,7 @@ export function createMergeServer(set: DataSet, moment: Moment | null, original:
       ["large", card.added >= LARGE_FROM],
       ["undo", !!card.undoes],
     ];
-    const blocked = failed.length ? "failing" : running ? "running" : conflict ? "conflict" : null;
+    const blocked = sending ? "sending" : failed.length ? "failing" : running ? "running" : conflict ? "conflict" : null;
     return {
       card_id: `item:${card.id}`,
       repo: `example/${card.repo}`,
@@ -236,6 +241,22 @@ export function createMergeServer(set: DataSet, moment: Moment | null, original:
 
   const never = () => new Promise<Response>(() => undefined);
   const noLine = () => Promise.reject(new TypeError("Failed to fetch"));
+  const readAgain = () => document.dispatchEvent(new Event("visibilitychange"));
+
+  function lose(kept: Kept): Promise<Response> | Response {
+    const { id, outcome } = kept.card;
+    if (outcome === "lostunknown") {
+      setTimeout(() => send(`item:${id}`, { type: "readFailed", at: Date.now() + LOOK_LIMIT_MS }), SENDING_MS);
+      return noLine();
+    }
+    kept.sending = true;
+    setTimeout(() => {
+      kept.sending = false;
+      if (outcome === "lostmerged") merge(kept, Date.now());
+      readAgain();
+    }, SENDING_MS);
+    return outcome === "lostnothing" ? json({ detail: { code: "unknown" } }, 502) : noLine();
+  }
 
   function press(kept: Kept): Promise<Response> | Response {
     const again = pressed;
@@ -243,13 +264,12 @@ export function createMergeServer(set: DataSet, moment: Moment | null, original:
     if (moment === "merging") return never();
     if (moment === "unsure") return noLine();
     const { outcome } = kept.card;
-    if (!again && outcome === "lostnothing") return json({ detail: { code: "not_merged" } }, 502);
+    if (!again && (outcome === "lostnothing" || outcome === "lostmerged" || outcome === "lostunknown")) return lose(kept);
     if (!again && outcome === "overtaken") {
       change(kept);
       return json({ detail: { code: "changed", view: view(kept) } }, 409);
     }
     merge(kept, Date.now());
-    if (outcome === "lostmerged" || outcome === "lostunknown") return noLine();
     return json(view(kept));
   }
 
@@ -261,7 +281,7 @@ export function createMergeServer(set: DataSet, moment: Moment | null, original:
       changeDue = false;
       setTimeout(() => {
         change(kept);
-        document.dispatchEvent(new Event("visibilitychange"));
+        readAgain();
       }, CHANGE_MS);
     }
     return answer;
@@ -283,6 +303,10 @@ export function createMergeServer(set: DataSet, moment: Moment | null, original:
     const kept = id ? cards.get(id) : undefined;
     if (!kept) return now(url);
     if (action === "merge") return init?.method === "POST" ? press(kept) : read(kept);
+    if (action === "merge/live") {
+      const { live, undo } = view(kept);
+      return json({ live, undo });
+    }
     if (action === "merge/undo") {
       if (!kept.undo) takeBack(kept, CHECKING_MS);
       return json(view(cards.get(kept.undo ?? undoId(id))!), 201);
