@@ -14,6 +14,7 @@ import { useNavStore } from "@/store/navStore";
 import { plural } from "../format";
 import { Opened, Row } from "../RunningNow";
 import { waitCount, type Clock, type Hands } from "./Frame";
+import { MergeList } from "./MergeList";
 import { isPlan, NOWHERE, stops, titleOf, type Pill, type ProjectFrame, type Wait } from "./model";
 
 export type Target =
@@ -124,6 +125,7 @@ interface Feed {
   pills: Pill[];
   hands: Hands;
   clock: Clock;
+  whole: boolean;
 }
 
 function projectShown(slug: string, { frames, hands, clock }: Feed): Shown | null {
@@ -178,7 +180,21 @@ function unitShown(id: string, { units, projects, clock }: Feed): Shown | null {
   };
 }
 
-function listShown(list: string, { frames, units, pills, hands, clock }: Feed): Shown | null {
+function mergeShown({ pills, projects, hands, whole }: Feed): Shown | null {
+  const waits = pills.find((p) => p.id === "merge")?.waits ?? [];
+  const sorted = waits.some((w) => w.need.look);
+  if (!sorted && (waits.length || !whole)) return null;
+  return {
+    title: LIST_TITLE.merge,
+    description: `${waits.length || "Nothing"} ${waits.length > 1 ? "wait" : "waits"} for you`,
+    body: <MergeList waits={waits} projects={projects} selected={hands.selected} onOpen={hands.onWait} />,
+  };
+}
+
+function listShown(list: string, feed: Feed): Shown | null {
+  const merge = list === "merge" ? mergeShown(feed) : null;
+  if (merge) return merge;
+  const { frames, units, pills, hands, clock } = feed;
   const listed = (w: Wait) => (list === "stopped" ? stops(w) : !!pills.find((p) => p.id === list)?.waits.includes(w));
   const found = frames.map((frame) => ({ frame, waits: frame.waits.filter(listed) })).filter((f) => f.waits.length);
   const asking = list === "stopped" ? units.filter((u) => u.state === "needs_you" && !clock.isLost(u)) : [];

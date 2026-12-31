@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -42,6 +42,7 @@ interface Props {
   onCardChanged: (card: ProjectCard) => void;
   /** The card's live session when it says it is an orchestrator. */
   orchestrator?: Pick<Session, "session_id"> | null;
+  instead?: ComponentProps<typeof DetailPanel> | null;
 }
 
 const field =
@@ -61,6 +62,7 @@ export function BacklogSheet({
   onOpenJob,
   onCardChanged,
   orchestrator = null,
+  instead = null,
 }: Props) {
   const [repo, setRepo] = useState("");
   const [note, setNote] = useState("");
@@ -236,6 +238,8 @@ export function BacklogSheet({
         ageLabel(item.created_at),
       ].filter(Boolean)
     : [];
+
+  if (instead) return <DetailPanel {...instead} />;
 
   return (
     <DetailPanel

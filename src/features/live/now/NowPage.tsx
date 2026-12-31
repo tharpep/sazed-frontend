@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
 
 import type { LiveComputer, LivePayload } from "@/api/live";
 import { DetailOnTopContext } from "@/components/shell/detailSlot";
@@ -95,6 +96,7 @@ export function NowPage() {
   const idle = payload.open.filter(isIdle);
   const blocking = waits.filter(stops);
   const stopped = blocking.length + asking.length;
+  const stuck = waits.filter((w) => w.need.look?.includes("not_live"));
   const pills = pillsOf(waits);
   const quiet = quietProjects(payload, frames);
   const missing = read.degraded.map((name) => MISSING_WORDS[name] ?? name).join(", ");
@@ -118,6 +120,7 @@ export function NowPage() {
     else if (blocking.length) hands.onWait(blocking[0]);
     else nav.open({ kind: "unit", id: asking[0].id });
   };
+  const openStuck = () => (stuck.length > 1 ? nav.open({ kind: "waits", id: "merge" }) : hands.onWait(stuck[0]));
   const first = blocking[0]?.name ?? asking[0]?.asks ?? asking[0]?.title;
 
   return (
@@ -149,6 +152,14 @@ export function NowPage() {
                     {label}
                   </Button>
                 ))}
+              </div>
+            )}
+            {stuck.length > 0 && (
+              <div className="order-last -my-1 w-full">
+                <Button variant="ghost" onClick={openStuck} className="-ml-2 h-11 gap-1 px-2 text-err hover:text-err desk:h-8">
+                  {stuck.length} did not go live
+                  <ChevronRight aria-hidden="true" />
+                </Button>
               </div>
             )}
           </header>
@@ -203,7 +214,16 @@ export function NowPage() {
             )}
           </div>
         </div>
-        <NowPanel nav={nav} frames={frames} units={payload.open} projects={payload.projects} pills={pills} hands={handsFor(nav.push)} clock={clock} />
+        <NowPanel
+          nav={nav}
+          frames={frames}
+          units={payload.open}
+          projects={payload.projects}
+          pills={pills}
+          hands={handsFor(nav.push)}
+          clock={clock}
+          whole={whole}
+        />
         <DetailOnTopContext.Provider value>
           <CardSheet view="work:now" cards={null} onChanged={retry} />
         </DetailOnTopContext.Provider>

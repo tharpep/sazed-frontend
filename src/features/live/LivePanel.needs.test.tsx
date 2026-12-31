@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/live", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/live")>()),
@@ -11,9 +12,19 @@ vi.mock("@/api/backlog", async (importOriginal) => ({
   getItemCard: vi.fn(() => new Promise(() => undefined)),
   listBacklog: vi.fn(() => Promise.resolve([])),
 }));
+vi.mock("@/api/merging", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/merging")>()),
+  getMergeView: vi.fn(),
+  getMergeLive: vi.fn(),
+  mergeCard: vi.fn(),
+}));
 vi.mock("@ricky0123/vad-web", () => ({ MicVAD: { new: vi.fn() } }));
 
-import { getBacklogItem } from "@/api/backlog";
+import { getBacklogItem, getItemCard, type BacklogItem } from "@/api/backlog";
+import { getMergeLive, getMergeView, mergeCard, type MergeView } from "@/api/merging";
+import type { ProjectCard } from "@/api/projects";
+import { HEAD, mergedView, mergeView, undoFirstView } from "@/features/merging/mergeFixtures";
+import { useFlows } from "@/features/merging/useMerging";
 import { itemView, useNavStore } from "@/store/navStore";
 
 import {
@@ -33,6 +44,7 @@ import {
 } from "./liveFixtures";
 import {
   VIEWPORTS,
+  advance,
   byText,
   commonAncestor,
   images,
@@ -53,6 +65,7 @@ import {
   counted,
   mountNow,
   numbersIn,
+  openPanel,
   panel,
   panelText,
   panelTitle,
@@ -673,5 +686,301 @@ describe.each(VIEWPORTS)("rows on no project on the Now map on a %s", (viewport:
     expect(numbersIn(partBox("On no part yet"), "On no part yet")).toEqual(["2"]);
     expect(byText(CONFIRMATIONS.title)).toHaveLength(0);
     expect(panel()).toBeNull();
+  });
+});
+
+describe.each(VIEWPORTS)("Now's merge list on a %s", (viewport: Viewport) => {
+  installHarness(viewport);
+
+  const merge = (id: string, short: string, look: string[] | undefined, by_hand = false) =>
+    toMerge(id, short, { ...on("recipes"), look, by_hand });
+  const stuck = merge("s1", "Fade the photo", ["not_live"]);
+  const feed = (...needs: ReturnType<typeof need>[]) => payload({ projects: BOTH, needs_you: needs });
+
+  it("sorts into Look closer and Ready, the one that did not go live first", async () => {
+    serve(
+      feed(
+        merge("r1", "Sort the suppers", []),
+        merge("h1", "Hang the apron", [], true),
+        merge("c1", "Oil the gear", ["protected", "unreviewed", "no_checks"]),
+        stuck,
+      ),
+    );
+    await mountNow();
+    await tap(button(/^4 to merge$/));
+    expect(saidInOrder(panelText(), "Look closer", "Fade the photo", "Oil the gear", "Ready", "Sort the suppers", "Hang the apron")).toBe(true);
+    expect(clean(row("Fade the photo"))).toContain("Merged, but it did not go live");
+    expect(clean(row("Oil the gear"))).toContain("Recipe box · Marked as protected · Nobody reviewed it +1");
+    expect(clean(row("Oil the gear"))).not.toContain("No checks ran");
+    expect(clean(row("Hang the apron"))).toContain("you deploy it");
+    expect(clean(row("Sort the suppers"))).not.toContain("you deploy it");
+    expect(panelText()).toContain("Reviewed and checked.");
+    expect(panelText()).not.toContain("Live by itself once merged");
+  });
+
+  it("says Ready goes live by itself only when every row there does", async () => {
+    serve(feed(merge("r1", "Sort the suppers", []), merge("h1", "Hang the apron", ["unreviewed"], true)));
+    await mountNow();
+    await tap(button(/^2 to merge$/));
+    expect(panelText()).toContain("Reviewed and checked. Live by itself once merged.");
+  });
+
+  it("groups by project as before when Sazed sends no look", async () => {
+    serve(feed(merge("r1", "Sort the suppers", undefined), merge("r2", "Hang the apron", undefined)));
+    await mountNow();
+    await tap(button(/^2 to merge$/));
+    expect(panelText()).toContain("by project");
+    expect(panelText()).not.toContain("Look closer");
+    expect(panelText()).not.toContain("Reviewed and checked");
+  });
+
+  it("opens the card of the one that did not go live", async () => {
+    serve(feed(stuck, merge("r1", "Sort the suppers", [])));
+    await mountNow();
+    await tap(button("1 did not go live"));
+    expect(useNavStore.getState().sheet["work:now"]).toEqual({ kind: "backlog", id: "s1" });
+  });
+
+  it("opens the list when two did not go live", async () => {
+    serve(feed(stuck, merge("s2", "Choose a bell", ["not_live"])));
+    await mountNow();
+    await tap(button("2 did not go live"));
+    expect(useNavStore.getState().sheet["work:now"]).toBeUndefined();
+    expect(saidInOrder(panelText(), "Look closer", "Fade the photo", "Choose a bell")).toBe(true);
+  });
+
+  it("folds a long group behind how many more there are", async () => {
+    serve(feed(...[1, 2, 3, 4, 5, 6, 7].map((n) => merge(`r${n}`, `Change number ${n}`, []))));
+    await mountNow();
+    await tap(button(/^7 to merge$/));
+    expect(panelText()).not.toContain("Change number 6");
+    await tap(row("2 more"));
+    expect(panelText()).toContain("Change number 7");
+    expect(panelText()).not.toContain("2 more");
+  });
+
+  it("says nothing is left once the last one is merged", async () => {
+    serve(feed(merge("r1", "Sort the suppers", [])), feed());
+    await mountNow();
+    await tap(button(/^1 to merge$/));
+    await advance(6000);
+    expect(panelText()).toContain("Nothing left to merge");
+  });
+});
+
+describe.each(VIEWPORTS)("a card's sheet on a %s", (viewport: Viewport) => {
+  installHarness(viewport);
+
+  const NEXT = { card_id: "item:card-2", title: "Dishes sort by season", left: 1 };
+  const views: Record<string, MergeView> = {
+    "item:card-1": mergeView({ next: NEXT, left: 1 }),
+    "item:card-2": mergeView({ card_id: "item:card-2", number: 215, title: NEXT.title }),
+  };
+  const holds = (merges: boolean) =>
+    vi.mocked(getItemCard).mockImplementation((id) =>
+      Promise.resolve({ id: `item:${id}`, kind: "item", title: "Show the soup", merges } as ProjectCard),
+    );
+  const openCard = async (first: MergeView = views["item:card-1"]) => {
+    vi.mocked(getMergeView)
+      .mockReset()
+      .mockImplementation((id) => Promise.resolve(id === "item:card-1" ? first : views[id]));
+    vi.mocked(getMergeLive).mockReset().mockResolvedValue({ live: { state: "waiting", at: null, url: null }, undo: null });
+    vi.mocked(mergeCard).mockReset();
+    await mountNow();
+    await act(async () => useNavStore.getState().openSheet({ kind: "backlog", id: "card-1" }));
+    await advance(500);
+  };
+
+  const footer = () => openPanel().querySelector<HTMLElement>("footer")!;
+  const hide = async (hidden: boolean) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+  };
+  const lost = () => Promise.reject(new TypeError("Failed to fetch"));
+  const pressBoth = async () => {
+    await tap(button("Merge", openPanel()));
+    await tap(button("Merge now", openPanel()));
+  };
+
+  beforeEach(() => useFlows.setState({ flows: {} }));
+  afterEach(() => {
+    Reflect.deleteProperty(document, "hidden");
+    vi.mocked(getItemCard).mockImplementation(() => new Promise(() => undefined));
+    vi.mocked(getBacklogItem).mockImplementation(() => new Promise(() => undefined));
+  });
+
+  it("is the backlog sheet for a card that does not merge", async () => {
+    holds(false);
+    vi.mocked(getBacklogItem).mockResolvedValue({
+      id: "card-1",
+      type: "idea",
+      status: "approved",
+      title: "Show the soup",
+      summary: "The front page shows it.",
+      why: "",
+      repos: [],
+      sources: [],
+      source: "console",
+    } as unknown as BacklogItem);
+    serve(payload());
+    await openCard();
+    expect(panelText()).toContain("The front page shows it.");
+    expect(getMergeView).not.toHaveBeenCalled();
+    expect(() => button("Merge", openPanel())).toThrow();
+  });
+
+  it("says Merged only once answered, stays open, and Next opens the next card", async () => {
+    holds(true);
+    const wait = toMerge("card-1", "Show the soup", { look: [], by_hand: false });
+    serve(payload({ needs_you: [wait] }), payload());
+    await openCard();
+    let answer: (view: MergeView) => void = () => undefined;
+    vi.mocked(mergeCard).mockImplementation(() => new Promise((done) => (answer = done)));
+
+    await tap(button("Merge", openPanel()));
+    await tap(button("Merge now", openPanel()));
+    expect(mergeCard).toHaveBeenCalledExactlyOnceWith("item:card-1", HEAD);
+    expect(panelText()).not.toMatch(/Merged|It was merged/);
+
+    await act(async () => answer(mergedView({ next: NEXT, left: 1, merged_at: "2030-06-01T00:00:00Z" })));
+    await advance(6000);
+    expect(panelText()).toContain("Merged.");
+
+    await tap(button(/^Next to merge/, openPanel()));
+    expect(useNavStore.getState().sheet["work:now"]).toEqual({ kind: "backlog", id: "card-2" });
+    expect(panelText()).toContain("Dishes sort by season");
+    expect(button("Merge", openPanel())).toBeTruthy();
+  });
+
+  it("draws the undo's first view with Merge off", async () => {
+    holds(true);
+    serve(payload());
+    await openCard(undoFirstView({ card_id: "item:card-1" }));
+    expect(panelText()).toContain("Only this change is removed.");
+    expect(panelText()).not.toMatch(/null|undefined|NaN|added|removed,/);
+    expect(button("Merge", footer()).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("offers Try again after a refusal, which sends the head on screen", async () => {
+    holds(true);
+    serve(payload());
+    const refused = mergeView({ refused: "The branch must be up to date." });
+    await openCard(refused);
+    vi.mocked(mergeCard).mockImplementation(lost);
+    expect(panelText()).toContain("The branch must be up to date.");
+    expect(button("Ask Claude to fix it", footer())).toBeTruthy();
+    expect(openPanel().querySelector(`a[href="${refused.url}"]`)).not.toBeNull();
+    await tap(button("Try again", footer()));
+    expect(mergeCard).toHaveBeenCalledExactlyOnceWith("item:card-1", HEAD);
+  });
+
+  it("offers no Try again after a refusal when it can't be merged", async () => {
+    holds(true);
+    serve(payload());
+    await openCard(mergeView({ refused: "The branch must be up to date.", can_merge: false }));
+    expect(panelText()).toContain("The branch must be up to date.");
+    expect(() => button("Try again", footer())).toThrow();
+  });
+
+  it("keeps focus on the footer's words, held by one status element", async () => {
+    holds(true);
+    serve(payload());
+    await openCard();
+    const status = () => {
+      const found = footer().querySelectorAll('[role="status"]');
+      expect(found).toHaveLength(1);
+      return found[0];
+    };
+    const first = status();
+    const onWords = () => {
+      const at = document.activeElement!;
+      expect([footer().contains(at), at.getAttribute("tabindex")]).toEqual([true, "-1"]);
+      expect(status()).toBe(first);
+    };
+    let lose: (err: Error) => void = () => undefined;
+    vi.mocked(mergeCard).mockImplementation(() => new Promise((_, reject) => (lose = reject)));
+
+    await tap(button("Merge", openPanel()));
+    onWords();
+    await tap(button("Merge now", openPanel()));
+    onWords();
+    expect(clean(status())).toContain("Merging");
+
+    vi.mocked(getMergeView).mockResolvedValue(mergeView({ can_merge: false, blocked: "sending" }));
+    await act(async () => lose(new TypeError("Failed to fetch")));
+    await advance(6000);
+    onWords();
+    expect(clean(status())).toContain("Looking");
+
+    vi.mocked(getMergeView).mockResolvedValue(mergedView({ merged_at: "2030-06-01T00:00:00Z" }));
+    await advance(6000);
+    onWords();
+    expect(clean(status())).toContain("It was merged.");
+  });
+
+  it("counts no hidden time towards giving up, and Look again looks again", async () => {
+    holds(true);
+    serve(payload());
+    await openCard();
+    vi.mocked(getMergeView).mockImplementation(lost);
+    vi.mocked(mergeCard).mockImplementation(lost);
+    await pressBoth();
+    await advance(10_000);
+
+    await hide(true);
+    await advance(200_000);
+    await hide(false);
+    await advance(500);
+    expect(panelText()).not.toContain("Still can't tell");
+    await advance(60_000);
+    expect(panelText()).not.toContain("Still can't tell");
+    await advance(45_000);
+    expect(panelText()).toContain("Still can't tell");
+    expect(footer().querySelector("a")?.textContent).toBe("On GitHub");
+
+    const reads = vi.mocked(getMergeView).mock.calls.length;
+    await tap(button("Look again", footer()));
+    await advance(6000);
+    expect(vi.mocked(getMergeView).mock.calls.length).toBeGreaterThan(reads);
+    expect(panelText()).not.toContain("Still can't tell");
+  });
+
+  it("reads once at a time, and not while hidden", async () => {
+    holds(true);
+    serve(payload());
+    const running = mergeView({ can_merge: false, blocked: "running", checks: { state: "running", passed: 0, total: 1, failed: [] } });
+    await openCard(running);
+    let answer: (view: MergeView) => void = () => undefined;
+    vi.mocked(getMergeView).mockImplementation(() => new Promise((done) => (answer = done)));
+    const before = vi.mocked(getMergeView).mock.calls.length;
+    const reads = () => vi.mocked(getMergeView).mock.calls.length - before;
+
+    await advance(60_000);
+    expect(reads()).toBe(1);
+    await act(async () => answer(running));
+    await advance(15_000);
+    expect(reads()).toBe(2);
+    await act(async () => answer(running));
+
+    await hide(true);
+    await advance(60_000);
+    expect(reads()).toBe(2);
+    await hide(false);
+    expect(reads()).toBe(3);
+    await act(async () => answer(running));
+  });
+
+  it("stops promising a time, then stops following after 15 minutes", async () => {
+    holds(true);
+    serve(payload());
+    await openCard(mergedView({ merged_at: "2030-06-01T00:00:00Z" }));
+    expect(panelText()).toContain("It goes live in about 2 minutes");
+    await advance(3 * 60_000);
+    expect(panelText()).toContain("Going live. This is taking longer than usual.");
+    await advance(14 * 60_000);
+    expect(panelText()).toContain("Merged. Not seen live yet.");
+    const asked = vi.mocked(getMergeLive).mock.calls.length;
+    await advance(60_000);
+    expect(getMergeLive).toHaveBeenCalledTimes(asked);
   });
 });

@@ -110,6 +110,8 @@ export interface ProjectCard {
   ready?: boolean;
   moved_at?: string | null;
   also_affects?: string[];
+  merges?: boolean;
+  not_live?: boolean;
 }
 
 export interface AffectedBy {
@@ -198,6 +200,8 @@ export interface Wait {
   short: string | null;
   text: string | null;
   since: string | null;
+  look?: string[];
+  by_hand?: boolean;
 }
 
 export interface Project {

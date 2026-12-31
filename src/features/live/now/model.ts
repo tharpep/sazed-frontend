@@ -63,7 +63,7 @@ export function waitsOf(payload: LivePayload): Wait[] {
       need,
       act,
       name: nameOf(need, act),
-      todo: OTHER_TODO[need.kind] ?? waitWords({ kind: act ?? "", text: act === "say" ? need.title : null }),
+      todo: OTHER_TODO[need.kind] ?? waitWords({ kind: act ?? "", text: act === "say" ? need.title : null, look: need.look }),
     };
   });
 }

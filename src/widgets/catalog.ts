@@ -236,6 +236,8 @@ const projectCard = z.object({
   ready: z.boolean().optional().describe("Ready to pick up from Next; absent counts as ready"),
   moved_at: z.string().nullable().optional().describe("When the card last moved"),
   also_affects: z.array(z.string()).optional().describe("Slugs of the other projects the card touches"),
+  merges: z.boolean().optional().describe("The card opens the console's merge view"),
+  not_live: z.boolean().optional().describe("Merged, and its deploy failed"),
 });
 
 const workstream = z.object({

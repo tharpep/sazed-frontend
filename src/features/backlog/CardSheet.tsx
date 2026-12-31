@@ -5,6 +5,7 @@ import { errorText } from "@/api/homelab";
 import type { ProjectCard } from "@/api/projects";
 import { isOrchestrator, type Session } from "@/api/sessions";
 import { JobSheet } from "@/features/jobs/JobSheet";
+import { useMergeSheet } from "@/features/merging/useMergeSheet";
 import { backInHistory, withoutEntry } from "@/nav/history";
 import type { ViewKey } from "@/nav/hubViews";
 import { useNavStore } from "@/store/navStore";
@@ -28,6 +29,10 @@ function close() {
 // Moving from a card to its job swaps the sheet in place, so closing the job lands on the page.
 function openJob(id: string) {
   withoutEntry(() => useNavStore.getState().openSheet({ kind: "job", id }));
+}
+
+function openItemSheet(id: string) {
+  withoutEntry(() => useNavStore.getState().openSheet({ kind: "backlog", id }));
 }
 
 /** The sheet of the card opened over this view, if any: a backlog item or a worker job. `cards`
@@ -54,16 +59,23 @@ export function CardSheet({
   const [item, setItem] = useState<BacklogItem | null>(null);
   const [rankedCount, setRankedCount] = useState(0);
   const [failure, setFailure] = useState<string | null>(null);
+  const [sought, setSought] = useState<string | null>(null);
+  const merge = useMergeSheet({ itemId, card, swap: openItemSheet, onClose: close, onChanged });
 
   useEffect(() => {
     if (!itemId) return;
     let live = true;
     setFailure(null);
     setFresh(null);
+    setSought(null);
     // The page's cards may not hold this one (Home holds only its Waiting rows and done cards).
     getItemCard(itemId).then(
-      (found) => live && setFresh(found),
-      () => undefined
+      (found) => {
+        if (!live) return;
+        setFresh(found);
+        setSought(itemId);
+      },
+      () => live && setSought(itemId)
     );
     getBacklogItem(itemId).then(
       (found) => live && setItem(found),
@@ -92,14 +104,16 @@ export function CardSheet({
   }, [failure]);
 
   const shown = item && item.id === itemId ? item : null;
+  const undecided = !card && sought !== itemId && shown?.pr_number != null;
 
   return (
     <>
       <BacklogSheet
-        item={shown}
+        instead={merge}
+        item={undecided ? null : shown}
         card={card}
         liveSessionId={live?.session_id ?? null}
-        loading={itemId !== null && !shown}
+        loading={itemId !== null && (!shown || undecided)}
         rankedCount={rankedCount}
         onClose={close}
         onChanged={(updated) => {
