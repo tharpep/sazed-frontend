@@ -8,20 +8,20 @@ export interface MergeView {
   card_id: string;
   repo: string;
   number: number;
-  url: string;
+  url: string | null;
   title: string;
   project: { slug: string; name: string } | null;
   part: string | null;
   waiting_since: string | null;
   state: MergeState;
-  head_sha: string;
+  head_sha: string | null;
   changes: string[];
   try_it: string[];
   why: string | null;
   review: { verdict: string; by: string } | null;
   checks: { state: ChecksState; passed: number; total: number; failed: string[] };
-  additions: number;
-  deletions: number;
+  additions: number | null;
+  deletions: number | null;
   warnings: string[];
   can_merge: boolean;
   blocked: string | null;
@@ -66,7 +66,7 @@ async function within(path: string, init: RequestInit, limitMs: number): Promise
 
 async function call(path: string, init: RequestInit, limitMs: number): Promise<MergeView> {
   const view = (await within(path, init, limitMs)) as MergeView;
-  if (!view?.state || !view.head_sha) throw new Error("no pull request in the answer");
+  if (!view?.state || !view.card_id) throw new Error("no pull request in the answer");
   return view;
 }
 
