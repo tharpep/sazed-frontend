@@ -113,11 +113,13 @@ export function MergeList({ waits, projects, selected, onOpen }: MergeListProps)
   const failed = ({ reasons }: Line) => Number(reasons[0]?.tone === "err");
   const closer = lines.filter(({ reasons }) => reasons.length > 0).sort((a, b) => failed(b) - failed(a));
   const ready = lines.filter(({ reasons }) => !reasons.length);
+  const goesLive = ready.every(({ wait }) => wait.need.by_hand === false);
+  const about = goesLive ? "Reviewed and checked. Live by itself once merged." : "Reviewed and checked.";
   const group = { selected, onOpen };
   return (
     <>
       <Group title="Look closer" lines={closer} words={closerWords} {...group} />
-      <Group title="Ready" about="Reviewed and checked. Live by itself once merged." lines={ready} words={readyWords} {...group} />
+      <Group title="Ready" about={about} lines={ready} words={readyWords} {...group} />
     </>
   );
 }

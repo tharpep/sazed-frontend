@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode, RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { ChevronRight, LoaderCircle } from "lucide-react";
 
 import { Note } from "@/components/system";
@@ -6,13 +6,20 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { MergeView } from "@/api/merging";
 
-import { phaseOf, type Flow } from "./flow";
+import { canMerge, phaseOf, type Flow, type Phase } from "./flow";
 import { ToneIcon } from "./MergeBody";
-import { leaveNote, pressMerge, pressUndo, send, takeNoteBack } from "./useMerging";
-import { footerWords, type Tone } from "./words";
+import { leaveNote, pressMerge, pressUndo, readMerge, send, takeNoteBack } from "./useMerging";
+import { footerWords, overdueAt, type Tone } from "./words";
 
 const BUTTON_CLASS = "h-11 w-full min-w-0 transition-none active:not-aria-[haspopup]:translate-y-0 desk:h-9";
 const QUIET_MS = 450;
+const BUSY_WORDS: Partial<Record<Phase, string>> = {
+  merging: "Merging…",
+  looking: "Looking whether it was merged…",
+  undoing: "Making the undo…",
+  noting: "Leaving it…",
+};
+const TAKING_BACK = "Undoing…";
 const LEAD_CLASS: Record<Tone, string> = {
   quiet: "text-ink",
   undo: "text-ink",
@@ -70,7 +77,7 @@ function NextRow({ view, go }: { view: MergeView; go: Pick<Ways, "onOpen" | "onS
       <span className="min-w-0">
         <span className="block text-caption text-muted-foreground">{next ? `Next to merge · ${left} left` : `${left} left`}</span>
         <span className="line-clamp-2 text-body font-medium [overflow-wrap:anywhere]">
-          {next ? next.title : "None can be merged yet. See the list"}
+          {next ? next.title : "The rest need a closer look. See the list"}
         </span>
       </span>
       <ChevronRight aria-hidden="true" className="text-muted-foreground" />
@@ -98,16 +105,25 @@ function partsOf(flow: Flow, view: MergeView, { cardId, quietUntil, stillOn, onO
       Not yet
     </Button>
   );
+  const merge = () => {
+    if (view.head_sha) void pressMerge(cardId, view.head_sha);
+  };
+  const lookAgain = () => {
+    if (send(cardId, { type: "look", at: Date.now() })) void readMerge(cardId);
+  };
+  const askClaude = view.project && (
+    <Button onClick={() => send(cardId, { type: "askNote" })} className={BUTTON_CLASS}>
+      Ask Claude to fix it
+    </Button>
+  );
   const fix = (
     <>
-      <OutLink href={view.url} wide={!view.project}>
-        On GitHub
-      </OutLink>
-      {view.project && (
-        <Button onClick={() => send(cardId, { type: "askNote" })} className={BUTTON_CLASS}>
-          Ask Claude to fix it
-        </Button>
+      {view.url && (
+        <OutLink href={view.url} wide={!view.project}>
+          On GitHub
+        </OutLink>
       )}
+      {askClaude}
     </>
   );
 
@@ -116,7 +132,7 @@ function partsOf(flow: Flow, view: MergeView, { cardId, quietUntil, stillOn, onO
       return {
         buttons: (
           <>
-            <Button onClick={() => void pressMerge(cardId, view.head_sha)} className={BUTTON_CLASS}>
+            <Button onClick={merge} className={BUTTON_CLASS}>
               Merge now
             </Button>
             {notYet}
@@ -124,23 +140,43 @@ function partsOf(flow: Flow, view: MergeView, { cardId, quietUntil, stillOn, onO
         ),
       };
     case "merging":
-      return { buttons: <Busy>Merging…</Busy> };
     case "looking":
-      return { buttons: <Busy>Looking whether it was merged…</Busy> };
+    case "undoing":
+    case "noting":
+      return { buttons: <Busy>{BUSY_WORDS[phase]}</Busy> };
     case "unknown":
       return {
         buttons: (
-          <OutLink href={view.url} main wide>
-            On GitHub
-          </OutLink>
+          <>
+            {view.url && (
+              <OutLink href={view.url} main>
+                On GitHub
+              </OutLink>
+            )}
+            <Button variant="outline" onClick={lookAgain} className={cn(BUTTON_CLASS, !view.url && "col-span-2")}>
+              Look again
+            </Button>
+          </>
         ),
       };
     case "offline":
       return {
         buttons: (
-          <Button onClick={() => void pressMerge(cardId, view.head_sha)} className={cn(BUTTON_CLASS, "col-span-2")}>
+          <Button onClick={merge} className={cn(BUTTON_CLASS, "col-span-2")}>
             Try again
           </Button>
+        ),
+      };
+    case "refused":
+      if (!canMerge(view)) return { buttons: fix };
+      return {
+        buttons: (
+          <>
+            <Button variant="outline" onClick={merge} className={cn(BUTTON_CLASS, !view.project && "col-span-2")}>
+              Try again
+            </Button>
+            {askClaude}
+          </>
         ),
       };
     case "waiting":
@@ -176,8 +212,6 @@ function partsOf(flow: Flow, view: MergeView, { cardId, quietUntil, stillOn, onO
           </>
         ),
       };
-    case "undoing":
-      return { buttons: <Busy>Making the undo…</Busy> };
     case "noteAsked":
       return {
         buttons: (
@@ -189,8 +223,6 @@ function partsOf(flow: Flow, view: MergeView, { cardId, quietUntil, stillOn, onO
           </>
         ),
       };
-    case "noting":
-      return { buttons: <Busy>Leaving it…</Busy> };
     case "noted":
       return {
         beside: (
@@ -200,19 +232,18 @@ function partsOf(flow: Flow, view: MergeView, { cardId, quietUntil, stillOn, onO
             onClick={() => void takeNoteBack(cardId)}
             className="h-11 shrink-0 desk:h-9"
           >
-            {flow.press === "unnoting" ? "Undoing…" : "Undo"}
+            {flow.press === "unnoting" ? TAKING_BACK : "Undo"}
           </Button>
         ),
         next: true,
       };
-    case "refused":
     case "failing":
     case "conflict":
     case "disputed":
       return { buttons: fix };
     case "closed":
       return {
-        buttons: (
+        buttons: view.url && (
           <OutLink href={view.url} wide>
             On GitHub
           </OutLink>
@@ -222,11 +253,11 @@ function partsOf(flow: Flow, view: MergeView, { cardId, quietUntil, stillOn, onO
       return {
         buttons: (
           <>
-            <OutLink href={view.url}>On GitHub</OutLink>
+            {view.url && <OutLink href={view.url}>On GitHub</OutLink>}
             <Button
-              disabled={phase !== "ready" || !view.can_merge}
+              disabled={phase !== "ready" || !canMerge(view)}
               onClick={() => send(cardId, { type: "ask" })}
-              className={BUTTON_CLASS}
+              className={cn(BUTTON_CLASS, !view.url && "col-span-2")}
             >
               Merge
             </Button>
@@ -236,37 +267,96 @@ function partsOf(flow: Flow, view: MergeView, { cardId, quietUntil, stillOn, onO
   }
 }
 
-export function MergeFooter({ flow, ...ways }: Ways & { flow: Flow }) {
+function useRedrawAt(at: number | null) {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (at === null || at <= Date.now()) return;
+    const timer = setTimeout(() => redraw((n) => n + 1), at - Date.now());
+    return () => clearTimeout(timer);
+  }, [at]);
+}
+
+function useKeptFocus(pressed: RefObject<HTMLElement | null>) {
+  const words = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const was = pressed.current;
+    if (!was || (was.isConnected && !was.matches(":disabled"))) return;
+    pressed.current = null;
+    const at = document.activeElement;
+    if (!at || at === document.body || at === was || at.getAttribute("data-slot") === "detail-panel")
+      words.current?.focus({ preventScroll: true });
+  });
+  return words;
+}
+
+export function MergeFooter({ flow, pressed, ...ways }: Ways & { flow: Flow; pressed: RefObject<HTMLElement | null> }) {
   const { view } = flow;
+  const words = useKeptFocus(pressed);
+  useRedrawAt(view ? overdueAt(view) : null);
   if (!view) return null;
-  const dropEarly = (e: MouseEvent) => {
-    if (Date.now() >= ways.quietUntil.current) return;
+  const hold = (target: EventTarget) => {
+    const control = (target as Element).closest<HTMLElement>("button, a");
+    if (control) pressed.current = control;
+  };
+  const onPress = (e: MouseEvent) => {
+    if (Date.now() >= ways.quietUntil.current) return hold(e.target);
     e.preventDefault();
     e.stopPropagation();
+  };
+  const onLeave = (e: FocusEvent) => {
+    if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) pressed.current = null;
   };
   const hushThen = (cardId: string) => {
     ways.quietUntil.current = Date.now() + QUIET_MS;
     ways.onOpen(cardId);
   };
+  const phase = phaseOf(flow);
   const { tone, lead, text, quote } = footerWords(flow, Date.now());
   const { beside, buttons, next } = partsOf(flow, view, { ...ways, onOpen: hushThen });
   const marked = tone === "good" || tone === "busy";
+  const said = !!(lead || text);
+  const busy = flow.press === "unnoting" ? TAKING_BACK : BUSY_WORDS[phase];
+  const link = phase === "refused" && canMerge(view) ? view.url : null;
   return (
-    <div onClickCapture={dropEarly} className="flex w-full min-w-0 flex-col gap-2.5">
-      <div className="flex items-center gap-3 empty:hidden">
-        {(lead || text) && (
-          <div className="flex min-w-0 flex-1 items-start gap-2 text-body text-ink-2">
-            {marked && <ToneIcon tone={tone} className="mt-0.5" />}
-            <p role="status" className="min-w-0 [overflow-wrap:anywhere]">
-              {lead && <b className={cn("font-medium", LEAD_CLASS[tone])}>{lead}</b>} {text}
-            </p>
-          </div>
-        )}
+    <div onClickCapture={onPress} onFocus={(e) => hold(e.target)} onBlur={onLeave} className="flex w-full min-w-0 flex-col gap-2.5">
+      <div className={said || beside ? "flex items-center gap-3" : "sr-only"}>
+        <div
+          ref={words}
+          role="status"
+          tabIndex={-1}
+          className={cn(
+            "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-primary",
+            said ? "flex min-w-0 flex-1 items-start gap-2 text-body text-ink-2" : "sr-only"
+          )}
+        >
+          {said && marked && <ToneIcon tone={tone} className="mt-0.5" />}
+          <p className="min-w-0 [overflow-wrap:anywhere]">
+            {lead && <b className={cn("font-medium", LEAD_CLASS[tone])}>{lead}</b>} {text}
+            {link && (
+              <>
+                {" "}
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="relative whitespace-nowrap text-primary underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3"
+                >
+                  On GitHub
+                </a>
+              </>
+            )}
+            {busy && <span className="sr-only"> {busy}</span>}
+          </p>
+        </div>
         {beside}
       </div>
       {quote && <Note className="bg-surface">{quote}</Note>}
-      {buttons && <div className="grid grid-cols-2 gap-2">{buttons}</div>}
-      {next && <NextRow view={view} go={{ onOpen: hushThen, onSeeList: ways.onSeeList }} />}
+      {buttons && (
+        <div key={phase} className="grid grid-cols-2 gap-2">
+          {buttons}
+        </div>
+      )}
+      {next && <NextRow key={view.card_id} view={view} go={{ onOpen: hushThen, onSeeList: ways.onSeeList }} />}
     </div>
   );
 }

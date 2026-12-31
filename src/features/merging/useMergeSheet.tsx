@@ -33,6 +33,8 @@ export function useMergeSheet({ itemId, card, swap, onClose, onChanged }: Args):
   const id = merges ? `item:${itemId}` : null;
   const onScreen = useRef(id);
   onScreen.current = id;
+  const pressed = useRef<HTMLElement | null>(null);
+  if (!id) pressed.current = null;
 
   const [held, setHeld] = useState(id);
   if (id && id !== held) setHeld(id);
@@ -73,6 +75,7 @@ export function useMergeSheet({ itemId, card, swap, onClose, onChanged }: Args):
         flow={shown}
         cardId={held}
         quietUntil={quietUntil}
+        pressed={pressed}
         stillOn={(cardId) => onScreen.current === cardId}
         onOpen={openCard}
         onSeeList={seeList}

@@ -1,6 +1,6 @@
 import type { MergeView } from "@/api/merging";
 
-import { phaseOf, type Flow } from "./flow";
+import { phaseOf, SERVER_FOLLOWS_MS, type Flow } from "./flow";
 
 export type Tone = "quiet" | "undo" | "good" | "warn" | "err" | "busy";
 
@@ -20,7 +20,7 @@ export interface FooterWords {
 
 interface About {
   failed?: readonly string[];
-  additions?: number;
+  additions?: number | null;
   undoes?: number;
 }
 
@@ -52,7 +52,7 @@ export function warningWords(code: string, { failed, additions, undoes }: About 
     case "no_checks":
       return "No checks ran";
     case "large":
-      return additions === undefined ? "Large" : `Large: ${number(additions)} new lines`;
+      return typeof additions === "number" ? `Large: ${number(additions)} new lines` : "Large";
     case "undo":
       return undoes === undefined ? "Takes back a change" : `Takes back #${undoes}`;
     default:
@@ -103,10 +103,13 @@ function checksFact({ checks, blocked }: MergeView): Fact {
   return { key, tone: "good", text: passed === 1 ? "1 check passed" : `${passed} checks passed` };
 }
 
-function sizeFact({ additions, deletions, warnings }: MergeView): Fact {
+function sizeFact({ additions, deletions, warnings }: MergeView): Fact | null {
   const key = "size";
-  if (warnings.includes("large"))
-    return { key, tone: "warn", text: warningWords("large", { additions }), aside: `${number(deletions)} removed` };
+  if (warnings.includes("large")) {
+    const aside = typeof deletions === "number" ? { aside: `${number(deletions)} removed` } : {};
+    return { key, tone: "warn", text: warningWords("large", { additions }), ...aside };
+  }
+  if (typeof additions !== "number" || typeof deletions !== "number") return null;
   return { key, tone: "quiet", text: `${lines(additions)} added, ${number(deletions)} removed` };
 }
 
@@ -114,7 +117,8 @@ const isLoud = ({ tone }: Fact) => tone === "warn" || tone === "err";
 
 export function factsOf(view: MergeView, changed: Flow["changed"]): { warnings: Fact[]; checked: Fact[] } {
   const marked: Fact[] = view.warnings.includes("protected") ? [{ key: "protected", tone: "warn", text: warningWords("protected") }] : [];
-  const facts = [...marked, reviewFact(view, !!changed?.reviewStale), checksFact(view), sizeFact(view)];
+  const size = sizeFact(view);
+  const facts = [...marked, reviewFact(view, !!changed?.reviewStale), checksFact(view), ...(size ? [size] : [])];
   return { warnings: facts.filter(isLoud), checked: facts.filter((fact) => !isLoud(fact)) };
 }
 
@@ -154,10 +158,23 @@ export function askWords(view: MergeView): string {
   return words.slice(0, NOTE_LIMIT);
 }
 
-function mergedWords(view: MergeView, lost: boolean, now: number): FooterWords {
-  const lead = lost ? "It was merged." : "Merged.";
-  const later = laterWords(view);
+export function overdueAt({ merged_at, deploys }: MergeView): number | null {
+  return merged_at && deploys.by_itself && deploys.minutes ? Date.parse(merged_at) + deploys.minutes * 60_000 : null;
+}
+
+function waitingWords(view: MergeView, lead: string, gaveUp: boolean, now: number): FooterWords {
+  if (gaveUp || (view.merged_at && now - Date.parse(view.merged_at) >= SERVER_FOLLOWS_MS))
+    return { tone: "quiet", lead, text: "Not seen live yet." };
+  const overdue = overdueAt(view);
+  if (overdue !== null && now >= overdue) return { tone: "busy", lead, text: "Going live. This is taking longer than usual." };
   const what = view.undoes ? "The change is gone" : "It goes live";
+  const goes = view.deploys.by_itself ? `${what} ${laterWords(view) ?? "by itself"}. ` : "";
+  return { tone: "busy", lead, text: `${goes}You can close this.` };
+}
+
+function mergedWords({ outcome, followEnded }: Flow, view: MergeView, now: number): FooterWords {
+  const lost = outcome?.kind === "lost";
+  const lead = lost ? "It was merged." : "Merged.";
   switch (view.live?.state ?? "waiting") {
     case "live": {
       const at = view.live?.at ? clockWords(view.live.at, now) : null;
@@ -167,14 +184,13 @@ function mergedWords(view: MergeView, lost: boolean, now: number): FooterWords {
     case "failed":
       return { tone: "err", lead: "Merged, but it did not go live.", text: "The version from before is still up." };
     case "none": {
+      if (view.undo) return { tone: "good", lead: "Merged." };
       const { by_itself } = view.deploys;
       const text = by_itself === false ? "Nothing goes live until you deploy it." : by_itself ? "No deploy started." : undefined;
       return { tone: "good", lead, text };
     }
-    default: {
-      const goes = view.deploys.by_itself ? `${what} ${later ?? "by itself"}. ` : "";
-      return { tone: "busy", lead, text: `${goes}You can close this.` };
-    }
+    default:
+      return waitingWords(view, lead, followEnded, now);
   }
 }
 
@@ -208,7 +224,7 @@ export function footerWords(flow: Flow, now: number): FooterWords {
     case "live":
     case "stuck":
     case "merged":
-      return mergedWords(view, outcome?.kind === "lost", now);
+      return mergedWords(flow, view, now);
     case "undoAsked":
     case "undoing": {
       const text = "This opens a pull request that undoes it. Nothing changes until you merge that one.";
