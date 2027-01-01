@@ -122,6 +122,8 @@ const NODES: Node[] = [
   ["pushover", "Pushover", "external", 4, []],
 ];
 
+const WATCHED = ["gateway > media", "gateway > proxmox"];
+
 const EDGES = [
   "phone > console",
   "desktop > console",
@@ -140,6 +142,8 @@ const EDGES = [
   "gateway > github",
   "gateway > google",
   "gateway > pushover",
+  "gateway > media",
+  "gateway > proxmox",
   "worker > anthropic",
   "worker > gemini",
   "worker > github",
@@ -258,7 +262,7 @@ export function mapAnswer(lab: Lab, set: DataSet, generatedAt: string): ArchMap 
     edges: nodes.length
       ? EDGES.map((edge) => {
           const [from, to] = edge.split(" > ");
-          return { from, to, signals: [], quiet: true, route: null };
+          return { from, to, signals: [], quiet: true, watch: WATCHED.includes(edge), route: null };
         })
       : [],
     generated_at: generatedAt,

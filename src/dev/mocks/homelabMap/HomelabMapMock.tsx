@@ -4,9 +4,8 @@ import { useSearchParams } from "react-router-dom";
 import { HubContent } from "@/components/shell/HubContent";
 import { HubFrame } from "@/components/shell/HubFrame";
 import { HomelabPage } from "@/features/homelab/HomelabPage";
-import { MachinePage } from "@/features/homelab/machine/MachinePage";
 import { HistorySync } from "@/nav/history";
-import { useNavStore, useSub } from "@/store/navStore";
+import { useNavStore } from "@/store/navStore";
 import { useUiStore } from "@/store/uiStore";
 
 import { DATA_SETS, type DataSet } from "./data";
@@ -46,12 +45,6 @@ function presses(steps: [string, RegExp][]): () => boolean {
 
 const ASK: [string, RegExp] = ['[data-slot="detail-panel"]', /^Restart/];
 const AGREE: [string, RegExp] = ['[data-slot="dialog-content"]', /^Restart /];
-
-function Page() {
-  const sub = useSub("system:homelab");
-  if (sub === "list") return <HomelabPage />;
-  return <MachinePage onList={() => useNavStore.getState().setSub("system:homelab", "list")} />;
-}
 
 function Stage({ set, at }: { set: DataSet; at: string | null }) {
   const [server] = useState(() => createHomelabServer(set));
@@ -101,7 +94,7 @@ function Stage({ set, at }: { set: DataSet; at: string | null }) {
     <>
       <HubFrame>
         <HubContent scrollKey={null}>
-          <Page />
+          <HomelabPage />
         </HubContent>
       </HubFrame>
       <HistorySync />

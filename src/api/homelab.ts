@@ -239,6 +239,7 @@ export interface MapEdge {
   to: string;
   signals: MapSignal[];
   quiet: boolean;
+  watch?: boolean;
   route: "over" | null;
 }
 

@@ -92,11 +92,28 @@ describe("parseDeepLink: fallbacks", () => {
 });
 
 describe("parseDeepLink: a view's picker choice", () => {
-  it("opens the Homelab storage view", () => {
+  it("opens the Homelab list", () => {
+    expect(parseDeepLink("?page=system.homelab.list")).toEqual({
+      hub: "system",
+      view: "homelab",
+      sub: { key: "system:homelab", value: "list" },
+    });
+  });
+
+  it("opens the map on Proxmox, whose panel has the disks, from a storage alert's link", () => {
     expect(parseDeepLink("?page=system.homelab.storage")).toEqual({
       hub: "system",
       view: "homelab",
-      sub: { key: "system:homelab", value: "storage" },
+      sub: { key: "system:homelab", value: "map" },
+      items: [{ kind: "service", id: "proxmox" }],
+    });
+  });
+
+  it("opens the map from a link to the old Links view", () => {
+    expect(parseDeepLink("?page=system.homelab.links")).toEqual({
+      hub: "system",
+      view: "homelab",
+      sub: { key: "system:homelab", value: "map" },
     });
   });
 

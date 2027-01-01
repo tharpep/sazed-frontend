@@ -290,6 +290,7 @@ function sidesAndLinks(map: ArchMap | null, boxes: Box[]): Pick<Machine, "sides"
   if (!map) return { sides: [], links: [] };
   const items = boxes.flatMap((b) => b.services);
   const nodes = new Map(map.nodes.map((n) => [n.id, n]));
+  const edges = map.edges.filter((e) => !e.watch);
   const inside = (id: string) => {
     const node = nodes.get(id);
     return node?.kind === "homelab" ? items.filter((s) => node.services.some((n) => n.id === s.id)) : [];
@@ -299,7 +300,7 @@ function sidesAndLinks(map: ArchMap | null, boxes: Box[]): Pick<Machine, "sides"
     .sort((a, b) => a.row - b.row)
     .map((n): Side => {
       const outside = n.kind === "external";
-      const near = map.edges.flatMap((e) => (outside ? e.to === n.id && [e.from] : e.from === n.id && [e.to]) || []);
+      const near = edges.flatMap((e) => (outside ? e.to === n.id && [e.from] : e.from === n.id && [e.to]) || []);
       return {
         id: n.id,
         name: n.label,
@@ -320,7 +321,7 @@ function sidesAndLinks(map: ArchMap | null, boxes: Box[]): Pick<Machine, "sides"
     ...boxes.filter((b) => b.services.length && b.services.every((s) => s.state === "down")).map((b) => boxPart(b.key)),
     ...sides.filter((s) => s.state === "down").map((s) => sidePart(s.id)),
   ]);
-  for (const e of map.edges)
+  for (const e of edges)
     for (const from of ends(e.from))
       for (const to of ends(e.to)) {
         if (from === to) continue;
