@@ -21,6 +21,7 @@ import {
   itemOf,
   nearlyFull,
   percent,
+  settledMoments,
   sideOf,
   stateWords,
   type Box,
@@ -95,7 +96,7 @@ function BoxFacts({ machine, box, item }: { machine: Machine; box: Box; item: bo
             {cpu !== null && <FactBar label="Processor" words={`${Math.round(cpu)}%`} part={cpu} />}
           </dl>
         ) : (
-          <p className="text-meta text-ink-2">Memory and disk can't be read right now.</p>
+          <p className="text-meta text-ink-2">{box.stopped ? "Nothing while it is stopped." : "Memory and disk can't be read right now."}</p>
         )}
       </Section>
       {shelf.length > 0 && (
@@ -191,7 +192,7 @@ function PartBody({ machine, target, now, reads, problems, onGo, onPress, onSave
       {onHost && <HostFacts machine={machine} />}
       {!side && (
         <div className="min-h-[216px] shrink-0">
-          <Happened told={told} now={now} />
+          <Happened told={told && { ...told, moments: settledMoments(told.moments, box?.move ?? null) }} now={now} />
         </div>
       )}
     </>

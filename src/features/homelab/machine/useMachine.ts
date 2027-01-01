@@ -5,22 +5,15 @@ import { fetchHost, fetchMap, fetchServices, fetchStorage, restartContainer, sta
 import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 import { useUiStore } from "@/store/uiStore";
 
-import { buildMachine, isBack, type Box, type MachineData, type Power } from "./model";
+import { buildMachine, isBack, type Box, type MachineData, type Moves, type Power } from "./model";
 
 const REFRESH_MS = 30_000;
 const WATCH_MS = 3_000;
 const GIVE_UP_MS = 180_000;
 
-interface Move {
-  askedAt: number;
-  power: Power;
-}
-
-const VERB: Record<Power, string> = { restart: "restart", start: "start" };
-
 function refusal(err: unknown, box: Box, power: Power): string {
   const why = err instanceof ApiError && err.status === 403 ? "The server doesn't allow it." : "Proxmox didn't take the request.";
-  return `Couldn't ${VERB[power]} ${box.name}. ${why}`;
+  return `Couldn't ${power} ${box.name}. ${why}`;
 }
 
 export function useMachine() {
@@ -28,7 +21,7 @@ export function useMachine() {
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [moves, setMoves] = useState<Record<number, Move>>({});
+  const [moves, setMoves] = useState<Moves>({});
   const [problems, setProblems] = useState<Record<number, string>>({});
   const [reads, setReads] = useState(0);
   const revealed = useUiStore((s) => s.privateRevealed);
@@ -87,8 +80,7 @@ export function useMachine() {
 
   const forget = useCallback(() => setProblems({}), []);
 
-  const moving = useMemo(() => new Map(Object.entries(moves).map(([vmid, m]) => [Number(vmid), m.power])), [moves]);
-  const machine = useMemo(() => data && buildMachine(data, revealed, moving, now), [data, revealed, moving, now]);
+  const machine = useMemo(() => data && buildMachine(data, revealed, moves, now), [data, revealed, moves, now]);
 
   return { machine, failed, loading, now, reads, problems, load, press, forget };
 }

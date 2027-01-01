@@ -21,6 +21,13 @@ export const NEARLY_FULL = 0.85;
 export type Power = "restart" | "start";
 export const MOVE_WORD: Record<Power, string> = { restart: "Restarting", start: "Starting" };
 
+export interface Move {
+  askedAt: number;
+  power: Power;
+}
+
+export type Moves = Record<number, Move>;
+
 export type Cell = readonly [column: 1 | 2 | 3 | 4, row: 1 | 2 | 3 | 4];
 
 const PLACES: { vmid: number; cell: Cell; name?: string }[] = [
@@ -65,6 +72,7 @@ export interface Item {
   needs: string[];
   box: string | null;
   private: boolean;
+  app: boolean;
 }
 
 export interface Stats {
@@ -72,6 +80,8 @@ export interface Stats {
   disk: Fill | null;
   cpu: number | null;
 }
+
+const NO_STATS: Stats = { memory: null, disk: null, cpu: null };
 
 export interface Box {
   key: string;
@@ -85,7 +95,7 @@ export interface Box {
   stopped: boolean;
   listed: boolean;
   cell: Cell | null;
-  move: Power | null;
+  move: Move | null;
 }
 
 export interface Side {
@@ -132,7 +142,11 @@ export interface Machine {
 }
 
 export type Target = { kind: "service" | "box" | "side"; id: string } | { kind: "machine" };
-export type Bit = string | { text: string; to: Target } | { more: Item[] };
+export interface Ref {
+  text: string;
+  to: Target;
+}
+export type Bit = string | Ref | { more: Ref[]; as: string };
 
 export const boxPart = (key: string) => `box:${key}`;
 export const sidePart = (id: string) => `side:${id}`;
@@ -159,6 +173,7 @@ function toItem(s: Service, moving: boolean): Item {
     needs: s.depends_on,
     box: null,
     private: s.private,
+    app: s.group === "apps",
   };
 }
 
@@ -169,27 +184,33 @@ function boxState(services: Item[], stopped: boolean): State {
   return stopped ? "down" : services.length ? "up" : "unknown";
 }
 
-function boxLine(box: Box, now: number): Box["line"] {
+function missedBy(n: number, broken: number): string {
+  if (!n) return "";
+  return `, ${n} ${n === 1 ? "other misses" : "others miss"} ${broken === 1 ? "it" : "them"}`;
+}
+
+function boxLine(box: Box, items: Item[], now: number): Box["line"] {
   const { services } = box;
-  if (box.move) return { text: MOVE_WORD[box.move], tone: "warn" };
-  if (box.stopped) return { text: "Stopped", tone: "err" };
+  if (box.move) return { text: MOVE_WORD[box.move.power], tone: "warn" };
   const down = services.filter((s) => s.state === "down");
-  if (down.length > 1) return { text: `${down.length} of ${services.length} are down`, tone: "err" };
+  const missing = dependents(items, down.map((s) => s.id)).length;
+  if (box.stopped) return { text: `Stopped${missedBy(missing, 1)}`, tone: "err" };
+  if (down.length > 1) return { text: `${down.length} of ${services.length} are down${missedBy(missing, down.length)}`, tone: "err" };
+  if (down.length && services.length > 1) return { text: `${down[0].name} is down${missedBy(missing, 1)}`, tone: "err" };
   if (down.length) {
-    const alone = services.length === 1;
     const since = down[0].since;
-    return { text: alone ? (since ? `Down since ${clock(since, now)}` : "Down") : `${down[0].name} is down`, tone: "err" };
+    return { text: missing ? `Down${missedBy(missing, 1)}` : since ? `Down since ${clock(since, now)}` : "Down", tone: "err" };
   }
   const paused = services.filter((s) => s.state === "maintenance");
   if (paused.length) return { text: services.length === 1 ? "In maintenance" : `${paused[0].name} is in maintenance`, tone: "warn" };
   if (nearlyFull(box.stats.disk)) return { text: `Disk ${percent(box.stats.disk!)}% full`, tone: "warn" };
-  if (!box.listed) return { text: "Not in the list", tone: "quiet" };
+  if (!box.listed) return { text: "New, not set up here", tone: "quiet" };
   const unknown = services.filter((s) => s.state === "unknown");
   if (unknown.length) return { text: services.length === 1 ? "Not checked" : `${count(unknown.length, "service")} not checked`, tone: "quiet" };
   return null;
 }
 
-function boxesOf(data: MachineData, revealed: boolean, moving: ReadonlyMap<number, Power>, now: number): Box[] {
+function boxesOf(data: MachineData, revealed: boolean, moves: Moves, now: number): Box[] {
   const live = new Map<number, MapContainer>(data.map?.nodes.flatMap((n) => n.containers.map((c) => [c.vmid, c] as const)));
   const disks = new Map(data.storage?.containers.map((c) => [c.vmid, c] as const));
   const known = data.services.services.filter((s) => s.lifecycle !== "planned" && s.id !== HOST_ID);
@@ -205,7 +226,8 @@ function boxesOf(data: MachineData, revealed: boolean, moving: ReadonlyMap<numbe
     const vmid = services.length ? services[0].container : Number(key);
     const c = vmid === null ? undefined : live.get(vmid);
     const d = vmid === null ? undefined : disks.get(vmid);
-    const items = services.map((s) => ({ ...toItem(s, vmid !== null && moving.has(vmid)), box: key }));
+    const move = (vmid !== null && moves[vmid]) || null;
+    const items = services.map((s) => ({ ...toItem(s, !!move), box: key }));
     const status = c?.status ?? d?.status ?? services[0]?.live?.container_status ?? null;
     const stopped = status !== null && status !== "running";
     const home = PLACES.find((p) => p.vmid === vmid);
@@ -217,7 +239,7 @@ function boxesOf(data: MachineData, revealed: boolean, moving: ReadonlyMap<numbe
       services: items,
       state: boxState(items, stopped),
       line: null,
-      stats: {
+      stats: stopped ? NO_STATS : {
         memory: fill(c?.mem_used_bytes, c?.mem_total_bytes),
         disk: fill(c?.disk_used_bytes ?? d?.used_bytes, c?.disk_total_bytes ?? d?.total_bytes),
         cpu: c?.cpu_percent ?? null,
@@ -226,7 +248,7 @@ function boxesOf(data: MachineData, revealed: boolean, moving: ReadonlyMap<numbe
       stopped,
       listed: items.length > 0,
       cell: home?.cell ?? null,
-      move: (vmid !== null && moving.get(vmid)) || null,
+      move,
     };
   });
   const place = (b: Box) => {
@@ -235,14 +257,15 @@ function boxesOf(data: MachineData, revealed: boolean, moving: ReadonlyMap<numbe
     return PLACES.length + (b.services.some((s) => s.private) ? 2 : b.listed ? 0 : 1);
   };
   boxes.sort((a, b) => place(a) - place(b) || (a.vmid ?? 0) - (b.vmid ?? 0));
-  for (const box of boxes) box.line = boxLine(box, now);
+  const all = boxes.flatMap((b) => b.services);
+  for (const box of boxes) box.line = boxLine(box, all, now);
   addMissing(boxes);
   return boxes;
 }
 
 function addMissing(boxes: Box[]) {
   const items = boxes.flatMap((b) => b.services);
-  const down = items.filter((s) => s.state === "down");
+  const down = items.filter((s) => s.state === "down" || s.state === "restarting");
   for (const box of boxes) {
     if (box.line) continue;
     const lost = down.filter((s) => s.box !== box.key && dependents(items, [s.id]).some((n) => n.box === box.key));
@@ -293,6 +316,10 @@ function sidesAndLinks(map: ArchMap | null, boxes: Box[]): Pick<Machine, "sides"
   };
   const links = new Map<string, Link>();
   const isDown = (id: string) => items.some((s) => s.id === id && s.state === "down");
+  const gone = new Set([
+    ...boxes.filter((b) => b.services.length && b.services.every((s) => s.state === "down")).map((b) => boxPart(b.key)),
+    ...sides.filter((s) => s.state === "down").map((s) => sidePart(s.id)),
+  ]);
   for (const e of map.edges)
     for (const from of ends(e.from))
       for (const to of ends(e.to)) {
@@ -300,7 +327,7 @@ function sidesAndLinks(map: ArchMap | null, boxes: Box[]): Pick<Machine, "sides"
         const key = `${from} > ${to}`;
         const wants = nodes.get(e.from)?.kind === "client" ? inside(e.to).map((s) => s.id) : inside(e.from).flatMap((s) => s.needs);
         const lost = wants.some((id) => isDown(id) && items.some((s) => s.id === id && boxPart(s.box!) === to));
-        links.set(key, { from, to, broken: lost || !!links.get(key)?.broken });
+        links.set(key, { from, to, broken: lost || gone.has(to) || !!links.get(key)?.broken });
       }
   return { sides, links: [...links.values()] };
 }
@@ -320,8 +347,8 @@ function hostOf({ services, host, storage }: MachineData): Host {
   };
 }
 
-export function buildMachine(data: MachineData, revealed: boolean, moving: ReadonlyMap<number, Power>, now: number): Machine {
-  const boxes = boxesOf(data, revealed, moving, now);
+export function buildMachine(data: MachineData, revealed: boolean, moves: Moves, now: number): Machine {
+  const boxes = boxesOf(data, revealed, moves, now);
   const owned = new Set(data.services.services.map((s) => s.container));
   return {
     host: hostOf(data),
@@ -353,6 +380,9 @@ export interface Lit {
   services: Set<string>;
 }
 
+const stopping = (box: Box, target: Target): string[] =>
+  target.kind === "service" && !box.move ? [target.id] : box.services.map((s) => s.id);
+
 export function litBy(m: Machine, target: Target | null): Lit | null {
   if (!target || target.kind === "machine") return null;
   const side = sideOf(m, target);
@@ -363,7 +393,7 @@ export function litBy(m: Machine, target: Target | null): Lit | null {
   }
   const box = boxOf(m, target);
   if (!box) return null;
-  const own = target.kind === "service" ? [target.id] : box.services.map((s) => s.id);
+  const own = stopping(box, target);
   const hit = dependents(itemsOf(m), own);
   const you = m.sides.filter((s) => s.at === "you" && s.services.some((id) => own.includes(id)));
   return {
@@ -391,17 +421,26 @@ export function clock(when: string | number, now: number): string {
   return `${date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${time}`;
 }
 
-const link = (s: Item): Bit => ({ text: s.name, to: { kind: "service", id: s.id } });
-const NAMED = 4;
+const link = (s: Item): Ref => ({ text: s.name, to: { kind: "service", id: s.id } });
+const NAMED = 3;
 
 function join(bits: Bit[]): Bit[] {
   return bits.flatMap((bit, i) => (i === 0 ? [bit] : [i === bits.length - 1 ? " and " : ", ", bit]));
 }
 
-function names(items: Item[]): Bit[] {
-  if (items.length <= NAMED) return join(items.map(link));
-  const rest = items.slice(NAMED - 1);
-  return join([...items.slice(0, NAMED - 1).map(link), { more: rest }]);
+function few(refs: Ref[], most: number): Bit[] {
+  if (refs.length <= most) return join(refs);
+  const rest = refs.slice(NAMED);
+  return join([...refs.slice(0, NAMED), { more: rest, as: `${rest.length} more` }]);
+}
+
+const names = (items: Item[]) => few(items.map(link), NAMED + 1);
+
+function missingWords(items: Item[], broken: Item[]): string {
+  const missing = dependents(items, broken.map((s) => s.id));
+  if (!missing.length) return "";
+  const what = missing.every((s) => s.app) ? "app" : "service";
+  return `, and ${count(missing.length, what)} ${missing.length === 1 ? "is" : "are"} missing ${broken.length === 1 ? "it" : "them"}`;
 }
 
 const loses = (n: number) => (n === 1 ? "loses part of what it does" : "lose part of what they do");
@@ -412,26 +451,26 @@ export function headline(m: Machine, now: number): Bit[] {
   const moving = m.boxes.filter((b) => b.move);
   const sentences: Bit[][] = [];
   if (m.host.down) sentences.push(["Proxmox isn't answering, so memory and disk are missing."]);
-  for (const b of moving) sentences.push([`${b.name} is ${MOVE_WORD[b.move!].toLowerCase()}.`]);
-  const down: Bit[] = [...whole.map((b): Bit => ({ text: b.name, to: targetOfBox(b) })), ...single.map(link)];
-  if (down.length === 1) {
-    const since = single[0]?.since;
-    sentences.push([down[0], since ? ` is down since ${clock(since, now)}.` : " is down."]);
-  } else if (down.length === 2 || down.length === 3) sentences.push([...join(down), " are down."]);
-  else if (down.length) sentences.push([down[0], `, `, down[1], ` and ${down.length - 2} more are down.`]);
-  const away = m.sides.filter((s) => s.state === "down");
-  if (away.length) sentences.push([`${listed(away.map((s) => s.name))} ${away.length === 1 ? "isn't" : "aren't"} answering.`]);
-
-  const count1 = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
-  const inState = (state: State) => itemsOf(m).filter((s) => s.state === state).length;
+  for (const b of moving) sentences.push([`${b.name} is ${MOVE_WORD[b.move!.power].toLowerCase()}${missingWords(itemsOf(m), b.services)}.`]);
+  const refOfBox = (b: Box): Ref => ({ text: b.name, to: targetOfBox(b) });
+  const down = [...whole.map(refOfBox), ...single.map(link)];
+  if (down.length) {
+    const broken = itemsOf(m).filter((s) => s.state === "down");
+    const since = down.length === 1 && single[0]?.since;
+    const when = since ? ` since ${clock(since, now)}` : "";
+    sentences.push([...few(down, NAMED), ` ${down.length === 1 ? "is" : "are"} down${when}${missingWords(itemsOf(m), broken)}.`]);
+  }
+  const missed = [...moving.flatMap((b) => b.services), ...itemsOf(m).filter((s) => s.state === "down")];
+  const hurt = dependents(itemsOf(m), missed.map((s) => s.id)).length > 0;
   const minor = [
-    ...count1(inState("maintenance"), "is in maintenance", "are in maintenance"),
-    ...count1(inState("unknown"), "isn't checked", "aren't checked"),
-    ...count1(m.boxes.filter((b) => nearlyFull(b.stats.disk)).length, "disk is nearly full", "disks are nearly full"),
-  ];
+    ...itemsOf(m).filter((s) => s.state === "maintenance" || s.state === "unknown").map(link),
+    ...m.boxes.filter((b) => nearlyFull(b.stats.disk)).map(refOfBox),
+    ...m.sides.filter((s) => s.state === "down").map((s): Ref => ({ text: s.name, to: { kind: "side", id: s.id } })),
+  ].filter((ref, i, all) => all.findIndex((r) => r.text === ref.text) === i);
   if (!sentences.length && !minor.length) return ["Everything is up."];
-  if (minor.length) sentences.push([`${listed(minor)}.`]);
-  else if (!m.host.down) sentences.push(["Everything else is up."]);
+  if (!sentences.length && minor.length === 1) return [minor[0], " needs a look."];
+  if (minor.length) sentences.push([{ more: minor, as: sentences.length ? `${minor.length} more` : `${minor.length} things` }, " to check."]);
+  else if (!m.host.down && !hurt) sentences.push(["Everything else is up."]);
   return sentences.flatMap((s, i) => (i ? [" ", ...s] : s));
 }
 
@@ -458,15 +497,19 @@ export function stateWords(m: Machine, target: Target, now: number): { text: str
   const item = itemOf(m, target);
   if (!item) {
     if (!box.listed) return { text: box.uptime ? `Running for ${lasting(box.uptime)}` : "Running", tone: "quiet" };
-    const up = box.services.filter((s) => s.state === "up").length;
-    if (box.state === "restarting" || box.stopped) return { text: box.line!.text, tone: box.line!.tone };
-    if (up === box.services.length) return { text: `All ${up} up`, tone: "quiet" };
-    return { text: `${up} of ${box.services.length} up`, tone: box.state === "down" ? "err" : "warn" };
+    const all = box.services.length;
+    const inState = box.services.filter((s) => s.state === box.state).length;
+    if (box.move) return { text: MOVE_WORD[box.move.power], tone: "warn" };
+    if (box.stopped) return { text: "Stopped", tone: "err" };
+    if (box.state === "up") return { text: `All ${all} up`, tone: "quiet" };
+    if (box.state === "down") return { text: `${inState} of ${all} down`, tone: "err" };
+    if (box.state === "maintenance") return { text: `${inState} of ${all} in maintenance`, tone: "warn" };
+    return { text: `${inState} of ${all} not checked`, tone: "quiet" };
   }
   const muted = item.muted ? ". Alerts are muted" : "";
   switch (item.state) {
     case "restarting":
-      return { text: MOVE_WORD[box.move ?? "restart"], tone: "warn" };
+      return { text: MOVE_WORD[box.move?.power ?? "restart"], tone: "warn" };
     case "down":
       return { text: `${box.stopped ? "Stopped" : "Down"}${item.since ? ` since ${clock(item.since, now)}` : ""}${muted}`, tone: "err" };
     case "maintenance":
@@ -491,8 +534,13 @@ export function hitWords(m: Machine, target: Target): Bit[] {
   const box = boxOf(m, target)!;
   if (!box.listed) return ["It runs here, but the list of services doesn't have it. Its health isn't checked, and what needs it isn't known."];
   const item = itemOf(m, target);
-  const own = item ? [item.id] : box.services.map((s) => s.id);
+  const own = stopping(box, target);
   const hit = dependents(itemsOf(m), own);
+  if (box.move) {
+    const what = box.services.length > 1 ? `Everything in ${box.name}` : "It";
+    const rest: Bit[] = hit.length ? [" ", ...names(hit), hit.length === 1 ? " is missing it now." : " are missing it now."] : [];
+    return [`${what} is stopped for a moment.`, ...rest];
+  }
   const you = m.sides.filter((s) => s.at === "you" && s.services.some((id) => own.includes(id)));
   const reach = you.length ? [` ${listed(you.map((s) => s.name))} ${you.length === 1 ? "reaches" : "reach"} it directly.`] : [];
   if (!item) {
@@ -501,7 +549,7 @@ export function hitWords(m: Machine, target: Target): Bit[] {
   }
   const shared = box.services.length > 1 ? [` Restarting it restarts everything in ${box.name}.`] : [];
   if (!hit.length) return ["Nothing else needs it.", ...reach, ...shared];
-  if (item.state === "down" || item.state === "restarting") return [...names(hit), hit.length === 1 ? " is missing it now." : " are missing it now.", ...reach, ...shared];
+  if (item.state === "down") return [...names(hit), hit.length === 1 ? " is missing it now." : " are missing it now.", ...reach, ...shared];
   return ["If this stops, ", ...names(hit), ` ${loses(hit.length)}.`, ...reach, ...shared];
 }
 
@@ -516,6 +564,10 @@ export const noPowerWords = (box: Box): string | null =>
 export function confirmWords(m: Machine, box: Box): string[] {
   const own = box.services.map((s) => s.id);
   const missing = dependents(itemsOf(m), own).map((s) => s.name);
+  if (box.stopped) {
+    const back = missing.length ? `${listed(missing)} ${missing.length === 1 ? "gets" : "get"} it back then.` : "Nothing else is waiting for it.";
+    return [`${box.name} takes about 10 to 30 seconds to come up.`, back];
+  }
   const stops =
     box.services.length === 1
       ? `${box.name} stops for about 10 to 30 seconds.`
@@ -540,6 +592,18 @@ export interface Moment {
   at: number;
   text: string;
   small: string | null;
+  move: boolean;
+}
+
+export const settledMoments = (moments: Moment[], move: Move | null): Moment[] =>
+  move ? moments.filter((m) => !m.move || m.at < move.askedAt - BOOT_SLACK_MS) : moments;
+
+function detailWords(detail: string | null): string | null {
+  if (!detail) return null;
+  if (/time.?out|timed out|refused|unreachable|connect/i.test(detail)) return "didn't answer";
+  if (/^HTTP \d/i.test(detail)) return "answered with an error";
+  if (/^container (stopped|missing)/i.test(detail)) return detail.endsWith("missing") ? "its container is gone" : "its container was stopped";
+  return detail;
 }
 
 const TASK_WORDS: Record<string, string> = {
@@ -560,7 +624,8 @@ export function momentsOf(details: ServiceDetail[], tasks: LifecycleTask[], boxN
         key: `${d.id} ${e.at} ${e.up}`,
         at: Date.parse(e.at),
         text: several ? `${d.name} ${words}` : words,
-        small: e.in_maintenance ? "during maintenance" : e.up ? null : e.detail,
+        small: e.in_maintenance ? "during maintenance" : e.up ? null : detailWords(e.detail),
+        move: false,
       };
     })
   );
@@ -569,6 +634,7 @@ export function momentsOf(details: ServiceDetail[], tasks: LifecycleTask[], boxN
     at: t.start_time * 1000,
     text: boxName ? `${boxName}: ${(TASK_WORDS[t.type] ?? t.type).toLowerCase()}` : (TASK_WORDS[t.type] ?? t.type),
     small: null,
+    move: true,
   }));
   return [...changes, ...moves].sort((a, b) => b.at - a.at);
 }

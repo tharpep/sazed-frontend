@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { confirmWords, MOVE_WORD, noPowerWords, powerOf, type Box, type Item, type Machine, type Power } from "./model";
 
 const SIZE_CLASS = "h-11 px-4 desk:h-9";
+const VERB: Record<Power, string> = { restart: "Restart", start: "Start" };
 const CHOICE_CLASS = "min-h-11 px-2 desk:min-h-8";
 
 function Alerts({ item, onSaved }: { item: Item; onSaved: () => void }) {
@@ -61,24 +62,24 @@ function Alerts({ item, onSaved }: { item: Item; onSaved: () => void }) {
 
 function PowerButton({ machine, box, power, onPress }: { machine: Machine; box: Box; power: Power; onPress: (box: Box, power: Power) => void }) {
   const [asking, setAsking] = useState(false);
-  const busy = box.state === "restarting";
-  const wrong = box.state === "down";
+  const verb = VERB[power];
   const name = box.services.length > 1 ? ` ${box.name}` : "";
-  if (power === "start" && !busy)
-    return (
-      <Button className={SIZE_CLASS} onClick={() => onPress(box, power)}>
-        Start{name}
-      </Button>
-    );
   return (
     <>
-      <Button variant={wrong ? "default" : "outline"} disabled={busy} className={cn(SIZE_CLASS, "max-w-full shrink")} onClick={() => setAsking(true)}>
-        <span className="truncate">{box.move ? `${MOVE_WORD[box.move]}…` :`Restart${name}`}</span>
+      <Button
+        variant={box.state === "down" ? "default" : "outline"}
+        disabled={!!box.move}
+        className={cn(SIZE_CLASS, "max-w-full shrink")}
+        onClick={() => setAsking(true)}
+      >
+        <span className="truncate">{box.move ? `${MOVE_WORD[box.move.power]}…` : `${verb}${name}`}</span>
       </Button>
       <Dialog open={asking} onOpenChange={setAsking}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="pr-8 leading-5 [overflow-wrap:anywhere]">Restart {box.name}?</DialogTitle>
+            <DialogTitle className="pr-8 leading-5 [overflow-wrap:anywhere]">
+              {verb} {box.name}?
+            </DialogTitle>
             {confirmWords(machine, box).map((line) => (
               <DialogDescription key={line} className="text-ink-2 [overflow-wrap:anywhere]">
                 {line}
@@ -86,18 +87,23 @@ function PowerButton({ machine, box, power, onPress }: { machine: Machine; box: 
             ))}
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" className={SIZE_CLASS} onClick={() => setAsking(false)}>
+            <Button
+              variant="ghost"
+              className={cn(SIZE_CLASS, "font-normal focus-visible:border-muted-foreground focus-visible:ring-0")}
+              onClick={() => setAsking(false)}
+            >
               Cancel
             </Button>
             <Button
-              variant="destructive"
-              className={SIZE_CLASS}
+              className={cn(SIZE_CLASS, "max-w-full shrink")}
               onClick={() => {
                 setAsking(false);
                 onPress(box, power);
               }}
             >
-              Restart
+              <span className="truncate">
+                {verb} {box.name}
+              </span>
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -14,7 +14,7 @@ import { checkedWords, headline, type Target } from "./model";
 import { useMachine } from "./useMachine";
 import { Words } from "./Words";
 
-const BLANKS = ["col-span-2", ...Array.from({ length: 10 }, () => ""), "col-span-full"];
+const BLANKS = ["col-span-2", ...Array.from({ length: 10 }, () => ""), "order-first col-span-full @min-[701px]:order-none"];
 
 function Blank() {
   return (

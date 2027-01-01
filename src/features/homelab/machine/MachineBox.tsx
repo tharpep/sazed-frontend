@@ -26,11 +26,11 @@ const EDGE_CLASS: Record<Tone, string> = { err: "border-destructive", warn: "bor
 
 export const SELECTED_CLASS = "outline-3 outline-offset-2 outline-ink outline-solid";
 
-export function Square({ state, faint, className }: { state: State; faint?: boolean; className?: string }) {
-  return <i aria-hidden="true" className={cn("block size-3 shrink-0 rounded-[3px]", SQUARE_CLASS[state], faint && state === "up" && "opacity-40", className)} />;
+export function Square({ state }: { state: State }) {
+  return <i aria-hidden="true" className={cn("block size-3 shrink-0 rounded-[3px]", SQUARE_CLASS[state])} />;
 }
 
-function NamedService({ item, selected, faint, onOpen }: { item: Item; selected: boolean; faint: boolean; onOpen: () => void }) {
+function NamedService({ item, selected, hit, onOpen }: { item: Item; selected: boolean; hit: boolean | null; onOpen: () => void }) {
   return (
     <Button
       variant="ghost"
@@ -39,12 +39,14 @@ function NamedService({ item, selected, faint, onOpen }: { item: Item; selected:
       onClick={onOpen}
       className={cn(
         "relative z-[1] h-6 min-w-0 gap-1.5 rounded-[6px] px-1.5 text-meta font-normal text-ink-2 hover:bg-line hover:text-ink",
+        hit === true && "text-ink",
+        hit === false && "text-muted-foreground",
         item.state === "down" && "font-medium text-destructive hover:text-destructive",
-        faint && item.state !== "down" && "text-muted-foreground",
+        item.state === "restarting" && "text-warn hover:text-warn",
         selected && SELECTED_CLASS
       )}
     >
-      <Square state={item.state} faint={faint} />
+      <Square state={item.state} />
       <span className="truncate">{item.name}</span>
     </Button>
   );
@@ -89,7 +91,6 @@ export function MachineBox({ box, selected, lit, onOpen }: MachineBoxProps) {
   const chosen = !!selected && selected.kind === target.kind && "id" in selected && "id" in target && selected.id === target.id;
   const dim = !!lit && !lit.parts.has(part);
   const several = box.services.length > 1;
-  const faint = (s: Item) => !!lit && !lit.services.has(s.id);
   return (
     <div
       data-part={part}
@@ -99,33 +100,32 @@ export function MachineBox({ box, selected, lit, onOpen }: MachineBoxProps) {
         placeClass(box),
         lit && !dim && "border-ink-2",
         box.line && EDGE_CLASS[box.line.tone],
-        dim && "border-transparent bg-transparent",
         chosen && SELECTED_CLASS
       )}
     >
       <Button variant="ghost" aria-current={chosen || undefined} onClick={() => onOpen(target)} className={NAME_CLASS}>
-        <span className={cn("line-clamp-3 text-meta leading-[17px] font-semibold [overflow-wrap:anywhere] @min-[801px]:text-body @min-[801px]:leading-[18px]", dim && "font-normal text-muted-foreground")}>
+        <span className={cn("line-clamp-3 text-meta leading-[17px] font-semibold [overflow-wrap:anywhere] @min-[801px]:text-body @min-[801px]:leading-[18px]", dim && "text-ink-2")}>
           {box.name}
         </span>
         {box.line ? (
-          <span className={cn("text-caption [overflow-wrap:anywhere]", TONE_CLASS[box.line.tone], box.line.tone === "err" && "font-medium")}>{box.line.text}</span>
+          <span className={cn("text-caption [overflow-wrap:anywhere]", TONE_CLASS[box.line.tone], box.line.tone === "err" && "font-medium", dim && box.line.tone === "quiet" && "text-muted-foreground")}>{box.line.text}</span>
         ) : (
           box.state === "up" && <span className="sr-only">up</span>
         )}
       </Button>
-      {box.services.length > 0 && (
-        <div className={cn("mt-auto flex flex-wrap", several && !isMobile ? "-mx-1.5 -mb-1 gap-x-2 gap-y-0.5" : "gap-1.5")}>
+      {several && (
+        <div className={cn("mt-auto flex flex-wrap", isMobile ? "gap-1.5" : "-mx-1.5 -mb-1 gap-x-2 gap-y-0.5")}>
           {box.services.map((s) =>
-            several && !isMobile ? (
+            !isMobile ? (
               <NamedService
                 key={s.id}
                 item={s}
                 selected={selected?.kind === "service" && selected.id === s.id}
-                faint={faint(s)}
+                hit={lit && lit.services.has(s.id)}
                 onOpen={() => onOpen({ kind: "service", id: s.id })}
               />
             ) : (
-              <Square key={s.id} state={s.state} faint={faint(s)} />
+              <Square key={s.id} state={s.state} />
             )
           )}
         </div>
