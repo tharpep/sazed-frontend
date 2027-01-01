@@ -11,7 +11,7 @@ import type {
 import { ago } from "@/features/automations/format";
 import { count, listed } from "@/features/projects/map/words";
 
-import { statusOf, visibleServices } from "../format";
+import { checksAreOld, statusOf, visibleServices } from "../format";
 
 const HOST_ID = "proxmox";
 const CONSOLE_ID = "sazed-console";
@@ -30,7 +30,7 @@ export interface Move {
 export type Moves = Record<number, Move>;
 
 export interface Problem {
-  text: string;
+  text: string | null;
   short: string;
   askedAt: number | null;
 }
@@ -223,6 +223,12 @@ function boxLine(box: Box, items: Item[], now: number): Box["line"] {
   return null;
 }
 
+function spelled(problem: Problem, data: MachineData, vmid: number, now: number, revealed: boolean): Problem | null {
+  if (problem.text !== null) return problem;
+  const names = waitingFor(data, vmid, problem.askedAt ?? now, now, revealed).map((s) => s.name);
+  return names.length ? { ...problem, text: `It restarted, but ${listed(names)} ${names.length === 1 ? "hasn't" : "haven't"} passed a check yet.` } : null;
+}
+
 function boxesOf(data: MachineData, revealed: boolean, moves: Moves, problems: Problems, now: number): Box[] {
   const live = new Map<number, MapContainer>(data.map?.nodes.flatMap((n) => n.containers.map((c) => [c.vmid, c] as const)));
   const disks = new Map(data.storage?.containers.map((c) => [c.vmid, c] as const));
@@ -261,7 +267,7 @@ function boxesOf(data: MachineData, revealed: boolean, moves: Moves, problems: P
       listed: items.length > 0,
       cell: home?.cell ?? null,
       move,
-      problem: (vmid !== null && problems[vmid]) || null,
+      problem: vmid !== null && problems[vmid] ? spelled(problems[vmid], data, vmid, now, revealed) : null,
     };
   });
   const place = (b: Box) => {
@@ -363,8 +369,6 @@ function hostOf({ services, host, storage }: MachineData): Host {
   };
 }
 
-const STALE_MS = 5 * 60_000;
-
 export function buildMachine(data: MachineData, revealed: boolean, moves: Moves, now: number, problems: Problems = {}): Machine {
   const boxes = boxesOf(data, revealed, moves, problems, now);
   const { last_cycle_at, poller_running } = data.services;
@@ -378,7 +382,7 @@ export function buildMachine(data: MachineData, revealed: boolean, moves: Moves,
     checkedAt: last_cycle_at,
     readAt: data.map?.generated_at ?? last_cycle_at,
     checking: poller_running,
-    stale: !poller_running || !last_cycle_at || now - Date.parse(last_cycle_at) > STALE_MS,
+    stale: checksAreOld(data.services, now),
     history: data.services.state_available,
   };
 }
@@ -465,8 +469,8 @@ function missingWords(items: Item[], broken: Item[]): string {
 
 const loses = (n: number) => (n === 1 ? "loses part of what it does" : "lose part of what they do");
 
-export function headline(m: Machine, now: number, stale = m.stale): Bit[] {
-  const wellWords = stale ? "was up at the last check." : "is up.";
+export function headline(m: Machine, now: number): Bit[] {
+  const wellWords = m.stale ? "was up at the last check." : "is up.";
   const whole = m.boxes.filter((b) => b.services.length > 1 && b.services.every((s) => s.state === "down"));
   const single = itemsOf(m).filter((s) => s.state === "down" && !whole.some((b) => b.key === s.box));
   const moving = m.boxes.filter((b) => b.move);
@@ -524,7 +528,7 @@ export function stateWords(m: Machine, target: Target, now: number): { text: str
     const inState = box.services.filter((s) => s.state === box.state).length;
     if (box.move) return { text: MOVE_WORD[box.move.power], tone: "warn" };
     if (box.stopped) return { text: "Stopped", tone: "err" };
-    if (box.state === "up") return { text: `All ${all} up`, tone: "quiet" };
+    if (box.state === "up") return { text: m.stale ? `All ${all} were up at the last check` : `All ${all} up`, tone: "quiet" };
     if (box.state === "down") return { text: `${inState} of ${all} down`, tone: "err" };
     if (box.state === "maintenance") return { text: `${inState} of ${all} in maintenance`, tone: "warn" };
     return { text: `${inState} of ${all} not checked`, tone: "quiet" };
@@ -540,6 +544,7 @@ export function stateWords(m: Machine, target: Target, now: number): { text: str
     case "unknown":
       return { text: `Not checked${muted}`, tone: "quiet" };
     default:
+      if (m.stale) return { text: `Was up at the last check${muted}`, tone: "quiet" };
       return { text: `Up${item.since ? ` for ${lasting(Math.min((now - Date.parse(item.since)) / 1000, box.uptime ?? Infinity))}` : ""}${muted}`, tone: "quiet" };
   }
 }
@@ -603,18 +608,20 @@ export function confirmWords(m: Machine, box: Box): string[] {
 const BOOT_SLACK_MS = 2_000;
 const CHECK_ROUND_MS = 10_000;
 
-function bootOf(data: MachineData, vmid: number, now: number): number | null {
-  const container = data.map?.nodes.flatMap((n) => n.containers).find((c) => c.vmid === vmid);
-  return container?.status === "running" ? now - container.uptime_seconds * 1000 : null;
+function bootOf(data: MachineData, vmid: number, askedAt: number, now: number): number | null {
+  const containers = data.map?.nodes.flatMap((n) => n.containers) ?? [];
+  const container = containers.find((c) => c.vmid === vmid);
+  if (!container) return containers.length ? askedAt : null;
+  return container.status === "running" ? now - container.uptime_seconds * 1000 : null;
 }
 
 export function bootedSince(data: MachineData, vmid: number, askedAt: number, now: number): boolean | null {
-  const bootedAt = bootOf(data, vmid, now);
+  const bootedAt = bootOf(data, vmid, askedAt, now);
   return bootedAt === null ? null : bootedAt >= askedAt - BOOT_SLACK_MS;
 }
 
-export function waitingFor(data: MachineData, vmid: number, now: number, revealed: boolean): Service[] {
-  const bootedAt = bootOf(data, vmid, now) ?? Infinity;
+function waitingFor(data: MachineData, vmid: number, askedAt: number, now: number, revealed: boolean): Service[] {
+  const bootedAt = bootOf(data, vmid, askedAt, now) ?? Infinity;
   return visibleServices(data.services.services, revealed).filter((s) => {
     if (s.container !== vmid || s.lifecycle === "planned" || !s.live) return false;
     return !s.live.checked_ok || !s.live.checked_at || Date.parse(s.live.checked_at) <= bootedAt + CHECK_ROUND_MS;
@@ -622,7 +629,7 @@ export function waitingFor(data: MachineData, vmid: number, now: number, reveale
 }
 
 export const isBack = (data: MachineData, vmid: number, askedAt: number, now: number, revealed: boolean): boolean =>
-  !!bootedSince(data, vmid, askedAt, now) && !waitingFor(data, vmid, now, revealed).length;
+  !!bootedSince(data, vmid, askedAt, now) && !waitingFor(data, vmid, askedAt, now, revealed).length;
 
 export interface Moment {
   key: string;

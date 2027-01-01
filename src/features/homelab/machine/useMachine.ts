@@ -52,13 +52,16 @@ export function useMachine() {
 
   const press = useCallback(
     async (box: Box, power: Power) => {
-      await ask(box, power);
+      await ask(box.vmid!, box.name, power);
       void load();
     },
     [load]
   );
 
-  const machine = useMemo(() => data && buildMachine(data, revealed, moves, now, problems), [data, revealed, moves, now, problems]);
+  const machine = useMemo(() => {
+    const built = data && buildMachine(data, revealed, moves, now, problems);
+    return built && { ...built, stale: built.stale || failed };
+  }, [data, revealed, moves, now, problems, failed]);
 
   return { machine, failed, loading, now, reads, load, press };
 }

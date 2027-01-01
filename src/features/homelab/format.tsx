@@ -1,5 +1,10 @@
 import { cn } from "@/lib/utils";
-import type { Service } from "@/api/homelab";
+import type { Service, ServicesResponse } from "@/api/homelab";
+
+const OLD_AFTER_MS = 5 * 60_000;
+
+export const checksAreOld = ({ poller_running, last_cycle_at }: ServicesResponse, now: number): boolean =>
+  !poller_running || !last_cycle_at || now - Date.parse(last_cycle_at) > OLD_AFTER_MS;
 
 export type StatusKind = "up" | "down" | "maintenance" | "unknown" | "planned";
 

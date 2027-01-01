@@ -68,7 +68,7 @@ export function MachinePage({ onList }: { onList: () => void }) {
         <header className="flex min-h-11 items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-title font-medium text-ink [overflow-wrap:anywhere] desk:text-heading desk:font-semibold desk:tracking-tight">
-              {machine && !empty && <Words bits={headline(machine, now, machine.stale || failed)} onGo={open} />}
+              {machine && !empty && <Words bits={headline(machine, now)} onGo={open} />}
               {empty && "Nothing is listed yet"}
               {!machine && (failed ? "Couldn't load the machine" : "Checking the machine…")}
             </h2>

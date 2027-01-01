@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
 import { restartContainer, type MapContainer, type Service } from "@/api/homelab";
 
-import type { Box, MachineData } from "./model";
+import type { MachineData } from "./model";
 import { forget, forgetRefusals, press, settle, useMoves, wasRefused } from "./moves";
 
 vi.mock("@/api/homelab", () => ({ restartContainer: vi.fn(), startContainer: vi.fn() }));
@@ -12,7 +12,7 @@ const restart = vi.mocked(restartContainer);
 const NOW = Date.UTC(2026, 11, 10, 9, 0);
 const ASKED = NOW - 60_000;
 const LONG_AGO = NOW - 200_000;
-const BOX = { vmid: 200, name: "Tools" } as Box;
+const restartTools = () => press(200, "Tools", "restart");
 const refusal = (status: number) => new ApiError(JSON.stringify({ detail: "no" }), status);
 
 function answer(over: Partial<MapContainer>, live: Partial<NonNullable<Service["live"]>> = {}): MachineData {
@@ -49,14 +49,21 @@ describe("what the server's answer to a restart means", () => {
 describe("pressing restart", () => {
   it("sends one request however often it is pressed", async () => {
     restart.mockResolvedValue(undefined as never);
-    await Promise.all([press(BOX, "restart"), press(BOX, "restart")]);
-    await press(BOX, "restart");
+    await Promise.all([restartTools(), restartTools()]);
+    expect(await restartTools()).toBe("It was already asked for in the last 3 minutes.");
+    expect(restart).toHaveBeenCalledTimes(1);
+  });
+
+  it("can be sent again once the first has been given up on", async () => {
+    restart.mockResolvedValue(undefined as never);
+    useMoves.setState({ moves: { 200: { askedAt: Date.now() - 200_000, power: "restart" } } });
+    expect(await restartTools()).toBeNull();
     expect(restart).toHaveBeenCalledTimes(1);
   });
 
   it("gives the button back with the reason when refused", async () => {
     restart.mockRejectedValue(refusal(502));
-    await press(BOX, "restart");
+    await restartTools();
     expect(useMoves.getState()).toEqual({
       moves: {},
       problems: { 200: { text: "Couldn't restart Tools. Proxmox didn't take the request.", short: "Couldn't restart", askedAt: null } },
@@ -65,7 +72,7 @@ describe("pressing restart", () => {
 
   it("keeps watching when the answer is lost", async () => {
     restart.mockRejectedValue(new TypeError("Failed to fetch"));
-    await press(BOX, "restart");
+    await restartTools();
     expect(useMoves.getState().moves[200]?.power).toBe("restart");
     expect(useMoves.getState().problems).toEqual({});
   });
@@ -87,7 +94,7 @@ describe("how a restart ends", () => {
     expect(problemAfter(null)).toBe("No word from it after 3 minutes.");
     expect(problemAfter(answer({ status: "stopped" }))).toBe("It hasn't come back after 3 minutes.");
     expect(problemAfter(answer({ uptime_seconds: 86_400 }))).toBe("It hasn't restarted after 3 minutes.");
-    expect(problemAfter(answer({}, { checked_ok: false }))).toBe("It restarted, but Alpha hasn't passed a check yet.");
+    expect(problemAfter(answer({}, { checked_ok: false }))).toBeNull();
   });
 
   it("takes that back once it does come back", () => {

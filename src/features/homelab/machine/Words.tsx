@@ -1,29 +1,31 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type Ref } from "react";
 
 import { Button } from "@/components/ui/button";
 
-import type { Bit, Ref, Target } from "./model";
+import type { Bit, Ref as Place, Target } from "./model";
 
 const NAME_CLASS =
   "inline h-auto cursor-pointer rounded-sm border-0 p-0 text-left text-[length:inherit] leading-[inherit] font-medium whitespace-normal text-ink underline decoration-muted-foreground/60 underline-offset-3 [overflow-wrap:anywhere] hover:bg-transparent hover:decoration-ink";
 
-const takeFocus = (el: HTMLElement | null) => el?.focus();
-
-function Name({ text, focused = false, onClick }: { text: string; focused?: boolean; onClick: () => void }) {
+function Name({ text, ref, onClick }: { text: string; ref?: Ref<HTMLButtonElement>; onClick: () => void }) {
   return (
-    <Button ref={focused ? takeFocus : undefined} variant="ghost" nativeButton={false} render={<span />} onClick={onClick} className={NAME_CLASS}>
+    <Button ref={ref} variant="ghost" nativeButton={false} render={<span />} onClick={onClick} className={NAME_CLASS}>
       {text}
     </Button>
   );
 }
 
-function More({ items, as, onGo }: { items: Ref[]; as: string; onGo: (target: Target) => void }) {
+function More({ items, as, onGo }: { items: Place[]; as: string; onGo: (target: Target) => void }) {
   const [open, setOpen] = useState(false);
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (open) first.current?.focus();
+  }, [open]);
   if (!open) return <Name text={as} onClick={() => setOpen(true)} />;
-  return items.map((ref, i) => (
-    <Fragment key={ref.text}>
+  return items.map((place, i) => (
+    <Fragment key={place.text}>
       {i > 0 && (i === items.length - 1 ? " and " : ", ")}
-      <Name text={ref.text} focused={i === 0} onClick={() => onGo(ref.to)} />
+      <Name text={place.text} ref={i === 0 ? first : undefined} onClick={() => onGo(place.to)} />
     </Fragment>
   ));
 }

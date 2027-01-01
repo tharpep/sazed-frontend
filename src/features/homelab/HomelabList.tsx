@@ -16,7 +16,7 @@ import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 import { useNavStore } from "@/store/navStore";
 import { useUiStore } from "@/store/uiStore";
 import { ServiceSheet } from "./ServiceSheet";
-import { StatusDot, age, gib, pct, selectedService, statusLine, statusOf, uptime, visibleServices } from "./format";
+import { StatusDot, age, checksAreOld, gib, pct, selectedService, statusLine, statusOf, uptime, visibleServices } from "./format";
 
 const REFRESH_MS = 30_000;
 
@@ -80,7 +80,7 @@ export function HomelabList({ onMap }: { onMap: () => void }) {
   const down = shown.filter((s) => statusOf(s) === "down");
   const listed = shown.filter((s) => s.lifecycle !== "planned").length;
   const up = shown.filter((s) => statusOf(s) === "up").length;
-  const old = !!error || !data?.poller_running;
+  const old = !!error || !data || checksAreOld(data, now);
   const { service: selected, stale } = selectedService(data?.services ?? null, selectedId, privateRevealed);
   useEffect(() => {
     if (stale) closeService();
@@ -120,11 +120,13 @@ export function HomelabList({ onMap }: { onMap: () => void }) {
                 </p>
               )}
               <p className="text-caption text-muted-foreground">
-                {data.poller_running
-                  ? age(data.last_cycle_at, now)
-                    ? `Checked ${age(data.last_cycle_at, now)} ago`
-                    : "Checked just now"
-                  : "Health checks aren't running on the gateway"}
+                {!data.poller_running
+                  ? "Health checks aren't running on the gateway"
+                  : !data.last_cycle_at
+                    ? "Not checked yet"
+                    : age(data.last_cycle_at, now)
+                      ? `Checked ${age(data.last_cycle_at, now)} ago`
+                      : "Checked just now"}
                 {!data.state_available && " · history unavailable (database unreachable)"}
                 {error && ` · refresh failed: ${error}`}
               </p>

@@ -18,8 +18,6 @@ import {
   errorText,
   fetchContainer,
   fetchService,
-  restartContainer,
-  startContainer,
   updateServiceState,
   type ContainerDetail,
   type Service,
@@ -27,6 +25,8 @@ import {
   type ServiceStateUpdate,
 } from "@/api/homelab";
 import { STATUS_LABEL, StatusDot, fmtTime, statusLine, statusOf } from "./format";
+import type { Power } from "./machine/model";
+import { forget, press } from "./machine/moves";
 
 interface Props {
   service: Service | null; // null = closed
@@ -111,6 +111,13 @@ export function ServiceSheet({ service, shownServices, onClose, onChanged }: Pro
     }
   }
 
+  async function power(kind: Power) {
+    const refusal = await press(vmid!, service!.name, kind);
+    if (!refusal) return;
+    forget(vmid!);
+    throw new Error(refusal);
+  }
+
   const saveState = (body: ServiceStateUpdate, label: string) =>
     run(label, () => updateServiceState(id!, body));
 
@@ -125,7 +132,7 @@ export function ServiceSheet({ service, shownServices, onClose, onChanged }: Pro
     vmid != null ? (
       containerStatus === "stopped" ? (
         <Button className="h-11 min-w-28 px-4 sm:h-8" disabled={busy}
-          onClick={() => run(`Starting CT ${vmid}`, () => startContainer(vmid))}>
+          onClick={() => run(`Starting CT ${vmid}`, () => power("start"))}>
           Start CT {vmid}
         </Button>
       ) : (
@@ -260,7 +267,7 @@ export function ServiceSheet({ service, shownServices, onClose, onChanged }: Pro
                   disabled={busy}
                   onClick={() => {
                     setConfirmRestart(false);
-                    run(`Restart requested for CT ${vmid}`, () => restartContainer(vmid!));
+                    run(`Restart requested for CT ${vmid}`, () => power("restart"));
                   }}
                 >
                   Restart

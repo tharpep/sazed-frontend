@@ -351,8 +351,10 @@ describe("what isn't known to be fine", () => {
     expect(title(m)).toBe("Everything was up at the last check.");
   });
 
-  it("is not called up when the refresh failed", () => {
-    expect(said(headline(build({ services: [ALPHA] }), NOW, true))).toBe("Everything was up at the last check.");
+  it("says so in the panel too", () => {
+    const m = { ...build({ services: [ALPHA, service("beta", 201), service("gamma", 201)] }), stale: true };
+    expect(stateWords(m, { kind: "service", id: "alpha" }, NOW).text).toBe("Was up at the last check");
+    expect(stateWords(m, { kind: "box", id: "201" }, NOW).text).toBe("All 2 were up at the last check");
   });
 
   it("counts a service in a stopped container as down before its own check says so", () => {
@@ -452,6 +454,23 @@ describe("whether a restarted container is back", () => {
   it("doesn't wait for a service nobody checks", () => {
     expect(back(answers(30, passed, null))).toBe(true);
     expect(back(answers(30, passed, live(false), {}, { lifecycle: "planned" }))).toBe(true);
+  });
+
+  it("goes by the checks alone for a container the map leaves out", () => {
+    const given = (checked: number) =>
+      data({ services: [service("alpha", 200, { live: live(true, checked) })], containers: [container(201, "other")] });
+    expect(back(given(ASKED + 5_000))).toBe(false);
+    expect(back(given(NOW))).toBe(true);
+  });
+
+  it("names who it still waits for, and never a private service that is hidden", () => {
+    const late = { 200: { text: null, short: "Not back yet", askedAt: ASKED } };
+    const said = (given: MachineData, revealed: boolean) =>
+      buildMachine(given, revealed, {}, NOW, late).boxes.find((b) => b.vmid === 200)?.problem?.text ?? null;
+    const hidden = answers(30, passed, live(false), {}, { private: true });
+    expect(said(hidden, true)).toBe("It restarted, but Beta hasn't passed a check yet.");
+    expect(said(hidden, false)).toBeNull();
+    expect(said(answers(30, live(false), live(false), {}, { private: true }), false)).toBe("It restarted, but Alpha hasn't passed a check yet.");
   });
 
   it("waits for a private service only once it is revealed", () => {
