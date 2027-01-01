@@ -362,11 +362,27 @@ describe("what isn't known to be fine", () => {
   it("says so of Proxmox, whose figures stay on the page after a failed refresh", () => {
     const given = data({ services: [service("proxmox", null), ALPHA] });
     const host: MachineData["host"] = { cpu_percent: 1, mem_used_bytes: 1, mem_total_bytes: 2, rootfs_used_bytes: 1, rootfs_total_bytes: 2, uptime_seconds: 3 * 86_400, storage: [] };
-    const words = (figures: MachineData["host"], stale: boolean) =>
-      stateWords({ ...buildMachine({ ...given, host: figures }, false, {}, NOW), stale }, { kind: "machine" }, NOW).text;
+    const words = (figures: MachineData["host"], missed: boolean) =>
+      stateWords(buildMachine({ ...given, host: figures }, false, {}, NOW, {}, missed), { kind: "machine" }, NOW).text;
     expect(words(host, false)).toBe("Up for 3 days");
     expect(words(host, true)).toBe("Was up at the last check");
     expect(words(null, true)).toBe("Was up at the last check");
+  });
+
+  it("still says how long Proxmox has been up when only the checks have stopped", () => {
+    const given = data({ services: [service("proxmox", null), ALPHA] });
+    const host: MachineData["host"] = { cpu_percent: 1, mem_used_bytes: 1, mem_total_bytes: 2, rootfs_used_bytes: 1, rootfs_total_bytes: 2, uptime_seconds: 3 * 86_400, storage: [] };
+    const stopped = { ...given.services, poller_running: false };
+    const words = (figures: MachineData["host"]) => stateWords(buildMachine({ ...given, services: stopped, host: figures }, false, {}, NOW), { kind: "machine" }, NOW).text;
+    expect(words(host)).toBe("Up for 3 days");
+    expect(words(null)).toBe("Was up at the last check");
+  });
+
+  it("says so of a container with no service", () => {
+    const given = data({ services: [ALPHA], disks: [stored(201, "spare")] });
+    const words = (missed: boolean) => stateWords(buildMachine(given, false, {}, NOW, {}, missed), { kind: "box", id: "201" }, NOW).text;
+    expect(words(false)).toBe("Running");
+    expect(words(true)).toBe("Was running at the last check");
   });
 
   it("says so in the list", () => {
@@ -481,13 +497,14 @@ describe("whether a restarted container is back", () => {
     expect(back(answers(30, passed, live(false), {}, { lifecycle: "planned" }))).toBe(true);
   });
 
-  it("gives a container the map leaves out 30 seconds to boot, then goes by the checks", () => {
-    const given = (health: Service["live"]) => data({ services: [service("alpha", 200, { live: health })], containers: [container(201, "other")] });
-    expect(back(given(live(true, ASKED + 5_000)))).toBe(false);
-    expect(back(given(live(true, ASKED + 35_000)))).toBe(false);
-    expect(back(given(live(true, NOW)))).toBe(true);
-    expect(isBack(given(null), 200, ASKED, ASKED + 5_000, false)).toBe(false);
-    expect(back(given(null))).toBe(true);
+  it("goes by the container's own answer when the map leaves it out", () => {
+    const given = (...unmapped: MapContainer[]): MachineData => ({
+      ...data({ services: [service("alpha", 200, { live: passed })], containers: [container(201, "other")] }),
+      unmapped,
+    });
+    expect(back(given(container(200, "tools")))).toBe(false);
+    expect(back(given(container(200, "tools", { uptime_seconds: 30 })))).toBe(true);
+    expect(back(given())).toBe(false);
   });
 
   it("names who it still waits for, and never a private service that is hidden", () => {

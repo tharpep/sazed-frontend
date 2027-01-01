@@ -24,7 +24,7 @@ import {
   type ServiceDetail,
   type ServiceStateUpdate,
 } from "@/api/homelab";
-import { STATUS_LABEL, StatusDot, fmtTime, statusLine, statusOf } from "./format";
+import { StatusDot, fmtTime, statusLine, statusOf } from "./format";
 import { noPowerWords, type Power } from "./machine/model";
 import { forget, press } from "./machine/moves";
 
@@ -160,7 +160,7 @@ export function ServiceSheet({ service, shownServices, now, old, onClose, onChan
           </span>
         )
       }
-      description={s && (s.description || STATUS_LABEL[kind])}
+      description={s && (s.description || statusLine(s, now, old))}
       footer={footer}
     >
       {s && (

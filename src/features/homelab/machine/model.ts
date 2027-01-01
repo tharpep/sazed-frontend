@@ -59,6 +59,7 @@ export interface MachineData {
   map: ArchMap | null;
   host: HostStatus | null;
   storage: StorageResponse | null;
+  unmapped?: MapContainer[];
 }
 
 export type State = "up" | "down" | "maintenance" | "unknown" | "restarting";
@@ -149,6 +150,7 @@ export interface Machine {
   readAt: string | null;
   checking: boolean;
   stale: boolean;
+  missed: boolean;
   history: boolean;
 }
 
@@ -225,7 +227,7 @@ function boxLine(box: Box, items: Item[], now: number): Box["line"] {
 
 function spelled(problem: Problem, data: MachineData, vmid: number, now: number, revealed: boolean): Problem | null {
   if (problem.text !== null) return problem;
-  const names = waitingFor(data, vmid, problem.askedAt ?? now, now, revealed).map((s) => s.name);
+  const names = waitingFor(data, vmid, now, revealed).map((s) => s.name);
   return names.length ? { ...problem, text: `It restarted, but ${listed(names)} ${names.length === 1 ? "hasn't" : "haven't"} passed a check yet.` } : null;
 }
 
@@ -369,7 +371,7 @@ function hostOf({ services, host, storage }: MachineData): Host {
   };
 }
 
-export function buildMachine(data: MachineData, revealed: boolean, moves: Moves, now: number, problems: Problems = {}): Machine {
+export function buildMachine(data: MachineData, revealed: boolean, moves: Moves, now: number, problems: Problems = {}, missed = false): Machine {
   const boxes = boxesOf(data, revealed, moves, problems, now);
   const { last_cycle_at, poller_running } = data.services;
   const owned = new Set(data.services.services.map((s) => s.container));
@@ -382,7 +384,8 @@ export function buildMachine(data: MachineData, revealed: boolean, moves: Moves,
     checkedAt: last_cycle_at,
     readAt: data.map?.generated_at ?? last_cycle_at,
     checking: poller_running,
-    stale: checksAreOld(data.services, now),
+    stale: missed || checksAreOld(data.services, now),
+    missed,
     history: data.services.state_available,
   };
 }
@@ -516,7 +519,8 @@ export function stateWords(m: Machine, target: Target, now: number): { text: str
   if (target.kind === "machine") {
     if (m.host.down) return { text: "Not answering", tone: "err" };
     if (m.host.item?.state === "maintenance") return { text: "In maintenance", tone: "warn" };
-    if (m.stale && (m.host.uptime || m.host.item?.state === "up")) return { text: "Was up at the last check", tone: "quiet" };
+    const upNow = m.host.uptime ? !m.missed : !m.stale;
+    if (!upNow && (m.host.uptime || m.host.item?.state === "up")) return { text: "Was up at the last check", tone: "quiet" };
     if (m.host.uptime) return { text: `Up for ${lasting(m.host.uptime)}`, tone: "quiet" };
     return { text: m.host.item?.state === "up" ? "Up" : "Not checked", tone: "quiet" };
   }
@@ -524,6 +528,7 @@ export function stateWords(m: Machine, target: Target, now: number): { text: str
   if (!box) return { text: "", tone: "quiet" };
   const item = itemOf(m, target);
   if (!item) {
+    if (!box.listed && m.missed) return { text: "Was running at the last check", tone: "quiet" };
     if (!box.listed) return { text: box.uptime ? `Running for ${lasting(box.uptime)}` : "Running", tone: "quiet" };
     const all = box.services.length;
     const inState = box.services.filter((s) => s.state === box.state).length;
@@ -608,22 +613,21 @@ export function confirmWords(m: Machine, box: Box): string[] {
 
 const BOOT_SLACK_MS = 2_000;
 const CHECK_ROUND_MS = 10_000;
-const LONGEST_BOOT_MS = 30_000;
 
-function bootOf(data: MachineData, vmid: number, askedAt: number, now: number): number | null {
-  const containers = data.map?.nodes.flatMap((n) => n.containers) ?? [];
-  const container = containers.find((c) => c.vmid === vmid);
-  if (!container) return containers.length && now >= askedAt + LONGEST_BOOT_MS ? askedAt + LONGEST_BOOT_MS : null;
-  return container.status === "running" ? now - container.uptime_seconds * 1000 : null;
+export const mapped = (map: ArchMap | null): MapContainer[] => map?.nodes.flatMap((n) => n.containers) ?? [];
+
+function bootOf({ map, unmapped = [] }: MachineData, vmid: number, now: number): number | null {
+  const container = [...mapped(map), ...unmapped].find((c) => c.vmid === vmid);
+  return container?.status === "running" ? now - container.uptime_seconds * 1000 : null;
 }
 
 export function bootedSince(data: MachineData, vmid: number, askedAt: number, now: number): boolean | null {
-  const bootedAt = bootOf(data, vmid, askedAt, now);
+  const bootedAt = bootOf(data, vmid, now);
   return bootedAt === null ? null : bootedAt >= askedAt - BOOT_SLACK_MS;
 }
 
-function waitingFor(data: MachineData, vmid: number, askedAt: number, now: number, revealed: boolean): Service[] {
-  const bootedAt = bootOf(data, vmid, askedAt, now) ?? Infinity;
+function waitingFor(data: MachineData, vmid: number, now: number, revealed: boolean): Service[] {
+  const bootedAt = bootOf(data, vmid, now) ?? Infinity;
   return visibleServices(data.services.services, revealed).filter((s) => {
     if (s.container !== vmid || s.lifecycle === "planned" || !s.live) return false;
     return !s.live.checked_ok || !s.live.checked_at || Date.parse(s.live.checked_at) <= bootedAt + CHECK_ROUND_MS;
@@ -631,7 +635,7 @@ function waitingFor(data: MachineData, vmid: number, askedAt: number, now: numbe
 }
 
 export const isBack = (data: MachineData, vmid: number, askedAt: number, now: number, revealed: boolean): boolean =>
-  !!bootedSince(data, vmid, askedAt, now) && !waitingFor(data, vmid, askedAt, now, revealed).length;
+  !!bootedSince(data, vmid, askedAt, now) && !waitingFor(data, vmid, now, revealed).length;
 
 export interface Moment {
   key: string;

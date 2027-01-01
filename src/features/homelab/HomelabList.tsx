@@ -58,6 +58,7 @@ export function HomelabList({ onMap }: { onMap: () => void }) {
       setError(errorText(services.reason));
     }
     if (hostResult.status === "fulfilled") setHost(hostResult.value);
+    else if (services.status === "fulfilled") setHost(null);
     setNow(Date.now());
     setLoading(false);
   }, []);
@@ -142,7 +143,7 @@ export function HomelabList({ onMap }: { onMap: () => void }) {
                         : `${s.name} ${pct(s.used_bytes, s.total_bytes)}`
                     )
                     .join(", ")}{" "}
-                  {!old && `· Up ${uptime(host.uptime_seconds)}`}
+                  {!error && `· Up ${uptime(host.uptime_seconds)}`}
                 </p>
               )}
             </section>
