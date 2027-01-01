@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { cn } from "@/lib/utils";
@@ -9,9 +9,12 @@ import { PcWindow } from "./pc-window/PcWindow";
 export default function Mock() {
   const [search, setSearch] = useSearchParams();
   const state = STATES.find((s) => s === search.get("data")) ?? "empty";
+  const from = STATES.find((s) => s === search.get("from")) ?? "routine";
+  const [note, setNote] = useState("The handheld test should use the small model first.");
   const go = useCallback(
     (next: State) =>
       setSearch((prev) => {
+        prev.set("from", prev.get("data") ?? "empty");
         prev.set("data", next);
         return prev;
       }),
@@ -27,7 +30,7 @@ export default function Mock() {
         !corner && state !== "game" && "pt-[clamp(16px,14vh,140px)]"
       )}
     >
-      <PcWindow key={state} state={state} go={go} />
+      <PcWindow key={state} state={state} from={from} note={note} setNote={setNote} go={go} />
     </div>
   );
 }

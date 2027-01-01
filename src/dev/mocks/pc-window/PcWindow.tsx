@@ -13,6 +13,9 @@ const ICONS = { pc: MonitorCheck, game: Gamepad2, study: BookOpen, build: Hammer
 
 interface Props {
   state: State;
+  from: State;
+  note: string;
+  setNote: (note: string) => void;
   go: (next: State) => void;
 }
 
@@ -21,9 +24,10 @@ function Key({ children }: { children: ReactNode }) {
 }
 
 function Main({ children, onClick }: { children: ReactNode; onClick?: () => void }) {
+  const [pressed, setPressed] = useState(false);
   return (
-    <Button data-main onClick={onClick}>
-      {children} <CornerDownLeft aria-hidden="true" className="opacity-70" />
+    <Button data-main onClick={onClick ?? (() => setPressed(true))}>
+      {pressed ? "Not part of this mockup" : children} <CornerDownLeft aria-hidden="true" className="opacity-70" />
     </Button>
   );
 }
@@ -36,7 +40,7 @@ function Ask({ value, onChange, onEnter, onMove, placeholder, slim }: { value: s
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);
   const keys = (e: KeyboardEvent) => {
-    if (e.key === "Enter") onEnter();
+    if (e.key === "Enter" && !e.repeat) onEnter();
     const on = e.key === "ArrowDown" || (e.key === "ArrowRight" && !value);
     const back = e.key === "ArrowUp" || (e.key === "ArrowLeft" && !value);
     if (on || back) {
@@ -143,7 +147,7 @@ function Findings({ items }: { items: Finding[] }) {
   );
 }
 
-function Body({ state, go }: Props) {
+function Body({ state, go, note }: Pick<Props, "state" | "go" | "note">) {
   const [copied, setCopied] = useState(false);
   const command = 'Get-ChildItem "$HOME\\Downloads" -Force | Remove-Item -Recurse -Force';
   if (state === "answering")
@@ -173,7 +177,7 @@ function Body({ state, go }: Props) {
         <Findings items={items} />
         {state !== "worst" && <p className="text-meta text-ink-2">Antivirus and the firewall are on.</p>}
         <Actions>
-          <Main>{state === "worst" ? "Open Windows Security" : "Show me how to stop it"}</Main>
+          <Main>{state === "worst" ? "Open Windows Security" : "Show me how to stop the crashing"}</Main>
           <Button variant="outline" onClick={() => go("kept")}>
             <Pin /> Keep in the corner
           </Button>
@@ -247,7 +251,7 @@ function Body({ state, go }: Props) {
         <Head>Save this to your notes?</Head>
         <div className="rounded-[10px] border border-line bg-surface px-3.5 py-3">
           <p className="text-caption text-muted-foreground">New note in Inbox</p>
-          <p className="text-body text-ink">The handheld test should use the small model first.</p>
+          <p className="text-body text-ink">{note}</p>
         </div>
         <Actions>
           <Main onClick={() => go("empty")}>Save note</Main>
@@ -273,8 +277,7 @@ function Body({ state, go }: Props) {
           <Button
             variant="outline"
             onClick={() => {
-              void navigator.clipboard?.writeText(command).catch(() => undefined);
-              setCopied(true);
+              void navigator.clipboard?.writeText(command).then(() => setCopied(true), () => setCopied(false));
             }}
           >
             {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy command"}
@@ -301,7 +304,7 @@ function Body({ state, go }: Props) {
         <p className="text-body text-ink-2">The local model didn't start, so these are the facts without an explanation.</p>
         <Findings items={FINDINGS.map((f) => ({ ...f, means: "" }))} />
         <Actions>
-          <Main>Show me how to stop it</Main>
+          <Main>Show me how to stop the crashing</Main>
           <Button variant="outline" onClick={() => go("answering")}>
             Explain them
           </Button>
@@ -326,6 +329,12 @@ const SOURCE: Partial<Record<State, string>> = {
 
 const MIDWAY: State[] = ["answering", "routine", "asking"];
 
+const LEFT: Partial<Record<State, { name: string; where: string; goes: State }>> = {
+  routine: { name: "Back to Study", where: "Waiting for you at step 3 of 4", goes: "routine" },
+  asking: { name: "Back to your note", where: "Not saved yet", goes: "asking" },
+  answering: { name: "Back to Check my PC", where: "Done. 2 things to fix", goes: "health" },
+};
+
 const PLACEHOLDER: Partial<Record<State, string>> = { routine: "Or type a length", asking: "Or change the note" };
 
 function Foot({ away, state, next, close }: { away: boolean; state: State; next?: Routine; close: () => void }) {
@@ -342,7 +351,7 @@ function Foot({ away, state, next, close }: { away: boolean; state: State; next?
           {away && <span className="flex-none text-warn">Sazed can't be reached</span>}
         </span>
       ) : (
-        <span className={cn(state === "offline" && "text-warn")}>{SOURCE[state] ?? "This PC and Sazed are ready"}</span>
+        <span className={cn((away || state === "offline") && "text-warn")}>{(away && SOURCE.offline) || (SOURCE[state] ?? "This PC and Sazed are ready")}</span>
       )}
       <Button variant="ghost" size="sm" onClick={close} className="-mr-2 ml-auto text-caption text-muted-foreground">
         {MIDWAY.includes(state) ? "Hide" : "Close"} <Key>Esc</Key>
@@ -444,7 +453,7 @@ function Alert({ go }: { go: (s: State) => void }) {
   );
 }
 
-export function PcWindow({ state, go }: Props) {
+export function PcWindow({ state, from, note, setNote, go }: Props) {
   const [text, setText] = useState(state === "typing" ? "ga" : "");
   const box = useRef<HTMLElement>(null);
   const away = state === "away";
@@ -456,9 +465,11 @@ export function PcWindow({ state, go }: Props) {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [close]);
-  const hits = ROUTINES.filter((r) => text && r.name.toLowerCase().includes(text.toLowerCase()));
-  const typing = text.length > 0;
-  const body = <Body state={state} go={go} />;
+  const find = (v: string) => ROUTINES.filter((r) => v && r.name.toLowerCase().includes(v.toLowerCase()));
+  const hits = find(text);
+  const replying = state === "routine" || state === "asking";
+  const typing = text.length > 0 && !replying;
+  const body = <Body state={state} go={go} note={note} />;
   const answering = !["empty", "away", "waiting", "typing", "kept", "game", "alert"].includes(state);
 
   useEffect(() => {
@@ -474,45 +485,60 @@ export function PcWindow({ state, go }: Props) {
   const matches = (
     <div className="space-y-0.5 border-t border-line p-2">
       {hits.map((r, i) => (
-        <RoutineRow key={r.id} routine={r} selected={i === at} onRun={() => run(r)} />
+        <RoutineRow key={r.id} routine={r} off={away && r.needsSazed} selected={i === at} onRun={() => run(r)} />
       ))}
       {["Ask here", "Ask Sazed"].map((name, i) => (
         <Button
           key={name}
           variant="ghost"
+          disabled={away && i === 1}
           onClick={() => go(i === 0 ? "widget" : "recap")}
           className={cn("h-11 w-full justify-start gap-3 rounded-lg px-3 text-left text-ink", hits.length + i === at && "bg-raised")}
         >
           <span className="font-medium">{name}</span>
-          <span className="min-w-0 truncate text-meta font-normal text-muted-foreground">{i === 0 ? "Stays on this PC" : "Knows your notes and calendar"}</span>
+          <span className="min-w-0 truncate text-meta font-normal text-muted-foreground">{i === 0 ? "Stays on this PC" : away ? "Can't be reached" : "Knows your notes and calendar"}</span>
         </Button>
       ))}
     </div>
   );
   const type = (v: string) => {
+    const found = find(v);
+    const first = found.findIndex((r) => !(away && r.needsSazed));
     setText(v);
-    setAt(0);
+    setAt(first < 0 ? found.length : first);
   };
-  const rows = typing ? hits.length + 2 : answering ? 0 : ROUTINES.length;
+  const lead = state === "waiting" ? 1 : 0;
+  const rows = typing ? hits.length + 2 : answering ? 0 : ROUTINES.length + lead;
   const move = (by: number) => rows && setAt((n) => (n + by + rows) % rows);
+  const left = LEFT[from] ?? LEFT.routine!;
   const waiting = state === "waiting" && (
-    <Button variant="ghost" onClick={() => go("routine")} className="h-11 w-full justify-start gap-3 rounded-lg bg-raised px-3 text-left text-ink">
-      <BookOpen className="text-ink-2" /> Back to Study
-      <span className="min-w-0 flex-1 truncate text-meta font-normal text-muted-foreground">Waiting for you at step 3 of 4</span>
-      <Key>
-        <CornerDownLeft aria-label="Enter" className="inline size-3" />
-      </Key>
+    <Button variant="ghost" onClick={() => go(left.goes)} className={cn("h-11 w-full justify-start gap-3 rounded-lg px-3 text-left text-ink", at === 0 && "bg-raised")}>
+      <History className="text-ink-2" /> {left.name}
+      <span className="min-w-0 flex-1 truncate text-meta font-normal text-muted-foreground">{left.where}</span>
+      {at === 0 && (
+        <Key>
+          <CornerDownLeft aria-label="Enter" className="inline size-3" />
+        </Key>
+      )}
     </Button>
   );
   const placeholder = PLACEHOLDER[state] ?? (answering ? "Ask a follow-up" : "Ask, or open something");
   const submit = () => {
+    if (replying && text) {
+      if (state === "routine") return go("empty");
+      setNote(text);
+      return setText("");
+    }
     if (!typing) {
       if (answering) return box.current?.querySelector<HTMLButtonElement>("[data-main]")?.click();
-      if (state === "waiting") return go("routine");
-      return away && ROUTINES[at].needsSazed ? undefined : run(ROUTINES[at]);
+      if (lead && at === 0) return go(left.goes);
+      const routine = ROUTINES[at - lead];
+      return away && routine.needsSazed ? undefined : run(routine);
     }
     const hit = hits[at];
-    return hit ? run(hit) : go(at === hits.length ? "widget" : "recap");
+    if (hit) return away && hit.needsSazed ? undefined : run(hit);
+    if (at === hits.length) return go("widget");
+    return away ? undefined : go("recap");
   };
 
   return (
@@ -527,10 +553,10 @@ export function PcWindow({ state, go }: Props) {
           : (
               <>
                 {waiting && <div className="px-2 pb-2">{waiting}</div>}
-                <RoutineTiles offline={away} selected={waiting ? -1 : at} onRun={run} />
+                <RoutineTiles offline={away} selected={at - lead} onRun={run} />
               </>
             )}
-      <Foot away={away} state={state} next={typing || answering || waiting ? undefined : ROUTINES[at]} close={close} />
+      <Foot away={away} state={state} next={typing || answering ? undefined : ROUTINES[at - lead]} close={close} />
     </section>
   );
 }

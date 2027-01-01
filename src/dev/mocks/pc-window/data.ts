@@ -1,26 +1,6 @@
 export const STATES = ["empty", "away", "waiting", "typing", "answering", "health", "widget", "recap", "routine", "asking", "handover", "offline", "failed", "game", "alert", "kept", "worst"] as const;
 export type State = (typeof STATES)[number];
 
-export const STATE_LABEL: Record<State, string> = {
-  empty: "Just opened",
-  away: "Opened, Sazed away",
-  waiting: "Opened again midway",
-  typing: "Typing",
-  answering: "Working",
-  health: "Answer",
-  widget: "Answer with a card",
-  recap: "Answer from Sazed",
-  routine: "Routine running",
-  asking: "Asks first",
-  handover: "Hands it over",
-  offline: "Asked, Sazed away",
-  failed: "Model failed",
-  game: "In a game",
-  alert: "PC alert",
-  kept: "Kept in the corner",
-  worst: "Longest case",
-};
-
 export interface Routine {
   id: string;
   name: string;
