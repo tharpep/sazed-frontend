@@ -122,7 +122,7 @@ interface ActionsProps {
 
 export function Actions({ machine, box, item, onPress, onSaved }: ActionsProps) {
   const power = powerOf(box);
-  const refused = noPowerWords(box);
+  const refused = noPowerWords(box.vmid);
   if (!power && !refused && !item) return null;
   return (
     <div className="flex flex-col gap-2">

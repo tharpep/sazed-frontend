@@ -164,7 +164,7 @@ export function MachineMap({ machine, selected, onOpen }: MachineMapProps) {
           <HostHead host={machine.host} selected={selected?.kind === "machine"} onOpen={() => onOpen({ kind: "machine" })} />
           <div className={GRID_CLASS}>
             {boxes.map((b) => (
-              <MachineBox key={b.key} box={b} selected={selected} lit={lit} onOpen={onOpen} />
+              <MachineBox key={b.key} box={b} stale={machine.stale} selected={selected} lit={lit} onOpen={onOpen} />
             ))}
           </div>
         </div>

@@ -103,7 +103,7 @@ export function fmtTime(iso: string | number): string {
 }
 
 /** One-line status text for a row: "down 5m · timeout", "up 3h", "maintenance · 12m left". */
-export function statusLine(s: Service, now = Date.now()): string {
+export function statusLine(s: Service, now: number, old: boolean): string {
   const kind = statusOf(s);
   const since = age(s.state?.since, now);
   if (kind === "maintenance") {
@@ -114,6 +114,7 @@ export function statusLine(s: Service, now = Date.now()): string {
     return `Maintenance · ${left}m left`;
   }
   if (kind === "down") return [since ? `Down ${since}` : "Down", s.live?.detail].filter(Boolean).join(" · ");
+  if (kind === "up" && old) return "Was up at the last check";
   if (kind === "up") return since ? `Up ${since}` : "Up";
   if (kind === "planned") return "Planned";
   return "Not checked yet";

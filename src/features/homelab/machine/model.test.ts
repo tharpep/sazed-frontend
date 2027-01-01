@@ -11,6 +11,7 @@ import type {
   StorageResponse,
 } from "@/api/homelab";
 
+import { statusLine } from "../format";
 import {
   boxOf,
   buildMachine,
@@ -21,6 +22,7 @@ import {
   isBack,
   itemsOf,
   momentsOf,
+  noPowerWords,
   powerOf,
   settledMoments,
   stateWords,
@@ -357,6 +359,23 @@ describe("what isn't known to be fine", () => {
     expect(stateWords(m, { kind: "box", id: "201" }, NOW).text).toBe("All 2 were up at the last check");
   });
 
+  it("says so of Proxmox, whose figures stay on the page after a failed refresh", () => {
+    const given = data({ services: [service("proxmox", null), ALPHA] });
+    const host: MachineData["host"] = { cpu_percent: 1, mem_used_bytes: 1, mem_total_bytes: 2, rootfs_used_bytes: 1, rootfs_total_bytes: 2, uptime_seconds: 3 * 86_400, storage: [] };
+    const words = (figures: MachineData["host"], stale: boolean) =>
+      stateWords({ ...buildMachine({ ...given, host: figures }, false, {}, NOW), stale }, { kind: "machine" }, NOW).text;
+    expect(words(host, false)).toBe("Up for 3 days");
+    expect(words(host, true)).toBe("Was up at the last check");
+    expect(words(null, true)).toBe("Was up at the last check");
+  });
+
+  it("says so in the list", () => {
+    const up = service("alpha", 200, { state: state({ since: iso(NOW - 3 * 3_600_000) }) });
+    expect(statusLine(up, NOW, false)).toBe("Up 3h");
+    expect(statusLine(up, NOW, true)).toBe("Was up at the last check");
+    expect(statusLine(service("alpha", 200, down(NOW - 3 * 3_600_000)), NOW, true)).toBe("Down 3h");
+  });
+
   it("counts a service in a stopped container as down before its own check says so", () => {
     const m = build({
       services: [service("alpha", 200, { state: state({ since: iso(at(1, 0)) }) }), service("beta", 201, { depends_on: ["alpha"] })],
@@ -408,6 +427,12 @@ describe("the power button", () => {
   ] as const)("%s", (_, key, power) => {
     expect(powerOf(boxOf(m, { kind: "box", id: key })!)).toBe(power);
   });
+
+  it("says why for container 108, in the map and the list", () => {
+    expect(noPowerWords(108)).toBe("It can't be restarted from here.");
+    expect(noPowerWords(202)).toBeNull();
+    expect(noPowerWords(null)).toBeNull();
+  });
 });
 
 describe("whether a restarted container is back", () => {
@@ -456,11 +481,13 @@ describe("whether a restarted container is back", () => {
     expect(back(answers(30, passed, live(false), {}, { lifecycle: "planned" }))).toBe(true);
   });
 
-  it("goes by the checks alone for a container the map leaves out", () => {
-    const given = (checked: number) =>
-      data({ services: [service("alpha", 200, { live: live(true, checked) })], containers: [container(201, "other")] });
-    expect(back(given(ASKED + 5_000))).toBe(false);
-    expect(back(given(NOW))).toBe(true);
+  it("gives a container the map leaves out 30 seconds to boot, then goes by the checks", () => {
+    const given = (health: Service["live"]) => data({ services: [service("alpha", 200, { live: health })], containers: [container(201, "other")] });
+    expect(back(given(live(true, ASKED + 5_000)))).toBe(false);
+    expect(back(given(live(true, ASKED + 35_000)))).toBe(false);
+    expect(back(given(live(true, NOW)))).toBe(true);
+    expect(isBack(given(null), 200, ASKED, ASKED + 5_000, false)).toBe(false);
+    expect(back(given(null))).toBe(true);
   });
 
   it("names who it still waits for, and never a private service that is hidden", () => {

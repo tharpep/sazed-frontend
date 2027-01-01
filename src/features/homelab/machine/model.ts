@@ -516,6 +516,7 @@ export function stateWords(m: Machine, target: Target, now: number): { text: str
   if (target.kind === "machine") {
     if (m.host.down) return { text: "Not answering", tone: "err" };
     if (m.host.item?.state === "maintenance") return { text: "In maintenance", tone: "warn" };
+    if (m.stale && (m.host.uptime || m.host.item?.state === "up")) return { text: "Was up at the last check", tone: "quiet" };
     if (m.host.uptime) return { text: `Up for ${lasting(m.host.uptime)}`, tone: "quiet" };
     return { text: m.host.item?.state === "up" ? "Up" : "Not checked", tone: "quiet" };
   }
@@ -582,12 +583,12 @@ export function hitWords(m: Machine, target: Target): Bit[] {
 }
 
 export function powerOf(box: Box): Power | null {
-  if (box.vmid === null || !box.listed || NO_RESTART.includes(box.vmid)) return null;
+  if (box.vmid === null || !box.listed || noPowerWords(box.vmid)) return null;
   return box.stopped ? "start" : "restart";
 }
 
-export const noPowerWords = (box: Box): string | null =>
-  box.vmid !== null && NO_RESTART.includes(box.vmid) ? "It can't be restarted from here." : null;
+export const noPowerWords = (vmid: number | null): string | null =>
+  vmid !== null && NO_RESTART.includes(vmid) ? "It can't be restarted from here." : null;
 
 export function confirmWords(m: Machine, box: Box): string[] {
   const own = box.services.map((s) => s.id);
@@ -607,11 +608,12 @@ export function confirmWords(m: Machine, box: Box): string[] {
 
 const BOOT_SLACK_MS = 2_000;
 const CHECK_ROUND_MS = 10_000;
+const LONGEST_BOOT_MS = 30_000;
 
 function bootOf(data: MachineData, vmid: number, askedAt: number, now: number): number | null {
   const containers = data.map?.nodes.flatMap((n) => n.containers) ?? [];
   const container = containers.find((c) => c.vmid === vmid);
-  if (!container) return containers.length ? askedAt : null;
+  if (!container) return containers.length && now >= askedAt + LONGEST_BOOT_MS ? askedAt + LONGEST_BOOT_MS : null;
   return container.status === "running" ? now - container.uptime_seconds * 1000 : null;
 }
 

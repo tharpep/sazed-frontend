@@ -142,7 +142,7 @@ export function HomelabList({ onMap }: { onMap: () => void }) {
                         : `${s.name} ${pct(s.used_bytes, s.total_bytes)}`
                     )
                     .join(", ")}{" "}
-                  · Up {uptime(host.uptime_seconds)}
+                  {!old && `· Up ${uptime(host.uptime_seconds)}`}
                 </p>
               )}
             </section>
@@ -155,7 +155,7 @@ export function HomelabList({ onMap }: { onMap: () => void }) {
               </h2>
               <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
                 {group.services.map((s) => (
-                  <ServiceRow key={s.id} service={s} now={now} onOpen={() => openService(s.id)} />
+                  <ServiceRow key={s.id} service={s} now={now} old={old} onOpen={() => openService(s.id)} />
                 ))}
               </ul>
             </section>
@@ -166,6 +166,8 @@ export function HomelabList({ onMap }: { onMap: () => void }) {
       <ServiceSheet
         service={selected}
         shownServices={shown}
+        now={now}
+        old={old}
         onClose={closeService}
         onChanged={load}
       />
@@ -173,7 +175,7 @@ export function HomelabList({ onMap }: { onMap: () => void }) {
   );
 }
 
-function ServiceRow({ service: s, now, onOpen }: { service: Service; now: number; onOpen: () => void }) {
+function ServiceRow({ service: s, now, old, onOpen }: { service: Service; now: number; old: boolean; onOpen: () => void }) {
   const kind = statusOf(s);
   return (
     <li className="flex items-center">
@@ -189,7 +191,7 @@ function ServiceRow({ service: s, now, onOpen }: { service: Service; now: number
             {s.lifecycle === "retiring" && <span className="text-muted-foreground"> · retiring</span>}
           </span>
           <span className={cn("truncate text-caption", kind === "down" ? "text-destructive" : "text-muted-foreground")}>
-            {statusLine(s, now)}
+            {statusLine(s, now, old)}
           </span>
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

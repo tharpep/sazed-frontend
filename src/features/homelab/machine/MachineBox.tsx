@@ -20,6 +20,8 @@ const STATE_WORD: Record<State, string> = {
   restarting: "restarting",
 };
 
+const stateWord = (state: State, stale: boolean) => (state === "up" && stale ? "was up at the last check" : STATE_WORD[state]);
+
 export const TONE_CLASS: Record<Tone, string> = { err: "text-destructive", warn: "text-warn", quiet: "text-ink-2" };
 
 const EDGE_CLASS: Record<Tone, string> = { err: "border-destructive", warn: "border-warn", quiet: "" };
@@ -30,11 +32,11 @@ export function Square({ state }: { state: State }) {
   return <i aria-hidden="true" className={cn("block size-3 shrink-0 rounded-[3px]", SQUARE_CLASS[state])} />;
 }
 
-function NamedService({ item, selected, hit, onOpen }: { item: Item; selected: boolean; hit: boolean | null; onOpen: () => void }) {
+function NamedService({ item, stale, selected, hit, onOpen }: { item: Item; stale: boolean; selected: boolean; hit: boolean | null; onOpen: () => void }) {
   return (
     <Button
       variant="ghost"
-      aria-label={`${item.name}, ${STATE_WORD[item.state]}`}
+      aria-label={`${item.name}, ${stateWord(item.state, stale)}`}
       aria-current={selected || undefined}
       onClick={onOpen}
       className={cn(
@@ -79,12 +81,13 @@ function placeClass({ services, cell }: Box): string {
 
 interface MachineBoxProps {
   box: Box;
+  stale: boolean;
   selected: Target | null;
   lit: Lit | null;
   onOpen: (target: Target) => void;
 }
 
-export function MachineBox({ box, selected, lit, onOpen }: MachineBoxProps) {
+export function MachineBox({ box, stale, selected, lit, onOpen }: MachineBoxProps) {
   const isMobile = useIsMobile();
   const target = targetOfBox(box);
   const part = boxPart(box.key);
@@ -110,7 +113,7 @@ export function MachineBox({ box, selected, lit, onOpen }: MachineBoxProps) {
         {box.line ? (
           <span className={cn("text-caption [overflow-wrap:anywhere]", TONE_CLASS[box.line.tone], box.line.tone === "err" && "font-medium", dim && box.line.tone === "quiet" && "text-muted-foreground")}>{box.line.text}</span>
         ) : (
-          box.state === "up" && <span className="sr-only">up</span>
+          box.state === "up" && <span className="sr-only">{stateWord("up", stale)}</span>
         )}
       </Button>
       {several && (
@@ -120,6 +123,7 @@ export function MachineBox({ box, selected, lit, onOpen }: MachineBoxProps) {
               <NamedService
                 key={s.id}
                 item={s}
+                stale={stale}
                 selected={selected?.kind === "service" && selected.id === s.id}
                 hit={lit && lit.services.has(s.id)}
                 onOpen={() => onOpen({ kind: "service", id: s.id })}
