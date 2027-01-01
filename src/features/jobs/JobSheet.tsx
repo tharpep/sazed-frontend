@@ -204,7 +204,7 @@ function JobBody({ job, say, onOpenJob, onSteered }: BodyProps) {
   const dispatch = job.kind === "dispatch";
   const stopped = job.status === "failed" || job.status === "timed_out";
   const done = job.status === "succeeded";
-  const result = job.status === "needs_input" ? withoutAsk(job.result ?? "") : job.result;
+  const result = job.status === "needs_input" ? withoutAsk(job.result ?? "") : job.result?.replace(/^([*`_ ]*)NEEDS_INPUT:/m, "$1It asked:");
   const trail = { steps: fromJob(stepsOfJob(job), job.status === "running"), state: trailState(job.status) };
   const prompt = dispatch ? fullPlan(job) : job.prompt;
   const changed = job.meta.changed_files ?? [];

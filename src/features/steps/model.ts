@@ -94,7 +94,10 @@ function told(rawTool: string, target: string): Pick<Step, "place" | "words" | "
   if (place === "notes" || place === "tasks") return { place, words: ["Used", spaced(tool), target].filter(Boolean).join(" ") };
   if (SEARCHES.test(tool)) return { place, words: target ? `Looked for ${target}` : "Searched" };
   if (place === "web") return { place, words: target ? `Opened ${page(target)}` : "Opened a page", on: site(target) || undefined };
-  if (place === "run") return { place, words: target ? `Ran ${target}` : "Ran a command", on: target || undefined };
+  if (place === "run") {
+    const command = target === "cd" ? "" : target;
+    return { place, words: command ? `Ran ${command}` : "Ran a command", on: command || undefined };
+  }
   if (place === "helper") return { place, words: target ? `Sent ${target}` : "Sent a helper", on: target || undefined };
   const verb = place === "look" ? "Read" : "Changed";
   return { place, words: target ? `${verb} ${fileName(target)}` : `${verb} a file`, on: target ? fileName(target) : undefined };

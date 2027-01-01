@@ -184,6 +184,11 @@ describe("fromSession", () => {
     expect(fromSession([row(1, null, null, { text: "Ran a command" })], false)[0]).toMatchObject({ place: "other", words: "Ran a command" });
   });
 
+  it("does not name a change of folder as the command", () => {
+    const [step] = fromSession([row(1, "Bash", "cd")], false);
+    expect([step.words, step.on]).toEqual(["Ran a command", undefined]);
+  });
+
   it("gives no steps for no rows", () => {
     expect(fromSession([], true)).toEqual([]);
     expect(fromSession([marker(1, "prompt")], true)).toEqual([]);

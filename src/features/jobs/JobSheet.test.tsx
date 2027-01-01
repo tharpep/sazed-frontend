@@ -234,6 +234,11 @@ describe("the question", () => {
     expect(posts()).toEqual([["/jobs/j-1/continue", { instruction: "The compact one" }]]);
     expect(onOpenJob).toHaveBeenCalledWith("j-2");
   });
+
+  it("reads in plain words in the answer of a job that is over", async () => {
+    await open({ ...CASES.cancelled, result: `I compared both.\n\nNEEDS_INPUT: ${QUESTION}` });
+    expect(clean(region("Result")!)).toContain(`It asked: ${QUESTION}`);
+  });
 });
 
 describe("the buttons", () => {

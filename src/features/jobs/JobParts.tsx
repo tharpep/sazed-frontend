@@ -64,7 +64,7 @@ export function Answer({ result }: { result: string }) {
       </Fold>
     );
   return (
-    <section aria-label="Result" className="prose-journal text-body">
+    <section aria-label="Result" className="prose-journal text-body [overflow-wrap:anywhere]">
       <ReactMarkdown remarkPlugins={[remarkGfm]}>{result}</ReactMarkdown>
     </section>
   );
