@@ -8,7 +8,7 @@ export function goTo(target: NavTarget) {
 }
 
 export function openSystem(view: "homelab" | "activity") {
-  if (view === "homelab") useNavStore.getState().setSub("system:homelab", "list");
+  if (view === "homelab") useNavStore.getState().setSub("system:homelab", "map");
   useNavStore.getState().go("system", view);
 }
 

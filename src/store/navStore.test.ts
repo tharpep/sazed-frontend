@@ -131,6 +131,10 @@ describe("navStore sub: each view's third-level choice", () => {
     ).toEqual({ "system:homelab": "list" });
   });
 
+  it.each(["storage", "links"])("drops the saved Homelab view %s, which the map replaced", (view) => {
+    expect(loadSubs({ "system:homelab": view })).toEqual({});
+  });
+
   it("loads nothing from a saved value that is not an object", () => {
     expect(loadSubs(null)).toEqual({});
     expect(loadSubs("map")).toEqual({});
@@ -138,9 +142,9 @@ describe("navStore sub: each view's third-level choice", () => {
   });
 
   it("stores a valid choice per view", () => {
-    useNavStore.getState().setSub("system:homelab", "storage");
+    useNavStore.getState().setSub("system:homelab", "list");
     useNavStore.getState().setSub("system:activity", "errors");
-    expect(useNavStore.getState().sub).toEqual({ "system:homelab": "storage", "system:activity": "errors" });
+    expect(useNavStore.getState().sub).toEqual({ "system:homelab": "list", "system:activity": "errors" });
   });
 
   it("keeps a view's named picker under its own key", () => {

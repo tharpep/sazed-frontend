@@ -1,5 +1,10 @@
 import { cn } from "@/lib/utils";
-import type { Service } from "@/api/homelab";
+import type { Service, ServicesResponse } from "@/api/homelab";
+
+const OLD_AFTER_MS = 5 * 60_000;
+
+export const checksAreOld = ({ poller_running, last_cycle_at }: ServicesResponse, now: number): boolean =>
+  !poller_running || !last_cycle_at || now - Date.parse(last_cycle_at) > OLD_AFTER_MS;
 
 export type StatusKind = "up" | "down" | "maintenance" | "unknown" | "planned";
 
@@ -54,17 +59,6 @@ export function StatusDot({ kind, className }: { kind: StatusKind; className?: s
         className
       )}
     />
-  );
-}
-
-/** A labeled stat tile, as used in the map panel and the storage card. */
-export function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="rounded-md bg-surface px-2.5 py-2">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="text-sm font-medium text-ink">{value}</div>
-      {note && <div className="text-xs text-muted-foreground">{note}</div>}
-    </div>
   );
 }
 

@@ -10,6 +10,7 @@ export interface ServiceLive {
   detail: string | null;
   latency_ms: number | null;
   checked_at: string | null;
+  checked_ok?: boolean | null;
   container_status: string | null;
 }
 
@@ -239,6 +240,7 @@ export interface MapEdge {
   to: string;
   signals: MapSignal[];
   quiet: boolean;
+  watch?: boolean;
   route: "over" | null;
 }
 

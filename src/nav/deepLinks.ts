@@ -29,6 +29,13 @@ const LEGACY_PAGES = new Map<string, NavTarget>(Object.entries({
 
 const HOME: DeepLink = { hub: "home" };
 
+const HOMELAB_MAP = { hub: "system", view: "homelab", sub: { key: "system:homelab", value: "map" } } as const;
+
+const MOVED_PAGES = new Map<string, DeepLink>(Object.entries({
+  "system.homelab.storage": { ...HOMELAB_MAP, items: [{ kind: "service", id: "proxmox" }] },
+  "system.homelab.links": HOMELAB_MAP,
+} satisfies Record<string, DeepLink>));
+
 function positiveInt(raw: string | null): number | undefined {
   const n = Number(raw);
   return raw && Number.isInteger(n) && n > 0 ? n : undefined;
@@ -71,6 +78,8 @@ export function parseDeepLink(search: string): DeepLink | null {
   if (!page) return null;
   const legacy = LEGACY_PAGES.get(page);
   if (legacy) return legacyItem(page, params) ?? legacy;
+  const moved = MOVED_PAGES.get(page);
+  if (moved) return moved;
   const [hub, view, sub, ...rest] = page.split(".");
   if (rest.length || !isHub(hub)) return HOME;
   if (view === undefined) return { hub } as DeepLink;

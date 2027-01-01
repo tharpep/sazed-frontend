@@ -47,7 +47,7 @@ const RECENT_KEY = "sazed-nav-recent";
 /** Each view's third-level choices (its ViewPicker), default first. A view with no entry has no
  * picker; a view with a second picker keys it `hub:view.name`. */
 export const SUB_CHOICES = {
-  "system:homelab": ["map", "list", "storage", "links"],
+  "system:homelab": ["map", "list"],
   "system:activity": ["all", "needs", "errors"],
   "system:usage": ["overview", "claude_code", "worker", "sazed_api"],
   "work:board.type": ["all", "idea", "bug", "gap", "optimization", "planned", "known_issue"],
