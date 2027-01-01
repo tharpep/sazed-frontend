@@ -14,7 +14,7 @@ import { sessionLabel } from "@/widgets/projectWork";
 function AgentTrail({ agent }: { agent: SessionAgent }) {
   const live = agent.state === "running";
   const steps = fromSession(agent.steps, live);
-  if (steps.length === 0) return <p className="text-meta text-muted-foreground">No steps yet</p>;
+  if (steps.length === 0) return <p className="text-meta text-muted-foreground">{live ? "No steps yet" : "No steps kept"}</p>;
   return <TrailMap run={{ steps, state: live ? "working" : "still" }} />;
 }
 
@@ -97,7 +97,7 @@ export function SessionNow({
           <p className="mt-0.5 text-caption text-muted-foreground">Asked {clockOf(detail.question.asked_at)}. Answer it in Claude Code.</p>
         </div>
       )}
-      {main && <AgentTrail agent={main} />}
+      {main && <AgentTrail key={id} agent={main} />}
       {detail && <AgentRows agents={helpers} onOpen={(a) => setPicked((cur) => (cur === a.agent_id ? null : a.agent_id))} className="ml-2" />}
       {helper && (
         <div className="mt-1 flex flex-col gap-2">

@@ -18,7 +18,7 @@ export function runAgain(job: JobDetail): (() => Promise<JobDetail>) | null {
   if (job.kind === "code_task") {
     const where = words(repo);
     const what = words(instruction);
-    if (!where || !what || (mode !== "review" && mode !== "change")) return null;
+    if (!where || !what || mode !== "review") return null;
     if (pr_number || branch || result_only) return null;
     return () => startCodeTask(where, what, mode, { agent, model });
   }

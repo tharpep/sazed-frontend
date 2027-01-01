@@ -318,10 +318,10 @@ describe.each(VIEWPORTS)("Running now on a %s", (viewport: Viewport) => {
     expect(row().getAttribute("aria-expanded")).toBe("true");
     expect(getSession).toHaveBeenCalledWith("s-trail");
     expect(headings()).toContain("Last steps");
-    expect(byText(/^Main step \d/).map((el) => el.textContent)).toEqual(["Main step 3", "Main step 4", "Main step 5", "Main step 6", "Main step 7"]);
+    expect(byText(/^Main step \d/).map((el) => el.textContent)).toEqual(["Main step 3", "Main step 4", "Main step 5", "Main step 6Didn't work", "Main step 7"]);
     expect(one("2 earlier steps")).toBeTruthy();
     expect(one("1 didn't work")).toBeTruthy();
-    expect(one("Main step 6").classList.contains("text-err")).toBe(true);
+    expect(one("Main step 6Didn't work").classList.contains("text-err")).toBe(true);
     expect(one("Main step 7").closest("li")!.textContent).toContain("now");
     expect(text()).not.toContain("Helper step");
     expect(text()).toContain("Helper: review-deep");

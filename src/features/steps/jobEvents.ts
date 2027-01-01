@@ -7,7 +7,15 @@ type Fields = Record<string, unknown>;
 const fields = (v: unknown): Fields => (v && typeof v === "object" && !Array.isArray(v) ? (v as Fields) : {});
 const list = (v: unknown): Fields[] => (Array.isArray(v) ? v.map(fields) : []);
 const text = (v: unknown) => (typeof v === "string" ? v : "");
-const firstLine = (v: string) => v.trim().split("\n")[0] || undefined;
+const EVENTS_KEPT = 500;
+
+function reason(v: string): string | undefined {
+  const [first, next] = v.replace(/<\/?tool_use_error>/g, "").trim().split("\n").map((l) => l.trim()).filter(Boolean);
+  return next && /^exit code \d+$/i.test(first) ? `${first}: ${next}` : first;
+}
+
+export const missesMiddle = ({ events = [], timeline = [] }: Pick<JobDetail, "events" | "timeline">) =>
+  events.length >= EVENTS_KEPT && timeline.some((s) => Date.parse(s.at) > Date.parse(events[events.length - 1].at));
 
 function line(tool: string, input: unknown): string {
   const values = fields(input);
@@ -29,7 +37,7 @@ export function stepsOfJob({ events = [], timeline = [] }: Pick<JobDetail, "even
     if (event.type === "user")
       for (const b of blocks) {
         const step = b.type === "tool_result" && b.is_error ? steps.get(text(b.tool_use_id)) : undefined;
-        if (step) Object.assign(step, { failed: true, note: firstLine(said(b.content)) });
+        if (step) Object.assign(step, { failed: true, note: reason(said(b.content)) });
       }
     const update = fields(event.step_update);
     if (update.step_type !== "tool") return;
@@ -42,7 +50,7 @@ export function stepsOfJob({ events = [], timeline = [] }: Pick<JobDetail, "even
     steps.set(key, {
       at: steps.get(key)?.at ?? at,
       text: line(tool, info.parameters),
-      ...(failed && { failed, note: firstLine(text(error) || text(fields(error).message)) }),
+      ...(failed && { failed, note: reason(text(error) || text(fields(error).message)) }),
     });
   });
   const heardTo = events.length ? Date.parse(events[events.length - 1].at) : -Infinity;

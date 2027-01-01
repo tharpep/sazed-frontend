@@ -235,6 +235,11 @@ describe("the question", () => {
     expect(onOpenJob).toHaveBeenCalledWith("j-2");
   });
 
+  it("stays whole in the answer when the question above it is cut short", async () => {
+    await open({ ...CASES.needs_input, question: QUESTION.slice(0, 10) });
+    expect(clean(region("Result")!)).toContain(`It asked: ${QUESTION}`);
+  });
+
   it("reads in plain words in the answer of a job that is over", async () => {
     await open({ ...CASES.cancelled, result: `I compared both.\n\nNEEDS_INPUT: ${QUESTION}` });
     expect(clean(region("Result")!)).toContain(`It asked: ${QUESTION}`);

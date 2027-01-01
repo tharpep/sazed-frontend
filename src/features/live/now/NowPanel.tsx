@@ -176,7 +176,7 @@ function unitShown(id: string, { units, projects, clock }: Feed): Shown | null {
   return {
     title: unit.title,
     description: [project, unit.computer && `on the ${unit.computer}`].filter(Boolean).join(" · "),
-    body: <Opened unit={unit} nowMs={clock.nowMs} lost={clock.isLost(unit)} kept={clock.kept} flat />,
+    body: <Opened key={unit.id} unit={unit} nowMs={clock.nowMs} lost={clock.isLost(unit)} kept={clock.kept} flat />,
   };
 }
 

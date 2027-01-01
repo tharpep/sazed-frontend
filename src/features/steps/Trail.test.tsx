@@ -118,6 +118,22 @@ describe("TrailMap", () => {
     expect(lines()).toEqual([]);
   });
 
+  it("keeps the picked box open when its oldest step is dropped, and falls back to the live box when all are", () => {
+    const all = steps(many(5, "look"), many(4, "run"), many(2, "web", "now"));
+    map(all, "working");
+    tap(boxes()[0]);
+    map(all.slice(1), "working");
+    expect(opened()).toEqual(["true", "false", "false"]);
+    map(all.slice(5), "working");
+    expect(opened()).toEqual([]);
+    expect(lines()).toHaveLength(6);
+  });
+
+  it("says in words that a step without a reason failed", () => {
+    map(steps(many(1, "run", "failed")), "done");
+    expect(lines()[0]).toContain("Didn't work");
+  });
+
   it("folds all but the last five lines of a long box behind a count, oldest first", () => {
     map(steps(many(8, "run", "done")));
     tap(boxes()[0]);

@@ -184,6 +184,13 @@ describe("fromSession", () => {
     expect(fromSession([row(1, null, null, { text: "Ran a command" })], false)[0]).toMatchObject({ place: "other", words: "Ran a command" });
   });
 
+  it("keeps two files of one name apart", () => {
+    const read = (n: number, path: string) => row(n, "Read", path);
+    const found = fromSession([read(1, "a/index.ts"), read(2, "b/index.ts"), read(3, "b/index.ts")], false);
+    expect(linesOf(found).map((l) => l.times)).toEqual([1, 2]);
+    expect(blocks(found)[0].about).toBe("index.ts and 1 more");
+  });
+
   it("does not name a change of folder as the command", () => {
     const [step] = fromSession([row(1, "Bash", "cd")], false);
     expect([step.words, step.on]).toEqual(["Ran a command", undefined]);
@@ -266,6 +273,10 @@ describe("fromChat", () => {
       ["failed", "No recipient"],
       ["now", undefined],
     ]);
+  });
+
+  it("leaves nothing going on once the answer was stopped", () => {
+    expect(fromChat([{ type: "tool", ...toolCallPending("get_events") }], false)[0].mark).toBe("done");
   });
 
   it("does not file a tool nobody mapped under tasks", () => {

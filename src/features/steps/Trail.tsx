@@ -57,13 +57,14 @@ function Square({ mark, className }: { mark: Mark; className?: string }) {
 
 const LINE_SQUARES = 32;
 
-export function TrailLine({ run, className }: { run: Trail; className?: string }) {
+export function TrailLine({ run, className, quiet }: { run: Trail; className?: string; quiet?: boolean }) {
   const label = run.plan
     ? `Step ${Math.max(1, run.plan.filter((p) => p.from !== null).length)} of ${run.plan.length}`
     : plural(run.steps.length, "step");
+  const named = quiet ? { "aria-hidden": true as const } : { role: "img", "aria-label": label };
   if (run.plan)
     return (
-      <span role="img" aria-label={label} className={cn("grid auto-cols-fr grid-flow-col gap-[3px]", className)}>
+      <span {...named} className={cn("grid auto-cols-fr grid-flow-col gap-[3px]", className)}>
         {blocksOf(run).map((b) => (
           <i key={b.id} className={cn("block h-1.5 min-w-0 rounded-[3px] transition-colors duration-500", SEGMENT[b.mark])} />
         ))}
@@ -73,7 +74,7 @@ export function TrailLine({ run, className }: { run: Trail; className?: string }
   const total = run.steps.length;
   if (total > LINE_SQUARES)
     return (
-      <span role="img" aria-label={label} className={cn("flex h-1.5 min-w-24 gap-[3px]", className)}>
+      <span {...named} className={cn("flex h-1.5 min-w-24 gap-[3px]", className)}>
         {blocks.map((b) => (
           <i
             key={b.id}
@@ -84,7 +85,7 @@ export function TrailLine({ run, className }: { run: Trail; className?: string }
       </span>
     );
   return (
-    <span role="img" aria-label={label} className={cn("flex min-w-0 items-center gap-[7px] overflow-hidden", className)}>
+    <span {...named} className={cn("flex min-w-0 items-center gap-[7px] overflow-hidden", className)}>
       {blocks.map((b) => (
         <span key={b.id} className="flex gap-[2px]">
           {b.steps.map((s) => (
@@ -174,7 +175,7 @@ function Lines({ steps, icons }: { steps: Step[]; icons?: boolean }) {
               <span className={cn("[overflow-wrap:anywhere]", LINE_MARK[l.mark])}>
                 {l.words}
                 {l.times > 1 && <span className="text-muted-foreground">{` ${l.times} times`}</span>}
-                {l.note && <span className="block text-caption text-err">{l.note}</span>}
+                {(l.note || l.mark === "failed") && <span className="block text-caption text-err">{l.note || "Didn't work"}</span>}
               </span>
               {l.at && <span className="pt-px text-caption text-muted-foreground tabular-nums">{l.mark === "now" ? "now" : clockOf(l.at)}</span>}
             </li>
@@ -190,17 +191,17 @@ export function TrailMap({ run }: { run: Trail }) {
   const most = Math.max(...blocks.map((b) => b.steps.length));
   const lit = blocks.find((b) => b.mark === "now" || b.mark === "asks" || b.mark === "failed")?.id ?? null;
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
-  const openId = picked === undefined ? lit : picked;
-  const open = blocks.find((b) => b.id === openId && b.steps.length > 0);
+  const chosen = picked ? blocks.find((b) => b.steps.some((s) => s.id === picked)) : undefined;
+  const open = picked === null ? undefined : (chosen ?? blocks.find((b) => b.id === lit && b.steps.length > 0));
   if (!run.plan && run.steps.length <= FEW_STEPS) return run.steps.length ? <Lines steps={run.steps} icons /> : null;
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] items-stretch gap-2">
         {blocks.map((b) => (
-          <BlockBox key={b.id} block={b} most={most} open={b.id === open?.id} ringed={b.id === picked} ended={run.state === "failed"} onOpen={() => setPicked(b.id === open?.id ? null : b.id)} />
+          <BlockBox key={b.id} block={b} most={most} open={b.id === open?.id} ringed={b.id === chosen?.id} ended={run.state === "failed"} onOpen={() => setPicked(b.id === open?.id ? null : b.steps[b.steps.length - 1]?.id)} />
         ))}
       </div>
-      {open && <Lines key={open.id} steps={open.steps} />}
+      {open && <Lines key={chosen ? picked : open.id} steps={open.steps} />}
     </div>
   );
 }

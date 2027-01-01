@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { CardActions } from "@/features/home/CardActions";
 import { ageSince, heardLabel, isStale } from "@/features/home/heard";
 import { HowItWent } from "@/features/steps/HowItWent";
-import { stepsOfJob } from "@/features/steps/jobEvents";
+import { missesMiddle, stepsOfJob } from "@/features/steps/jobEvents";
 import { fromJob } from "@/features/steps/model";
 import { TrailMap } from "@/features/steps/Trail";
 import { cn } from "@/lib/utils";
@@ -204,7 +204,7 @@ function JobBody({ job, say, onOpenJob, onSteered }: BodyProps) {
   const dispatch = job.kind === "dispatch";
   const stopped = job.status === "failed" || job.status === "timed_out";
   const done = job.status === "succeeded";
-  const result = job.status === "needs_input" ? withoutAsk(job.result ?? "") : job.result?.replace(/^([*`_ ]*)NEEDS_INPUT:/m, "$1It asked:");
+  const result = job.result && withoutAsk(job.result, job.status === "needs_input" ? job.question : null);
   const trail = { steps: fromJob(stepsOfJob(job), job.status === "running"), state: trailState(job.status) };
   const prompt = dispatch ? fullPlan(job) : job.prompt;
   const changed = job.meta.changed_files ?? [];
@@ -221,10 +221,11 @@ function JobBody({ job, say, onOpenJob, onSteered }: BodyProps) {
       {done && !result && !job.meta.pr_url && <p className="text-body text-ink-2">It finished without saying what changed.</p>}
       <PullRequest job={job} onOpenJob={onOpenJob} />
       {changed.length > 0 && <p className="text-caption [overflow-wrap:anywhere] text-muted-foreground">Changed: {changed.join(", ")}</p>}
-      {trail.steps.length > 0 && (done ? <HowItWent run={trail} took={duration(job.started_at, job.finished_at)} /> : <TrailMap run={trail} />)}
       {job.status === "running" && !dispatch && (
         <CardActions cardId={jobCardId(job.id)} actions={[{ id: "steer", label: "Steer", takes_text: true }]} touch onDone={onSteered} />
       )}
+      {trail.steps.length > 0 && (done ? <HowItWent run={trail} took={duration(job.started_at, job.finished_at)} /> : <TrailMap run={trail} />)}
+      {missesMiddle(job) && <p className="text-caption text-muted-foreground">This ran long. Some steps in the middle aren't here.</p>}
       {continues && (
         <Say
           label="What should it do next?"

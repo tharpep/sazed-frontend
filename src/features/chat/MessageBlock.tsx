@@ -192,7 +192,7 @@ export const MessageBlock = memo(function MessageBlock({ message, index, isLastS
         {isUser ? "You" : "Sazed"}
       </div>
 
-      <ChatSteps steps={fromChat(toolBlocks)} />
+      <ChatSteps steps={fromChat(toolBlocks, isLastStreaming)} />
 
       {visibleBlocks.length > 0 ? (
         visibleBlocks.map((block, i) =>

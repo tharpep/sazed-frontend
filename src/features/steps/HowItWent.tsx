@@ -20,7 +20,7 @@ export function HowItWent({ run, took }: { run: Trail; took: string }) {
           <span className="text-muted-foreground">{[plural(run.steps.length, "step"), took].filter(Boolean).join(" in ")}</span>
           <span className="ml-auto text-primary">{open ? "Hide" : "Show"}</span>
         </span>
-        <TrailLine run={run} />
+        <TrailLine run={run} quiet />
       </Button>
       {open && <TrailMap run={run} />}
     </section>

@@ -39,7 +39,7 @@ const codeTask = (params: object = {}, over: Partial<JobDetail> = {}) =>
     kind: "code_task",
     agent: "claude",
     model: "model-b",
-    params: { repo: "example/recipes", instruction: "Show servings", mode: "change", pr_number: null, branch: null, ...params },
+    params: { repo: "example/recipes", instruction: "Show servings", mode: "review", pr_number: null, branch: null, ...params },
     ...over,
   });
 
@@ -64,12 +64,12 @@ describe("runAgain", () => {
     });
   });
 
-  it.each(["change", "review"] as const)("starts a %s code task again with the same repo, task, agent and model", async (mode) => {
-    await runAgain(codeTask({ mode }))!();
+  it("starts a code review again with the same repo, task, agent and model", async () => {
+    await runAgain(codeTask({ mode: "review" }))!();
     expect(sent()).toEqual({
       path: "/jobs/code-task",
       method: "POST",
-      body: { repo: "example/recipes", instruction: "Show servings", mode, agent: "claude", model: "model-b" },
+      body: { repo: "example/recipes", instruction: "Show servings", mode: "review", agent: "claude", model: "model-b" },
     });
   });
 
@@ -89,6 +89,7 @@ describe("runAgain", () => {
     ["research with no depth kept", research({ depth: undefined })],
     ["a code task on a pull request", codeTask({ mode: "review", pr_number: 4 })],
     ["a code task on a branch", codeTask({ branch: "feature/servings" })],
+    ["a change, whose card would stay on the failed job", codeTask({ mode: "change" })],
     ["a code task that keeps its files and opens nothing", codeTask({ result_only: true })],
     ["a code task with no repo", codeTask({ repo: undefined })],
     ["a code task with no instruction", codeTask({ instruction: " " })],

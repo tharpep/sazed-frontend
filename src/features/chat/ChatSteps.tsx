@@ -39,7 +39,7 @@ export function ChatSteps({ steps, seconds = null }: { steps: Step[]; seconds?: 
         onClick={() => setOpen(!open)}
         className="-mx-2 h-auto min-h-11 w-fit max-w-full shrink flex-wrap justify-start gap-x-2.5 gap-y-1 px-2 py-1 text-left text-meta font-normal whitespace-normal desk:min-h-7"
       >
-        <TrailLine run={run} />
+        <TrailLine run={run} quiet={!now && steps.length > 1} />
         <span className={cn("min-w-0", now && "text-primary")}>
           {now ? now.words : lookedIn(steps)}
           {facts && !now && <span className="ml-2 text-caption text-muted-foreground tabular-nums">{facts}</span>}

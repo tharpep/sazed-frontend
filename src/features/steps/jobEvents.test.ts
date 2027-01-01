@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { stepsOfJob } from "./jobEvents";
+import { missesMiddle, stepsOfJob } from "./jobEvents";
 
 const at = (s: number) => `2030-06-01T00:00:${String(s).padStart(2, "0")}+00:00`;
 
@@ -34,12 +34,17 @@ describe("stepsOfJob", () => {
   it.each([
     ["plain text", "Exit code 1\nassert 2 == 3"],
     ["text blocks", [{ type: "text", text: "Exit code 1\nassert 2 == 3" }]],
-  ])("marks the call whose result failed, with the first line of a reason sent as %s", (_name, content) => {
+  ])("marks the call whose result failed, with what went wrong, sent as %s", (_name, content) => {
     const events = [use(1, "a", "Bash", { command: "pytest" }), use(2, "b", "Bash", { command: "ruff" }), answer(3, "a", content, true)];
     expect(stepsOfJob({ events })).toEqual([
-      { at: at(1), text: "Bash: pytest", failed: true, note: "Exit code 1" },
+      { at: at(1), text: "Bash: pytest", failed: true, note: "Exit code 1: assert 2 == 3" },
       { at: at(2), text: "Bash: ruff" },
     ]);
+  });
+
+  it("leaves the tool's own tags out of the reason", () => {
+    const events = [use(1, "a", "Edit", { file: "a.ts" }), answer(2, "a", "<tool_use_error>File has changed</tool_use_error>", true)];
+    expect(stepsOfJob({ events })[0].note).toBe("File has changed");
   });
 
   it("counts the repeated updates of one step once, at the time it started", () => {
@@ -80,5 +85,16 @@ describe("stepsOfJob", () => {
   it("gives no steps for a job that used no tool", () => {
     expect(stepsOfJob({})).toEqual([]);
     expect(stepsOfJob({ events: [{ at: at(1), event: { event: "init" } }, { at: at(2), event: { type: "result" } }], timeline: [] })).toEqual([]);
+  });
+});
+
+describe("missesMiddle", () => {
+  const full = Array.from({ length: 500 }, () => use(1, "a", "Bash", { command: "pytest" }));
+
+  it("says so only when the kept events are full and later steps come from the timeline", () => {
+    const later = [{ at: at(9), text: "Bash: ruff" }];
+    expect(missesMiddle({ events: full, timeline: later })).toBe(true);
+    expect(missesMiddle({ events: full, timeline: [] })).toBe(false);
+    expect(missesMiddle({ events: full.slice(1), timeline: later })).toBe(false);
   });
 });
