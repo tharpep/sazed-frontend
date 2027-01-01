@@ -122,7 +122,7 @@ const NODES: Node[] = [
   ["pushover", "Pushover", "external", 4, []],
 ];
 
-const WATCHED = ["gateway > media", "gateway > proxmox"];
+const WATCHED = ["gateway > media"];
 
 const EDGES = [
   "phone > console",

@@ -335,7 +335,9 @@ function sidesAndLinks(map: ArchMap | null, boxes: Box[]): Pick<Machine, "sides"
 
 function hostOf({ services, host, storage }: MachineData): Host {
   const service = services.services.find((s) => s.id === HOST_ID);
-  const pools = (storage?.pools ?? []).map((p): Pool => ({ name: p.name, used: p.used_bytes, total: p.total_bytes, free: p.free_bytes }));
+  const pools = (storage?.pools ?? [])
+    .map((p): Pool => ({ name: p.name, used: p.used_bytes, total: p.total_bytes, free: p.free_bytes }))
+    .sort((a, b) => b.used / b.total - a.used / a.total || a.name.localeCompare(b.name));
   return {
     name: "Proxmox",
     down: !!service && statusOf(service) === "down",
@@ -343,7 +345,7 @@ function hostOf({ services, host, storage }: MachineData): Host {
     uptime: host?.uptime_seconds ?? null,
     memory: fill(host?.mem_used_bytes, host?.mem_total_bytes),
     cpu: host?.cpu_percent ?? null,
-    pool: [...pools].sort((a, b) => b.used / b.total - a.used / a.total)[0] ?? null,
+    pool: pools[0] ?? null,
     pools,
   };
 }
