@@ -45,7 +45,7 @@ function presses(steps: [string, RegExp][]): () => boolean {
 }
 
 const ASK: [string, RegExp] = ['[data-slot="detail-panel"]', /^Restart/];
-const AGREE: [string, RegExp] = ['[data-slot="dialog-content"]', /^Restart$/];
+const AGREE: [string, RegExp] = ['[data-slot="dialog-content"]', /^Restart /];
 
 function Page() {
   const sub = useSub("system:homelab");

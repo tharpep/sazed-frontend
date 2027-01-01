@@ -137,8 +137,6 @@ const EDGES = [
   "gateway > knowledge",
   "knowledge > postgres",
   "gateway > postgres",
-  "gateway > media",
-  "gateway > proxmox",
   "gateway > github",
   "gateway > google",
   "gateway > pushover",
