@@ -306,7 +306,7 @@ describe.each(VIEWPORTS)("Running now on a %s", (viewport: Viewport) => {
     expect(text()).toContain("Which branch should I use?");
   });
 
-  it("opens a session on its last five main-thread steps, newest first, and closes it again", async () => {
+  it("opens a session on its main-thread steps, oldest first with the earlier ones folded, and closes it again", async () => {
     const main = [1, 2, 3, 4, 5, 6, 7].map((n) => step(n, `Main step ${n}`, { error: n === 6 }));
     vi.mocked(getSession).mockResolvedValue(detail(agent("a1", [step(9, "Helper step")]), agent(null, main)));
     serve(payload({ open: [openUnit({ id: "s-trail", helpers: [{ name: "review-deep", since: secondsAgo(180) }] })] }));
@@ -318,8 +318,11 @@ describe.each(VIEWPORTS)("Running now on a %s", (viewport: Viewport) => {
     expect(row().getAttribute("aria-expanded")).toBe("true");
     expect(getSession).toHaveBeenCalledWith("s-trail");
     expect(headings()).toContain("Last steps");
-    expect(byText(/^Main step \d/).map((el) => el.textContent)).toEqual(["Main step 7", "Main step 6, failed", "Main step 5", "Main step 4", "Main step 3"]);
-    expect(text()).toContain("3m ago");
+    expect(byText(/^Main step \d/).map((el) => el.textContent)).toEqual(["Main step 3", "Main step 4", "Main step 5", "Main step 6", "Main step 7"]);
+    expect(one("2 earlier steps")).toBeTruthy();
+    expect(one("1 didn't work")).toBeTruthy();
+    expect(one("Main step 6").classList.contains("text-err")).toBe(true);
+    expect(one("Main step 7").closest("li")!.textContent).toContain("now");
     expect(text()).not.toContain("Helper step");
     expect(text()).toContain("Helper: review-deep");
     expect(text()).not.toMatch(/Carry on|See the request/);
