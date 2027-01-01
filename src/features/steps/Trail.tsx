@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bell, BookOpen, Brain, Calendar, Globe, LayoutGrid, Library, ListChecks, Mail, PenLine, Terminal, Users, Wallet } from "lucide-react";
+import { Bell, BookOpen, Brain, Calendar, Globe, LayoutGrid, Library, ListChecks, Mail, PenLine, Terminal, Users, Wallet, Wrench } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Glyph } from "@/features/projects/map/Glyph";
 import type { Look } from "@/features/projects/map/words";
 import { cn } from "@/lib/utils";
 
-import { blocksOf, linesOf, plural, type Block, type Mark, type Place, type Run, type Step } from "./model";
+import { blocksOf, linesOf, plural, type Block, type Mark, type Place, type Step, type Trail } from "./model";
 
 const PLACE_ICON: Record<Place, typeof Bell> = {
   look: BookOpen,
@@ -23,6 +23,7 @@ const PLACE_ICON: Record<Place, typeof Bell> = {
   memory: Brain,
   money: Wallet,
   phone: Bell,
+  other: Wrench,
 };
 
 const SQUARE: Record<Mark, string> = {
@@ -57,7 +58,7 @@ function Square({ mark, className }: { mark: Mark; className?: string }) {
 
 const LINE_SQUARES = 32;
 
-export function TrailLine({ run, className }: { run: Pick<Run, "plan" | "steps" | "state">; className?: string }) {
+export function TrailLine({ run, className }: { run: Trail; className?: string }) {
   const label = run.plan
     ? `Step ${Math.max(1, run.plan.filter((p) => p.from !== null).length)} of ${run.plan.length}`
     : plural(run.steps.length, "step");
@@ -169,15 +170,15 @@ function Lines({ steps, icons }: { steps: Step[]; icons?: boolean }) {
         {shown.map((l) => {
           const Icon = PLACE_ICON[l.place];
           return (
-          <li key={l.id} className={cn("grid gap-x-2 text-meta", icons ? "grid-cols-[14px_minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto]")}>
-            {icons && <Icon aria-hidden="true" className="mt-0.5 size-3.5 text-muted-foreground" />}
-            <span className={cn("[overflow-wrap:anywhere]", LINE_MARK[l.mark])}>
-              {l.words}
-              {l.times > 1 && <span className="text-muted-foreground">{` ${l.times} times`}</span>}
-              {l.note && <span className="block text-caption text-err">{l.note}</span>}
-            </span>
-            {l.at && <span className="pt-px text-caption text-muted-foreground tabular-nums">{l.mark === "now" ? "now" : clockOf(l.at)}</span>}
-          </li>
+            <li key={l.id} className={cn("grid gap-x-2 text-meta", icons ? "grid-cols-[14px_minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto]")}>
+              {icons && <Icon aria-hidden="true" className="mt-0.5 size-3.5 text-muted-foreground" />}
+              <span className={cn("[overflow-wrap:anywhere]", LINE_MARK[l.mark])}>
+                {l.words}
+                {l.times > 1 && <span className="text-muted-foreground">{` ${l.times} times`}</span>}
+                {l.note && <span className="block text-caption text-err">{l.note}</span>}
+              </span>
+              {l.at && <span className="pt-px text-caption text-muted-foreground tabular-nums">{l.mark === "now" ? "now" : clockOf(l.at)}</span>}
+            </li>
           );
         })}
       </ol>
@@ -185,7 +186,7 @@ function Lines({ steps, icons }: { steps: Step[]; icons?: boolean }) {
   );
 }
 
-export function TrailMap({ run }: { run: Pick<Run, "plan" | "steps" | "state"> }) {
+export function TrailMap({ run }: { run: Trail }) {
   const blocks = blocksOf(run);
   const most = Math.max(...blocks.map((b) => b.steps.length));
   const lit = blocks.find((b) => b.mark === "now" || b.mark === "asks" || b.mark === "failed")?.id ?? null;
@@ -195,7 +196,7 @@ export function TrailMap({ run }: { run: Pick<Run, "plan" | "steps" | "state"> }
   if (!run.plan && run.steps.length <= FEW_STEPS) return run.steps.length ? <Lines steps={run.steps} icons /> : null;
   return (
     <div className="flex flex-col gap-3">
-      <div className={"grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] items-stretch gap-2"}>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] items-stretch gap-2">
         {blocks.map((b) => (
           <BlockBox key={b.id} block={b} most={most} open={b.id === open?.id} ringed={b.id === picked} ended={run.state === "failed"} onOpen={() => setPicked(b.id === open?.id ? null : b.id)} />
         ))}

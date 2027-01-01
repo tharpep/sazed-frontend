@@ -1,5 +1,6 @@
-import type { JobEvent, JobKind, JobStatus, RunState } from "@/api/jobs";
+import type { JobDetail, JobEvent, JobKind, JobStatus, RunState } from "@/api/jobs";
 import type { Tone } from "@/components/system";
+import type { TrailState } from "@/features/steps/model";
 
 export const KIND_LABEL: Record<JobKind, string> = {
   research: "Research",
@@ -39,6 +40,51 @@ const JOB_TONE_TEXT: Partial<Record<Tone, string>> = { err: "text-destructive", 
 
 export function statusTone(status: JobStatus): string {
   return JOB_TONE_TEXT[runTone(status)] ?? "text-muted-foreground";
+}
+
+const PANEL_STATUS: Partial<Record<JobStatus, { word: string; tone: string }>> = {
+  running: { word: "Working", tone: "text-primary" },
+  needs_input: { word: "Needs you", tone: "text-warn" },
+  succeeded: { word: "Done", tone: "text-ink" },
+  failed: { word: "Stopped early", tone: "text-err" },
+};
+
+export function panelStatus(status: JobStatus): { word: string; tone: string } {
+  return PANEL_STATUS[status] ?? { word: STATUS_LABEL[status], tone: statusTone(status) };
+}
+
+const TRAIL_STATE: Partial<Record<JobStatus, TrailState>> = {
+  running: "working",
+  needs_input: "asks",
+  succeeded: "done",
+  failed: "failed",
+  timed_out: "failed",
+};
+
+export const trailState = (status: JobStatus): TrailState => TRAIL_STATE[status] ?? "still";
+
+const LONG_ERROR = 200;
+
+export function wentWrong(job: Pick<JobDetail, "status" | "error" | "result">): { said: string; whole?: string } {
+  const error = job.error?.trim();
+  if (!error) return { said: job.status === "timed_out" ? "It ran out of time." : "It stopped without saying why." };
+  const cap = /^stopped at the (\d+)-tool-call cap$/.exec(error);
+  if (cap) return { said: `It used all ${cap[1]} of its steps${job.result ? "" : " before it wrote an answer"}.` };
+  if (error === "hit the job timeout") return { said: "It ran out of time." };
+  if (error === "worker stopped reporting") return { said: "The worker stopped reporting." };
+  const [first] = error.split("\n");
+  if (first === error && error.length <= LONG_ERROR) return { said: error };
+  return { said: first.length > LONG_ERROR ? `${first.slice(0, LONG_ERROR)}…` : first, whole: error };
+}
+
+export function rawJson(result: string): string | null {
+  const bare = result.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n\s*```$/i, "$1").trim();
+  if (!/^[[{]/.test(bare)) return null;
+  try {
+    return JSON.stringify(JSON.parse(bare), null, 2);
+  } catch {
+    return null;
+  }
 }
 
 export function requesterLabel(requestedBy: string): string {

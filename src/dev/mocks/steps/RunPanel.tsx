@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Glyph } from "@/features/projects/map/Glyph";
+import { HowItWent } from "@/features/steps/HowItWent";
+import { plural } from "@/features/steps/model";
+import { TrailMap } from "@/features/steps/Trail";
 import { cn } from "@/lib/utils";
 
-import { between, plural, span, type Finish, type Run } from "./model";
-import { TrailLine, TrailMap } from "./Trail";
+import { between, span, type Finish, type Run } from "./run";
 
 const TONE = { working: "text-primary", asks: "text-warn", still: "text-ink-2", stuck: "text-warn", done: "text-ink", failed: "text-err" } as const;
 const WORD = { working: "Working", asks: "Needs you", still: "Working", stuck: "Gone quiet", done: "Done", failed: "Stopped early" } as const;
@@ -69,28 +71,6 @@ function Changed({ finish }: { finish: Finish }) {
           </ol>
         </div>
       )}
-    </section>
-  );
-}
-
-function HowItWent({ run, seconds }: { run: Run; seconds: number }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <section aria-label="How it went" className="flex flex-col gap-3 border-t border-line pt-3">
-      <Button
-        variant="ghost"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="-mx-2 h-auto min-h-11 flex-col items-stretch gap-1.5 px-2 py-1.5 text-left font-normal"
-      >
-        <span className="flex items-baseline gap-2 text-meta">
-          <span className="font-medium text-ink-2">How it went</span>
-          <span className="text-muted-foreground">{`${plural(run.steps.length, "step")} in ${span(seconds)}`}</span>
-          <span className="ml-auto text-primary">{open ? "Hide" : "Show"}</span>
-        </span>
-        <TrailLine run={run} />
-      </Button>
-      {open && <TrailMap run={run} />}
     </section>
   );
 }
@@ -183,7 +163,7 @@ export function RunPanel({ run, nowMs, onClose, onSay, onAgain, onRetry }: { run
             </div>
           ) : run.state === "done" ? (
             <>
-              <HowItWent key={`went-${run.id}`} run={run} seconds={seconds} />
+              <HowItWent key={`went-${run.id}`} run={run} took={span(seconds)} />
               {run.kind === "job" && <Ask key={`more-${run.id}`} run={run} onSay={onSay} verb="Continue" />}
             </>
           ) : (

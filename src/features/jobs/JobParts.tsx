@@ -1,0 +1,112 @@
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
+import type { JobDetail } from "@/api/jobs";
+import { Fold } from "@/components/system";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+
+import { rawJson, wentWrong } from "./format";
+
+const PRE = "overflow-auto font-sans text-caption whitespace-pre-wrap text-ink [overflow-wrap:anywhere]";
+
+interface SayProps {
+  label: string;
+  placeholder: string;
+  verb: string;
+  value: string;
+  busy: boolean;
+  onChange: (value: string) => void;
+  onSend: () => void;
+}
+
+export function Say({ label, placeholder, verb, value, busy, onChange, onSend }: SayProps) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      <Textarea aria-label={label} placeholder={placeholder} rows={2} value={value} onChange={(e) => onChange(e.target.value)} className="bg-surface" />
+      <Button disabled={busy || value.trim().length < 2} onClick={onSend} className="h-11 self-end px-4 desk:h-8">
+        {verb}
+      </Button>
+    </div>
+  );
+}
+
+export function Question({ asks, ...say }: { asks: string | null | undefined } & Pick<SayProps, "value" | "busy" | "onChange" | "onSend">) {
+  return (
+    <section aria-label="Its question" className="flex flex-col gap-2.5 rounded-[10px] border border-warn bg-warn/10 p-3">
+      <p className="text-body font-medium [overflow-wrap:anywhere] whitespace-pre-wrap text-ink">{asks || "It waits for your answer."}</p>
+      <Say label="Your answer" placeholder="Your answer" verb="Answer" {...say} />
+    </section>
+  );
+}
+
+export function WentWrong({ job }: { job: JobDetail }) {
+  const { said, whole } = wentWrong(job);
+  return (
+    <section aria-label="What went wrong" className="flex flex-col gap-3">
+      <p className="text-title [overflow-wrap:anywhere] text-err">{said}</p>
+      {whole && (
+        <Fold title="The whole error">
+          <pre className={cn(PRE, "font-mono")}>{whole}</pre>
+        </Fold>
+      )}
+    </section>
+  );
+}
+
+export function Answer({ result }: { result: string }) {
+  const raw = rawJson(result);
+  if (raw)
+    return (
+      <Fold title="The raw answer">
+        <pre className={cn(PRE, "font-mono")}>{raw}</pre>
+      </Fold>
+    );
+  return (
+    <section aria-label="Result" className="prose-journal text-body">
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>{result}</ReactMarkdown>
+    </section>
+  );
+}
+
+const CI_WORDS: Record<NonNullable<JobDetail["meta"]["ci_state"]>, string> = {
+  success: "CI passed.",
+  failure: "CI is still failing after the automatic fix attempts; it needs you.",
+  fixing: "CI failed; a fix-up job is working on the same PR.",
+  no_ci: "This repo has no CI on pull requests.",
+  merged: "The PR was merged.",
+  closed: "The PR was closed; no more CI checks or fix-ups.",
+};
+
+export function PullRequest({ job, onOpenJob }: { job: JobDetail; onOpenJob: (id: string) => void }) {
+  const { pr_url, pr_draft, pr_number, ci_state, ci_fix_job } = job.meta;
+  if (!pr_url) return null;
+  const dispatch = job.kind === "dispatch";
+  return (
+    <div className="flex flex-col gap-2">
+      <Button variant="outline" className="h-auto min-h-11 self-start whitespace-normal desk:min-h-8" render={<a href={pr_url} target="_blank" rel="noreferrer" />} nativeButton={false}>
+        Open {pr_draft ? "draft " : ""}pull request
+        {pr_number != null && ` #${pr_number}`} {dispatch ? "(opened as a draft)" : "on GitHub"}
+      </Button>
+      {!pr_draft && !dispatch && (
+        <p className={cn("text-caption", ci_state === "failure" ? "text-err" : "text-muted-foreground")}>
+          {ci_state ? CI_WORDS[ci_state] : "Waiting for CI…"}
+          {ci_fix_job && (
+            <Button variant="link" size="sm" onClick={() => onOpenJob(ci_fix_job)} className="px-1.5 text-caption phone:min-h-11">
+              Open the fix-up
+            </Button>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function Prompt({ title, text, mono }: { title: string; text: string; mono: boolean }) {
+  return (
+    <Fold title={title}>
+      <pre className={cn(PRE, mono && "font-mono")}>{text}</pre>
+    </Fold>
+  );
+}

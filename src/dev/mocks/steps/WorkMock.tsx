@@ -7,12 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Fold, ListRow, ListSection, SectionHead } from "@/components/system";
 import { cn } from "@/lib/utils";
 import { Pulse } from "@/features/live/RunningNow";
+import { TrailLine } from "@/features/steps/Trail";
 import { useNavStore } from "@/store/navStore";
 
 import { LIST_MOVES, LIST_NEXT, makeStep, NOW, SETS, workFor, type DataSet, type Work } from "./data";
-import { between, nowWords, span, type Run } from "./model";
+import { between, nowWords, span, type Run } from "./run";
 import { RunPanel } from "./RunPanel";
-import { TrailLine } from "./Trail";
 
 const STEP_EVERY_MS = 1600;
 const START_AFTER_MS = 1200;

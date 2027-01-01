@@ -6,6 +6,8 @@ import type { LiveComputer, LiveOpenState, LiveOpenUnit, LiveUnitKind } from "@/
 import { getSession, type SessionDetail, type SessionStep } from "@/api/sessions";
 import { ListMore, ListRow, ListSection, SectionHead } from "@/components/system";
 import { Button } from "@/components/ui/button";
+import { fromSession } from "@/features/steps/model";
+import { TrailMap } from "@/features/steps/Trail";
 import { cn } from "@/lib/utils";
 
 import { plural, secondsBetween, span } from "./format";
@@ -25,7 +27,6 @@ const LONG_AFTER_S = 2 * 3600;
 const YOUR_TURN_SHOWN = 3;
 const CUT_AFTER = 40;
 const DOTS_SHOWN = 5;
-const STEPS_SHOWN = 5;
 const PULSE_CAP = 8;
 const PULSE_H = 16;
 
@@ -82,7 +83,7 @@ function line(unit: LiveOpenUnit, asOfMs: number, lost: boolean): { text: string
   return { text: unit.doing ?? KIND_WORD[unit.kind], warn: false };
 }
 
-const lastSteps = (detail: SessionDetail) => detail.agents.find((a) => a.agent_id === null)?.steps.slice(-STEPS_SHOWN).reverse() ?? [];
+const mainSteps = (detail: SessionDetail) => detail.agents.find((a) => a.agent_id === null)?.steps ?? [];
 
 export type KeptSteps = Map<string, SessionStep[]>;
 
@@ -101,7 +102,7 @@ function useSteps(id: string, stamp: string | null, kept: KeptSteps) {
     getSession(id).then(
       (detail) => {
         if (!isNews()) return;
-        const steps = lastSteps(detail);
+        const steps = mainSteps(detail);
         kept.set(id, steps);
         setSeen({ steps, failed: false });
       },
@@ -121,8 +122,10 @@ function useSteps(id: string, stamp: string | null, kept: KeptSteps) {
   };
 }
 
-function Steps({ unit, kept, nowMs }: { unit: LiveOpenUnit; kept: KeptSteps; nowMs: number }) {
-  const { steps, failed, retry } = useSteps(unit.id, unit.last_step_at, kept);
+function Steps({ unit, kept, lost }: { unit: LiveOpenUnit; kept: KeptSteps; lost: boolean }) {
+  const { steps: seen, failed, retry } = useSteps(unit.id, unit.last_step_at, kept);
+  const live = unit.state === "working" && !lost;
+  const steps = seen && fromSession(seen, live);
   const title = unit.state === "needs_you" ? "Before this" : "Last steps";
   if (failed)
     return (
@@ -136,19 +139,9 @@ function Steps({ unit, kept, nowMs }: { unit: LiveOpenUnit; kept: KeptSteps; now
   if (!steps) return <span>Loading its last steps…</span>;
   if (steps.length === 0) return <span>No steps yet</span>;
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2">
       <h3 className="text-caption text-muted-foreground">{title}</h3>
-      <ol className="flex flex-col gap-1">
-        {steps.map((step) => (
-          <li key={`${step.at}:${step.seq}`} className="flex items-baseline justify-between gap-3">
-            <span className={cn("min-w-0 truncate", step.error ? "text-err" : "text-ink-2")}>
-              {step.text}
-              {step.error && ", failed"}
-            </span>
-            <span className="flex-none font-mono text-caption text-muted-foreground">{span(secondsBetween(step.at, nowMs))} ago</span>
-          </li>
-        ))}
-      </ol>
+      <TrailMap run={{ steps, state: live ? "working" : "still" }} />
     </div>
   );
 }
@@ -178,7 +171,7 @@ export function Opened({ unit, nowMs, lost, kept, flat }: { unit: LiveOpenUnit; 
           ))}
         </ul>
       )}
-      <Steps unit={unit} kept={kept} nowMs={nowMs} />
+      <Steps unit={unit} kept={kept} lost={lost} />
     </div>
   );
 }

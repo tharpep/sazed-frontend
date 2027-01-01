@@ -100,11 +100,12 @@ export async function getJob(id: string, events = true): Promise<JobDetail> {
 export async function startResearch(
   question: string,
   depth: "quick" | "deep",
-  saveToKb: boolean
+  saveToKb: boolean,
+  model?: string
 ): Promise<JobDetail> {
   return apiFetch("/jobs/research", {
     method: "POST",
-    body: JSON.stringify({ question, depth, save_to_kb: saveToKb }),
+    body: JSON.stringify({ question, depth, save_to_kb: saveToKb, model }),
   }) as Promise<JobDetail>;
 }
 
@@ -127,11 +128,12 @@ export const CONTINUABLE_STATUSES: JobStatus[] = ["succeeded", "needs_input", "c
 export async function startCodeTask(
   repo: string,
   instruction: string,
-  mode: "review" | "change"
+  mode: "review" | "change",
+  by: Partial<Pick<JobDetail, "agent" | "model">> = {}
 ): Promise<JobDetail> {
   return apiFetch("/jobs/code-task", {
     method: "POST",
-    body: JSON.stringify({ repo, instruction, mode }),
+    body: JSON.stringify({ repo, instruction, mode, ...by }),
   }) as Promise<JobDetail>;
 }
 

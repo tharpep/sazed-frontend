@@ -1,10 +1,11 @@
 import type { TimelineStep } from "@/api/jobs";
 import type { SessionStep } from "@/api/sessions";
+import { fromChat, fromJob, fromSession } from "@/features/steps/model";
 import type { ToolBlock } from "@/mock/data";
 
 import after from "./after.webp";
 import before from "./before.webp";
-import { fromChat, fromJob, fromSession, type Run } from "./model";
+import type { Run } from "./run";
 
 export const NOW = Date.parse("2027-01-01T18:00:00Z");
 export const SETS = ["real", "worst", "empty", "error", "loading"] as const;
@@ -18,7 +19,7 @@ function session(tools: Tool[], endsAgo: number, every: number): SessionStep[] {
   const flat = tools.flatMap(([tool, target, times = 1, error = false]) => Array.from({ length: times }, () => ({ tool, target, error })));
   return flat.map((t, i) => {
     const seconds = endsAgo + (flat.length - 1 - i) * every;
-    return { ts: (NOW - seconds * 1000) / 1000, at: ago(seconds), seq: i, kind: "tool", tool: t.tool, target: t.target, text: "ok", error: t.error };
+    return { ts: (NOW - seconds * 1000) / 1000, at: ago(seconds), seq: i, kind: "tool", tool: t.tool, target: t.target, text: t.error ? "The machine did not answer" : "ok", error: t.error };
   });
 }
 
@@ -236,9 +237,19 @@ export function workFor(set: DataSet): Work | null {
 export const makeStep = (tool: Tool, seq: number, at: number) =>
   fromSession([{ ts: at / 1000, at: new Date(at).toISOString(), seq, kind: "tool", tool: tool[0], target: tool[1], text: "ok", error: false }], true)[0];
 
+const NAME: Record<ToolBlock["category"], string> = {
+  calendar: "get_events",
+  email: "search_emails",
+  tasks: "get_tasks",
+  kb: "search_knowledge_base",
+  notify: "send_notification",
+  memory: "memory_update",
+  finance: "get_upcoming_bills",
+};
+
 const tool = (category: ToolBlock["category"], label: string, status: ToolBlock["status"] = "success", error?: string): ToolBlock => ({
   type: "tool",
-  name: label,
+  name: NAME[category],
   category,
   label,
   done: status !== "pending",
