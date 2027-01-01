@@ -120,7 +120,7 @@ Shared components live in `src/components/system/` (import from `@/components/sy
 |---|---|
 | `Page`, `PageBody` | Page frame and its scrolling body; the shell's header or title row names the page |
 | `ToolsRow` | The top of a view's content: its `ViewPicker` and, on phones, its primary action. On desktop the action moves into the title row |
-| `ViewPicker` | A view's third-level choice (a filter, or Homelab's Map, List, Storage, Links): one 44px button reading "Show <choice>", which opens a bottom sheet of choices. Choices can carry a count and a hint; `compact` is the 28px form |
+| `ViewPicker` | A view's third-level choice, such as a filter: one 44px button reading "Show <choice>", which opens a bottom sheet of choices. Choices can carry a count and a hint; `compact` is the 28px form |
 | `DetailPanel` | An item's detail: a bottom sheet on phones, a 400px right-hand panel on desktop, over a scrim until 1180px and inline beside the page from there. Its actions go in `footer` |
 | Sheet detents | A phone sheet opens at the medium detent (64% of the visible height, leaving at least 72px above). Dragging the handle up 40px takes it to full height (10px below the safe area); dragging down 70px drops it back to medium, then closes it. The keyboard shrinks both |
 | `Reader` | Long text (plans, journal entries). On phones a full-screen layer with a context line on top and a bottom toolbar holding a 44px Back button named for the view it returns to, plus the item's actions. On desktop it sits in the page with a back row, at a 68ch measure |
