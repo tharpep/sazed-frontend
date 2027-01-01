@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { between, span, type Finish, type Run } from "./run";
 
 const TONE = { working: "text-primary", asks: "text-warn", still: "text-ink-2", stuck: "text-warn", done: "text-ink", failed: "text-err" } as const;
-const WORD = { working: "Working", asks: "Needs you", still: "Working", stuck: "Gone quiet", done: "Done", failed: "Stopped early" } as const;
+const WORD = { working: "Working", asks: "Needs you", still: "Working", stuck: "Gone quiet", done: "Done", failed: "Failed" } as const;
 
 type When = "before" | "after";
 

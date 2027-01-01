@@ -151,7 +151,7 @@ const STATUS_WORD: Record<JobStatus, string> = {
   needs_input: "Needs you",
   running: "Working",
   succeeded: "Done",
-  failed: "Stopped early",
+  failed: "Failed",
   cancelled: "Cancelled",
   timed_out: "Timed out",
   paused: "Paused",

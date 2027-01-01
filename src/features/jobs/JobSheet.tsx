@@ -23,7 +23,7 @@ import { TrailMap } from "@/features/steps/Trail";
 import { cn } from "@/lib/utils";
 
 import { DispatchPreview, fullPlan } from "./DispatchPreview";
-import { KIND_LABEL, PAUSE_REASON, duration, panelStatus, requesterLabel, trailState } from "./format";
+import { KIND_LABEL, PAUSE_REASON, duration, panelStatus, requesterLabel, trailState, withoutAsk } from "./format";
 import { Answer, Prompt, PullRequest, Question, Say, WentWrong } from "./JobParts";
 import { runAgain } from "./runAgain";
 
@@ -204,6 +204,7 @@ function JobBody({ job, say, onOpenJob, onSteered }: BodyProps) {
   const dispatch = job.kind === "dispatch";
   const stopped = job.status === "failed" || job.status === "timed_out";
   const done = job.status === "succeeded";
+  const result = job.status === "needs_input" ? withoutAsk(job.result ?? "") : job.result;
   const trail = { steps: fromJob(stepsOfJob(job), job.status === "running"), state: trailState(job.status) };
   const prompt = dispatch ? fullPlan(job) : job.prompt;
   const changed = job.meta.changed_files ?? [];
@@ -216,8 +217,8 @@ function JobBody({ job, say, onOpenJob, onSteered }: BodyProps) {
       {!stopped && job.status !== "paused" && job.error && <p className="text-meta [overflow-wrap:anywhere] text-err">{job.error}</p>}
       <Waiting job={job} />
       {dispatch && <DispatchPreview job={job} />}
-      {job.result && <Answer result={job.result} />}
-      {done && !job.result && !job.meta.pr_url && <p className="text-body text-ink-2">It finished without saying what changed.</p>}
+      {result && <Answer result={result} />}
+      {done && !result && !job.meta.pr_url && <p className="text-body text-ink-2">It finished without saying what changed.</p>}
       <PullRequest job={job} onOpenJob={onOpenJob} />
       {changed.length > 0 && <p className="text-caption [overflow-wrap:anywhere] text-muted-foreground">Changed: {changed.join(", ")}</p>}
       {trail.steps.length > 0 && (done ? <HowItWent run={trail} took={duration(job.started_at, job.finished_at)} /> : <TrailMap run={trail} />)}

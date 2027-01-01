@@ -46,7 +46,6 @@ const PANEL_STATUS: Partial<Record<JobStatus, { word: string; tone: string }>> =
   running: { word: "Working", tone: "text-primary" },
   needs_input: { word: "Needs you", tone: "text-warn" },
   succeeded: { word: "Done", tone: "text-ink" },
-  failed: { word: "Stopped early", tone: "text-err" },
 };
 
 export function panelStatus(status: JobStatus): { word: string; tone: string } {
@@ -76,6 +75,8 @@ export function wentWrong(job: Pick<JobDetail, "status" | "error" | "result">): 
   if (first === error && error.length <= LONG_ERROR) return { said: error };
   return { said: first.length > LONG_ERROR ? `${first.slice(0, LONG_ERROR)}…` : first, whole: error };
 }
+
+export const withoutAsk = (result: string) => result.replace(/\n?[*`_ ]*NEEDS_INPUT:[^\n]*\s*$/, "").trim();
 
 export function rawJson(result: string): string | null {
   const bare = result.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n\s*```$/i, "$1").trim();
