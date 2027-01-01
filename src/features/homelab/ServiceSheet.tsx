@@ -30,7 +30,7 @@ import { STATUS_LABEL, StatusDot, fmtTime, statusLine, statusOf } from "./format
 
 interface Props {
   service: Service | null; // null = closed
-  allServices: Service[];
+  shownServices: Service[];
   onClose: () => void;
   onChanged: () => void;
 }
@@ -44,7 +44,7 @@ const LIFECYCLE_LABEL: Record<string, string> = {
   vzresume: "Resumed",
 };
 
-export function ServiceSheet({ service, allServices, onClose, onChanged }: Props) {
+export function ServiceSheet({ service, shownServices, onClose, onChanged }: Props) {
   const [detail, setDetail] = useState<ServiceDetail | null>(null);
   const [container, setContainer] = useState<ContainerDetail | null>(null);
   const [notes, setNotes] = useState("");
@@ -117,7 +117,8 @@ export function ServiceSheet({ service, allServices, onClose, onChanged }: Props
   // Use the fresher detail once it arrives, but render immediately from the list row.
   const s = detail ?? service;
   const kind = s ? statusOf(s) : "unknown";
-  const sharing = allServices.filter((o) => vmid != null && o.container === vmid && o.id !== id);
+  const needs = (s?.depends_on ?? []).filter((n) => shownServices.some((o) => o.id === n));
+  const sharing = shownServices.filter((o) => vmid != null && o.container === vmid && o.id !== id);
   const containerStatus = container?.status ?? s?.live?.container_status ?? null;
 
   const footer =
@@ -166,7 +167,7 @@ export function ServiceSheet({ service, allServices, onClose, onChanged }: Props
                 {containerStatus && <span className="text-muted-foreground"> · {containerStatus}</span>}
               </Fact>
             )}
-            {s.depends_on.length > 0 && <Fact label="Needs">{s.depends_on.join(", ")}</Fact>}
+            {needs.length > 0 && <Fact label="Needs">{needs.join(", ")}</Fact>}
             {s.repo && (
               <Fact label="Repo">
                 <a
@@ -248,7 +249,7 @@ export function ServiceSheet({ service, allServices, onClose, onChanged }: Props
               <DialogHeader>
                 <DialogTitle>Restart CT {vmid}?</DialogTitle>
                 <DialogDescription>
-                  {s.name} goes down for about 10–30 seconds.
+                  {s.name} goes down for about 10–30 seconds, with anything else in its container.
                   {sharing.length > 0 && ` Also restarts: ${sharing.map((o) => o.name).join(", ")}.`}
                 </DialogDescription>
               </DialogHeader>
@@ -256,6 +257,7 @@ export function ServiceSheet({ service, allServices, onClose, onChanged }: Props
                 <Button variant="outline" onClick={() => setConfirmRestart(false)}>Cancel</Button>
                 <Button
                   variant="destructive"
+                  disabled={busy}
                   onClick={() => {
                     setConfirmRestart(false);
                     run(`Restart requested for CT ${vmid}`, () => restartContainer(vmid!));

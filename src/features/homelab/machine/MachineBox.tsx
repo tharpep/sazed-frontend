@@ -72,9 +72,9 @@ const ROW_CLASS = {
 };
 
 function placeClass({ services, cell }: Box): string {
-  const row = cell && ROW_CLASS[cell[1]];
-  if (services.length > 2) return cn("col-span-full", row);
-  return cn(services.length === 2 && "col-span-2", row, cell && services.length < 2 && COLUMN_CLASS[cell[0]]);
+  const wide = services.length > 2 ? 4 : Math.max(services.length, 1);
+  const fits = cell && wide <= (cell[2] ?? 1);
+  return cn(wide === 4 && "col-span-full", wide === 2 && "col-span-2", fits && ROW_CLASS[cell[1]], fits && wide === 1 && COLUMN_CLASS[cell[0]]);
 }
 
 interface MachineBoxProps {

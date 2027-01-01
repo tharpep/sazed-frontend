@@ -116,20 +116,19 @@ interface ActionsProps {
   machine: Machine;
   box: Box;
   item: Item | null;
-  problem?: string;
   onPress: (box: Box, power: Power) => void;
   onSaved: () => void;
 }
 
-export function Actions({ machine, box, item, problem, onPress, onSaved }: ActionsProps) {
+export function Actions({ machine, box, item, onPress, onSaved }: ActionsProps) {
   const power = powerOf(box);
   const refused = noPowerWords(box);
   if (!power && !refused && !item) return null;
   return (
     <div className="flex flex-col gap-2">
-      {problem && (
+      {box.problem && (
         <p role="alert" className="text-meta text-destructive [overflow-wrap:anywhere]">
-          {problem}
+          {box.problem.text}
         </p>
       )}
       {refused && <p className="text-meta text-ink-2">{refused}</p>}

@@ -4,7 +4,7 @@ import { ago, createLab, hostAnswer, mapAnswer, storageAnswer, type DataSet, typ
 
 const FAILS_FOR_MS = 4_000;
 const BOOT_MS = 5_000;
-const CHECK_MS = 8_000;
+const CHECK_MS = 17_000;
 const STALE_MS = 12 * 60_000;
 const DAY_MS = 86_400_000;
 
@@ -42,11 +42,11 @@ export function createHomelabServer(set: DataSet) {
     setTimeout(() => {
       const booted = Date.now();
       Object.defineProperty(lab.uptime, vmid, { get: () => (Date.now() - booted) / 1000, configurable: true, enumerable: true });
-      for (const s of inside) s.live = { up: false, detail: "starting", latency_ms: null, checked_at: ago(60_000), container_status: "running" };
+      for (const s of inside) s.live = { up: false, detail: "starting", latency_ms: null, checked_at: ago(60_000), checked_ok: false, container_status: "running" };
     }, BOOT_MS);
     setTimeout(() => {
       for (const s of inside) {
-        s.live = { up: true, detail: "HTTP 200", latency_ms: 14, checked_at: ago(0), container_status: "running" };
+        s.live = { up: true, detail: "HTTP 200", latency_ms: 14, checked_at: ago(0), checked_ok: true, container_status: "running" };
         if (s.state) s.state = { ...s.state, since: ago(0) };
       }
     }, CHECK_MS);

@@ -10,6 +10,7 @@ export interface ServiceLive {
   detail: string | null;
   latency_ms: number | null;
   checked_at: string | null;
+  checked_ok?: boolean | null;
   container_status: string | null;
 }
 

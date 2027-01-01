@@ -43,7 +43,7 @@ function titleOf(m: Machine, target: Target): string | null {
   return itemOf(m, target)?.name ?? sideOf(m, target)?.name ?? (target.kind === "box" ? (boxOf(m, target)?.name ?? null) : null);
 }
 
-function Happened({ told, now }: { told: { moments: Moment[]; missing: boolean } | null; now: number }) {
+function Happened({ told, now, checked }: { told: { moments: Moment[]; missing: boolean } | null; now: number; checked: boolean }) {
   const [all, setAll] = useState(false);
   const moments = told?.moments ?? [];
   const shown = all ? moments : moments.slice(0, MOMENTS_SHOWN);
@@ -51,7 +51,7 @@ function Happened({ told, now }: { told: { moments: Moment[]; missing: boolean }
     <Section title="What happened">
       {!told && <p className="text-meta text-muted-foreground">Loading…</p>}
       {told?.missing && <p className="text-meta text-ink-2">Some of the history can't be read right now.</p>}
-      {told && !told.missing && !moments.length && <p className="text-meta text-ink-2">No downtime or restarts on record.</p>}
+      {told && !told.missing && !moments.length && <p className="text-meta text-ink-2">{checked ? "No downtime or restarts on record." : "No restarts on record."}</p>}
       {shown.length > 0 && (
         <Rows>
           {shown.map((m) => (
@@ -145,7 +145,6 @@ interface PanelProps {
   now: number;
   reads: number;
   trail: Target[];
-  problems: Record<number, string>;
   opener: RefObject<HTMLElement | null>;
   onGo: (target: Target) => void;
   onBack: () => void;
@@ -154,7 +153,7 @@ interface PanelProps {
   onSaved: () => void;
 }
 
-function PartBody({ machine, target, now, reads, problems, onGo, onPress, onSaved }: Omit<PanelProps, "machine" | "trail" | "opener" | "onBack" | "onClose"> & { machine: Machine; target: Target }) {
+function PartBody({ machine, target, now, reads, onGo, onPress, onSaved }: Omit<PanelProps, "machine" | "trail" | "opener" | "onBack" | "onClose"> & { machine: Machine; target: Target }) {
   const box = boxOf(machine, target);
   const item = itemOf(machine, target);
   const side = sideOf(machine, target);
@@ -175,7 +174,7 @@ function PartBody({ machine, target, now, reads, problems, onGo, onPress, onSave
           <Words bits={hitWords(machine, target)} onGo={onGo} />
         </p>
       </div>
-      {box && <Actions machine={machine} box={box} item={item} problem={box.vmid === null ? undefined : problems[box.vmid]} onPress={onPress} onSaved={onSaved} />}
+      {box && <Actions machine={machine} box={box} item={item} onPress={onPress} onSaved={onSaved} />}
       {!item && several && (
         <Section title="Inside it">
           <Rows>
@@ -192,7 +191,7 @@ function PartBody({ machine, target, now, reads, problems, onGo, onPress, onSave
       {onHost && <HostFacts machine={machine} />}
       {!side && (
         <div className="min-h-[216px] shrink-0">
-          <Happened told={told && { ...told, moments: settledMoments(told.moments, box?.move ?? null) }} now={now} />
+          <Happened told={told && { ...told, moments: settledMoments(told.moments, box?.move ?? null) }} now={now} checked={!box || box.listed} />
         </div>
       )}
     </>

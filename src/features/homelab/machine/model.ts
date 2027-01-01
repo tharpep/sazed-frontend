@@ -15,6 +15,7 @@ import { statusOf, visibleServices } from "../format";
 
 const HOST_ID = "proxmox";
 const CONSOLE_ID = "sazed-console";
+const GATEWAY_ID = "api-gateway";
 const NO_RESTART = [108];
 export const NEARLY_FULL = 0.85;
 
@@ -28,10 +29,18 @@ export interface Move {
 
 export type Moves = Record<number, Move>;
 
-export type Cell = readonly [column: 1 | 2 | 3 | 4, row: 1 | 2 | 3 | 4];
+export interface Problem {
+  text: string;
+  short: string;
+  askedAt: number | null;
+}
+
+export type Problems = Record<number, Problem>;
+
+export type Cell = readonly [column: 1 | 2 | 3 | 4, row: 1 | 2 | 3 | 4, wide?: 2 | 4];
 
 const PLACES: { vmid: number; cell: Cell; name?: string }[] = [
-  { vmid: 106, cell: [1, 1], name: "Sazed" },
+  { vmid: 106, cell: [1, 1, 2], name: "Sazed" },
   { vmid: 110, cell: [4, 1] },
   { vmid: 104, cell: [4, 2] },
   { vmid: 105, cell: [3, 3] },
@@ -42,7 +51,7 @@ const PLACES: { vmid: number; cell: Cell; name?: string }[] = [
   { vmid: 108, cell: [1, 2] },
   { vmid: 111, cell: [1, 3] },
   { vmid: 112, cell: [2, 3] },
-  { vmid: 100, cell: [1, 4], name: "Media" },
+  { vmid: 100, cell: [1, 4, 4], name: "Media" },
 ];
 
 export interface MachineData {
@@ -96,6 +105,7 @@ export interface Box {
   listed: boolean;
   cell: Cell | null;
   move: Move | null;
+  problem: Problem | null;
 }
 
 export interface Side {
@@ -138,6 +148,7 @@ export interface Machine {
   checkedAt: string | null;
   readAt: string | null;
   checking: boolean;
+  stale: boolean;
   history: boolean;
 }
 
@@ -159,13 +170,14 @@ export const targetOfBox = (box: Box): Target =>
 const fill = (used?: number | null, total?: number | null): Fill | null => (used != null && total ? { used, total } : null);
 const capital = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
-function toItem(s: Service, moving: boolean): Item {
+function toItem(s: Service, moving: boolean, stopped: boolean): Item {
   const status = statusOf(s);
+  const known = stopped && status !== "maintenance" ? "down" : status === "planned" ? "unknown" : status;
   return {
     id: s.id,
     name: s.name,
-    state: moving ? "restarting" : status === "planned" ? "unknown" : status,
-    since: s.state?.since ?? null,
+    state: moving ? "restarting" : known,
+    since: known === status ? (s.state?.since ?? null) : null,
     until: s.state?.maintenance_until ?? null,
     muted: s.state?.muted ?? false,
     settable: !!s.state,
@@ -192,6 +204,7 @@ function missedBy(n: number, broken: number): string {
 function boxLine(box: Box, items: Item[], now: number): Box["line"] {
   const { services } = box;
   if (box.move) return { text: MOVE_WORD[box.move.power], tone: "warn" };
+  if (box.problem) return { text: box.problem.short, tone: "err" };
   const down = services.filter((s) => s.state === "down");
   const missing = dependents(items, down.map((s) => s.id)).length;
   if (box.stopped) return { text: `Stopped${missedBy(missing, 1)}`, tone: "err" };
@@ -210,7 +223,7 @@ function boxLine(box: Box, items: Item[], now: number): Box["line"] {
   return null;
 }
 
-function boxesOf(data: MachineData, revealed: boolean, moves: Moves, now: number): Box[] {
+function boxesOf(data: MachineData, revealed: boolean, moves: Moves, problems: Problems, now: number): Box[] {
   const live = new Map<number, MapContainer>(data.map?.nodes.flatMap((n) => n.containers.map((c) => [c.vmid, c] as const)));
   const disks = new Map(data.storage?.containers.map((c) => [c.vmid, c] as const));
   const known = data.services.services.filter((s) => s.lifecycle !== "planned" && s.id !== HOST_ID);
@@ -227,9 +240,8 @@ function boxesOf(data: MachineData, revealed: boolean, moves: Moves, now: number
     const c = vmid === null ? undefined : live.get(vmid);
     const d = vmid === null ? undefined : disks.get(vmid);
     const move = (vmid !== null && moves[vmid]) || null;
-    const items = services.map((s) => ({ ...toItem(s, !!move), box: key }));
-    const status = c?.status ?? d?.status ?? services[0]?.live?.container_status ?? null;
-    const stopped = status !== null && status !== "running";
+    const stopped = (c?.status ?? d?.status ?? services[0]?.live?.container_status) === "stopped";
+    const items = services.map((s) => ({ ...toItem(s, !!move, stopped), box: key }));
     const home = PLACES.find((p) => p.vmid === vmid);
     const given = home?.name ?? capital(c?.name ?? d?.name ?? `Container ${key}`);
     return {
@@ -249,6 +261,7 @@ function boxesOf(data: MachineData, revealed: boolean, moves: Moves, now: number
       listed: items.length > 0,
       cell: home?.cell ?? null,
       move,
+      problem: (vmid !== null && problems[vmid]) || null,
     };
   });
   const place = (b: Box) => {
@@ -341,7 +354,7 @@ function hostOf({ services, host, storage }: MachineData): Host {
   return {
     name: "Proxmox",
     down: !!service && statusOf(service) === "down",
-    item: service ? toItem(service, false) : null,
+    item: service ? toItem(service, false, false) : null,
     uptime: host?.uptime_seconds ?? null,
     memory: fill(host?.mem_used_bytes, host?.mem_total_bytes),
     cpu: host?.cpu_percent ?? null,
@@ -350,8 +363,11 @@ function hostOf({ services, host, storage }: MachineData): Host {
   };
 }
 
-export function buildMachine(data: MachineData, revealed: boolean, moves: Moves, now: number): Machine {
-  const boxes = boxesOf(data, revealed, moves, now);
+const STALE_MS = 5 * 60_000;
+
+export function buildMachine(data: MachineData, revealed: boolean, moves: Moves, now: number, problems: Problems = {}): Machine {
+  const boxes = boxesOf(data, revealed, moves, problems, now);
+  const { last_cycle_at, poller_running } = data.services;
   const owned = new Set(data.services.services.map((s) => s.container));
   return {
     host: hostOf(data),
@@ -359,9 +375,10 @@ export function buildMachine(data: MachineData, revealed: boolean, moves: Moves,
     ...sidesAndLinks(data.map, boxes),
     switchedOff: (data.storage?.containers ?? []).filter((c) => c.status !== "running" && !owned.has(c.vmid)).map((c) => c.name).sort(),
     library: data.storage?.media ?? null,
-    checkedAt: data.services.last_cycle_at,
-    readAt: data.map?.generated_at ?? data.services.last_cycle_at,
-    checking: data.services.poller_running,
+    checkedAt: last_cycle_at,
+    readAt: data.map?.generated_at ?? last_cycle_at,
+    checking: poller_running,
+    stale: !poller_running || !last_cycle_at || now - Date.parse(last_cycle_at) > STALE_MS,
     history: data.services.state_available,
   };
 }
@@ -448,7 +465,8 @@ function missingWords(items: Item[], broken: Item[]): string {
 
 const loses = (n: number) => (n === 1 ? "loses part of what it does" : "lose part of what they do");
 
-export function headline(m: Machine, now: number): Bit[] {
+export function headline(m: Machine, now: number, stale = m.stale): Bit[] {
+  const wellWords = stale ? "was up at the last check." : "is up.";
   const whole = m.boxes.filter((b) => b.services.length > 1 && b.services.every((s) => s.state === "down"));
   const single = itemsOf(m).filter((s) => s.state === "down" && !whole.some((b) => b.key === s.box));
   const moving = m.boxes.filter((b) => b.move);
@@ -467,13 +485,13 @@ export function headline(m: Machine, now: number): Bit[] {
   const hurt = dependents(itemsOf(m), missed.map((s) => s.id)).length > 0;
   const minor = [
     ...itemsOf(m).filter((s) => s.state === "maintenance" || s.state === "unknown").map(link),
-    ...m.boxes.filter((b) => nearlyFull(b.stats.disk)).map(refOfBox),
+    ...m.boxes.filter((b) => b.problem || nearlyFull(b.stats.disk)).map(refOfBox),
     ...m.sides.filter((s) => s.state === "down").map((s): Ref => ({ text: s.name, to: { kind: "side", id: s.id } })),
   ].filter((ref, i, all) => all.findIndex((r) => r.text === ref.text) === i);
-  if (!sentences.length && !minor.length) return ["Everything is up."];
+  if (!sentences.length && !minor.length) return [`Everything ${wellWords}`];
   if (!sentences.length && minor.length === 1) return [minor[0], " needs a look."];
   if (minor.length) sentences.push([{ more: minor, as: sentences.length ? `${minor.length} more` : `${minor.length} things` }, " to check."]);
-  else if (!m.host.down && !hurt) sentences.push(["Everything else is up."]);
+  else if (!m.host.down && !hurt) sentences.push([`Everything else ${wellWords}`]);
   return sentences.flatMap((s, i) => (i ? [" ", ...s] : s));
 }
 
@@ -481,19 +499,21 @@ export function checkedWords(m: Machine): { text: string; warn: boolean } {
   const when = m.checkedAt ? ago(m.checkedAt) : null;
   if (!m.checking) return { text: `Health checks aren't running.${when ? ` This is how it stood ${when}.` : ""}`, warn: true };
   const history = m.history ? "" : " The history can't be read right now.";
-  return { text: `${when ? `Checked ${when}.` : "Not checked yet."}${history}`, warn: false };
+  return { text: `${when ? `Checked ${when}.` : "Not checked yet."}${history}`, warn: m.stale && !!when };
 }
 
 export function stateWords(m: Machine, target: Target, now: number): { text: string; tone: Tone } {
   const side = sideOf(m, target);
   if (side) {
     if (side.at === "you") return { text: "Yours", tone: "quiet" };
-    if (side.state === "down") return { text: "Not answering", tone: "err" };
-    return { text: side.state === "up" ? "Answering" : "Not checked", tone: "quiet" };
+    if (side.state === "down") return { text: "Not set up", tone: "err" };
+    return { text: side.state === "up" ? "Set up" : "Not checked", tone: "quiet" };
   }
   if (target.kind === "machine") {
     if (m.host.down) return { text: "Not answering", tone: "err" };
-    return { text: m.host.uptime ? `Up for ${lasting(m.host.uptime)}` : "Up", tone: "quiet" };
+    if (m.host.item?.state === "maintenance") return { text: "In maintenance", tone: "warn" };
+    if (m.host.uptime) return { text: `Up for ${lasting(m.host.uptime)}`, tone: "quiet" };
+    return { text: m.host.item?.state === "up" ? "Up" : "Not checked", tone: "quiet" };
   }
   const box = boxOf(m, target);
   if (!box) return { text: "", tone: "quiet" };
@@ -520,7 +540,7 @@ export function stateWords(m: Machine, target: Target, now: number): { text: str
     case "unknown":
       return { text: `Not checked${muted}`, tone: "quiet" };
     default:
-      return { text: `Up${item.since ? ` for ${lasting((now - Date.parse(item.since)) / 1000)}` : ""}${muted}`, tone: "quiet" };
+      return { text: `Up${item.since ? ` for ${lasting(Math.min((now - Date.parse(item.since)) / 1000, box.uptime ?? Infinity))}` : ""}${muted}`, tone: "quiet" };
   }
 }
 
@@ -531,7 +551,7 @@ export function hitWords(m: Machine, target: Target): Bit[] {
     const near = itemsOf(m).filter((s) => side.services.includes(s.id));
     if (side.at === "you") return near.length ? ["It opens ", ...names(near), ". Nothing on the machine needs it."] : ["Nothing on the machine needs it."];
     if (!near.length) return ["Nothing on the machine uses it."];
-    if (side.state === "down") return [...names(near), near.length === 1 ? " is missing it now." : " are missing it now."];
+    if (side.state === "down") return [...names(near), " can't use it until it is set up."];
     return ["If it stops answering, ", ...names(near), ` ${loses(near.length)}.`];
   }
   const box = boxOf(m, target)!;
@@ -547,11 +567,11 @@ export function hitWords(m: Machine, target: Target): Bit[] {
   const you = m.sides.filter((s) => s.at === "you" && s.services.some((id) => own.includes(id)));
   const reach = you.length ? [` ${listed(you.map((s) => s.name))} ${you.length === 1 ? "reaches" : "reach"} it directly.`] : [];
   if (!item) {
-    const rest: Bit[] = hit.length ? [", and ", ...names(hit), ` ${loses(hit.length)}.`] : [". Nothing outside it needs it."];
+    const rest: Bit[] = hit.length ? [", and ", ...names(hit), ` ${loses(hit.length)}.`] : [". Nothing else shown here needs it."];
     return ["If this stops, everything in it stops", ...rest, ...reach];
   }
   const shared = box.services.length > 1 ? [` Restarting it restarts everything in ${box.name}.`] : [];
-  if (!hit.length) return ["Nothing else needs it.", ...reach, ...shared];
+  if (!hit.length) return ["Nothing else shown here needs it.", ...reach, ...shared];
   if (item.state === "down") return [...names(hit), hit.length === 1 ? " is missing it now." : " are missing it now.", ...reach, ...shared];
   return ["If this stops, ", ...names(hit), ` ${loses(hit.length)}.`, ...reach, ...shared];
 }
@@ -568,27 +588,41 @@ export function confirmWords(m: Machine, box: Box): string[] {
   const own = box.services.map((s) => s.id);
   const missing = dependents(itemsOf(m), own).map((s) => s.name);
   if (box.stopped) {
-    const back = missing.length ? `${listed(missing)} ${missing.length === 1 ? "gets" : "get"} it back then.` : "Nothing else is waiting for it.";
+    const back = missing.length ? `${listed(missing)} ${missing.length === 1 ? "gets" : "get"} it back then.` : "Nothing else shown here is waiting for it.";
     return [`${box.name} takes about 10 to 30 seconds to come up.`, back];
   }
   const stops =
     box.services.length === 1
-      ? `${box.name} stops for about 10 to 30 seconds.`
-      : `Everything in it stops for about 10 to 30 seconds: ${listed(box.services.map((s) => s.name))}.`;
-  const misses = missing.length ? `Meanwhile ${listed(missing)} ${loses(missing.length)}.` : "Nothing else needs it meanwhile.";
-  return [stops, misses, ...(own.includes(CONSOLE_ID) ? ["This page stops answering until it is back."] : [])];
+      ? `${box.name} stops for about 10 to 30 seconds, with anything else in its container.`
+      : `${listed(box.services.map((s) => s.name))} stop for about 10 to 30 seconds, with anything else in their container.`;
+  const misses = missing.length ? `Meanwhile ${listed(missing)} ${loses(missing.length)}.` : "Nothing else shown here needs it.";
+  const page = own.includes(CONSOLE_ID) ? "This page stops answering until it is back." : own.includes(GATEWAY_ID) ? "This page can't refresh until it is back." : null;
+  return [stops, misses, ...(page ? [page] : [])];
 }
 
 const BOOT_SLACK_MS = 2_000;
+const CHECK_ROUND_MS = 10_000;
 
-export function isBack(data: MachineData, vmid: number, askedAt: number, now: number): boolean {
+function bootOf(data: MachineData, vmid: number, now: number): number | null {
   const container = data.map?.nodes.flatMap((n) => n.containers).find((c) => c.vmid === vmid);
-  if (container?.status !== "running") return false;
-  const bootedAt = now - container.uptime_seconds * 1000;
-  if (bootedAt < askedAt - BOOT_SLACK_MS) return false;
-  const inside = data.services.services.filter((s) => s.container === vmid);
-  return inside.every((s) => s.live?.checked_at && Date.parse(s.live.checked_at) > bootedAt);
+  return container?.status === "running" ? now - container.uptime_seconds * 1000 : null;
 }
+
+export function bootedSince(data: MachineData, vmid: number, askedAt: number, now: number): boolean | null {
+  const bootedAt = bootOf(data, vmid, now);
+  return bootedAt === null ? null : bootedAt >= askedAt - BOOT_SLACK_MS;
+}
+
+export function waitingFor(data: MachineData, vmid: number, now: number, revealed: boolean): Service[] {
+  const bootedAt = bootOf(data, vmid, now) ?? Infinity;
+  return visibleServices(data.services.services, revealed).filter((s) => {
+    if (s.container !== vmid || s.lifecycle === "planned" || !s.live) return false;
+    return !s.live.checked_ok || !s.live.checked_at || Date.parse(s.live.checked_at) <= bootedAt + CHECK_ROUND_MS;
+  });
+}
+
+export const isBack = (data: MachineData, vmid: number, askedAt: number, now: number, revealed: boolean): boolean =>
+  !!bootedSince(data, vmid, askedAt, now) && !waitingFor(data, vmid, now, revealed).length;
 
 export interface Moment {
   key: string;

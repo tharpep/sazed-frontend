@@ -1,29 +1,23 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { ApiError } from "@/api/client";
-import { fetchHost, fetchMap, fetchServices, fetchStorage, restartContainer, startContainer } from "@/api/homelab";
+import { fetchHost, fetchMap, fetchServices, fetchStorage } from "@/api/homelab";
 import { useVisiblePoll } from "@/hooks/useVisiblePoll";
 import { useUiStore } from "@/store/uiStore";
 
-import { buildMachine, isBack, type Box, type MachineData, type Moves, type Power } from "./model";
+import { buildMachine, type Box, type MachineData, type Power } from "./model";
+import { forgetRefusals, press as ask, settle, useMoves } from "./moves";
 
 const REFRESH_MS = 30_000;
 const WATCH_MS = 3_000;
-const GIVE_UP_MS = 180_000;
-
-function refusal(err: unknown, box: Box, power: Power): string {
-  const why = err instanceof ApiError && err.status === 403 ? "The server doesn't allow it." : "Proxmox didn't take the request.";
-  return `Couldn't ${power} ${box.name}. ${why}`;
-}
 
 export function useMachine() {
   const [data, setData] = useState<MachineData | null>(null);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [moves, setMoves] = useState<Moves>({});
-  const [problems, setProblems] = useState<Record<number, string>>({});
   const [reads, setReads] = useState(0);
+  const moves = useMoves((s) => s.moves);
+  const problems = useMoves((s) => s.problems);
   const revealed = useUiStore((s) => s.privateRevealed);
   const asked = useRef(0);
   const applied = useRef(0);
@@ -39,6 +33,8 @@ export function useMachine() {
     setLoading(false);
     setNow(at);
     setFailed(services.status === "rejected" || map.status === "rejected");
+    const fresh = services.status === "fulfilled" && map.status === "fulfilled" ? { services: services.value, map: map.value, host: null, storage: null } : null;
+    useMoves.setState((was) => settle(was, fresh, at, useUiStore.getState().privateRevealed));
     if (services.status === "rejected") return;
     setData((was) => ({
       services: services.value,
@@ -52,35 +48,17 @@ export function useMachine() {
   }, []);
 
   useVisiblePoll(load, Object.keys(moves).length ? WATCH_MS : REFRESH_MS);
-
-  const settled = data
-    ? Object.entries(moves).filter(([vmid, m]) => isBack(data, Number(vmid), m.askedAt, now) || now - m.askedAt > GIVE_UP_MS)
-    : [];
-  if (data && settled.length) {
-    setMoves((was) => Object.fromEntries(Object.entries(was).filter(([vmid]) => !settled.some(([done]) => done === vmid))));
-    const late = settled.filter(([vmid, m]) => !isBack(data, Number(vmid), m.askedAt, now));
-    if (late.length) setProblems((was) => ({ ...was, ...Object.fromEntries(late.map(([vmid]) => [vmid, "It hasn't come back after 3 minutes."])) }));
-  }
+  useEffect(() => forgetRefusals, []);
 
   const press = useCallback(
     async (box: Box, power: Power) => {
-      const vmid = box.vmid!;
-      setProblems(({ [vmid]: _, ...rest }) => rest);
-      setMoves((was) => ({ ...was, [vmid]: { askedAt: Date.now(), power } }));
-      try {
-        await (power === "start" ? startContainer(vmid) : restartContainer(vmid));
-        void load();
-      } catch (err) {
-        setMoves(({ [vmid]: _, ...rest }) => rest);
-        setProblems((was) => ({ ...was, [vmid]: refusal(err, box, power) }));
-      }
+      await ask(box, power);
+      void load();
     },
     [load]
   );
 
-  const forget = useCallback(() => setProblems({}), []);
+  const machine = useMemo(() => data && buildMachine(data, revealed, moves, now, problems), [data, revealed, moves, now, problems]);
 
-  const machine = useMemo(() => data && buildMachine(data, revealed, moves, now), [data, revealed, moves, now]);
-
-  return { machine, failed, loading, now, reads, problems, load, press, forget };
+  return { machine, failed, loading, now, reads, load, press };
 }

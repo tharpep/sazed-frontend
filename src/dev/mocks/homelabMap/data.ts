@@ -188,6 +188,7 @@ export function createLab(set: DataSet): Lab {
             detail: down ? (stopped ? "container stopped" : "timeout") : "HTTP 200",
             latency_ms: down ? null : 12,
             checked_at: ago(MINUTE / 2),
+            checked_ok: !down,
             container_status: container === null || set === "nostats" ? null : stopped ? "stopped" : "running",
           },
       state:

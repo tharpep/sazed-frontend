@@ -23,6 +23,7 @@ import {
   momentsOf,
   powerOf,
   settledMoments,
+  stateWords,
   type Bit,
   type Machine,
   type MachineData,
@@ -33,11 +34,12 @@ const at = (hour: number, minute: number, second = 0) => new Date(2026, 11, 10, 
 const iso = (ms: number) => new Date(ms).toISOString();
 const NOW = at(9, 0);
 
-const live = (up: boolean, checkedAt = NOW): Service["live"] => ({
+const live = (up: boolean, checkedAt = NOW, passed = up): Service["live"] => ({
   up,
   detail: null,
   latency_ms: 5,
   checked_at: iso(checkedAt),
+  checked_ok: passed,
   container_status: "running",
 });
 
@@ -198,9 +200,18 @@ describe("a private service that is not revealed", () => {
     const m = build(given);
     expect(everythingSaid(m)).not.toMatch(/zz/i);
     expect(title(m)).toBe("Everything is up.");
-    expect(hitService(m, "alpha")).toBe("Nothing else needs it.");
-    expect(confirmWords(m, box(m, "alpha"))).toEqual(["Alpha stops for about 10 to 30 seconds.", "Nothing else needs it meanwhile."]);
-    expect(confirmWords(m, box(m, "beta"))).toEqual(["Beta stops for about 10 to 30 seconds.", "Nothing else needs it meanwhile."]);
+    expect(hitService(m, "alpha")).toBe("Nothing else shown here needs it.");
+  });
+
+  it("gets the same restart question whether or not it shares the container", () => {
+    const m = build(given);
+    const asks = (id: string, name: string) =>
+      expect(confirmWords(m, box(m, id))).toEqual([
+        `${name} stops for about 10 to 30 seconds, with anything else in its container.`,
+        "Nothing else shown here needs it.",
+      ]);
+    asks("alpha", "Alpha");
+    asks("beta", "Beta");
   });
 
   it("shows up once revealed", () => {
@@ -256,17 +267,24 @@ describe("sharing a container versus only needing it", () => {
   it("says restarting one service restarts the whole container", () => {
     const m = build(given);
     expect(hitService(m, "alpha")).toBe("If this stops, Gamma loses part of what it does. Restarting it restarts everything in Tools.");
-    expect(hitService(m, "beta")).toBe("Nothing else needs it. Restarting it restarts everything in Tools.");
-    expect(hitService(m, "gamma")).toBe("Nothing else needs it.");
+    expect(hitService(m, "beta")).toBe("Nothing else shown here needs it. Restarting it restarts everything in Tools.");
+    expect(hitService(m, "gamma")).toBe("Nothing else shown here needs it.");
   });
 
   it("confirms a restart with what stops and, apart from that, what misses it", () => {
     const m = build(given);
     expect(confirmWords(m, box(m, "alpha"))).toEqual([
-      "Everything in it stops for about 10 to 30 seconds: Alpha and Beta.",
+      "Alpha and Beta stop for about 10 to 30 seconds, with anything else in their container.",
       "Meanwhile Gamma loses part of what it does.",
     ]);
-    expect(confirmWords(m, box(m, "gamma"))).toEqual(["Gamma stops for about 10 to 30 seconds.", "Nothing else needs it meanwhile."]);
+  });
+
+  it.each([
+    ["sazed-console", "This page stops answering until it is back."],
+    ["api-gateway", "This page can't refresh until it is back."],
+  ])("warns what restarting %s does to this page", (id, warning) => {
+    const m = build({ services: [service(id, 300)] });
+    expect(confirmWords(m, box(m, id))).toContain(warning);
   });
 });
 
@@ -320,6 +338,59 @@ describe("the headline", () => {
   });
 });
 
+describe("what isn't known to be fine", () => {
+  const ALPHA = service("alpha", 200);
+
+  it.each([
+    ["the last check is old", { last_cycle_at: iso(NOW - 12 * 60_000) }],
+    ["checks aren't running", { poller_running: false }],
+    ["nothing was checked yet", { last_cycle_at: null }],
+  ])("is not called up when %s", (_, over) => {
+    const given = data({ services: [ALPHA] });
+    const m = buildMachine({ ...given, services: { ...given.services, ...over } }, false, {}, NOW);
+    expect(title(m)).toBe("Everything was up at the last check.");
+  });
+
+  it("is not called up when the refresh failed", () => {
+    expect(said(headline(build({ services: [ALPHA] }), NOW, true))).toBe("Everything was up at the last check.");
+  });
+
+  it("counts a service in a stopped container as down before its own check says so", () => {
+    const m = build({
+      services: [service("alpha", 200, { state: state({ since: iso(at(1, 0)) }) }), service("beta", 201, { depends_on: ["alpha"] })],
+      containers: [container(200, "a", { status: "stopped", uptime_seconds: 0 })],
+    });
+    expect(title(m)).toBe("Alpha is down, and 1 app is missing it.");
+    expect(box(m, "alpha").line?.text).toBe("Stopped, 1 other misses it");
+  });
+
+  it("doesn't call Proxmox up when neither its figures nor its check came", () => {
+    const words = (over: Partial<Service>) => stateWords(build({ services: [service("proxmox", null, over), ALPHA] }), { kind: "machine" }, NOW).text;
+    expect(words({ live: null })).toBe("Not checked");
+    expect(words({ state: state({ in_maintenance: true }) })).toBe("In maintenance");
+    expect(words({})).toBe("Up");
+  });
+
+  it("says an outside service is set up, not that it answers", () => {
+    const words = (status: "up" | "down") =>
+      stateWords(
+        build({ services: [ALPHA], nodes: [node("mail", [], { kind: "external", status })] }),
+        { kind: "side", id: "mail" },
+        NOW
+      ).text;
+    expect(words("up")).toBe("Set up");
+    expect(words("down")).toBe("Not set up");
+  });
+
+  it("never says up for longer than the container has run", () => {
+    const m = build({
+      services: [service("alpha", 200, { state: state({ since: iso(NOW - 3 * 86_400_000) }) })],
+      containers: [container(200, "a", { uptime_seconds: 120 })],
+    });
+    expect(stateWords(m, { kind: "service", id: "alpha" }, NOW).text).toBe("Up for 2 minutes");
+  });
+});
+
 describe("the power button", () => {
   const m = build({
     services: [service("alpha", 108), service("beta", 201), service("gamma", 202)],
@@ -340,31 +411,53 @@ describe("the power button", () => {
 describe("whether a restarted container is back", () => {
   const ASKED = at(8, 59);
   const BOOTED = NOW - 30_000;
-  const answers = (uptime: number, alphaChecked: number, betaChecked: number, status = "running") =>
+  const answers = (uptime: number, alpha: Service["live"], beta: Service["live"], over: Partial<MapContainer> = {}, betaOver: Partial<Service> = {}) =>
     data({
       services: [
-        service("alpha", 200, { live: live(true, alphaChecked) }),
-        service("beta", 200, { live: live(true, betaChecked) }),
+        service("alpha", 200, { live: alpha }),
+        service("beta", 200, { live: beta, ...betaOver }),
         service("gamma", 201, { live: live(true, ASKED - 60_000) }),
       ],
-      containers: [container(200, "tools", { uptime_seconds: uptime, status })],
+      containers: [container(200, "tools", { uptime_seconds: uptime, ...over })],
     });
+  const back = (given: MachineData, revealed = false) => isBack(given, 200, ASKED, NOW, revealed);
+  const passed = live(true, NOW);
 
   it("is not while the old uptime still shows", () => {
-    expect(isBack(answers(86_400, NOW, NOW), 200, ASKED, NOW)).toBe(false);
+    expect(back(answers(86_400, passed, passed))).toBe(false);
   });
 
   it("is not until every service in it was checked after the boot", () => {
-    expect(isBack(answers(30, BOOTED - 5_000, BOOTED - 5_000), 200, ASKED, NOW)).toBe(false);
-    expect(isBack(answers(30, NOW, BOOTED - 5_000), 200, ASKED, NOW)).toBe(false);
+    const before = live(true, BOOTED - 5_000);
+    expect(back(answers(30, before, before))).toBe(false);
+    expect(back(answers(30, passed, before))).toBe(false);
   });
 
-  it("is once every service in it was checked after the boot", () => {
-    expect(isBack(answers(30, NOW, NOW), 200, ASKED, NOW)).toBe(true);
+  it("is not on a check that may have begun before the boot", () => {
+    expect(back(answers(30, passed, live(true, BOOTED + 5_000)))).toBe(false);
+  });
+
+  it("is not while the last check failed, though the service still counts as up", () => {
+    expect(back(answers(30, passed, live(true, NOW, false)))).toBe(false);
+  });
+
+  it("is once every service in it passed a check after the boot", () => {
+    expect(back(answers(30, passed, passed))).toBe(true);
   });
 
   it("is not while the container is not running", () => {
-    expect(isBack(answers(30, NOW, NOW, "stopped"), 200, ASKED, NOW)).toBe(false);
+    expect(back(answers(30, passed, passed, { status: "stopped" }))).toBe(false);
+  });
+
+  it("doesn't wait for a service nobody checks", () => {
+    expect(back(answers(30, passed, null))).toBe(true);
+    expect(back(answers(30, passed, live(false), {}, { lifecycle: "planned" }))).toBe(true);
+  });
+
+  it("waits for a private service only once it is revealed", () => {
+    const given = answers(30, passed, live(false), {}, { private: true });
+    expect(back(given)).toBe(true);
+    expect(back(given, true)).toBe(false);
   });
 });
 

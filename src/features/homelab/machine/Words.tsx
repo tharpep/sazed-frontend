@@ -7,9 +7,11 @@ import type { Bit, Ref, Target } from "./model";
 const NAME_CLASS =
   "inline h-auto cursor-pointer rounded-sm border-0 p-0 text-left text-[length:inherit] leading-[inherit] font-medium whitespace-normal text-ink underline decoration-muted-foreground/60 underline-offset-3 [overflow-wrap:anywhere] hover:bg-transparent hover:decoration-ink";
 
-function Name({ text, onClick }: { text: string; onClick: () => void }) {
+const takeFocus = (el: HTMLElement | null) => el?.focus();
+
+function Name({ text, focused = false, onClick }: { text: string; focused?: boolean; onClick: () => void }) {
   return (
-    <Button variant="ghost" nativeButton={false} render={<span />} onClick={onClick} className={NAME_CLASS}>
+    <Button ref={focused ? takeFocus : undefined} variant="ghost" nativeButton={false} render={<span />} onClick={onClick} className={NAME_CLASS}>
       {text}
     </Button>
   );
@@ -21,7 +23,7 @@ function More({ items, as, onGo }: { items: Ref[]; as: string; onGo: (target: Ta
   return items.map((ref, i) => (
     <Fragment key={ref.text}>
       {i > 0 && (i === items.length - 1 ? " and " : ", ")}
-      <Name text={ref.text} onClick={() => onGo(ref.to)} />
+      <Name text={ref.text} focused={i === 0} onClick={() => onGo(ref.to)} />
     </Fragment>
   ));
 }

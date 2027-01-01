@@ -78,7 +78,9 @@ export function HomelabList({ onMap }: { onMap: () => void }) {
   }, [shown]);
 
   const down = shown.filter((s) => statusOf(s) === "down");
-  const checked = shown.filter((s) => s.lifecycle !== "planned").length;
+  const listed = shown.filter((s) => s.lifecycle !== "planned").length;
+  const up = shown.filter((s) => statusOf(s) === "up").length;
+  const old = !!error || !data?.poller_running;
   const { service: selected, stale } = selectedService(data?.services ?? null, selectedId, privateRevealed);
   useEffect(() => {
     if (stale) closeService();
@@ -113,7 +115,9 @@ export function HomelabList({ onMap }: { onMap: () => void }) {
                   {down.length} down: {down.map((s) => s.name).join(", ")}
                 </p>
               ) : (
-                <p className="text-title font-medium text-ink">All {checked} services up</p>
+                <p className="text-title font-medium text-ink">
+                  {up === listed ? `All ${listed}` : `${up} of ${listed}`} services {old ? "were up at the last check" : "up"}
+                </p>
               )}
               <p className="text-caption text-muted-foreground">
                 {data.poller_running
@@ -159,7 +163,7 @@ export function HomelabList({ onMap }: { onMap: () => void }) {
 
       <ServiceSheet
         service={selected}
-        allServices={data?.services ?? []}
+        shownServices={shown}
         onClose={closeService}
         onChanged={load}
       />

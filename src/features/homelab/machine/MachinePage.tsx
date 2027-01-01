@@ -10,7 +10,8 @@ import { useNavStore } from "@/store/navStore";
 
 import { MachineMap, FRAME_CLASS, GRID_CLASS, LAYOUT_CLASS } from "./MachineMap";
 import { MachinePanel } from "./MachinePanel";
-import { checkedWords, headline, type Target } from "./model";
+import { boxOf, checkedWords, headline, type Target } from "./model";
+import { forget } from "./moves";
 import { useMachine } from "./useMachine";
 import { Words } from "./Words";
 
@@ -34,7 +35,7 @@ function Blank() {
 }
 
 export function MachinePage({ onList }: { onList: () => void }) {
-  const { machine, failed, loading, now, reads, problems, load, press, forget } = useMachine();
+  const { machine, failed, loading, now, reads, load, press } = useMachine();
   const { trail, opener, open, push, back, close } = usePanelTrail<Target>();
   const asked = useNavStore((s) => s.open["system:homelab"]);
   const buzzed = asked?.kind === "service" ? asked.id : null;
@@ -51,7 +52,8 @@ export function MachinePage({ onList }: { onList: () => void }) {
   const checked = machine && checkedWords(machine);
   const empty = !!machine && machine.boxes.length === 0;
   const shut = () => {
-    forget();
+    const vmid = machine && boxOf(machine, trail[trail.length - 1] ?? null)?.vmid;
+    if (vmid) forget(vmid);
     close();
   };
   const again = (
@@ -66,7 +68,7 @@ export function MachinePage({ onList }: { onList: () => void }) {
         <header className="flex min-h-11 items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-title font-medium text-ink [overflow-wrap:anywhere] desk:text-heading desk:font-semibold desk:tracking-tight">
-              {machine && !empty && <Words bits={headline(machine, now)} onGo={open} />}
+              {machine && !empty && <Words bits={headline(machine, now, machine.stale || failed)} onGo={open} />}
               {empty && "Nothing is listed yet"}
               {!machine && (failed ? "Couldn't load the machine" : "Checking the machine…")}
             </h2>
@@ -98,7 +100,6 @@ export function MachinePage({ onList }: { onList: () => void }) {
         now={now}
         reads={reads}
         trail={trail}
-        problems={problems}
         opener={opener}
         onGo={push}
         onBack={back}
