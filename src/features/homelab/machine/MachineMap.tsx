@@ -69,7 +69,7 @@ function Sides({ title, sides, selected, lit, onOpen }: SidesProps) {
                 )}
               >
                 {side.name}
-                {side.state === "down" && <span className="text-caption leading-[14px] font-medium text-destructive">Not answering</span>}
+                {side.state === "down" && <span className="text-caption leading-[14px] font-medium text-destructive">No answer</span>}
               </Button>
             );
           })}
