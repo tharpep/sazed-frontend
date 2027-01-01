@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Bell, BookOpen, Brain, Calendar, Globe, LayoutGrid, Library, ListChecks, Mail, PenLine, Terminal, Users, Wallet, Wrench } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 
 import { Button } from "@/components/ui/button";
 import { Glyph } from "@/features/projects/map/Glyph";
@@ -45,13 +44,13 @@ const BOX: Record<Mark, string> = {
 const LIT: Record<Mark, string> = { done: "", now: "font-medium text-primary", failed: "font-medium text-err", asks: "font-medium text-warn", next: "text-muted-foreground" };
 
 function Square({ mark, className }: { mark: Mark; className?: string }) {
-  const still = useReducedMotion();
   return (
-    <motion.i
-      initial={still ? false : { scale: 0.2, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-      className={cn("block size-[7px] shrink-0 rounded-[2px]", SQUARE[mark], className)}
+    <i
+      className={cn(
+        "block size-[7px] shrink-0 rounded-[2px] transition-[scale,opacity] duration-[250ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none starting:scale-[0.2] starting:opacity-0",
+        SQUARE[mark],
+        className
+      )}
     />
   );
 }
