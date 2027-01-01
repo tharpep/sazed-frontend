@@ -24,13 +24,15 @@ import {
   type ServiceDetail,
   type ServiceStateUpdate,
 } from "@/api/homelab";
-import { STATUS_LABEL, StatusDot, fmtTime, statusLine, statusOf } from "./format";
-import type { Power } from "./machine/model";
+import { StatusDot, fmtTime, statusLine, statusOf } from "./format";
+import { noPowerWords, type Power } from "./machine/model";
 import { forget, press } from "./machine/moves";
 
 interface Props {
   service: Service | null; // null = closed
   shownServices: Service[];
+  now: number;
+  old: boolean;
   onClose: () => void;
   onChanged: () => void;
 }
@@ -44,7 +46,7 @@ const LIFECYCLE_LABEL: Record<string, string> = {
   vzresume: "Resumed",
 };
 
-export function ServiceSheet({ service, shownServices, onClose, onChanged }: Props) {
+export function ServiceSheet({ service, shownServices, now, old, onClose, onChanged }: Props) {
   const [detail, setDetail] = useState<ServiceDetail | null>(null);
   const [container, setContainer] = useState<ContainerDetail | null>(null);
   const [notes, setNotes] = useState("");
@@ -128,8 +130,11 @@ export function ServiceSheet({ service, shownServices, onClose, onChanged }: Pro
   const sharing = shownServices.filter((o) => vmid != null && o.container === vmid && o.id !== id);
   const containerStatus = container?.status ?? s?.live?.container_status ?? null;
 
+  const refused = noPowerWords(vmid);
   const footer =
-    vmid != null ? (
+    refused ? (
+      <p className="text-meta text-ink-2">{refused}</p>
+    ) : vmid != null ? (
       containerStatus === "stopped" ? (
         <Button className="h-11 min-w-28 px-4 sm:h-8" disabled={busy}
           onClick={() => run(`Starting CT ${vmid}`, () => power("start"))}>
@@ -155,13 +160,13 @@ export function ServiceSheet({ service, shownServices, onClose, onChanged }: Pro
           </span>
         )
       }
-      description={s && (s.description || STATUS_LABEL[kind])}
+      description={s && (s.description || statusLine(s, now, old))}
       footer={footer}
     >
       {s && (
         <>
           <p className={cn("text-sm", kind === "down" ? "text-destructive" : "text-ink")}>
-            {statusLine(s)}
+            {statusLine(s, now, old)}
             {s.live?.latency_ms != null && kind === "up" && (
               <span className="text-muted-foreground"> · {s.live.latency_ms} ms</span>
             )}

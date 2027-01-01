@@ -122,10 +122,7 @@ export interface LifecycleTask {
   end_time: number | null;
 }
 
-export interface ContainerDetail {
-  vmid: number;
-  name: string;
-  status: string;
+export interface ContainerDetail extends MapContainer {
   recent_lifecycle: LifecycleTask[];
 }
 
