@@ -36,6 +36,7 @@ window.sazed = {
     draw();
   },
   hidden() {
+    clearTimeout(reset);
     hiddenAt = Date.now();
     reset = setTimeout(startOver, KEEPS_PLACE_MS);
   },

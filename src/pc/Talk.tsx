@@ -30,13 +30,13 @@ function Block({ children }: { children?: ReactNode }) {
       <pre ref={code} className="min-w-0 flex-1 self-center font-mono text-meta whitespace-pre-wrap [overflow-wrap:anywhere] select-text">
         {children}
       </pre>
-      <CopyButton name="Copy" className="group-data-writing:hidden" text={() => code.current?.textContent?.trimEnd() ?? ""} />
+      <CopyButton name="Copy" className="group-data-writing:invisible" text={() => code.current?.textContent?.trimEnd() ?? ""} />
     </div>
   );
 }
 
 const PLUGINS = [remarkGfm];
-const bare = (address: string) => address.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+const bare = (address: string) => address.replace(/^(https?:\/\/|mailto:)/i, "").replace(/\/$/, "");
 const head: Components["h1"] = ({ children }) => <p className="font-semibold">{children}</p>;
 const PARTS: Components = {
   h1: head,
@@ -55,7 +55,7 @@ const PARTS: Components = {
   a: ({ href = "", children }) => (
     <span>
       {children}
-      {/^https?:/i.test(href) && bare(String(children)) !== bare(href) && ` (${href})`}
+      {/^(https?|mailto):/i.test(href) && bare(String(children)) !== bare(href) && ` (${href})`}
     </span>
   ),
   img: ({ alt }) => <span>{alt}</span>,
@@ -115,14 +115,14 @@ export function Talk({ turns, again, fresh, held }: Props) {
               <p className="text-body [overflow-wrap:anywhere] text-ink-2 select-text">{turn.why}</p>
             </>
           )}
-          {turn === last && !answering(turn) && (
+          {turn === last && (
             <div className="flex flex-wrap gap-2">
               {turn.state === "failed" && (
                 <Button size="sm" onClick={again}>
                   Try again <CornerDownLeft aria-hidden="true" className="opacity-70" />
                 </Button>
               )}
-              {turn.said && <CopyButton name="Copy answer" text={() => turn.said} />}
+              {turn.said && !answering(turn) && <CopyButton name="Copy answer" text={() => turn.said} />}
               <Button variant="outline" size="sm" onClick={fresh}>
                 <Plus /> New question
               </Button>

@@ -106,6 +106,10 @@ it("keeps the answer on screen while a follow-up is typed, and sends it only onc
 it("stops an answer, tries a failed one again with Enter, and starts over", async () => {
   await draw(talking(turn("one", "", "thinking")));
   await press("Enter");
+  await click("New question");
+  expect(box.textContent).toContain("Check my PC");
+  await type("");
+  await press("Enter");
   await click("Stop");
   await draw(talking(turn("one", "", "failed", "No model")));
   expect(box.textContent).toContain("No model");
