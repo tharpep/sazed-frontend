@@ -7,6 +7,7 @@
     "dev": "node scripts/copy-vad-assets.mjs && vite",
     "dev:homelab": "node scripts/copy-vad-assets.mjs && vite --mode homelab",
     "build": "node scripts/copy-vad-assets.mjs && tsc && vite build && vite build -c vite.cards.config.ts",
+    "build:pc": "vite build -c vite.pc.config.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "eslint src",

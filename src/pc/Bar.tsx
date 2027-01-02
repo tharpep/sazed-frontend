@@ -1,0 +1,286 @@
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
+import { ChevronRight, CornerDownLeft, History, LoaderCircle, MonitorCheck, Play, RotateCw } from "lucide-react";
+
+import { toneDot } from "@/components/system/tone";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+import type { Ask, Finding, View, Work } from "./bridge";
+import { headline, SAZED } from "./words";
+
+const ICONS: Record<string, typeof Play> = { health: MonitorCheck };
+const ROW = "h-11 w-full justify-start gap-3 rounded-lg px-3 text-left text-ink";
+
+function Key({ children }: { children: ReactNode }) {
+  return <kbd className="rounded-[5px] border border-line bg-raised px-1.5 py-px font-sans text-caption text-ink-2">{children}</kbd>;
+}
+
+function Enter() {
+  return (
+    <Key>
+      <CornerDownLeft aria-label="Enter" className="inline size-3" />
+    </Key>
+  );
+}
+
+const moved = (pick: () => void) => (e: MouseEvent) => (e.movementX || e.movementY) && pick();
+
+interface Pickable {
+  on: boolean;
+  pick: () => void;
+}
+
+function Row({ icon: Icon, name, says, on, pick, run }: Pickable & { icon: typeof Play; name: string; says: string; run: () => void }) {
+  return (
+    <Button variant="ghost" onClick={run} onMouseMove={moved(pick)} onFocus={pick} className={cn(ROW, on ? "bg-raised" : "hover:bg-transparent")}>
+      <Icon aria-hidden="true" className="size-4 flex-none text-ink-2" />
+      <span className="font-medium">{name}</span>
+      <span className="min-w-0 flex-1 truncate text-meta font-normal text-muted-foreground">{says}</span>
+      {on && <Enter />}
+    </Button>
+  );
+}
+
+function FindingRow({ finding, on, pick, open, toggle }: Pickable & { finding: Finding; open: boolean; toggle: () => void }) {
+  const ref = useRef<HTMLLIElement>(null);
+  const settled = useRef(false);
+  useEffect(() => {
+    if (on && settled.current) ref.current?.scrollIntoView({ block: "nearest" });
+    settled.current = true;
+  }, [on, open]);
+  return (
+    <li ref={ref} className="p-1">
+      <Button
+        variant="ghost"
+        aria-expanded={open}
+        onClick={toggle}
+        onMouseMove={moved(pick)}
+        onFocus={pick}
+        className={cn("grid h-auto w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 rounded-lg px-2.5 py-2 text-left whitespace-normal", on ? "bg-raised aria-expanded:bg-raised" : "hover:bg-transparent aria-expanded:bg-transparent")}
+      >
+        <span aria-hidden="true" className={cn("mt-1.5 size-2 rounded-full", toneDot[finding.level === "fix" ? "err" : "warn"])} />
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          <span className="block text-ink">
+            <span className="sr-only">{finding.level === "fix" ? "To fix: " : "To look at: "}</span>
+            {finding.title}
+          </span>
+          <span className="block text-meta font-normal text-ink-2">{finding.next}</span>
+          {open && (
+            <span className="mt-1.5 block text-meta font-normal text-ink-2">
+              {finding.means} {finding.detail}
+            </span>
+          )}
+        </span>
+        <ChevronRight aria-hidden="true" className={cn("mt-0.5 text-muted-foreground", open && "rotate-90")} />
+      </Button>
+    </li>
+  );
+}
+
+function Answer({ work, name, at, pick, opened, toggle, again, stop }: { work: Work; name: string; at: number; pick: (row: number) => void; opened: string[]; toggle: (id: string) => void; again: () => void; stop: () => void }) {
+  return (
+    <div className="flex flex-col gap-3 p-4">
+      <p className="text-meta text-muted-foreground">{name}</p>
+      {work.state === "running" && (
+        <>
+          <p className="flex items-center gap-2.5 text-body text-ink-2">
+            <LoaderCircle aria-hidden="true" className="size-4 text-primary motion-safe:animate-spin" />
+            Reading crashes, drives and security
+          </p>
+          <div>
+            <Button variant="outline" onClick={stop}>
+              Stop
+            </Button>
+          </div>
+        </>
+      )}
+      {work.state === "failed" && (
+        <>
+          <p className="text-title font-semibold text-ink">
+            The check didn't finish
+          </p>
+          <p className="text-body [overflow-wrap:anywhere] text-ink-2">{work.why}</p>
+          <div>
+            <Button onClick={again}>
+              Try again <CornerDownLeft aria-hidden="true" className="opacity-70" />
+            </Button>
+          </div>
+        </>
+      )}
+      {work.state === "done" && (
+        <>
+          <p className="text-title font-semibold text-ink">
+            {headline(work.report)}
+          </p>
+          {work.report.unchecked.length > 0 && (
+            <div className="text-meta [overflow-wrap:anywhere] text-warn">
+              {work.report.unchecked.map((u) => (
+                <p key={u.check}>
+                  Couldn't check {u.check}: {u.reason}
+                </p>
+              ))}
+            </div>
+          )}
+          {work.report.findings.length > 0 && (
+            <ul className="divide-y divide-line rounded-[10px] border border-line bg-surface">
+              {work.report.findings.map((f, i) => (
+                <FindingRow key={f.id} finding={f} on={i === at} pick={() => pick(i)} open={opened.includes(f.id)} toggle={() => toggle(f.id)} />
+              ))}
+            </ul>
+          )}
+          {work.report.passed.length > 0 && <p className="text-meta text-muted-foreground">{work.report.passed.map((p) => `${p}.`).join(" ")}</p>}
+          <div>
+            <Button variant="outline" onClick={again}>
+              <RotateCw /> Check again
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function news(work: Work): string {
+  if (work.state === "running") return "Checking";
+  return work.state === "failed" ? "The check didn't finish" : headline(work.report);
+}
+
+function back(work: Work): string {
+  if (work.state === "running") return "Still checking";
+  if (work.state === "failed") return "Didn't finish";
+  return `${headline(work.report)}. Checked ${work.at}`;
+}
+
+interface Props {
+  view: View;
+  ask: (message: Ask) => void;
+  input?: Ref<HTMLInputElement>;
+  onWork?: boolean;
+}
+
+export function Bar({ view, ask, input, onWork = false }: Props) {
+  const { routines, sazed, work } = view;
+  const [text, setText] = useState("");
+  const [at, setAt] = useState(0);
+  const [reading, setReading] = useState(onWork);
+  const [opened, setOpened] = useState<string[]>([]);
+  const frame = useRef<HTMLElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+
+  const query = text.trim().toLowerCase();
+  const answer = reading && !query ? work : null;
+  const nameOf = (id: string) => routines.find((r) => r.id === id)?.name ?? "";
+  const start = (id: string) => {
+    setText("");
+    setAt(0);
+    setOpened([]);
+    setReading(true);
+    if (!(work?.state === "running" && work.id === id)) ask({ do: "run", id });
+  };
+  const resume = () => {
+    setAt(0);
+    setReading(true);
+  };
+  const hits = routines.filter((r) => r.name.toLowerCase().includes(query));
+  const lead = work && !query;
+  const findings = answer?.state === "done" ? answer.report.findings : [];
+  const rows = answer ? findings.length : hits.length + (lead ? 1 : 0);
+  const picked = Math.min(at, Math.max(rows - 1, 0));
+  const toggle = (id: string) => {
+    setAt(findings.findIndex((f) => f.id === id));
+    setOpened((ids) => (ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]));
+  };
+
+  const submit = () => {
+    if (answer?.state === "failed") return start(answer.id);
+    if (answer) return findings[picked] && toggle(findings[picked].id);
+    if (lead && picked === 0) return resume();
+    const routine = hits[picked - (lead ? 1 : 0)];
+    if (routine) start(routine.id);
+  };
+  const field = () => frame.current?.querySelector("input");
+  const keys = (e: KeyboardEvent) => {
+    if (e.isComposing) return;
+    if (e.key === "Escape") return ask({ do: "hide" });
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const by = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    const presses = (e.key === "Enter" || e.key === " ") && (e.target as Element).closest?.("button");
+    if (presses || !(by || e.key === "Enter" || e.key.length === 1)) return;
+    field()?.focus();
+    if (e.key === "Enter" && !e.repeat) submit();
+    if (!by) return;
+    e.preventDefault();
+    if (rows) setAt((picked + by + rows) % rows);
+  };
+  useEffect(() => {
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  });
+
+  const sent = useRef(0);
+  const measure = () => {
+    const scroll = content.current?.parentElement;
+    if (!frame.current || !content.current || !scroll) return;
+    const around = ([...frame.current.children] as HTMLElement[]).filter((c) => c !== scroll);
+    const border = scroll.offsetHeight - scroll.clientHeight;
+    const height = content.current.offsetHeight + border + around.reduce((sum, c) => sum + c.offsetHeight, 0);
+    if (height !== sent.current) ask({ do: "size", height: (sent.current = height) });
+  };
+  useLayoutEffect(measure);
+  useEffect(() => {
+    window.addEventListener("resize", measure);
+    void document.fonts?.ready.then(measure);
+    return () => window.removeEventListener("resize", measure);
+  });
+
+  return (
+    <section
+      ref={frame}
+      aria-label="Sazed"
+      onMouseDown={(e) => (e.target as Element).closest("button") && e.preventDefault()}
+      className="flex h-full max-h-full flex-col overflow-hidden bg-bg text-ink"
+    >
+      <div className="flex h-14 flex-none items-center px-4">
+        <p role="status" className="sr-only">
+          {answer && news(answer)}
+        </p>
+        <Input
+          ref={input}
+          autoFocus
+          aria-label="Find something to run"
+          placeholder="Find something to run"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (e.target.value.trim().toLowerCase() !== query) setAt(0);
+          }}
+          className="h-full min-w-0 flex-1 border-0 bg-transparent px-0 text-title shadow-none focus-visible:ring-0 md:text-title dark:bg-transparent"
+        />
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">
+        <div ref={content}>
+          {answer ? (
+            <Answer work={answer} name={nameOf(answer.id)} at={picked} pick={setAt} opened={opened} toggle={toggle} again={() => start(answer.id)} stop={() => ask({ do: "stop" })} />
+          ) : (
+            <div className="space-y-0.5 p-2">
+              {lead && <Row icon={History} name={`Back to ${nameOf(work.id)}`} says={back(work)} on={picked === 0} pick={() => setAt(0)} run={resume} />}
+              {hits.map((r, i) => (
+                <Row key={r.id} icon={ICONS[r.id] ?? Play} name={r.name} says={r.does} on={i + (lead ? 1 : 0) === picked} pick={() => setAt(i + (lead ? 1 : 0))} run={() => start(r.id)} />
+              ))}
+              {hits.length === 0 && <p className="px-3 py-3 text-meta text-muted-foreground">Nothing here has that name.</p>}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="flex h-10 flex-none items-center gap-3 border-t border-line px-4 text-caption text-muted-foreground">
+        <span className={cn("min-w-0 truncate", sazed === "away" && !answer && "text-warn")}>
+          {answer?.state === "done" ? `Checked on this PC ${answer.at}` : (!answer && SAZED[sazed]) || "Runs on this PC"}
+        </span>
+        <Button variant="ghost" size="sm" onClick={() => ask({ do: "hide" })} className="-mr-2 ml-auto text-caption text-muted-foreground">
+          {answer?.state === "running" ? "Hide" : "Close"} <Key>Esc</Key>
+        </Button>
+      </div>
+    </section>
+  );
+}

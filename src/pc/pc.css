@@ -1,0 +1,13 @@
+/* Never import this outside src/pc: it scans only the files named here. */
+@import "../styles/globals.css";
+@source "../components/ui/button.tsx";
+@source "../components/ui/input.tsx";
+@source "../components/system/tone.ts";
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-bg);
+}
