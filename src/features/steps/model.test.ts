@@ -4,7 +4,7 @@ import type { SessionStep } from "@/api/sessions";
 import { toolCallPending, toolUseToToolCall } from "@/lib/toolMap";
 import type { ToolBlock } from "@/mock/data";
 
-import { PLACE_WORD, blocksOf, fromChat, fromJob, fromSession, linesOf, type Mark, type Place, type Step } from "./model";
+import { PLACE_WORD, blocksOf, fromChat, fromJob, fromRuns, fromSession, linesOf, planOf, type Mark, type Place, type Step, type TrailState } from "./model";
 
 const AT = "2030-06-01T00:00:00Z";
 
@@ -283,5 +283,136 @@ describe("fromChat", () => {
     const found = fromChat([call("frobnicate_widget")]);
     expect(found[0].place).toBe("other");
     expect(blocks(found)[0].title).toBe("Other tools");
+  });
+});
+
+const sec = (n: number) => `2030-06-01T00:00:0${n}Z`;
+
+const ran = (n: number): Step[] => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, place: "run", words: `step ${i}`, at: sec(i), mark: "done" }));
+
+type Status = "pending" | "in_progress" | "completed";
+const part = (status: Status, began?: number, title: string = status) => ({ title, status, began_at: began === undefined ? undefined : sec(began) });
+
+const drawn = (parts: Parameters<typeof planOf>[0], of: Step[], state: TrailState = "working") =>
+  blocksOf({ plan: planOf(parts, of), steps: of, state }).map((b) => [b.mark, b.steps.map((s) => s.id)]);
+
+describe("planOf", () => {
+  it.each([[undefined], [null], [[]]])("gives no plan for parts %j", (parts) => {
+    expect(planOf(parts as never, ran(3))).toBeUndefined();
+  });
+
+  it("gives no plan once every part is completed", () => {
+    expect(planOf([part("completed", 0), part("completed", 1)], ran(3))).toBeUndefined();
+  });
+
+  it("keeps the parts' titles in order, all next while none has started", () => {
+    const parts = [part("pending", undefined, "Read"), { ...part("pending", undefined, "Write"), began_at: null }];
+    expect(planOf(parts, ran(2))!.map((p) => [p.title, p.from])).toEqual([
+      ["Read", null],
+      ["Write", null],
+    ]);
+    expect(drawn(parts, ran(2))).toEqual([
+      ["next", []],
+      ["next", []],
+    ]);
+  });
+
+  it("gives a part the steps up to the next started part, past a pending one between", () => {
+    const parts = [part("completed", 0), part("pending"), part("in_progress", 3)];
+    expect(planOf(parts, ran(5))!.map((p) => p.from)).toEqual([0, null, 3]);
+    expect(drawn(parts, ran(5))).toEqual([
+      ["done", ["s0", "s1", "s2"]],
+      ["next", []],
+      ["now", ["s3", "s4"]],
+    ]);
+  });
+
+  it("goes by each part's status, not its place in the list", () => {
+    expect(drawn([part("in_progress", 3), part("completed", 0), part("pending")], ran(5))).toEqual([
+      ["now", ["s3", "s4"]],
+      ["done", ["s0", "s1", "s2"]],
+      ["next", []],
+    ]);
+  });
+
+  it("gives the steps of two parts with one start to the later one", () => {
+    expect(drawn([part("completed", 2), part("in_progress", 2)], ran(4))).toEqual([
+      ["done", []],
+      ["now", ["s2", "s3"]],
+    ]);
+  });
+
+  it("starts a started part with no began_at where the part before it starts", () => {
+    const parts = [part("completed", 2), part("in_progress")];
+    expect(planOf(parts, ran(4))!.map((p) => p.from)).toEqual([2, 2]);
+    expect(drawn(parts, ran(4))).toEqual([
+      ["done", []],
+      ["now", ["s2", "s3"]],
+    ]);
+  });
+
+  it("starts a first part with no began_at at the first step", () => {
+    const parts = [{ ...part("completed"), began_at: null }, part("in_progress", 2)];
+    expect(planOf(parts, ran(4))!.map((p) => p.from)).toEqual([0, 2]);
+  });
+
+  it("starts a part that began after every step past the last one", () => {
+    const parts = [part("completed", 0), part("in_progress", 9)];
+    expect(planOf(parts, ran(3))!.map((p) => p.from)).toEqual([0, 3]);
+    expect(drawn(parts, ran(3))).toEqual([
+      ["done", ["s0", "s1", "s2"]],
+      ["now", []],
+    ]);
+  });
+
+  it("compares times as instants, however each is written", () => {
+    const of = ran(3).map((s, i) => ({ ...s, at: `2030-06-01T00:00:0${i}.000000+00:00` }));
+    expect(planOf([part("in_progress", 1)], of)!.map((p) => p.from)).toEqual([1]);
+  });
+
+  it("marks the current part as asking when the run waits for you", () => {
+    expect(drawn([part("completed", 0), part("in_progress", 1), part("pending")], ran(2), "asks").map(([mark]) => mark)).toEqual(["done", "asks", "next"]);
+  });
+
+  it("is drawn as before for a plan that says nothing about done", () => {
+    const plan = [{ title: "a", from: 0 }, { title: "b", from: 2 }, { title: "c", from: null }];
+    expect(blocksOf({ plan, steps: ran(3), state: "working" }).map((b) => [b.mark, b.steps.length])).toEqual([
+      ["done", 2],
+      ["now", 1],
+      ["next", 0],
+    ]);
+  });
+});
+
+describe("fromRuns", () => {
+  const runs: [string, number, number][] = [
+    ["Read", 3, 0],
+    ["Bash", 3, 2],
+    ["Edit", 1, 0],
+  ];
+  const marks = (of: Step[]) => of.map((s) => s.mark);
+
+  it("gives a step for each count, in the place of its tool", () => {
+    expect(fromRuns(runs, false).map((s) => s.place)).toEqual(["look", "look", "look", "run", "run", "run", "change"]);
+  });
+
+  it("marks the last failures of a run as failed and the very last step as now while live", () => {
+    expect(marks(fromRuns(runs, true))).toEqual(["done", "done", "done", "done", "failed", "failed", "now"]);
+    expect(marks(fromRuns(runs, false))).toEqual(["done", "done", "done", "done", "failed", "failed", "done"]);
+  });
+
+  it("keeps a failed last step failed while live", () => {
+    expect(marks(fromRuns([["Bash", 2, 1]], true))).toEqual(["done", "failed"]);
+  });
+
+  it("gives nothing for an empty trail", () => {
+    expect(fromRuns([], true)).toEqual([]);
+  });
+
+  it("keeps every id its own and the same as the trail grows", () => {
+    const before = fromRuns([["Read", 2, 0], ["Bash", 1, 0]], true).map((s) => s.id);
+    const after = fromRuns([["Read", 2, 0], ["Bash", 3, 1], ["Read", 2, 0]], true).map((s) => s.id);
+    expect(after.slice(0, 3)).toEqual(before);
+    expect(new Set(after).size).toBe(7);
   });
 });
