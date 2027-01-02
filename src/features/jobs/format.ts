@@ -97,7 +97,7 @@ export function withoutAsk(result: string, shown?: string | null, choices: strin
     if (line === "") continue;
     const [, word, rest] = (line.length <= ASK_LINE && /^(NEEDS_INPUT|CHOICES):(.*)$/.exec(line)) || [];
     if (!word || found[word] !== undefined) break;
-    found[word] = bare(rest);
+    found[word] = rest.replace(/^\*\*/, "").trim();
     end = i;
   }
   const { NEEDS_INPUT: asked, CHOICES: offered } = found;

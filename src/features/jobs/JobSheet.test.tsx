@@ -253,6 +253,14 @@ describe("the question", () => {
   });
 
   it.each([
+    ["with code", "`a.py` or `b.py`?", "NEEDS_INPUT: `a.py` or `b.py`?"],
+    ["after a bold label", "Which one?", "**NEEDS_INPUT:** Which one?"],
+  ])("is not repeated in the answer when it is written %s", async (_name, question, line) => {
+    await open({ ...CASES.needs_input, question, result: `I compared both.\n\n${line}` });
+    expect(clean(region("Result")!)).toBe("I compared both.");
+  });
+
+  it.each([
     ["swapped", `I compared both.\nNEEDS_INPUT: ${QUESTION}\nCHOICES: One way | Other way`],
     ["fenced", `I compared both.\n\n\`\`\`\nCHOICES: One way | Other way\nNEEDS_INPUT: ${QUESTION}\n\`\`\``],
   ])("leaves the answer clean when its two lines are %s", async (_name, result) => {
