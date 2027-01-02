@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import {
   createBacklogItem,
   getBacklogItem,
+  getItemCard,
   listBacklog,
   approveBacklogItem,
   updateBacklogItem,
@@ -113,6 +114,7 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
   // Held apart from the board so the sheet stays on an item that just moved to another stage.
   const [fetched, setFetched] = useState<BacklogItem | null>(null);
   const openItem = fetched && fetched.id === openId ? fetched : null;
+  const [oneCard, setOneCard] = useState<ProjectCard | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<{ type: BacklogType; title: string; summary: string }>({
@@ -133,6 +135,18 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
     getBacklogItem(openId)
       .then((item) => live && setFetched(item))
       .catch((err) => live && setError(errorText(err)));
+    return () => {
+      live = false;
+    };
+  }, [openId]);
+
+  useEffect(() => {
+    if (!openId) return;
+    let live = true;
+    getItemCard(openId).then(
+      (card) => live && setOneCard(card),
+      () => undefined
+    );
     return () => {
       live = false;
     };
@@ -242,6 +256,8 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
 
   const openCard = openId ? (cards?.find((c) => backlogId(c) === openId) ?? null) : null;
   const merge = useMergeSheet({ itemId: openId, card: openCard, swap: openInPlace, onClose: close, onChanged: reload });
+  const told = oneCard?.result && backlogId(oneCard) === openId ? oneCard : null;
+  const sheetCard = useMemo(() => (told ? { ...(openCard ?? told), result: told.result } : openCard), [openCard, told]);
 
   function pickStage(id: CardStage) {
     saveStage(id);
@@ -495,7 +511,7 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
       <BacklogSheet
         instead={merge}
         item={openItem}
-        card={openCard}
+        card={sheetCard}
         rankedCount={openItems.filter((i) => i.rank != null && isOpenStatus(i.status)).length}
         onClose={close}
         onChanged={(updated) => {
