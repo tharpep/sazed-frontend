@@ -1,4 +1,4 @@
-import { useState, type Ref } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,10 +24,16 @@ export function AddToList({ list, inputRef, onAdded, onNote }: AddToListProps) {
   const [failed, setFailed] = useState(false);
   const problem = useLists((s) => s.problem);
   const wrong = lines.length > MOST ? `Up to ${MOST} at a time.` : lines.some((line) => line.trim().length > LONGEST) ? "One line is too long." : null;
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
   const add = async () => {
     if (!lines.length || wrong || busy) return;
     setBusy(true);
     const kept = await change(list, ...lines.map((line) => ({ do: "add" as const, text: line.trim() })));
+    if (!here.current) return;
     setBusy(false);
     setFailed(!kept);
     if (kept) onAdded();
@@ -39,6 +45,7 @@ export function AddToList({ list, inputRef, onAdded, onNote }: AddToListProps) {
         aria-label="Add to this list"
         placeholder="Paste a link or type a thing, one per line"
         value={text}
+        readOnly={busy}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.nativeEvent.isComposing) return;

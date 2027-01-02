@@ -7,6 +7,7 @@ import { useNavStore } from "@/store/navStore";
 
 import { NOW, item, list } from "./listFixtures";
 import { useLists } from "./store";
+import { unsent } from "./useDraft";
 
 export let server: Lists;
 let added = 0;
@@ -69,6 +70,7 @@ export function installLists() {
     useNavStore.setState({ hub: "library", view: { ...nav.view, library: "lists" } });
     useLists.setState({ data: null, failed: false, problem: null, making: false });
     for (const call of [getLists, newList, changeList, answerAsk, askFact, tryAgain, pasteWords, lookSoon]) vi.mocked(call).mockReset();
+    unsent.clear();
     serve({ lists: [], asks: [], reading: [] });
     vi.mocked(getLists).mockImplementation(async () => structuredClone(server));
     vi.mocked(lookSoon).mockResolvedValue(undefined);

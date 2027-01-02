@@ -32,7 +32,7 @@ function leaveField() {
 }
 
 function AddRow({ onAdd }: { onAdd: (text: string) => Promise<boolean> }) {
-  const [text, setText] = useState("");
+  const [{ text, back }, setBox] = useState<{ text: string; back: string[] }>({ text: "", back: [] });
   return (
     <form
       className="flex max-w-xl gap-2"
@@ -40,11 +40,11 @@ function AddRow({ onAdd }: { onAdd: (text: string) => Promise<boolean> }) {
         e.preventDefault();
         const said = text.trim();
         if (!said) return;
-        setText("");
-        void onAdd(said).then((kept) => !kept && setText((now) => now || said));
+        setBox({ text: back[0] ?? "", back: back.slice(1) });
+        void onAdd(said).then((kept) => !kept && setBox((now) => (now.text ? { ...now, back: [...now.back, said] } : { ...now, text: said })));
       }}
     >
-      <Input aria-label="Add to this list" placeholder="Paste a link or type a thing" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className={cn(TAP, "flex-1")} />
+      <Input aria-label="Add to this list" placeholder="Paste a link or type a thing" maxLength={2000} value={text} onChange={(e) => setBox({ text: e.target.value, back })} className={cn(TAP, "flex-1")} />
       <Button type="submit" variant="outline" disabled={!text.trim()} className={TAP}>
         Add
       </Button>

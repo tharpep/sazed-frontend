@@ -14,11 +14,11 @@ vi.mock("@/api/lists", () => ({
 
 import { act } from "react";
 
-import { changeList } from "@/api/lists";
+import { changeList, type List } from "@/api/lists";
 import { all, errands } from "@/features/lists/listFixtures";
 import { byLabel, enter, hasButton, hasLabel, installLists, sent, serve, tap, type } from "@/features/lists/listsHarness";
 import { loadLists } from "@/features/lists/store";
-import { advance, openPanel, render } from "@/features/projects/map/mapHarness";
+import { advance, deferred, openPanel, render } from "@/features/projects/map/mapHarness";
 import { useNavStore } from "@/store/navStore";
 
 import { CaptureSheet } from "./CaptureSheet";
@@ -92,6 +92,19 @@ describe("with a list open", () => {
     expect(closed).not.toHaveBeenCalled();
     expect(box().value).toBe("Oat milk");
     expect(openPanel().textContent).toContain("That didn't save.");
+  });
+
+  it("does not close a later sheet when an earlier save ends", async () => {
+    await sheet();
+    await type(box(), "Oat milk");
+    const slow = deferred<List>();
+    vi.mocked(changeList).mockReturnValueOnce(slow.promise);
+    await tap("Add");
+    expect(box().readOnly).toBe(true);
+    await render(<CaptureSheet key="later" open onOpenChange={closed} />);
+    await advance(500);
+    await act(async () => slow.resolve(errands()));
+    expect(closed).not.toHaveBeenCalled();
   });
 
   it("refuses a line too long for a list", async () => {

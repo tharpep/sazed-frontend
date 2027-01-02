@@ -196,6 +196,19 @@ describe("ticking and adding", () => {
     expect(alerts()).toEqual(["That didn't save. The note moved"]);
   });
 
+  it("gives back a line that did not save once the box is free", async () => {
+    await openList(/^Errands/);
+    const slow = deferred<void>();
+    vi.mocked(changeList).mockImplementationOnce(() => slow.promise.then(() => Promise.reject(new Error("offline"))));
+    await type(byLabel("Add to this list"), "Milk");
+    await tap("Add");
+    await type(byLabel("Add to this list"), "Eggs");
+    await act(async () => slow.resolve());
+    expect(byLabel("Add to this list").value).toBe("Eggs");
+    await tap("Add");
+    expect(byLabel("Add to this list").value).toBe("Milk");
+  });
+
   it("adds what is typed and empties the box", async () => {
     await openList(/^Errands/);
     expect(button("Add").hasAttribute("disabled")).toBe(true);

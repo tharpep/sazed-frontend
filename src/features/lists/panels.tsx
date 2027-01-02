@@ -14,10 +14,11 @@ import { cn } from "@/lib/utils";
 import { typedValue } from "./apply";
 import { held, isBlocked, kept, savedWords, say, siteOf, ticks, titleOf } from "./model";
 import { loadLists } from "./store";
-import { useDraft } from "./useDraft";
+import { unsent, useDraft } from "./useDraft";
 import { PickList, Picture } from "./views";
 
 const TAP = "h-11 desk:h-8";
+const LONGEST_NOTE = 2000;
 
 export const Problem = ({ text }: { text: string }) => (
   <p role="alert" className="text-meta text-destructive">
@@ -35,10 +36,10 @@ function empty(fact: Fact, item: Item): string {
   return item.url && item.state !== "new" ? "The page doesn't say" : "Not filled in";
 }
 
-function FactLine({ fact, item, onSet }: { fact: Fact; item: Item; onSet: (value: FactValue | null) => Promise<boolean> }) {
+function FactLine({ name, fact, item, onSet }: { name: string; fact: Fact; item: Item; onSet: (value: FactValue | null) => Promise<boolean> }) {
   const has = item.facts[fact.key];
   const was = has ? typed(fact, has.value) : "";
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(unsent.get(name) ?? null);
   const [wrong, setWrong] = useState(false);
   const save = () => {
     if (draft === null) return;
@@ -49,7 +50,13 @@ function FactLine({ fact, item, onSet }: { fact: Fact; item: Item; onSet: (value
     }
     setDraft(null);
     setWrong(false);
-    if (value !== undefined && !(value === null && has?.by !== "you")) void onSet(value).then((kept) => !kept && setDraft((now) => now ?? draft));
+    unsent.delete(name);
+    if (value === undefined || (value === null && has?.by !== "you")) return;
+    void onSet(value).then((kept) => {
+      if (kept) return;
+      unsent.set(name, draft);
+      setDraft((now) => now ?? draft);
+    });
   };
   const last = useRef(save);
   useEffect(() => {
@@ -151,7 +158,7 @@ function Shut({ list, item }: { list: List; item: Item }) {
 }
 
 function ItemBody({ list, item, onSet, onRemove }: { list: List; item: Item; onSet: (next: ItemChange) => Promise<boolean>; onRemove: () => void }) {
-  const note = useDraft(item.note ?? "", (text) => onSet({ note: text || null }));
+  const note = useDraft(item.note ?? "", (text) => (text.length > LONGEST_NOTE ? Promise.resolve(false) : onSet({ note: text || null })), `${list.id} ${item.id} note`);
   const step = list.steps[item.step];
   return (
     <div className="flex flex-col gap-4">
@@ -179,11 +186,12 @@ function ItemBody({ list, item, onSet, onRemove }: { list: List; item: Item; onS
       {kept(list).length > 0 && (
         <div>
           {kept(list).map((fact) => (
-            <FactLine key={fact.key} fact={fact} item={item} onSet={(value) => onSet({ facts: { [fact.key]: value } })} />
+            <FactLine key={fact.key} name={`${list.id} ${item.id} ${fact.key}`} fact={fact} item={item} onSet={(value) => onSet({ facts: { [fact.key]: value } })} />
           ))}
         </div>
       )}
-      <Textarea aria-label="Your note" placeholder="Your note" maxLength={2000} value={note.value} onChange={(e) => note.set(e.target.value)} onBlur={note.keep} />
+      <Textarea aria-label="Your note" placeholder="Your note" value={note.value} onChange={(e) => note.set(e.target.value)} onBlur={note.keep} />
+      {note.value.trim().length > LONGEST_NOTE && <Problem text="A note here holds 2,000 characters. This one isn't saved yet." />}
       <Button variant="ghost" className={cn(TAP, "-ml-2.5 self-start text-ink-2")} onClick={onRemove}>
         Take off the list
       </Button>

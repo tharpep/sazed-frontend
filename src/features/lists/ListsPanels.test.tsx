@@ -83,6 +83,18 @@ describe("an item's facts", () => {
     expect(alerts().join()).toContain("That didn't save.");
   });
 
+  it("comes back when it did not save after the panel closed", async () => {
+    await openItem();
+    await tap("Change area");
+    await type(byLabel("Area"), "Eastgate");
+    vi.mocked(changeList).mockRejectedValueOnce(new Error("offline"));
+    await phoneBack();
+    await tap(/Maple Court/);
+    expect(byLabel("Area").value).toBe("Eastgate");
+    await enter(byLabel("Area"));
+    expect(inPanel()).toContain("Eastgateyours");
+  });
+
   it("sends nothing when left as it was", async () => {
     await openItem();
     await tap("Change rent");
@@ -149,6 +161,24 @@ describe("the rest of an item", () => {
     await type(byLabel("Your note"), "Top floor");
     await tap("Close");
     expect(sent()).toEqual([change("maple", { note: "Top floor" })]);
+  });
+
+  it("brings a note back when it did not save after the panel closed", async () => {
+    await openItem();
+    await type(byLabel("Your note"), "Quiet street");
+    vi.mocked(changeList).mockRejectedValueOnce(new Error("offline"));
+    await phoneBack();
+    await tap(/Maple Court/);
+    expect(byLabel("Your note").value).toBe("Quiet street");
+  });
+
+  it("keeps all of a note too long to save, and says so", async () => {
+    await openItem();
+    await type(byLabel("Your note"), "x".repeat(2001));
+    await leave(byLabel("Your note"));
+    expect(sent()).toEqual([]);
+    expect(byLabel("Your note").value).toHaveLength(2001);
+    expect(alerts().join()).toContain("2,000 characters");
   });
 
   it("changes where it stands, and asks the day for a step on the way", async () => {
