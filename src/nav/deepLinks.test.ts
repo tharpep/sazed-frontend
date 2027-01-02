@@ -148,6 +148,7 @@ describe("parseOpenLink: the form phone notices link to", () => {
     ["?open=automation:a1", { kind: "automation", id: "a1" }],
     ["?open=dispatch:phone-links.v2", { kind: "dispatch", id: "phone-links.v2" }],
     ["?open=service:sazed-api", { kind: "service", id: "sazed-api" }],
+    ["?open=list:0a1b2c3d4e5f", { kind: "list", id: "0a1b2c3d4e5f" }],
   ])("%s", (search, expected) => {
     expect(parseOpenLink(search)).toEqual(expected);
   });
