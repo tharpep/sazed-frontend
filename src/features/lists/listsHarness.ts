@@ -1,7 +1,7 @@
 import { act } from "react";
 import { beforeEach, vi } from "vitest";
 
-import { answerAsk, askFact, changeList, getLists, lookSoon, newList, pasteWords, tryAgain, type Change, type Lists } from "@/api/lists";
+import { answerAsk, askFact, changeList, getLists, lookSoon, newList, pasteWords, takeBackList, tryAgain, type Change, type Lists } from "@/api/lists";
 import { advance, button, buttons, installHarness, nameOf, press } from "@/features/projects/map/mapHarness";
 import { useNavStore } from "@/store/navStore";
 
@@ -69,7 +69,7 @@ export function installLists() {
     const nav = useNavStore.getState();
     useNavStore.setState({ hub: "library", view: { ...nav.view, library: "lists" } });
     useLists.setState({ data: null, failed: false, problem: null, making: false });
-    for (const call of [getLists, newList, changeList, answerAsk, askFact, tryAgain, pasteWords, lookSoon]) vi.mocked(call).mockReset();
+    for (const call of [getLists, newList, changeList, answerAsk, askFact, tryAgain, pasteWords, lookSoon, takeBackList]) vi.mocked(call).mockReset();
     useUnsent.setState({}, true);
     serve({ lists: [], asks: [], reading: [] });
     vi.mocked(getLists).mockImplementation(async () => structuredClone(server));
@@ -78,6 +78,9 @@ export function installLists() {
     vi.mocked(changeList).mockImplementation(async (id, changes) => {
       for (const change of changes) apply(id, change);
       return structuredClone(server.lists.find((l) => l.id === id)!);
+    });
+    vi.mocked(takeBackList).mockImplementation(async (id) => {
+      server.lists = server.lists.filter((l) => l.id !== id);
     });
     vi.mocked(newList).mockImplementation(async (name) => {
       const made = list("eeeeeeeeeeee", name);

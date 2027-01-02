@@ -58,6 +58,7 @@ export interface List {
   away: boolean;
   set_up: boolean;
   landed: { item: string; at: string; reason: string | null } | null;
+  started?: { at: string; reason: string | null; count: number } | null;
   items: Item[];
 }
 
@@ -119,6 +120,10 @@ export async function changeList(list: string, changes: Change[]): Promise<List>
 
 export async function answerAsk(note: string, list: string | null): Promise<{ list: List | null }> {
   return gatewayFetch("/vault/lists/answer", post({ note, list })) as Promise<{ list: List | null }>;
+}
+
+export async function takeBackList(list: string): Promise<void> {
+  await gatewayFetch("/vault/lists/undo", post({ list }));
 }
 
 export async function askFact(list: string, label: string): Promise<List> {

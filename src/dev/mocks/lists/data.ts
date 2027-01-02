@@ -159,7 +159,8 @@ export function listsFor(set: DataSet, shutOnly: boolean, landed: string | null)
   const at = new Date(Date.now() - 20_000).toISOString();
   if (set === "empty") return { lists: [], asks: [], reading: [] };
   if (shutOnly) return structuredClone({ lists: [shut], asks: [], reading: [] });
-  const all = [landed === "landed" ? { ...apartments, landed: { item: "maple", at, reason: null } } : apartments, shows, desk, packing];
+  const more = landed === "landed" ? { landed: { item: "maple", at, reason: null } } : landed === "started" ? { started: { at, reason: null, count: apartments.items.length } } : {};
+  const all = [{ ...apartments, ...more }, shows, desk, packing];
   const names = ["Groceries", "Hardware store", "Gifts", "Ask the dentist", "Films from Sam", "Recipes that take more than one day to make"];
   const lines = ["One thing", "Another thing with a rather long line that has to wrap on a phone", "A third"];
   const lists = set === "worst" ? [crowd, ...all.slice(1), ...names.map((name, n) => plain(`p${n}`, name, lines, n % 3)), { ...plain("old", "Moving boxes", lines, 3), away: true }] : all;
@@ -209,6 +210,10 @@ export function createListAnswers(set: DataSet, shutOnly: boolean, landed: strin
       const item = { ...added.items[added.items.length - 1], name: ask.name, picture: ask.picture, state: "ok" as const, has_words: true };
       put({ ...added, items: [...list.items, item], landed: { item: item.id, at: new Date().toISOString(), reason: null } });
       return json({ list: one(list.id) });
+    }
+    if (path === "/vault/lists/undo") {
+      all = { ...all, lists: all.lists.filter((l) => l.id !== body.list) };
+      return json({ list: body.list });
     }
     const [, , , id, what, itemId, action] = path.split("/");
     const list = one(id);

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { useNavStore } from "@/store/navStore";
 
 import { siteOf, titleOf, type Notice } from "./model";
-import { answer, change } from "./store";
+import { answer, change, openList, takeBack } from "./store";
 import { aboutItem, PickList, Picture } from "./views";
 
 const TAP = "h-11 desk:h-8";
@@ -49,6 +49,21 @@ export function NoticeCard({ notice, lists }: { notice: Notice; lists: List[] })
             </Button>
           ))}
           {others.length > 0 && <PickList label="Another" lists={others} onPick={(id) => void answer(ask.note, id)} />}
+        </span>
+      </Frame>
+    );
+  }
+  if (notice.kind === "started") {
+    const { list, count } = notice;
+    return (
+      <Frame picture={<Picture item={list.items.find((i) => i.picture) ?? list.items[0]} className={PICTURE} />} title={`Started a list: ${list.name}`} about={`From ${count} links you saved`}>
+        <span className="flex items-center justify-end gap-2">
+          <Button variant="ghost" className={TAP} onClick={() => void takeBack(list.id)}>
+            Undo
+          </Button>
+          <Button variant="ghost" className={cn(TAP, "text-primary")} onClick={() => openList(list.id)}>
+            Open
+          </Button>
         </span>
       </Frame>
     );
