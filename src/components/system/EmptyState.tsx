@@ -15,7 +15,7 @@ export function EmptyState({ title, children, action }: EmptyStateProps) {
       <p className="text-body font-medium text-ink">{title}</p>
       {children && <p className="max-w-sm text-meta text-muted-foreground">{children}</p>}
       {action && (
-        <Button variant="outline" size="sm" className="mt-2" onClick={action.onClick}>
+        <Button variant="outline" size="sm" className="mt-2 phone:h-11" onClick={action.onClick}>
           {action.label}
         </Button>
       )}

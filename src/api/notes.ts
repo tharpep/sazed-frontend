@@ -42,6 +42,7 @@ export interface Note {
   filed: Filed | null;
   pinned: boolean;
   list: ListCount | null;
+  list_id?: string | null;
   images?: string[];
   image_text?: string | null;
   links?: SavedLink[];
@@ -131,6 +132,7 @@ export interface FullNote {
   filed: Filed | null;
   pinned: boolean;
   list: ListCount | null;
+  list_id?: string | null;
   images?: string[];
   image_text?: string | null;
   links?: SavedLink[];

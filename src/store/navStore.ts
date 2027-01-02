@@ -14,7 +14,8 @@ export type ItemKind =
   | "service"
   | "source"
   | "journal"
-  | "session";
+  | "session"
+  | "list";
 
 export interface ItemRef {
   kind: ItemKind;
@@ -37,6 +38,7 @@ const ITEM_PLACE: Record<ItemKind, NavTarget & { slot: Slot }> = {
   source: { hub: "library", view: "knowledge", slot: "open" },
   journal: { hub: "library", view: "journal", slot: "read" },
   session: { hub: "chat", view: "conversation", slot: "open" },
+  list: { hub: "library", view: "lists", slot: "open" },
 };
 
 const RECENT_MAX = 8;

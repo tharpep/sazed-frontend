@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Check, ChevronDown, ImageOff } from "lucide-react";
 
+import type { Fact, Item, List } from "@/api/lists";
+import { attachmentUrl } from "@/api/notes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,21 +11,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
-import { best, dayWords, inShort, isMany, isOut, kept, say, spreadable, standing, stands, type Fact, type Item, type List } from "./model";
+import { best, dayWords, inShort, isBlocked, isMany, isOut, isPending, kept, say, spreadable, stands, titleOf } from "./model";
 
 export interface ViewProps {
   list: List;
   items: Item[];
   onOpen: (item: Item) => void;
-  onStage: (item: Item, stage: number) => void;
+  onStep: (item: Item, step: number) => void;
 }
 
 const PRESS = "text-left transition-colors hover:bg-raised/60 focus-visible:-outline-offset-2";
 const MENU_ROW = "min-h-11 desk:min-h-8";
 
-export function Picture({ item, className }: { item: Item; className?: string }) {
+export function Picture({ item, className, wide = false }: { item: { picture: string | null }; className?: string; wide?: boolean }) {
   return item.picture ? (
-    <img src={item.picture} alt="" className={cn("object-cover", className)} />
+    <img src={attachmentUrl(item.picture, wide ? 1080 : 180)} alt="" loading="lazy" className={cn("object-cover", className)} />
   ) : (
     <span className={cn("flex items-center justify-center bg-raised text-muted-foreground", className)}>
       <ImageOff className="size-4" aria-hidden="true" />
@@ -31,9 +33,9 @@ export function Picture({ item, className }: { item: Item; className?: string })
   );
 }
 
-const BLOCKED = "Sazed couldn't open its page";
+export const BLOCKED = "Sazed couldn't open its page";
 const FACTS_SHOWN = 4;
-const names = (items: Item[]) => items.map((i) => i.title).join(", ");
+const names = (items: Item[]) => items.map((i) => titleOf(i)).join(", ");
 
 export function shortFacts(list: List, item: Item, skip?: string): string {
   return kept(list)
@@ -49,7 +51,7 @@ function sameFacts(list: List, item: Item): string {
     .join(" · ");
 }
 
-const stoodAt = (list: List, item: Item) => item.stage > 0 && !isOut(list, item) && <Badge variant="tag">{stands(list, item)}</Badge>;
+const stoodAt = (list: List, item: Item) => item.step > 0 && !isOut(list, item) && <Badge variant="tag">{stands(list, item)}</Badge>;
 
 function Card({ list, item, small, onOpen }: { list: List; item: Item; small: boolean; onOpen: () => void }) {
   const [lead] = kept(list);
@@ -61,12 +63,12 @@ function Card({ list, item, small, onOpen }: { list: List; item: Item; small: bo
       onClick={onOpen}
       className={cn("h-auto w-full items-stretch justify-start gap-0 overflow-hidden rounded-lg border border-line bg-surface p-0 font-normal whitespace-normal desk:flex-col", PRESS)}
     >
-      <Picture item={item} className={cn("shrink-0 self-stretch desk:h-36 desk:w-full", small ? "w-18" : "w-28")} />
+      <Picture item={item} wide className={cn("shrink-0 self-stretch desk:h-36 desk:w-full", small ? "w-18" : "w-28")} />
       <span className={cn("flex min-w-0 flex-1 flex-col", small ? "gap-0.5 px-3 py-2 desk:gap-1 desk:p-3" : "gap-1 p-3")}>
-        <span className={cn("text-body font-medium text-ink", small ? "line-clamp-1 desk:line-clamp-2" : "line-clamp-2")}>{item.title}</span>
+        <span className={cn("text-body font-medium text-ink", small ? "line-clamp-1 desk:line-clamp-2" : "line-clamp-2")}>{titleOf(item)}</span>
         {main && <span className={cn("font-medium text-ink tabular-nums", small ? "text-body desk:text-title" : "text-title")}>{say(lead, main.value)}</span>}
-        {(read || item.blocked) && (
-          <span className={cn("text-meta", item.blocked ? "text-warn" : "text-ink-2", small && "line-clamp-1 desk:line-clamp-none")}>{item.blocked ? BLOCKED : sameFacts(list, item)}</span>
+        {(read || isBlocked(item)) && (
+          <span className={cn("text-meta", isBlocked(item) ? "text-warn" : "text-ink-2", small && "line-clamp-1 desk:line-clamp-none")}>{isBlocked(item) ? BLOCKED : sameFacts(list, item)}</span>
         )}
         <span className={cn("empty:hidden", small ? "phone:hidden" : "mt-1")}>{stoodAt(list, item)}</span>
       </span>
@@ -87,27 +89,27 @@ export function Cards({ list, items, onOpen }: ViewProps) {
   );
 }
 
-export function Ticks({ list, items, onOpen, onStage }: ViewProps) {
+export function Ticks({ list, items, onOpen, onStep }: ViewProps) {
   if (items.length === 0) return null;
   return (
     <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface">
       {items.map((item) => {
         const words = cn("min-w-0 flex-1 text-body [overflow-wrap:anywhere]", isOut(list, item) ? "text-muted-foreground line-through" : "text-ink");
-        const box = <Checkbox checked={isOut(list, item)} aria-label={item.url ? item.title : undefined} onCheckedChange={(on) => onStage(item, on ? 1 : 0)} />;
+        const box = <Checkbox checked={isOut(list, item)} disabled={isPending(item)} aria-label={item.url ? titleOf(item) : undefined} onCheckedChange={(on) => onStep(item, on ? 1 : 0)} />;
         return (
           <li key={item.id} className="flex min-h-12 items-center px-3 desk:min-h-10">
             {item.url ? (
               <>
                 <label className="flex min-w-11 items-center self-stretch desk:min-w-7">{box}</label>
                 <Button variant="ghost" onClick={() => onOpen(item)} className="h-auto min-h-11 min-w-0 flex-1 justify-between gap-3 px-1 py-2 font-normal whitespace-normal desk:min-h-0">
-                  <span className={cn(words, "text-left")}>{item.title}</span>
-                  <span className="text-right text-meta text-muted-foreground">{item.blocked ? BLOCKED : shortFacts(list, item)}</span>
+                  <span className={cn(words, "text-left")}>{titleOf(item)}</span>
+                  <span className="text-right text-meta text-muted-foreground">{isBlocked(item) ? BLOCKED : shortFacts(list, item)}</span>
                 </Button>
               </>
             ) : (
               <label className="flex flex-1 items-center gap-3 self-stretch py-2">
                 {box}
-                <span className={words}>{item.title}</span>
+                <span className={words}>{titleOf(item)}</span>
               </label>
             )}
           </li>
@@ -132,7 +134,7 @@ function Chooser({ items, picked, onPick }: { items: Item[]; picked: Item[]; onP
           const on = picked.includes(i);
           return (
             <DropdownMenuCheckboxItem key={i.id} checked={on} disabled={on && picked.length === 1} closeOnClick={false} onCheckedChange={(next) => onPick(i.id, next)} className={MENU_ROW}>
-              <span className="truncate">{i.title}</span>
+              <span className="truncate">{titleOf(i)}</span>
             </DropdownMenuCheckboxItem>
           );
         })}
@@ -142,12 +144,12 @@ function Chooser({ items, picked, onPick }: { items: Item[]; picked: Item[]; onP
 }
 
 export function Compare({ list, items, onOpen }: ViewProps) {
-  const able = items.filter((i) => !i.blocked);
+  const able = items.filter((i) => !isBlocked(i));
   const [picks, setPicks] = useState<string[] | null>(null);
   const chosen = able.filter((i) => picks?.includes(i.id));
   const shown = chosen.length ? chosen : able.slice(0, COMPARED_FIRST);
   const facts = kept(list).filter((f) => shown.some((i) => i.facts[f.key]));
-  const shut = items.filter((i) => i.blocked);
+  const shut = items.filter((i) => isBlocked(i));
   const left = "sticky left-0 z-10 w-20 min-w-20 border-r border-line bg-surface px-2 text-left align-top text-meta font-normal whitespace-normal text-muted-foreground desk:w-36 desk:min-w-36 desk:px-3";
   const row = (label: string, cell: (item: Item) => React.ReactNode) => (
     <TableRow key={label}>
@@ -173,7 +175,7 @@ export function Compare({ list, items, onOpen }: ViewProps) {
                 <TableHead key={item.id} scope="col" className={cn(COLUMN, "p-1 align-top font-normal whitespace-normal")}>
                   <Button variant="ghost" onClick={() => onOpen(item)} className="h-auto w-full flex-col items-stretch justify-start gap-1.5 p-1.5 whitespace-normal">
                     <Picture item={item} className="h-18 w-full rounded-md desk:h-28" />
-                    <span className="line-clamp-2 min-h-10 text-left text-body font-medium text-ink desk:min-h-0">{item.title}</span>
+                    <span className="line-clamp-2 min-h-10 text-left text-body font-medium text-ink desk:min-h-0">{titleOf(item)}</span>
                   </Button>
                 </TableHead>
               ))}
@@ -184,7 +186,7 @@ export function Compare({ list, items, onOpen }: ViewProps) {
               const top = best(shown, fact);
               return row(fact.label, (item) => {
                 const has = item.facts[fact.key];
-                if (!has) return <span className="text-muted-foreground">{fact.looking ? "Looking…" : "Not said"}</span>;
+                if (!has) return <span className="text-muted-foreground">{item.looking.includes(fact.key) ? "Looking…" : "Not said"}</span>;
                 const wins = top !== undefined && has.value === top;
                 return (
                   <>
@@ -194,7 +196,7 @@ export function Compare({ list, items, onOpen }: ViewProps) {
                 );
               });
             })}
-            {list.stages.length > 2 && row("Stands at", (item) => <span className={item.stage ? "text-ink" : "text-muted-foreground"}>{stands(list, item)}</span>)}
+            {list.steps.length > 2 && row("Stands at", (item) => <span className={item.step ? "text-ink" : "text-muted-foreground"}>{stands(list, item)}</span>)}
           </TableBody>
         </Table>
       </div>
@@ -293,7 +295,7 @@ export function Spread({ list, items, onOpen }: ViewProps) {
                   <DropdownMenuContent className="w-72">
                     {spot.items.map((i) => (
                       <DropdownMenuItem key={i.id} className={cn(MENU_ROW, "flex-col items-start gap-0")} onClick={() => onOpen(i)}>
-                        <span className="w-full truncate">{i.title}</span>
+                        <span className="w-full truncate">{titleOf(i)}</span>
                         <span className="text-caption text-muted-foreground">{both(i)}</span>
                       </DropdownMenuItem>
                     ))}
@@ -301,9 +303,9 @@ export function Spread({ list, items, onOpen }: ViewProps) {
                 </DropdownMenu>
               );
             return (
-              <Button key={item.id} variant="ghost" onClick={() => onOpen(item)} aria-label={`${item.title}: ${both(item)}`} style={style} className={cn(SPOT, crowded ? "w-11 desk:w-24" : "w-24 desk:w-36")}>
+              <Button key={item.id} variant="ghost" onClick={() => onOpen(item)} aria-label={`${titleOf(item)}: ${both(item)}`} style={style} className={cn(SPOT, crowded ? "w-11 desk:w-24" : "w-24 desk:w-36")}>
                 <Picture item={item} className={cn("rounded-md border border-line", crowded ? "size-9" : "h-11 w-16 desk:h-14 desk:w-20")} />
-                <span className={cn("w-full rounded-sm bg-surface/85 text-center text-caption whitespace-normal text-ink", crowded ? "line-clamp-1 phone:hidden" : "line-clamp-2")}>{item.title}</span>
+                <span className={cn("w-full rounded-sm bg-surface/85 text-center text-caption whitespace-normal text-ink", crowded ? "line-clamp-1 phone:hidden" : "line-clamp-2")}>{titleOf(item)}</span>
               </Button>
             );
           })}
@@ -336,8 +338,8 @@ export function Days({ list, items, onOpen }: ViewProps) {
                 <Button variant="ghost" onClick={() => onOpen(item)} className={cn("h-auto w-full justify-start gap-3 rounded-none p-2 font-normal whitespace-normal", PRESS)}>
                   <Picture item={item} className="h-12 w-16 shrink-0 rounded-md" />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-body font-medium text-ink">{item.title}</span>
-                    <span className="text-meta text-ink-2">{item.blocked ? BLOCKED : shortFacts(list, item, fact.key)}</span>
+                    <span className="text-body font-medium text-ink">{titleOf(item)}</span>
+                    <span className="text-meta text-ink-2">{isBlocked(item) ? BLOCKED : shortFacts(list, item, fact.key)}</span>
                   </span>
                   {stoodAt(list, item)}
                 </Button>
@@ -370,4 +372,3 @@ export function PickList({ label, lists, current, onPick }: { label: string; lis
 }
 
 export const VIEWS = { ticks: Ticks, cards: Cards, compare: Compare, spread: Spread, days: Days };
-export const shownIn = (view: keyof typeof VIEWS, list: List) => (view === "ticks" ? [...standing(list), ...list.items.filter((i) => isOut(list, i))] : standing(list));

@@ -102,6 +102,7 @@ const KIND_LABEL: Record<ItemKind, string> = {
   source: "Knowledge source",
   journal: "Journal entry",
   session: "Conversation",
+  list: "List",
 };
 
 // The console itself is where you already are, so it gets no tile and no entry.

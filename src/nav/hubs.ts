@@ -14,6 +14,7 @@ import { HomelabPage } from "@/features/homelab/HomelabPage";
 import { JournalPage } from "@/features/journal/JournalPage";
 import { KnowledgePage } from "@/features/kb/KnowledgePage";
 import { NowPage } from "@/features/live/now/NowPage";
+import { ListsPage } from "@/features/lists/ListsPage";
 import { NotesPage } from "@/features/notes/NotesPage";
 import { PlansPage } from "@/features/plans/PlansPage";
 import { RunsPage } from "@/features/plans/RunsPage";
@@ -42,7 +43,7 @@ const COMPONENTS: Record<ViewKey, ComponentType> = {
   "system:integrations": IntegrationsPage,
   "system:counts": UsePage,
   "library:notes": NotesPage,
-  "library:lists": NotesPage,
+  "library:lists": ListsPage,
   "library:returns": ReturnsPage,
   "library:knowledge": KnowledgePage,
   "library:journal": JournalPage,

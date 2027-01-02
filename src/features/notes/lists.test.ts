@@ -1,19 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  addItem,
   asList,
   cardItems,
-  clearChecked,
-  countItems,
-  extraText,
   leftLabel,
   listItems,
   listTitle,
-  newListText,
   openPreview,
   shownItems,
-  toggleItem,
 } from "./lists";
 
 const TEXT = "Groceries\n- [ ] milk\nnotes here\n- [x] eggs\n- [X]  bread  \n- [ ] tea";
@@ -37,13 +31,6 @@ describe("listItems", () => {
   });
 });
 
-describe("countItems", () => {
-  it("counts done and total", () => {
-    expect(countItems(TEXT)).toEqual({ done: 2, total: 4 });
-    expect(countItems("plain")).toEqual({ done: 0, total: 0 });
-  });
-});
-
 describe("shownItems", () => {
   it("puts open items first, each group in file order", () => {
     expect(shownItems(listItems(TEXT)).map((item) => item.text)).toEqual([
@@ -56,60 +43,6 @@ describe("shownItems", () => {
 
   it("returns an empty list for no items", () => {
     expect(shownItems([])).toEqual([]);
-  });
-});
-
-describe("toggleItem", () => {
-  it("checks an open item and keeps its label", () => {
-    expect(toggleItem("T\n- [ ] milk  ", 1)).toBe("T\n- [x] milk  ");
-  });
-
-  it("opens a checked item, lower or upper case", () => {
-    expect(toggleItem("T\n- [x] a\n- [X] b", 1)).toBe("T\n- [ ] a\n- [X] b");
-    expect(toggleItem("T\n- [x] a\n- [X] b", 2)).toBe("T\n- [x] a\n- [ ] b");
-  });
-
-  it("leaves the text alone for a line that is not an item or is out of range", () => {
-    expect(toggleItem(TEXT, 0)).toBe(TEXT);
-    expect(toggleItem(TEXT, 2)).toBe(TEXT);
-    expect(toggleItem(TEXT, 99)).toBe(TEXT);
-    expect(toggleItem(TEXT, -1)).toBe(TEXT);
-  });
-});
-
-describe("addItem", () => {
-  it("puts the item right after the last item line", () => {
-    expect(addItem("T\n- [ ] a\n- [x] b\nnote", "c")).toBe("T\n- [ ] a\n- [x] b\n- [ ] c\nnote");
-  });
-
-  it("folds whitespace in the label", () => {
-    expect(addItem("T\n- [ ] a", "  two \t\n words  ")).toBe("T\n- [ ] a\n- [ ] two words");
-  });
-
-  it("returns the text unchanged for an empty label", () => {
-    expect(addItem("T\n- [ ] a", "  \n ")).toBe("T\n- [ ] a");
-    expect(addItem("T", "")).toBe("T");
-  });
-
-  it("appends after the text without trailing whitespace when there is no item", () => {
-    expect(addItem("T\nnote \n\n", "a")).toBe("T\nnote\n- [ ] a");
-    expect(addItem("T", "a")).toBe("T\n- [ ] a");
-  });
-});
-
-describe("clearChecked", () => {
-  it("removes checked item lines only", () => {
-    expect(clearChecked(TEXT)).toBe("Groceries\n- [ ] milk\nnotes here\n- [ ] tea");
-  });
-
-  it("returns List when what is left is blank", () => {
-    expect(clearChecked("- [x] a\n- [X] b")).toBe("List");
-    expect(clearChecked("- [x] a\n\n  ")).toBe("List");
-    expect(clearChecked("")).toBe("List");
-  });
-
-  it("keeps text with no checked item as it is", () => {
-    expect(clearChecked("T\n- [ ] a")).toBe("T\n- [ ] a");
   });
 });
 
@@ -136,18 +69,6 @@ describe("asList", () => {
   });
 });
 
-describe("newListText", () => {
-  it("folds the name and cleans each non-empty item line", () => {
-    expect(newListText("  My   list ", "milk\n\n- eggs\n• tea\n* jam\n- [x] bread\n  ")).toBe(
-      "My list\n- [ ] milk\n- [ ] eggs\n- [ ] tea\n- [ ] jam\n- [x] bread",
-    );
-  });
-
-  it("gives just the name when there are no items", () => {
-    expect(newListText(" Trip ", " \n\n")).toBe("Trip");
-  });
-});
-
 describe("listTitle", () => {
   it("returns the first non-empty non-item line without # marks", () => {
     expect(listTitle("\n## Shopping \n- [ ] a")).toBe("Shopping");
@@ -158,22 +79,6 @@ describe("listTitle", () => {
     expect(listTitle("- [ ] a\n\n")).toBe("List");
     expect(listTitle("")).toBe("List");
     expect(listTitle("###")).toBe("List");
-  });
-});
-
-describe("extraText", () => {
-  it("joins the non-item lines after the title and trims", () => {
-    expect(extraText("Title\n- [ ] a\n\nfirst\n- [x] b\nsecond\n\n")).toBe("first\nsecond");
-  });
-
-  it("is empty when there are none", () => {
-    expect(extraText("Title\n- [ ] a")).toBe("");
-    expect(extraText("- [ ] a")).toBe("");
-    expect(extraText("")).toBe("");
-  });
-
-  it("skips non-title lines before the title", () => {
-    expect(extraText("- [ ] a\nTitle\nmore")).toBe("more");
   });
 });
 

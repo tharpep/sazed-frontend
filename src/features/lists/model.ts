@@ -1,56 +1,7 @@
-export type FactKind = "money" | "number" | "words" | "date" | "yes";
-export type FactValue = string | number | boolean;
-
-export interface Fact {
-  key: string;
-  label: string;
-  kind: FactKind;
-  unit?: string;
-  one?: string;
-  no?: string;
-  better?: "low" | "high";
-  event?: boolean;
-  off?: boolean;
-  looking?: boolean;
-}
-
-export interface Held {
-  value: FactValue;
-  by: "page" | "you";
-}
-
-export interface Stage {
-  name: string;
-  out?: boolean;
-}
-
-export interface Item {
-  id: string;
-  title: string;
-  site?: string;
-  url?: string;
-  picture?: string;
-  facts: Record<string, Held>;
-  stage: number;
-  on?: string;
-  note?: string;
-  saved: string;
-  blocked?: boolean;
-}
-
-export type View = "ticks" | "cards" | "compare" | "spread" | "days";
-
-export interface List {
-  id: string;
-  name: string;
-  one: string;
-  many: string;
-  facts: Fact[];
-  stages: Stage[];
-  items: Item[];
-  view?: View;
-  away?: boolean;
-}
+import type { Ask, Fact, FactValue, Item, List, Lists, Reading, View } from "@/api/lists";
+import { localDay } from "@/features/home/swaps";
+import { nameFromAddress } from "@/features/notes/links";
+import { domainOf } from "@/features/notes/preview";
 
 export const VIEW_WORD: Record<View, string> = { ticks: "Tick off", cards: "Cards", compare: "Compare", spread: "Chart", days: "By day" };
 
@@ -74,11 +25,16 @@ export function inShort(fact: Fact, value: FactValue): string {
   return fact.kind === "words" || fact.kind === "money" || fact.unit ? say(fact, value) : `${fact.label} ${say(fact, value)}`;
 }
 
+export const isBlocked = (item: Item) => (item.state === "unknown" || item.state === "gone") && !item.has_words;
+export const isPending = (item: Item) => item.id.startsWith("new-");
+export const titleOf = (item: Pick<Item, "name" | "url"> & { text?: string }) => item.name ?? (item.url ? nameFromAddress(item.url) : (item.text ?? ""));
+export const siteOf = (item: { url: string | null }) => (item.url ? domainOf(item.url) : null);
+
 export const kept = (list: List) => list.facts.filter((f) => !f.off);
-export const isOut = (list: List, item: Item) => Boolean(list.stages[item.stage]?.out);
+export const isOut = (list: List, item: Item) => Boolean(list.steps[item.step]?.out);
 export const standing = (list: List) => list.items.filter((i) => !isOut(list, i));
 export const isNumber = (fact: Fact) => fact.kind === "money" || fact.kind === "number";
-export const ticks = (list: List) => list.stages.length === 2 && Boolean(list.stages[1].out);
+export const ticks = (list: List) => list.steps.length === 2 && Boolean(list.steps[1].out);
 export const isMany = (items: Item[]) => items.length > MANY;
 
 const filled = (list: List, fact: Fact) => list.items.filter((i) => i.facts[fact.key]).length;
@@ -99,7 +55,7 @@ export function viewsFor(list: List): View[] {
   const views: View[] = [];
   if (ticks(list)) views.push("ticks");
   if (facts.length > 0) views.push("cards");
-  if (facts.length > 1 && standing(list).filter((i) => !i.blocked).length > 1) views.push("compare");
+  if (facts.length > 1 && standing(list).filter((i) => !isBlocked(i)).length > 1) views.push("compare");
   if (chart.length > 1 && standing(list).filter((i) => i.facts[chart[0].key] && i.facts[chart[1].key]).length >= LEAST_ON_CHART) views.push("spread");
   if (facts.some((f) => f.event && filled(list, f) > 1)) views.push("days");
   return views.length ? views : ["ticks"];
@@ -124,15 +80,15 @@ export function amount(list: List): string | null {
 
 export const howMany = (list: List, n: number) => `${n} ${n === 1 ? list.one : list.many}`;
 
-export const stands = (list: List, item: Item) => `${list.stages[item.stage].name}${item.on ? ` · ${dayWords(item.on)}` : ""}`;
+export const stands = (list: List, item: Item) => `${list.steps[item.step].name}${item.on ? ` · ${dayWords(item.on)}` : ""}`;
 
-export function stageCounts(list: List): string[] {
+export function stepCounts(list: List): string[] {
   if (ticks(list)) {
     const done = list.items.filter((i) => isOut(list, i)).length;
-    return done ? [`${done} ${list.stages[1].name.toLowerCase()}`] : [];
+    return done ? [`${done} ${list.steps[1].name.toLowerCase()}`] : [];
   }
-  return list.stages.slice(1).flatMap((s, n) => {
-    const count = list.items.filter((i) => i.stage === n + 1).length;
+  return list.steps.slice(1).flatMap((s, n) => {
+    const count = list.items.filter((i) => i.step === n + 1).length;
     return count ? [`${count} ${s.name.toLowerCase()}`] : [];
   });
 }
@@ -153,3 +109,43 @@ export function sorted(list: List, items: Item[], by: string): Item[] {
 }
 
 export const sortWord = (fact: Fact) => `${fact.label}, ${fact.kind === "date" ? "soonest" : fact.better === "high" ? "highest" : "lowest"} first`;
+
+const DAY_MS = 24 * 60 * 60_000;
+const short = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+export function savedWords(saved: string, now: Date): string {
+  const today = localDay(now);
+  if (saved >= today) return "today";
+  return saved === localDay(new Date(now.getTime() - DAY_MS)) ? "yesterday" : short.format(new Date(`${saved}T12:00:00Z`));
+}
+
+
+export type Notice = { at: string } & ({ kind: "reading"; reading: Reading } | { kind: "ask"; ask: Ask } | { kind: "landed"; list: List; item: Item });
+
+export function noticeOf(all: Lists, now: number): Notice | null {
+  const landed = all.lists.flatMap((list): Notice[] => {
+    const item = list.items.find((i) => i.id === list.landed?.item);
+    return item && list.landed && now - Date.parse(list.landed.at) < DAY_MS ? [{ kind: "landed", at: list.landed.at, list, item }] : [];
+  });
+  const found: Notice[] = [
+    ...all.reading.map((reading): Notice => ({ kind: "reading", at: reading.at, reading })),
+    ...all.asks.map((ask): Notice => ({ kind: "ask", at: ask.at, ask })),
+    ...landed,
+  ];
+  return found.sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
+}
+
+export const isWorking = (all: Lists) => all.reading.length > 0 || all.lists.some((l) => !l.away && l.items.some((i) => i.looking.length > 0));
+
+const bySaved = (a: Item, b: Item) => (b.saved ?? "").localeCompare(a.saved ?? "");
+
+export function shownIn(view: View, list: List): Item[] {
+  if (view === "ticks") return [...standing(list), ...list.items.filter((i) => isOut(list, i))];
+  return [...standing(list)].reverse().sort(bySaved);
+}
+
+export function summary(list: List, whole: boolean): string {
+  const left = standing(list).length;
+  const first = ticks(list) ? (left || !list.items.length ? `${left} left` : "All done") : howMany(list, left);
+  return [first, amount(list), ...(whole ? stepCounts(list) : [])].filter(Boolean).join(" · ");
+}
