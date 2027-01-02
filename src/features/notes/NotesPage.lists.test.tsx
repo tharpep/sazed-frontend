@@ -78,7 +78,7 @@ function expectOnList() {
 
 beforeEach(() => {
   clearNoteRequest();
-  vi.mocked(listTopics).mockResolvedValue({ topics: [] });
+  vi.mocked(listTopics).mockResolvedValue({ topics: [], unfiled: 0 });
   vi.mocked(readNote).mockReset().mockResolvedValue(full());
   vi.mocked(saveNote).mockReset();
   vi.mocked(markNote).mockReset();
