@@ -122,10 +122,10 @@ export function Talk({ turns, again, fresh, held }: Props) {
                   Try again <CornerDownLeft aria-hidden="true" className="opacity-70" />
                 </Button>
               )}
-              {turn.said && !answering(turn) && <CopyButton name="Copy answer" text={() => turn.said} />}
               <Button variant="outline" size="sm" onClick={fresh}>
                 <Plus /> New question
               </Button>
+              {turn.said && !answering(turn) && <CopyButton name="Copy answer" text={() => turn.said} />}
             </div>
           )}
         </div>
