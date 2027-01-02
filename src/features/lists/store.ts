@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { errorText } from "@/api/homelab";
-import { answerAsk, askFact, changeList, getLists, lookSoon, newList, type Change, type List, type Lists } from "@/api/lists";
+import { answerAsk, askFact, changeList, getLists, lookSoon, newList, takeBackList, type Change, type List, type Lists } from "@/api/lists";
 
 import { useNavStore } from "@/store/navStore";
 
@@ -135,6 +135,11 @@ export async function answer(note: string, list: string | null): Promise<boolean
     failed: "That didn't save.",
   });
   return answered !== null;
+}
+
+export async function takeBack(id: string): Promise<boolean> {
+  const edit = (all: Lists) => ({ ...all, lists: all.lists.filter((l) => l.id !== id) });
+  return (await write({ edit, send: () => takeBackList(id).then(() => true), settle: edit, failed: "The list is still here." })) !== null;
 }
 
 export async function alsoKeep(id: string, label: string): Promise<boolean> {

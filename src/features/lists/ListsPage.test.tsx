@@ -10,6 +10,7 @@ vi.mock("@/api/lists", () => ({
   tryAgain: vi.fn(),
   pasteWords: vi.fn(),
   lookSoon: vi.fn(),
+  takeBackList: vi.fn(),
 }));
 
 import { act } from "react";

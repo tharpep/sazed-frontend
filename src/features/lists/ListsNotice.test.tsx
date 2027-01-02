@@ -10,13 +10,14 @@ vi.mock("@/api/lists", () => ({
   tryAgain: vi.fn(),
   pasteWords: vi.fn(),
   lookSoon: vi.fn(),
+  takeBackList: vi.fn(),
 }));
 
-import { answerAsk } from "@/api/lists";
+import { answerAsk, takeBackList } from "@/api/lists";
 import { nameOf, pageText, panel, panelTitle, press, render } from "@/features/projects/map/mapHarness";
 
 import { HOUR, ago, all, ask, errands, list, places } from "./listFixtures";
-import { hasButton, installLists, menuItems, pick, sent, serve, tap } from "./listsHarness";
+import { alerts, hasButton, installLists, menuItems, pick, sent, serve, tap } from "./listsHarness";
 import { ListsPage } from "./ListsPage";
 
 const ERRANDS = "aaaaaaaaaaaa";
@@ -98,6 +99,48 @@ describe("a landed link", () => {
     await page(all([first, second, { ...third, away: true }]));
     await tap("On Places to rent");
     expect(menu()).toEqual(["Places to rent", "Errands"]);
+  });
+});
+
+describe("a list Sazed started", () => {
+  const begun = (hours = 1) => all([places({ started: { at: ago(hours * HOUR), reason: "Because all are places to rent", count: 3 } }), errands()]);
+
+  it("is named, with how many saved links it came from", async () => {
+    await page(begun());
+    expect(notice()?.textContent).toContain("Started a list: Places to rent");
+    expect(notice()?.textContent).toContain("From 3 links you saved");
+    expect(inNotice()).toEqual(["Undo", "Open"]);
+  });
+
+  it("is not shown once it is more than 24 hours old", async () => {
+    await page(begun(25));
+    expect(notice()).toBeNull();
+  });
+
+  it("is taken back whole", async () => {
+    await page(begun());
+    await tap("Undo");
+    expect(vi.mocked(takeBackList).mock.calls).toEqual([[PLACES]]);
+    expect(notice()).toBeNull();
+    expect(pageText()).not.toContain("Places to rent");
+    expect(pageText()).toContain("Errands");
+  });
+
+  it("stays and says why when it cannot be taken back", async () => {
+    await page(begun());
+    vi.mocked(takeBackList).mockRejectedValueOnce(new Error("the list was changed since Sazed started it, so it stays"));
+    await tap("Undo");
+    expect(alerts().join(" ")).toContain("The list is still here.");
+    expect(pageText()).toContain("Places to rent");
+  });
+
+  it("can still be undone after it was opened", async () => {
+    await page(begun());
+    await tap("Open");
+    expect(document.querySelector("h1")?.textContent).toBe("Places to rent");
+    await tap("Back to lists");
+    expect(inNotice()).toEqual(["Undo", "Open"]);
+    expect(sent()).toEqual([]);
   });
 });
 

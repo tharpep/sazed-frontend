@@ -121,17 +121,21 @@ export function savedWords(saved: string, now: Date): string {
 }
 
 
-export type Notice = { at: string } & ({ kind: "reading"; reading: Reading } | { kind: "ask"; ask: Ask } | { kind: "landed"; list: List; item: Item });
+export type Notice = { at: string } & ({ kind: "reading"; reading: Reading } | { kind: "ask"; ask: Ask } | { kind: "landed"; list: List; item: Item } | { kind: "started"; list: List; count: number });
 
 export function noticeOf(all: Lists, now: number): Notice | null {
   const landed = all.lists.flatMap((list): Notice[] => {
     const item = list.items.find((i) => i.id === list.landed?.item);
     return item && list.landed && now - Date.parse(list.landed.at) < DAY_MS ? [{ kind: "landed", at: list.landed.at, list, item }] : [];
   });
+  const started = all.lists.flatMap((list): Notice[] =>
+    list.started && now - Date.parse(list.started.at) < DAY_MS ? [{ kind: "started", at: list.started.at, list, count: list.started.count }] : [],
+  );
   const found: Notice[] = [
     ...all.reading.map((reading): Notice => ({ kind: "reading", at: reading.at, reading })),
     ...all.asks.map((ask): Notice => ({ kind: "ask", at: ask.at, ask })),
     ...landed,
+    ...started,
   ];
   return found.sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
 }
