@@ -186,6 +186,11 @@ describe("a card's sheet with a result", () => {
     expect(pullRequest()!.getAttribute("target")).toBe("_blank");
   });
 
+  it("offers the pull request a session linked to the card, when the card names none", async () => {
+    await open(card(), item({ pr_repo: "owner/garden", pr_number: 7 }));
+    expect(pullRequest()!.getAttribute("href")).toBe("https://github.com/owner/garden/pull/7");
+  });
+
   it("offers no pull request link without a pr_url, or on a card still open", async () => {
     await open(card());
     expect(said()).toContain(SENTENCE);

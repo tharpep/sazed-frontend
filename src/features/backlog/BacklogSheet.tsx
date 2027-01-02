@@ -218,11 +218,11 @@ export function BacklogSheet({
               : item.status === "approved"
                 ? [footerButton("Mark done", () => act(() => updateBacklogItem(item.id, { status: "done" })))]
                 : [
-                    ...(item.status === "done" && card?.pr_url
+                    ...(item.status === "done" && (card?.pr_url ?? sessionPr)
                       ? [
                           <a
                             key="Open the pull request"
-                            href={card.pr_url}
+                            href={card?.pr_url ?? sessionPr ?? undefined}
                             target="_blank"
                             rel="noreferrer"
                             className={cn(buttonVariants({ variant: "outline", className: FOOTER_BUTTON }))}
