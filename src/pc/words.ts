@@ -1,4 +1,4 @@
-import type { Report, View } from "./bridge";
+import type { Report, Turn, View } from "./bridge";
 
 const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
 
@@ -16,3 +16,11 @@ export const SAZED: Record<View["sazed"], string> = {
   away: "Sazed isn't connected",
   off: "Sazed isn't set up on this PC",
 };
+
+export const answering = ({ state }: Turn) => state === "starting" || state === "thinking";
+
+export function answerNews(turn: Turn): string {
+  if (answering(turn)) return "Answering";
+  if (turn.state === "failed") return "No answer this time";
+  return turn.state === "stopped" ? "Stopped" : "Answered";
+}

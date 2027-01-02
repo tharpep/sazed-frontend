@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
-import { ChevronRight, CornerDownLeft, History, LoaderCircle, MonitorCheck, Play, RotateCw } from "lucide-react";
+import { ChevronRight, CornerDownLeft, History, LoaderCircle, MessageCircle, MonitorCheck, Play, RotateCw } from "lucide-react";
 
 import { toneDot } from "@/components/system/tone";
 import { Button } from "@/components/ui/button";
@@ -7,9 +7,11 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 import type { Ask, Finding, View, Work } from "./bridge";
-import { headline, SAZED } from "./words";
+import { Talk } from "./Talk";
+import { answering, answerNews, headline, SAZED } from "./words";
 
 const ICONS: Record<string, typeof Play> = { health: MonitorCheck };
+const LONGEST = 4000;
 const ROW = "h-11 w-full justify-start gap-3 rounded-lg px-3 text-left text-ink";
 
 function Key({ children }: { children: ReactNode }) {
@@ -35,7 +37,7 @@ function Row({ icon: Icon, name, says, on, pick, run }: Pickable & { icon: typeo
   return (
     <Button variant="ghost" onClick={run} onMouseMove={moved(pick)} onFocus={pick} className={cn(ROW, on ? "bg-raised" : "hover:bg-transparent")}>
       <Icon aria-hidden="true" className="size-4 flex-none text-ink-2" />
-      <span className="font-medium">{name}</span>
+      <span className="max-w-[75%] truncate font-medium">{name}</span>
       <span className="min-w-0 flex-1 truncate text-meta font-normal text-muted-foreground">{says}</span>
       {on && <Enter />}
     </Button>
@@ -160,32 +162,44 @@ interface Props {
 }
 
 export function Bar({ view, ask, input, onWork = false }: Props) {
-  const { routines, sazed, work } = view;
+  const { routines, sazed, work, talk } = view;
   const [text, setText] = useState("");
   const [at, setAt] = useState(0);
-  const [reading, setReading] = useState(onWork);
+  const [reading, setReading] = useState<"work" | "talk" | null>(onWork ? (talk.length ? "talk" : "work") : null);
   const [opened, setOpened] = useState<string[]>([]);
   const frame = useRef<HTMLElement>(null);
   const content = useRef<HTMLDivElement>(null);
 
   const query = text.trim().toLowerCase();
-  const answer = reading && !query ? work : null;
+  const answer = reading === "work" && !query ? work : null;
+  const last = talk[talk.length - 1];
+  const turn = reading === "talk" ? last : undefined;
   const nameOf = (id: string) => routines.find((r) => r.id === id)?.name ?? "";
-  const start = (id: string) => {
+  const open = (what: typeof reading) => {
     setText("");
     setAt(0);
+    setReading(what);
+  };
+  const start = (id: string) => {
+    open("work");
     setOpened([]);
-    setReading(true);
     if (!(work?.state === "running" && work.id === id)) ask({ do: "run", id });
   };
-  const resume = () => {
-    setAt(0);
-    setReading(true);
+  const question = (text: string, more: boolean) => {
+    open("talk");
+    ask({ do: "ask", text, more });
   };
-  const hits = routines.filter((r) => r.name.toLowerCase().includes(query));
-  const lead = work && !query;
+  const choices: { key: string; icon: typeof Play; name: string; says: string; run: () => void }[] = [];
+  if (!query) {
+    if (last) choices.push({ key: "talk", icon: History, name: `Back to "${last.asked}"`, says: answerNews(last), run: () => open("talk") });
+    if (work) choices.push({ key: "work", icon: History, name: `Back to ${nameOf(work.id)}`, says: back(work), run: () => open("work") });
+  }
+  for (const r of routines) {
+    if (r.name.toLowerCase().includes(query)) choices.push({ key: r.id, icon: ICONS[r.id] ?? Play, name: r.name, says: r.does, run: () => start(r.id) });
+  }
+  if (query) choices.push({ key: "ask", icon: MessageCircle, name: "Ask here", says: "Stays on this PC", run: () => question(text.trim(), false) });
   const findings = answer?.state === "done" ? answer.report.findings : [];
-  const rows = answer ? findings.length : hits.length + (lead ? 1 : 0);
+  const rows = turn ? 0 : answer ? findings.length : choices.length;
   const picked = Math.min(at, Math.max(rows - 1, 0));
   const toggle = (id: string) => {
     setAt(findings.findIndex((f) => f.id === id));
@@ -193,11 +207,14 @@ export function Bar({ view, ask, input, onWork = false }: Props) {
   };
 
   const submit = () => {
+    if (turn) {
+      if (answering(turn)) return;
+      if (query) return question(text.trim(), true);
+      return turn.state === "failed" ? question(turn.asked, true) : undefined;
+    }
     if (answer?.state === "failed") return start(answer.id);
     if (answer) return findings[picked] && toggle(findings[picked].id);
-    if (lead && picked === 0) return resume();
-    const routine = hits[picked - (lead ? 1 : 0)];
-    if (routine) start(routine.id);
+    choices[picked]?.run();
   };
   const field = () => frame.current?.querySelector("input");
   const keys = (e: KeyboardEvent) => {
@@ -211,6 +228,7 @@ export function Bar({ view, ask, input, onWork = false }: Props) {
     if (e.key === "Enter" && !e.repeat) submit();
     if (!by) return;
     e.preventDefault();
+    if (turn) content.current?.parentElement?.scrollBy({ top: by * 60 });
     if (rows) setAt((picked + by + rows) % rows);
   };
   useEffect(() => {
@@ -234,6 +252,7 @@ export function Bar({ view, ask, input, onWork = false }: Props) {
     return () => window.removeEventListener("resize", measure);
   });
 
+  const prompt = turn ? "Ask a follow-up" : "Ask, or find something to run";
   return (
     <section
       ref={frame}
@@ -243,13 +262,14 @@ export function Bar({ view, ask, input, onWork = false }: Props) {
     >
       <div className="flex h-14 flex-none items-center px-4">
         <p role="status" className="sr-only">
-          {answer && news(answer)}
+          {turn ? answerNews(turn) : answer && news(answer)}
         </p>
         <Input
           ref={input}
           autoFocus
-          aria-label="Find something to run"
-          placeholder="Find something to run"
+          aria-label={prompt}
+          placeholder={prompt}
+          maxLength={LONGEST}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
@@ -257,28 +277,33 @@ export function Bar({ view, ask, input, onWork = false }: Props) {
           }}
           className="h-full min-w-0 flex-1 border-0 bg-transparent px-0 text-title shadow-none focus-visible:ring-0 md:text-title dark:bg-transparent"
         />
+        {turn && answering(turn) && (
+          <Button variant="outline" size="sm" onClick={() => ask({ do: "hush" })} className="ml-3">
+            Stop
+          </Button>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">
         <div ref={content}>
-          {answer ? (
+          {turn ? (
+            <Talk turns={talk} again={() => question(turn.asked, true)} fresh={() => open(null)} />
+          ) : answer ? (
             <Answer work={answer} name={nameOf(answer.id)} at={picked} pick={setAt} opened={opened} toggle={toggle} again={() => start(answer.id)} stop={() => ask({ do: "stop" })} />
           ) : (
             <div className="space-y-0.5 p-2">
-              {lead && <Row icon={History} name={`Back to ${nameOf(work.id)}`} says={back(work)} on={picked === 0} pick={() => setAt(0)} run={resume} />}
-              {hits.map((r, i) => (
-                <Row key={r.id} icon={ICONS[r.id] ?? Play} name={r.name} says={r.does} on={i + (lead ? 1 : 0) === picked} pick={() => setAt(i + (lead ? 1 : 0))} run={() => start(r.id)} />
+              {choices.map(({ key, ...choice }, i) => (
+                <Row key={key} {...choice} on={i === picked} pick={() => setAt(i)} />
               ))}
-              {hits.length === 0 && <p className="px-3 py-3 text-meta text-muted-foreground">Nothing here has that name.</p>}
             </div>
           )}
         </div>
       </div>
       <div className="flex h-10 flex-none items-center gap-3 border-t border-line px-4 text-caption text-muted-foreground">
-        <span className={cn("min-w-0 truncate", sazed === "away" && !answer && "text-warn")}>
-          {answer?.state === "done" ? `Checked on this PC ${answer.at}` : (!answer && SAZED[sazed]) || "Runs on this PC"}
+        <span className={cn("min-w-0 truncate", sazed === "away" && !answer && !turn && "text-warn")}>
+          {turn?.state === "failed" ? "Runs on this PC" : turn ? (answering(turn) ? "Working on this PC" : "Answered on this PC. It can be wrong") : answer?.state === "done" ? `Checked on this PC ${answer.at}` : (!answer && SAZED[sazed]) || "Runs on this PC"}
         </span>
         <Button variant="ghost" size="sm" onClick={() => ask({ do: "hide" })} className="-mr-2 ml-auto text-caption text-muted-foreground">
-          {answer?.state === "running" ? "Hide" : "Close"} <Key>Esc</Key>
+          {answer?.state === "running" || (turn && answering(turn)) ? "Hide" : "Close"} <Key>Esc</Key>
         </Button>
       </div>
     </section>
