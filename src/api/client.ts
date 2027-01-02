@@ -57,10 +57,13 @@ export class ApiError extends Error {
   }
 }
 
+export function sazedUrl(path: string): string {
+  return path.startsWith("http") ? path : `${getBase()}/${path.replace(/^\//, "")}`;
+}
+
 export async function apiFetch(path: string, options?: RequestInit): Promise<unknown> {
-  const base = getBase();
   const key = getKey();
-  const url = path.startsWith("http") ? path : `${base}/${path.replace(/^\//, "")}`;
+  const url = sazedUrl(path);
   const headers: Record<string, string> = {
     ...(typeof options?.headers === "object" && !(options.headers instanceof Headers)
       ? Object.fromEntries(
