@@ -18,25 +18,51 @@ interface SayProps {
   value: string;
   busy: boolean;
   onChange: (value: string) => void;
-  onSend: () => void;
+  onSend: (words: string) => void;
 }
 
 export function Say({ label, placeholder, verb, value, busy, onChange, onSend }: SayProps) {
   return (
     <div className="flex flex-col gap-2.5">
       <Textarea aria-label={label} placeholder={placeholder} rows={2} value={value} onChange={(e) => onChange(e.target.value)} className="bg-surface" />
-      <Button disabled={busy || value.trim().length < 2} onClick={onSend} className="h-11 self-end px-4 desk:h-8">
+      <Button disabled={busy || value.trim().length < 2} onClick={() => onSend(value.trim())} className="h-11 self-end px-4 desk:h-8">
         {verb}
       </Button>
     </div>
   );
 }
 
-export function Question({ asks, ...say }: { asks: string | null | undefined } & Pick<SayProps, "value" | "busy" | "onChange" | "onSend">) {
+export const OR_YOUR_WAY = "Or say it your way";
+
+export function Choices({ choices, busy, onPick }: { choices: string[]; busy: boolean; onPick: (choice: string) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {choices.map((choice) => (
+        <Button
+          key={choice}
+          variant="outline"
+          disabled={busy}
+          onClick={() => onPick(choice)}
+          className="h-auto min-h-11 py-1.5 whitespace-normal [overflow-wrap:anywhere] desk:min-h-8"
+        >
+          {choice}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+interface QuestionProps extends Pick<SayProps, "value" | "busy" | "onChange" | "onSend"> {
+  asks: string | null | undefined;
+  choices: string[] | undefined;
+}
+
+export function Question({ asks, choices = [], ...say }: QuestionProps) {
   return (
     <section aria-label="Its question" className="flex flex-col gap-2.5 rounded-[10px] border border-warn bg-warn/10 p-3">
       <p className="text-body font-medium [overflow-wrap:anywhere] whitespace-pre-wrap text-ink">{asks || "It waits for your answer."}</p>
-      <Say label="Your answer" placeholder="Your answer" verb="Answer" {...say} />
+      {choices.length > 0 && <Choices choices={choices} busy={say.busy} onPick={say.onSend} />}
+      <Say label="Your answer" placeholder={choices.length > 0 ? OR_YOUR_WAY : "Your answer"} verb="Answer" {...say} />
     </section>
   );
 }

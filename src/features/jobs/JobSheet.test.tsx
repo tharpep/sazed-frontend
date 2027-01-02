@@ -235,6 +235,20 @@ describe("the question", () => {
     expect(onOpenJob).toHaveBeenCalledWith("j-2");
   });
 
+  it("is answered by one tap on a choice, which the answer below does not repeat", async () => {
+    const asks = { ...CASES.needs_input, choices: ["The compact one", "The fast one"] };
+    await open({ ...asks, result: `I compared both.\n\n**CHOICES: The compact one | The fast one**\nNEEDS_INPUT: ${QUESTION}` });
+    expect(clean(region("Result")!)).toBe("I compared both.");
+    await tap("The fast one");
+    expect(posts()).toEqual([["/jobs/j-1/continue", { instruction: "The fast one" }]]);
+    expect(onOpenJob).toHaveBeenCalledWith("j-2");
+  });
+
+  it("keeps the offered answers in words when they got no buttons", async () => {
+    await open({ ...CASES.needs_input, choices: [], result: `Done.\nCHOICES: M | L\nNEEDS_INPUT: ${QUESTION}` });
+    expect(clean(region("Result")!)).toBe("Done. It offered: M | L");
+  });
+
   it("is taken from the last line, and an earlier mention of the rule stays as written", async () => {
     await open({ ...CASES.needs_input, result: `The rule says:\n\nNEEDS_INPUT: ask once\n\nNEEDS_INPUT: ${QUESTION}` });
     expect(clean(region("Result")!)).toContain("NEEDS_INPUT: ask once");

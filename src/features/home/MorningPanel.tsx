@@ -6,6 +6,7 @@ import { DetailPanel } from "@/components/shell/DetailPanel";
 import { Facts, ListRow, ListSection, Note, SectionHead } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Choices, OR_YOUR_WAY } from "@/features/jobs/JobParts";
 import { cn } from "@/lib/utils";
 
 import { CardActions } from "./CardActions";
@@ -365,6 +366,7 @@ function CardReply({ ask, draft, send, guard, onDraft, onOpen, onSend, onDone }:
   }
   if (sheet === "answer" && card.actions.some((a) => a.id === "answer")) {
     const sending = send === "sending";
+    const choices = card.choices ?? [];
     return (
       <>
         {typeof send === "object" && (
@@ -372,9 +374,10 @@ function CardReply({ ask, draft, send, guard, onDraft, onOpen, onSend, onDone }:
             {send.words}
           </Note>
         )}
+        {choices.length > 0 && <Choices choices={choices} busy={sending} onPick={onSend} />}
         <Textarea
           aria-label={`Your answer to: ${waitingTitle({ kind: "question", id: ask.id, ask })}`}
-          placeholder="Your answer"
+          placeholder={choices.length > 0 ? OR_YOUR_WAY : "Your answer"}
           value={draft}
           onChange={(e) => onDraft(e.target.value)}
         />

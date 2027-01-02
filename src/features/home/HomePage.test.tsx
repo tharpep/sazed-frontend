@@ -533,6 +533,17 @@ describe("Home answers", () => {
     expect(inPanel("Sending…")).toBeNull();
   });
 
+  it("sends the tapped choice and nothing typed beside it", async () => {
+    serveCommand({ needs: [{ ...asking("Which branch?"), choices: ["main", "release"] }] });
+    await openHome();
+    await openWaiting();
+    await type(answerBox("Which branch?"), "neither");
+    await press(inPanel("release"), "release");
+
+    const sent = vi.mocked(apiFetch).mock.calls.filter(([path, o]) => o?.method === "POST" && path.includes("/actions/answer"));
+    expect(sent.map(([, o]) => JSON.parse(String(o!.body)))).toEqual([{ text: "release" }]);
+  });
+
   it("does the same in a panel that stays open because another question waits", async () => {
     const other = asking("Which day?", "item:2");
     serveCommand({ needs: [asking("Which branch?"), other] });

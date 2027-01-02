@@ -76,11 +76,16 @@ export function wentWrong(job: Pick<JobDetail, "status" | "error" | "result">): 
   return { said: first.length > LONG_ERROR ? `${first.slice(0, LONG_ERROR)}…` : first, whole: error };
 }
 
-const ASK = /(?<=^|\n)[*`_ ]*NEEDS_INPUT:\s*([^\n]*?)[*`_\s]*$/;
+const ASK = /(?<=^|\n)(?:[*`_ ]*CHOICES:[ \t]*([^\n]*?)[*`_ \r]*\n\s*)?[*`_ ]*NEEDS_INPUT:\s*([^\n]*?)[*`_\s]*$/;
 
-export function withoutAsk(result: string, shown?: string | null): string {
-  const asked = ASK.exec(result)?.[1];
-  return result.replace(ASK, asked && asked === shown?.trim() ? "" : "It asked: $1").trim();
+export function withoutAsk(result: string, shown?: string | null, choices: string[] = []): string {
+  return result
+    .replace(ASK, (_line, offered: string | undefined, asked: string) =>
+      [asked && asked === shown?.trim() ? "" : `It asked: ${asked}`, offered && choices.length === 0 ? `It offered: ${offered}` : ""]
+        .filter(Boolean)
+        .join("\n\n"),
+    )
+    .trim();
 }
 
 export function rawJson(result: string): string | null {

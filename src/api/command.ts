@@ -15,6 +15,7 @@ export interface NeedsCard extends Omit<ProjectCard, "actions" | "kind"> {
   actions: CardAction[];
   pr_url: string | null;
   question: string | null;
+  choices?: string[];
 }
 
 export interface WorkingJob {
