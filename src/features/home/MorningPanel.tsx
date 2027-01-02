@@ -6,6 +6,8 @@ import { DetailPanel } from "@/components/shell/DetailPanel";
 import { Facts, ListRow, ListSection, Note, SectionHead } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Choices, OR_YOUR_WAY } from "@/features/jobs/JobParts";
+import { useSettleWhen } from "@/hooks/useSettleWhen";
 import { cn } from "@/lib/utils";
 
 import { CardActions } from "./CardActions";
@@ -20,7 +22,6 @@ import { StaleBanner } from "./SessionHealth";
 import { ago } from "./summary";
 import { PLACE, priorityPage, type Open, type Panel, type Target } from "./targets";
 import type { Morning } from "./useMorning";
-import { useSettleWhen } from "./useSettleWhen";
 
 interface MorningPanelProps {
   morning: Morning;
@@ -84,14 +85,12 @@ export function MorningPanel({ morning, panel, onOpen, onClose }: MorningPanelPr
     const opened = latest.current;
     setSends((all) => ({ ...all, [key]: "sending" }));
     try {
-      await morning.answer(item, text, () => {
-        setSends((all) => without(all, key));
-        setDrafts((all) => without(all, key));
-      });
+      await morning.answer(item, text, () => setDrafts((all) => without(all, key)));
     } catch (err) {
       setSends((all) => ({ ...all, [key]: problemOf(err) }));
       return;
     }
+    setSends((all) => without(all, key));
     if (alone && latest.current === opened) onClose();
   };
   const shown = panel?.panel;
@@ -365,6 +364,7 @@ function CardReply({ ask, draft, send, guard, onDraft, onOpen, onSend, onDone }:
   }
   if (sheet === "answer" && card.actions.some((a) => a.id === "answer")) {
     const sending = send === "sending";
+    const choices = card.choices ?? [];
     return (
       <>
         {typeof send === "object" && (
@@ -372,9 +372,10 @@ function CardReply({ ask, draft, send, guard, onDraft, onOpen, onSend, onDone }:
             {send.words}
           </Note>
         )}
+        {choices.length > 0 && <Choices choices={choices} busy={sending} guard={guard} onPick={onSend} />}
         <Textarea
           aria-label={`Your answer to: ${waitingTitle({ kind: "question", id: ask.id, ask })}`}
-          placeholder="Your answer"
+          placeholder={choices.length > 0 ? OR_YOUR_WAY : "Your answer"}
           value={draft}
           onChange={(e) => onDraft(e.target.value)}
         />

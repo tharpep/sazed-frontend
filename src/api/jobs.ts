@@ -74,6 +74,7 @@ export interface JobDetail extends Omit<JobSummary, "result_preview"> {
   heartbeat_at?: string | null;
   /** Set while the job is waiting on Pryce (status needs_input). */
   question?: string | null;
+  choices?: string[];
   timeline?: TimelineStep[];
 }
 

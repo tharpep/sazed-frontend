@@ -57,7 +57,7 @@ function deferred<T>(): Deferred<T> {
   return d;
 }
 
-type Call = "list" | "post" | "delete" | "action";
+type Call = "list" | "post" | "delete" | "action" | "command";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -99,6 +99,7 @@ function answer(path: string, options?: RequestInit): Promise<unknown> {
     return take("list", () => ({ day: DAY, swaps: structuredClone(swaps) }));
   }
   if (options?.method === "POST") return take("action", () => ({}));
+  if (name === "/board/command" && held.command) return take("command", () => null);
   const answers: Record<string, unknown> = {
     "/board/command": { needs: [], working: [], done: { succeeded: 0, failed: 0, latest: [], window_hours: 24 }, sessions: [] },
     "/board": { cards: [] },
@@ -533,6 +534,34 @@ describe("Home answers", () => {
     expect(inPanel("Sending…")).toBeNull();
   });
 
+  it("sends the tapped choice and nothing typed beside it", async () => {
+    serveCommand({ needs: [{ ...asking("Which branch?"), choices: ["main", "release"] }] });
+    await openHome();
+    await openWaiting();
+    await type(answerBox("Which branch?"), "neither");
+    await press(inPanel("release"), "release");
+
+    const sent = vi.mocked(apiFetch).mock.calls.filter(([path, o]) => o?.method === "POST" && path.includes("/actions/answer"));
+    expect(sent.map(([, o]) => JSON.parse(String(o!.body)))).toEqual([{ text: "release" }]);
+  });
+
+  it("takes no second tap while the answered question is still on the list", async () => {
+    serveCommand({ needs: [{ ...asking("Which branch?"), choices: ["main", "release"] }, asking("Which day?", "item:2")] });
+    await openHome();
+    await openWaiting();
+    const post = hold("action");
+    await press(inPanel("release"), "release");
+    const reading = hold("command");
+    post.resolve({});
+    await settle();
+
+    expect(inPanel("main")!.disabled).toBe(true);
+
+    reading.resolve(server["/board/command"]);
+    await settle();
+    expect(inPanel("main")!.disabled).toBe(false);
+  });
+
   it("does the same in a panel that stays open because another question waits", async () => {
     const other = asking("Which day?", "item:2");
     serveCommand({ needs: [asking("Which branch?"), other] });
@@ -612,6 +641,21 @@ describe("Home's Approve and Deny while the panel settles", () => {
     expect(guarded(inPanel("Deny")!)).toBe(false);
     await press(inPanel("Approve"), "Approve");
     expect(actionPosts()).toEqual(["/board/item%3A1/actions/approve"]);
+  });
+
+  it("guards a question's choices when the one above it goes", async () => {
+    const choosing = (question: string, id: string) => ({ ...asking(question, id), choices: [`${id} yes`, `${id} no`] });
+    serveCommand({ needs: [choosing("Which branch?", "item:1"), choosing("Which base?", "item:2")] });
+    await openHome();
+    await openWaiting();
+    expect(guarded(inPanel("item:2 no")!)).toBe(true);
+    await wait(1000);
+    expect(guarded(inPanel("item:2 no")!)).toBe(false);
+
+    serveCommand({ needs: [choosing("Which base?", "item:2")] });
+    await comeBack();
+
+    expect(guarded(inPanel("item:2 no")!)).toBe(true);
   });
 
   it("guards a held action's buttons again when a question arrives above them", async () => {

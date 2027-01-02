@@ -111,7 +111,7 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
     value: followUp,
     busy,
     onChange: setFollowUp,
-    onSend: () => startNext((id) => continueJob(id, followUp.trim())),
+    onSend: (words: string) => startNext((id) => continueJob(id, words)),
   };
   const again = job && runAgain(job);
   const dispatch = job?.kind === "dispatch";
@@ -212,14 +212,14 @@ function JobBody({ job, say, onOpenJob, onSteered }: BodyProps) {
   const dispatch = job.kind === "dispatch";
   const stopped = job.status === "failed" || job.status === "timed_out";
   const done = job.status === "succeeded";
-  const result = job.result && withoutAsk(job.result, job.status === "needs_input" ? job.question : null);
+  const result = job.result && withoutAsk(job.result, job.status === "needs_input" ? job.question : null, job.choices);
   const trail = { steps: fromJob(stepsOfJob(job), job.status === "running"), state: trailState(job.status) };
   const prompt = dispatch ? fullPlan(job) : job.prompt;
   const changed = job.meta.changed_files ?? [];
   const continues = !dispatch && job.status !== "needs_input" && CONTINUABLE_STATUSES.includes(job.status);
   return (
     <>
-      {job.status === "needs_input" && !dispatch && <Question asks={job.question} {...say} />}
+      {job.status === "needs_input" && !dispatch && <Question asks={job.question} choices={job.choices} {...say} />}
       {job.status === "needs_input" && dispatch && job.question && <p className="text-body font-medium text-ink">{job.question}</p>}
       {stopped && <WentWrong job={job} />}
       {!stopped && job.status !== "paused" && job.error && <p className="text-meta [overflow-wrap:anywhere] text-err">{job.error}</p>}
