@@ -9,7 +9,9 @@ import { fetchServices } from "@/api/homelab";
 import { listJobs } from "@/api/jobs";
 import { listNotes } from "@/api/notes";
 import { listProjects } from "@/api/projects";
+import { useLiveLoad } from "@/hooks/useLiveLoad";
 import { useVisiblePoll } from "@/hooks/useVisiblePoll";
+import type { News } from "@/lib/liveStream";
 
 import { giveUp } from "./giveUp";
 import { heldRows } from "./held";
@@ -25,6 +27,9 @@ import { useSwaps } from "./useSwaps";
 const REFRESH_MS = 60_000;
 const SECOND_TAP_MS = 500;
 const NOTES_SHOWN = 3;
+const CONNECTED_MS = 20_000;
+
+const hears = (news: News) => news.kind === "activity" || news.kind === "sessions";
 
 type Key = Exclude<keyof Sources, "tasksPartial">;
 
@@ -122,7 +127,7 @@ export function useMorning({ quick, slow, quickMs, someoneLooks }: Place = HOME)
   );
   const loadQuick = useCallback(() => void load(quick), [load, quick]);
   const loadSlow = useCallback(() => void load(slow), [load, slow]);
-  useVisiblePoll(loadQuick, quickMs);
+  useLiveLoad(loadQuick, { hears, quickMs, slowMs: Math.max(CONNECTED_MS, quickMs) });
   useVisiblePoll(loadSlow, REFRESH_MS);
 
   const lines = useMemo(() => (status === "ready" ? linesOf(data, now, since) : null), [status, data, now, since]);

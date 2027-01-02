@@ -1,11 +1,14 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 import { ApiError } from "@/api/client";
 import { getSession, type SessionDetail } from "@/api/sessions";
+import { useLiveLoad } from "@/hooks/useLiveLoad";
+import type { News } from "@/lib/liveStream";
 
 // One cache and one throttle for every reader of GET /sessions/{id} (the steps sheet and the
 // card sheet's Now), so a sheet open over Home never doubles the requests for an id.
 const EVERY_MS = 10_000;
+const CONNECTED_MS = 30_000;
 
 export interface DetailState {
   detail: SessionDetail | null;
@@ -18,6 +21,8 @@ interface Entry extends DetailState {
   heard: string | null;
   seq: number;
   inflight: boolean;
+  news?: News;
+  stale?: boolean;
 }
 
 const EMPTY: DetailState = { detail: null, error: null };
@@ -33,19 +38,16 @@ function emit(id: string) {
   for (const l of listeners) l();
 }
 
-/** Asks Sazed for a session's detail unless a request is in flight, the last one was under 10 s
- * ago, or the id answered 404 and Sazed has not heard from it since. `heard` also skips a session
- * Sazed has not heard from since the last answer. */
 export function loadSessionDetail(id: string, heard: string | null = null) {
   const now = Date.now();
   const e = cache.get(id);
   // A 404 during a Sazed redeploy must not hide a session until reload: a newer last-heard time
   // asks again.
   const gone = e?.error === "gone" && (heard === null || heard === e.heard);
-  if (e && (e.inflight || gone || now - e.at < EVERY_MS)) return;
-  if (e && heard !== null && e.heard === heard && e.detail) return;
+  if (e && (e.inflight || (!e.stale && (gone || now - e.at < EVERY_MS)))) return;
+  if (e && !e.stale && heard !== null && e.heard === heard && e.detail) return;
   const seq = (e?.seq ?? 0) + 1;
-  cache.set(id, { detail: e?.detail ?? null, error: e?.error ?? null, at: now, heard: e?.heard ?? null, seq, inflight: true });
+  cache.set(id, { detail: e?.detail ?? null, error: e?.error ?? null, at: now, heard: e?.heard ?? null, seq, inflight: true, news: e?.news });
   getSession(id).then(
     (detail) => {
       const cur = cache.get(id);
@@ -53,6 +55,7 @@ export function loadSessionDetail(id: string, heard: string | null = null) {
       if (!cur || cur.seq !== seq) return;
       cache.set(id, { ...cur, detail, error: null, heard: detail.last_heard_at, inflight: false });
       emit(id);
+      if (cur.stale) loadSessionDetail(id);
     },
     (err) => {
       const cur = cache.get(id);
@@ -60,8 +63,14 @@ export function loadSessionDetail(id: string, heard: string | null = null) {
       const gone = err instanceof ApiError && err.status === 404;
       cache.set(id, { ...cur, error: gone ? "gone" : "failed", heard: heard ?? cur.heard, at: Date.now(), inflight: false });
       emit(id);
+      if (cur.stale) loadSessionDetail(id);
     }
   );
+}
+
+function outdate(id: string, news: News) {
+  const e = cache.get(id);
+  if (e && e.news !== news) cache.set(id, { ...e, news, stale: true });
 }
 
 function subscribe(listener: () => void) {
@@ -73,14 +82,16 @@ function read(id: string | null): DetailState {
   return id ? (snapshots.get(id) ?? EMPTY) : EMPTY;
 }
 
-/** One session's detail, polled every 10 s while `id` is set and the page is visible. */
 export function useSessionDetail(id: string | null): DetailState {
   const state = useSyncExternalStore(subscribe, () => read(id));
-  useEffect(() => {
-    if (!id) return;
-    loadSessionDetail(id);
-    const timer = setInterval(() => !document.hidden && loadSessionDetail(id), EVERY_MS);
-    return () => clearInterval(timer);
+  const load = useCallback(() => {
+    if (id) loadSessionDetail(id);
   }, [id]);
+  const hears = (news: News) => {
+    if (!id || news.kind !== "sessions" || !news.ids.includes(id)) return false;
+    outdate(id, news);
+    return true;
+  };
+  useLiveLoad(load, { hears, quickMs: EVERY_MS, slowMs: CONNECTED_MS, enabled: !!id });
   return state;
 }

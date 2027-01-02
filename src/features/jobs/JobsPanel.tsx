@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 
+import { useLiveLoad } from "@/hooks/useLiveLoad";
+import type { News } from "@/lib/liveStream";
 import { cn } from "@/lib/utils";
 import { ACTIVE_STATUSES, listJobs, type JobSummary } from "@/api/jobs";
 import { errorText } from "@/api/homelab";
@@ -16,6 +18,8 @@ function openJob(id: string) {
 function closeJob() {
   useNavStore.getState().closeItem("job");
 }
+
+const ofJobs = (news: News) => news.kind === "activity" && news.event.kind === "job";
 
 interface Props {
   starting: boolean;
@@ -39,24 +43,28 @@ export function JobsPanel({ starting, onStartingChange }: Props) {
     if (jobId) onStartingChange(false);
   }, [jobId, onStartingChange]);
 
+  const sent = useRef(0);
+  const applied = useRef(0);
   const load = useCallback(async () => {
+    const id = ++sent.current;
+    const isNews = () => {
+      if (id < applied.current) return false;
+      applied.current = id;
+      return true;
+    };
     try {
-      setJobs(await listJobs());
+      const next = await listJobs();
+      if (!isNews()) return;
+      setJobs(next);
       setError(null);
     } catch (err) {
-      setError(errorText(err));
+      if (isNews()) setError(errorText(err));
     }
   }, []);
 
   // Faster refresh while something is queued or running.
   const anyActive = (jobs ?? []).some((j) => ACTIVE_STATUSES.includes(j.status));
-  useEffect(() => {
-    load();
-    const id = setInterval(() => {
-      if (!document.hidden) load();
-    }, anyActive ? 5_000 : 30_000);
-    return () => clearInterval(id);
-  }, [load, anyActive]);
+  useLiveLoad(load, { hears: ofJobs, quickMs: anyActive ? 5_000 : 30_000, slowMs: 20_000 });
 
   return (
     <div className="flex flex-col gap-4">

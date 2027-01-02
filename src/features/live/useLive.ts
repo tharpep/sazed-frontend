@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getLive, type LivePayload } from "@/api/live";
-import { useVisiblePoll } from "@/hooks/useVisiblePoll";
+import { useLiveLoad } from "@/hooks/useLiveLoad";
+import { isConnected, type News } from "@/lib/liveStream";
 
-const POLL_MS = 5000;
+const QUICK_MS = 5000;
+const SLOW_MS = 15_000;
 const TICK_MS = 1000;
-const STALE_MS = 15_000;
+const LATE_AFTER = 3;
 const ASLEEP_MS = 5000;
+
+const hears = (news: News) => news.kind !== "ready";
 
 interface Seen {
   payload: LivePayload | null;
@@ -40,7 +44,7 @@ export function useLive() {
     );
   }, []);
 
-  useVisiblePoll(load, POLL_MS);
+  useLiveLoad(load, { hears, quickMs: QUICK_MS, slowMs: SLOW_MS });
 
   useEffect(() => {
     let lastTick = Date.now();
@@ -57,6 +61,6 @@ export function useLive() {
 
   const { payload, receivedAt, failed } = seen;
   const nowMs = payload ? Date.parse(payload.now) + Math.max(0, clock - receivedAt) : clock;
-  const late = payload !== null && clock - Math.max(receivedAt, wokeAt) > STALE_MS;
+  const late = payload !== null && clock - Math.max(receivedAt, wokeAt) > LATE_AFTER * (isConnected() ? SLOW_MS : QUICK_MS);
   return { payload, nowMs, failed: failed || late, retry: load };
 }
