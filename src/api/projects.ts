@@ -73,7 +73,16 @@ export interface CardStart {
   by: string;
 }
 
+export interface CardResult {
+  changed: string | null;
+  checks: string[];
+  before: string | null;
+  after: string | null;
+  at: string;
+}
+
 export interface ProjectCard {
+  result?: CardResult | null;
   id: string;
   kind: "item" | "job";
   source: string;

@@ -147,6 +147,16 @@ const workstreamStatus = z.enum(["done", "dropped", "needs_me", "in_flight", "bl
 const tierWord = z.string().nullable() as z.ZodType<ProjectTier>;
 
 const projectCard = z.object({
+  result: z
+    .object({
+      changed: z.string().nullable(),
+      checks: z.array(z.string()),
+      before: z.string().nullable(),
+      after: z.string().nullable(),
+      at: z.string(),
+    })
+    .nullable()
+    .optional(),
   id: z.string(),
   kind: z.enum(["item", "job"]),
   source: z.string(),

@@ -14,7 +14,7 @@ import { parseDeepLink } from "@/nav/deepLinks";
 import { useNavStore } from "@/store/navStore";
 
 import { GlancePage } from "./GlancePage";
-import { need, openUnit, payload, planMap, project } from "./liveFixtures";
+import { done, need, openUnit, payload, planMap, project } from "./liveFixtures";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -98,6 +98,15 @@ describe("GlancePage taps", () => {
     tapOn("Compare note tools");
     expect(opened).toHaveLength(1);
     expect(new URL(opened[0][0], "http://console.test").search).toBe("?open=job%3Aj-5");
+  });
+
+  it("opens a finished row's card in the console in a new tab", async () => {
+    const result = { changed: "The list sorts by date.", checks: [], before: null, after: null, at: "2030-06-01T00:00:00Z" };
+    vi.mocked(getLive).mockResolvedValue(payload({ recent: [done({ title: "Sort the jars", card: "c-7", result })] }));
+    await mountGlance();
+    tapOn("Sort the jars");
+    expect(opened).toHaveLength(1);
+    expect(new URL(opened[0][0], "http://console.test").search).toBe("?page=backlog&item=c-7");
   });
 
   it("opens a map's plan in the console in a new tab", async () => {

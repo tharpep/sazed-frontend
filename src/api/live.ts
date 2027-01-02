@@ -1,5 +1,5 @@
 import { apiFetch } from "./client";
-import type { WaitKind } from "./projects";
+import type { CardResult, WaitKind } from "./projects";
 
 export type LiveNeedKind = "question" | "held" | "job" | "card" | "dispatch" | "plan" | "confirmations";
 export type LiveUnitKind = "session" | "job" | "dispatch" | "automation";
@@ -63,6 +63,9 @@ export interface LiveDone {
   outcome: LiveOutcome;
   finished_at: string;
   project: string | null;
+  card?: string | null;
+  pr?: string | null;
+  result?: CardResult | null;
 }
 
 export interface LiveStep {

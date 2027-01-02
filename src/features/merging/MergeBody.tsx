@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { Check, CircleAlert, CircleX, Diff, LoaderCircle, Undo2 } from "lucide-react";
 
+import type { CardResult } from "@/api/projects";
 import { Fold, Note } from "@/components/system";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Changed } from "@/features/steps/Changed";
 import { cn } from "@/lib/utils";
 
 import type { Flow } from "./flow";
@@ -83,8 +85,9 @@ function Facts({ facts }: { facts: Fact[] }) {
   );
 }
 
-export function MergeBody({ flow, onRetry }: { flow: Flow; onRetry: () => void }) {
+export function MergeBody({ flow, result, onRetry }: { flow: Flow; result?: CardResult | null; onRetry: () => void }) {
   const { view, failed, readAt, changed } = flow;
+  const told = result && <Changed result={result} />;
   if (!view) {
     if (!failed) return <p className="text-body text-muted-foreground">Loading the pull request…</p>;
     return (
@@ -93,6 +96,7 @@ export function MergeBody({ flow, onRetry }: { flow: Flow; onRetry: () => void }
         <Button variant="outline" onClick={onRetry} className="h-11 self-start desk:h-9">
           Try again
         </Button>
+        {told}
       </>
     );
   }
@@ -101,6 +105,7 @@ export function MergeBody({ flow, onRetry }: { flow: Flow; onRetry: () => void }
     <>
       {failed && readAt && <p className="text-meta text-warn">Couldn&apos;t refresh. This is how it stood at {clockWords(new Date(readAt).toISOString(), readAt)}.</p>}
       {warnings.length > 0 && <Facts facts={warnings} />}
+      {told}
       {view.changes.length > 0 && (
         <Section title="What changes">
           <Changes changes={view.changes} fresh={changed?.fresh ?? []} />

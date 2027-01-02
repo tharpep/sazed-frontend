@@ -18,11 +18,13 @@ import { errorText } from "@/api/homelab";
 import type { ProjectCard } from "@/api/projects";
 import { claudeLink, type Session } from "@/api/sessions";
 import { useProjectTitles } from "@/features/projects/useProjectTitles";
+import { Changed } from "@/features/steps/Changed";
 import { mergeLabelOf } from "@/widgets/mergeCall";
 import { PLAN_NEXT, planStep, sessionLabel, visibleNext } from "@/widgets/projectWork";
 import { openPlanSection, PlanStrip, useCardPlan } from "./PlanStrip";
 import { ProofBlock } from "./ProofBlock";
 import { SessionNow } from "./SessionNow";
+import { SessionWent } from "./SessionWent";
 import { REPOS, STATUS_LABEL, TYPE_LABEL, ageLabel, isOpenStatus, sourceLabel, workLabel } from "./format";
 
 interface Props {
@@ -109,7 +111,8 @@ export function BacklogSheet({
     setBusy(true);
     setPending(action);
     setError(null);
-    const { card: next, error: refused } = await planWrite(action, id);
+    const { card: reply, error: refused } = await planWrite(action, id);
+    const next = reply && { ...reply, result: reply.result ?? card?.result };
     if (next) onCardChanged(next);
     if (shownId.current !== id) return;
     if (next) setAnswered(next);
@@ -215,7 +218,22 @@ export function BacklogSheet({
                 ]
               : item.status === "approved"
                 ? [footerButton("Mark done", () => act(() => updateBacklogItem(item.id, { status: "done" })))]
-                : [footerButton("Restore", () => act(() => updateBacklogItem(item.id, { status: "new" })))];
+                : [
+                    ...(item.status === "done" && (card?.pr_url ?? sessionPr)
+                      ? [
+                          <a
+                            key="Open the pull request"
+                            href={card?.pr_url ?? sessionPr ?? undefined}
+                            target="_blank"
+                            rel="noreferrer"
+                            className={cn(buttonVariants({ variant: "outline", className: FOOTER_BUTTON }))}
+                          >
+                            Open the pull request
+                          </a>,
+                        ]
+                      : []),
+                    footerButton("Restore", () => act(() => updateBacklogItem(item.id, { status: "new" }))),
+                  ];
   const footerButtons = talk && !approving ? [...baseButtons, talk] : baseButtons;
   // A write's error sits in the footer, beside the button that sent it, so a phone shows it in view.
   const footer = footerButtons.length > 0 && (
@@ -265,6 +283,15 @@ export function BacklogSheet({
       {!item && loading && <p className="text-body text-muted-foreground">Loading the card…</p>}
       {item && (
         <>
+          {card?.result && (
+            <>
+              <Changed key={`changed-${item.id}`} result={card.result} />
+              {item.status === "done" && card.session_link?.session_id && (
+                <SessionWent key={`went-${item.id}`} sessionId={card.session_link.session_id} />
+              )}
+            </>
+          )}
+
           {step && card && (
             <section aria-label="Plan" className="flex flex-col gap-2">
               <PlanStrip step={step} card={card} />

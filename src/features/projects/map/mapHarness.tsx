@@ -43,7 +43,7 @@ function matches(query: string): boolean {
   });
 }
 
-function installHistory() {
+export function installHistory() {
   const entries: unknown[] = [null];
   let at = 0;
   const go = (delta = 0) => {
