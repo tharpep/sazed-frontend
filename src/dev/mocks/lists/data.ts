@@ -196,7 +196,7 @@ export function createListAnswers(set: DataSet, shutOnly: boolean, landed: strin
       return json(made);
     }
     if (path === "/vault/lists/change") {
-      const next = applyTo(all, String(body.list), body.changes as Change[]);
+      const next = applyTo(all, String(body.list), body.changes as Change[], `new-${Math.round(performance.now())}`);
       all = { ...next, lists: next.lists.map((l) => ({ ...l, items: l.items.map((i) => ({ ...i, id: i.id.replace(/^new-/, "kept-") })) })) };
       return json(one(String(body.list)));
     }
