@@ -101,6 +101,7 @@ export interface StreamHandlers {
   onReady: () => void;
   onEvent: (e: ActivityEvent) => void;
   onStep: (s: StepEvent) => void;
+  onSessions?: (ids: string[]) => void;
 }
 
 /** Follow /activity/stream until `signal` aborts or the connection drops (resolves either way;
@@ -142,6 +143,7 @@ export async function streamActivity(
         if (type === "ready") handlers.onReady();
         else if (type === "activity") handlers.onEvent(parsed as ActivityEvent);
         else if (type === "step") handlers.onStep(parsed as StepEvent);
+        else if (type === "session" && Array.isArray(parsed.session_ids)) handlers.onSessions?.(parsed.session_ids as string[]);
       } catch {
         // a malformed message is skipped, not fatal
       }
