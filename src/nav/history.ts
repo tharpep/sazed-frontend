@@ -133,6 +133,11 @@ export function pushOver() {
 
 const isOver = (state: unknown) => !!state && typeof state === "object" && OVER in state;
 
+/** Steps off that entry, unless a navigation already put another above it. */
+export function leaveOver() {
+  if (isOver(window.history.state)) window.history.back();
+}
+
 let intent: Intent = "navigate";
 
 function withIntent(next: Intent, write: () => void) {
@@ -208,7 +213,6 @@ export function startHistorySync(): () => void {
   };
 
   const saved = parseEntry(window.history.state);
-  const leftOver = isOver(window.history.state);
   if (saved) apply(saved, true);
   else {
     current = { place: placeOf(useNavStore.getState()), below: null };
@@ -233,7 +237,7 @@ export function startHistorySync(): () => void {
     commit(next);
   };
   window.addEventListener("popstate", onPop);
-  if (leftOver) window.history.back();
+  leaveOver();
 
   return () => {
     offNav();

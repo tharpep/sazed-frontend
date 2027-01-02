@@ -86,3 +86,14 @@ it("closes the sheet at once after the picture was taken away while open", async
   await closeSheet();
   expect(sheet()).toBeNull();
 });
+
+it("stays on the page gone to while the picture was open, and Back returns to the sheet", async () => {
+  await act(async () => {
+    useNavStore.getState().go("chat");
+    root.render(null);
+    await vi.advanceTimersByTimeAsync(50);
+  });
+  expect(useNavStore.getState().hub).toBe("chat");
+  await does(() => window.history.back());
+  expect([useNavStore.getState().hub, sheet()]).toEqual(["work", "c1"]);
+});

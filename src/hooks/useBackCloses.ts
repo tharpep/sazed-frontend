@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { pushOver } from "@/nav/history";
+import { leaveOver, pushOver } from "@/nav/history";
 
 /** Something opened over a sheet: Back closes it alone, and closing it takes its history entry away. */
 export function useBackCloses() {
@@ -19,9 +19,8 @@ export function useBackCloses() {
 
   useEffect(
     () => () => {
-      if (!held.current) return;
+      if (held.current) leaveOver();
       held.current = false;
-      window.history.back();
     },
     []
   );
