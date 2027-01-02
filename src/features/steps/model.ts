@@ -131,10 +131,14 @@ export function fromSession(steps: SessionStep[], live: boolean): Step[] {
 }
 
 export function fromJob(steps: JobStep[], live: boolean): Step[] {
+  const seen = new Map<string, number>();
   return steps.map((s, i) => {
     const cut = s.text.indexOf(": ");
+    const key = `${s.at}:${s.text}`;
+    const times = seen.get(key) ?? 0;
+    seen.set(key, times + 1);
     return {
-      id: String(i),
+      id: `${key}:${times}`,
       ...told(cut < 0 ? s.text.replace(/:$/, "") : s.text.slice(0, cut), cut < 0 ? "" : s.text.slice(cut + 2).trim()),
       at: s.at,
       mark: s.failed ? "failed" : live && i === steps.length - 1 ? "now" : "done",

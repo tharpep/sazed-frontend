@@ -235,6 +235,12 @@ describe("the question", () => {
     expect(onOpenJob).toHaveBeenCalledWith("j-2");
   });
 
+  it("is taken from the last line, and an earlier mention of the rule stays as written", async () => {
+    await open({ ...CASES.needs_input, result: `The rule says:\n\nNEEDS_INPUT: ask once\n\nNEEDS_INPUT: ${QUESTION}` });
+    expect(clean(region("Result")!)).toContain("NEEDS_INPUT: ask once");
+    expect(said(QUESTION)).toBe(1);
+  });
+
   it("stays whole in the answer when the question above it is cut short", async () => {
     await open({ ...CASES.needs_input, question: QUESTION.slice(0, 10) });
     expect(clean(region("Result")!)).toContain(`It asked: ${QUESTION}`);

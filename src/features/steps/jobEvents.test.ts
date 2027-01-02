@@ -95,6 +95,7 @@ describe("missesMiddle", () => {
     const later = [{ at: at(9), text: "Bash: ruff" }];
     expect(missesMiddle({ events: full, timeline: later })).toBe(true);
     expect(missesMiddle({ events: full, timeline: [] })).toBe(false);
+    expect(missesMiddle({ events: full, timeline: [{ at: at(1), text: "Bash: pytest" }, ...later] })).toBe(false);
     expect(missesMiddle({ events: full.slice(1), timeline: later })).toBe(false);
   });
 });

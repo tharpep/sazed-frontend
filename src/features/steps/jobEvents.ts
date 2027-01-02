@@ -15,7 +15,7 @@ function reason(v: string): string | undefined {
 }
 
 export const missesMiddle = ({ events = [], timeline = [] }: Pick<JobDetail, "events" | "timeline">) =>
-  events.length >= EVENTS_KEPT && timeline.some((s) => Date.parse(s.at) > Date.parse(events[events.length - 1].at));
+  events.length >= EVENTS_KEPT && timeline.length > 0 && timeline.every((s) => Date.parse(s.at) > Date.parse(events[events.length - 1].at));
 
 function line(tool: string, input: unknown): string {
   const values = fields(input);

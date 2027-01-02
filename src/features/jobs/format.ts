@@ -76,7 +76,7 @@ export function wentWrong(job: Pick<JobDetail, "status" | "error" | "result">): 
   return { said: first.length > LONG_ERROR ? `${first.slice(0, LONG_ERROR)}…` : first, whole: error };
 }
 
-const ASK = /^[*`_ ]*NEEDS_INPUT:\s*([^\n]*?)[*`_ ]*$/m;
+const ASK = /(?<=^|\n)[*`_ ]*NEEDS_INPUT:\s*([^\n]*?)[*`_\s]*$/;
 
 export function withoutAsk(result: string, shown?: string | null): string {
   const asked = ASK.exec(result)?.[1];
