@@ -1,4 +1,5 @@
 import { apiFetch } from "./client";
+import type { LivePlanPart } from "./live";
 
 // Mirrors sazed app/sessions/service.py (plans/board-visibility-2026-11-19/slice-3-contract.md).
 // State words stay plain strings where a newer Sazed may add one: an unknown word must still render.
@@ -82,6 +83,8 @@ export interface SessionDetail extends Session {
   silent_after_s: number;
   idle_silent_after_s: number;
   now: string;
+  plan?: LivePlanPart[] | null;
+  main_steps?: number;
 }
 
 export interface SessionHealth {

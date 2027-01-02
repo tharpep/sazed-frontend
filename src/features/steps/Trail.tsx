@@ -6,7 +6,7 @@ import { Glyph } from "@/features/projects/map/Glyph";
 import type { Look } from "@/features/projects/map/words";
 import { cn } from "@/lib/utils";
 
-import { blocksOf, linesOf, plural, type Block, type Mark, type Place, type Step, type Trail } from "./model";
+import { blocksOf, currentPart, linesOf, plural, type Block, type Mark, type Place, type Step, type Trail } from "./model";
 
 const PLACE_ICON: Record<Place, typeof Bell> = {
   look: BookOpen,
@@ -58,9 +58,7 @@ function Square({ mark, className }: { mark: Mark; className?: string }) {
 const LINE_SQUARES = 32;
 
 export function TrailLine({ run, className, quiet }: { run: Trail; className?: string; quiet?: boolean }) {
-  const label = run.plan
-    ? `Step ${Math.max(1, run.plan.filter((p) => p.from !== null).length)} of ${run.plan.length}`
-    : plural(run.steps.length, "step");
+  const label = run.plan ? `Step ${currentPart(run.plan) + 1} of ${run.plan.length}` : plural(run.steps.length, "step");
   const named = quiet ? { "aria-hidden": true as const } : { role: "img", "aria-label": label };
   if (run.plan)
     return (

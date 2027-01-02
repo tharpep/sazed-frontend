@@ -28,6 +28,12 @@ export interface LiveHelper {
   since: string;
 }
 
+export interface LivePlanPart {
+  title: string;
+  status: "pending" | "in_progress" | "completed";
+  began_at?: string | null;
+}
+
 export interface LiveOpenUnit {
   kind: LiveUnitKind;
   id: string;
@@ -41,6 +47,8 @@ export interface LiveOpenUnit {
   pulse: number[] | null;
   computer: string | null;
   project?: string | null;
+  plan?: LivePlanPart[] | null;
+  trail?: [string, number, number][] | null;
 }
 
 export interface LiveComputer {
@@ -49,7 +57,7 @@ export interface LiveComputer {
 }
 
 export interface LiveDone {
-  kind: LiveUnitKind;
+  kind: LiveUnitKind | "card";
   id: string;
   title: string;
   outcome: LiveOutcome;

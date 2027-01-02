@@ -1,4 +1,5 @@
 import type { TimelineStep } from "@/api/jobs";
+import type { LivePlanPart } from "@/api/live";
 import type { SessionStep } from "@/api/sessions";
 import { fillerCategory } from "@/lib/toolMap";
 import type { ToolBlock } from "@/mock/data";
@@ -30,6 +31,7 @@ export interface Block {
 export interface PlanStep {
   title: string;
   from: number | null;
+  done?: boolean;
 }
 
 export type TrailState = "working" | "asks" | "still" | "stuck" | "done" | "failed";
@@ -147,6 +149,41 @@ export function fromJob(steps: JobStep[], live: boolean): Step[] {
   });
 }
 
+export function fromRuns(trail: [string, number, number][], live: boolean): Step[] {
+  const steps = trail.flatMap(([tool, count, failed], run) =>
+    Array.from({ length: count }, (_, i): Step => ({ id: `${run}:${i}`, ...told(tool, ""), at: null, mark: i >= count - failed ? "failed" : "done" }))
+  );
+  const last = steps[steps.length - 1];
+  if (live && last && last.mark !== "failed") last.mark = "now";
+  return steps;
+}
+
+export function planOf(parts: LivePlanPart[] | null | undefined, steps: Step[]): PlanStep[] | undefined {
+  if (!parts?.length || parts.every((p) => p.status === "completed")) return undefined;
+  let before = 0;
+  return parts.map((p) => {
+    const done = p.status === "completed";
+    if (p.status === "pending") return { title: p.title, from: null, done };
+    if (p.began_at) {
+      const began = Date.parse(p.began_at);
+      const first = steps.findIndex((s) => s.at !== null && Date.parse(s.at) >= began);
+      before = first < 0 ? steps.length : first;
+    }
+    return { title: p.title, from: before, done };
+  });
+}
+
+export function currentPart(plan: PlanStep[]): number {
+  if (plan.every((p) => p.done === undefined)) return Math.max(0, plan.filter((p) => p.from !== null).length - 1);
+  let going = -1;
+  plan.forEach((p, i) => {
+    if (p.from !== null && !p.done) going = i;
+  });
+  if (going >= 0) return going;
+  const next = plan.findIndex((p) => !p.done);
+  return next < 0 ? plan.length - 1 : next;
+}
+
 const CHAT_PLACE: Record<ToolBlock["category"], Place> = {
   calendar: "calendar",
   email: "email",
@@ -212,10 +249,15 @@ export function blocksOf(run: Trail): Block[] {
     });
   const { plan, steps } = run;
   const at = plan.filter((p) => p.from !== null).length - 1;
+  const ownSteps = (from: number, i: number) => {
+    if (plan.slice(i + 1).some((q) => q.from === from)) return [];
+    const later = plan.flatMap((q) => (q.from !== null && q.from > from ? [q.from] : []));
+    return steps.slice(from, Math.min(steps.length, ...later));
+  };
   return plan.map((p, i) => {
-    const own = p.from === null ? [] : steps.slice(p.from, plan.slice(i + 1).find((q) => q.from !== null)?.from ?? undefined);
-    const ended = run.state === "done";
-    const mark: Mark = p.from === null ? "next" : i < at || ended ? "done" : run.state === "asks" ? "asks" : run.state === "failed" ? "failed" : "now";
+    const own = p.from === null ? [] : ownSteps(p.from, i);
+    const done = run.state === "done" || (p.done ?? i < at);
+    const mark: Mark = p.from === null ? "next" : done ? "done" : run.state === "asks" ? "asks" : run.state === "failed" ? "failed" : "now";
     return { id: `p${i}`, n: i + 1, title: p.title, steps: own, mark };
   });
 }
