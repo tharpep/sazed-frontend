@@ -2,15 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { SquareCheck } from "lucide-react";
 
 import { errorText } from "@/api/homelab";
-import { fileNote, listNotes, listTopics, type Note, type NoteFolder, type NotesResult, type Topic } from "@/api/notes";
+import { listNotes, listTopics, type Note, type NoteFolder, type NotesResult, type Topic } from "@/api/notes";
 import { ToolsRow } from "@/components/shell/ToolsRow";
 import { EmptyState } from "@/components/system";
 import { Button } from "@/components/ui/button";
+import { openList, startList } from "@/features/lists/store";
 import { CaptureBox } from "./CaptureBox";
 import { useCaptureQueue } from "./captureQueue";
 import { isFillingIn } from "./links";
 import { MoveDialog } from "./MoveDialog";
-import { NewListDialog } from "./NewListDialog";
 import { clearNoteRequest, filedCopy, readFiled, useNoteRequest } from "./noteRequest";
 import { NoteSheet } from "./NoteSheet";
 import { NoteHits, NotesSearch } from "./NotesSearch";
@@ -58,7 +58,6 @@ export function NotesPage() {
   const reloads = manualReloads + queue.version;
   const [open, setOpen] = useState<Note | null>(null);
   const [moving, setMoving] = useState<Note | null>(null);
-  const [newList, setNewList] = useState(false);
   const [pinned, setPinned] = useState<Note[] | null>(null);
   const [topics, setTopics] = useState<Topic[]>(NO_TOPICS);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -73,12 +72,6 @@ export function NotesPage() {
 
   function reload() {
     setReloads((n) => n + 1);
-  }
-
-  function listCreated(path: string) {
-    setNewList(false);
-    reload();
-    fileNote(path).then(reload, () => undefined);
   }
 
   useEffect(() => {
@@ -165,7 +158,8 @@ export function NotesPage() {
   function openNote(note: Note) {
     clearNoteRequest();
     setOpenError(null);
-    setOpen(note);
+    if (note.list_id) openList(note.list_id);
+    else setOpen(note);
   }
 
   const shown = loaded?.chip === chip && Boolean(loaded.q) === Boolean(q) ? loaded : null;
@@ -228,7 +222,7 @@ export function NotesPage() {
           {merge.topicBar && <TopicBar {...merge.topicBar} />}
 
           {chip === ALL && !q && pinned && (
-            <PinnedBlock notes={pinned} onOpen={openNote} onNewList={() => setNewList(true)} />
+            <PinnedBlock notes={pinned} onOpen={openNote} onNewList={startList} />
           )}
 
           {openError && <p className="text-meta text-destructive">Couldn't open that note: {openError}</p>}
@@ -256,7 +250,6 @@ export function NotesPage() {
         onKeep={setOpen}
         onMoved={setOpen}
       />
-      <NewListDialog open={newList} onClose={() => setNewList(false)} onCreated={listCreated} />
       <MoveDialog
         note={moving}
         topics={topics}

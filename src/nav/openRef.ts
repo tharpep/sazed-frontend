@@ -2,7 +2,7 @@ import type { ItemKind } from "@/store/navStore";
 import { isHub } from "./hubViews";
 
 /** Kinds a phone notice can open with `?open=<kind>:<id>`; each has a GET that confirms the id. */
-export const OPEN_KINDS = ["backlog", "job", "automation", "dispatch", "service"] as const satisfies readonly ItemKind[];
+export const OPEN_KINDS = ["backlog", "job", "automation", "dispatch", "service", "list"] as const satisfies readonly ItemKind[];
 export type OpenKind = (typeof OPEN_KINDS)[number];
 
 // Same rule as the gateway's REF_ID (api-gateway app/notices.py), so its links always parse. Dots

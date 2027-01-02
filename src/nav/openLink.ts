@@ -3,6 +3,7 @@ import { getBacklogItem } from "@/api/backlog";
 import { getDispatchPlan } from "@/api/dispatch";
 import { fetchService } from "@/api/homelab";
 import { getJob } from "@/api/jobs";
+import { getLists } from "@/api/lists";
 import { requestNote } from "@/features/notes/noteRequest";
 import { useNavStore } from "@/store/navStore";
 import type { OpenKind } from "./deepLinks";
@@ -13,6 +14,9 @@ const EXISTS: Record<OpenKind, (id: string) => Promise<unknown>> = {
   automation: (id) => getAutomation(encodeURIComponent(id)),
   dispatch: getDispatchPlan,
   service: fetchService,
+  list: async (id) => {
+    if (!(await getLists()).lists.some((l) => l.id === id)) throw new Error("No such list");
+  },
 };
 
 /** Opens a phone notice's item once its GET confirms it exists, the same way a tap opens it. The

@@ -26,7 +26,7 @@ export function sidePicture(note: Note): string | null {
 }
 
 /** The last readable part of an address, as words: "28l blast travel backpack". */
-function nameFromAddress(url: string): string {
+export function nameFromAddress(url: string): string {
   let parts: string[] = [];
   try {
     parts = new URL(url).pathname.split("/").map(decodeURIComponent);
