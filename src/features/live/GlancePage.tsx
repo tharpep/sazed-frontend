@@ -8,6 +8,7 @@ const inNewTab = (link: string | null) => link && window.open(link, "_blank");
 
 const toConsole: LiveNav = {
   openItem: (ref) => void inNewTab(itemLink(ref)),
+  openCard: (id) => void inNewTab(itemLink({ kind: "backlog", id })),
   go: (hub, view) => void inNewTab(pageLink(hub, view)),
 };
 

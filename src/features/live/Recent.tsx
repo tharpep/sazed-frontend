@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 
 import type { LiveDone } from "@/api/live";
 import { ListRow, ListSection } from "@/components/system";
 import { cn } from "@/lib/utils";
 
 import { ago } from "./format";
+import { useLiveNav } from "./liveNav";
 import { Section } from "./Section";
 
 const OUTCOME = {
@@ -18,16 +20,35 @@ const keyOf = (row: LiveDone) => `${row.kind}:${row.id}:${row.finished_at}`;
 
 export function Recent({ rows, nowMs, bare }: { rows: LiveDone[]; nowMs: number; bare?: boolean }) {
   const [first] = useState(() => new Set(rows.map(keyOf)));
+  const nav = useLiveNav();
   if (rows.length === 0) return null;
+  const opener = (row: LiveDone) => {
+    const card = row.result ? row.card : null;
+    if (card) return () => nav.openCard(card);
+    if (row.kind === "job") return () => nav.openItem({ kind: "job", id: row.id });
+    return undefined;
+  };
   const list = rows.map((row) => {
     const key = keyOf(row);
     const outcome = OUTCOME[row.kind === "session" ? "closed" : row.outcome];
+    const open = opener(row);
+    const said = `${outcome.word} ${ago(row.finished_at, nowMs)}`;
     const drawn = (
       <ListRow
         key={key}
         leading={<span aria-hidden="true" className={cn("size-2 rounded-full", outcome.dot)} />}
         title={<span className={outcome.title}>{row.title}</span>}
-        meta={`${outcome.word} ${ago(row.finished_at, nowMs)}`}
+        meta={
+          open ? (
+            <span className="flex items-center gap-1">
+              {said}
+              <ChevronRight aria-hidden="true" className="size-3.5" />
+            </span>
+          ) : (
+            said
+          )
+        }
+        onClick={open}
       />
     );
     if (first.has(key)) return drawn;

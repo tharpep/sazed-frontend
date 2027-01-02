@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { useNavStore, type ItemRef } from "@/store/navStore";
 
 import { secondsBetween, span } from "../format";
-import { cardRef, LiveNavContext, type LiveNav } from "../liveNav";
+import { cardRef, LiveNavContext, openCardOverView, type LiveNav } from "../liveNav";
 import { LIST_SOURCES, LiveStatus, newestByName, SILENT_AFTER_S, SOURCE_WORDS, Unreachable } from "../LivePanel";
 import { Recent } from "../Recent";
 import { Row, type KeptSteps } from "../RunningNow";
@@ -28,6 +28,7 @@ const WARN_CLASS = "max-w-full shrink desk:max-w-[26rem] border-warn/45 bg-warn/
 
 const inPlace: LiveNav = {
   openItem: (ref) => (ref.kind === "job" ? useNavStore.getState().openSheet(ref) : useNavStore.getState().openItem(ref)),
+  openCard: openCardOverView,
   go: (hub, view) => useNavStore.getState().go(hub, view),
 };
 
