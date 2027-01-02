@@ -139,7 +139,10 @@ export async function answer(note: string, list: string | null): Promise<boolean
 
 export async function takeBack(id: string): Promise<boolean> {
   const edit = (all: Lists) => ({ ...all, lists: all.lists.filter((l) => l.id !== id) });
-  return (await write({ edit, send: () => takeBackList(id).then(() => true), settle: edit, failed: "The list is still here." })) !== null;
+  const done = await write({ edit, send: () => takeBackList(id).then(() => true), settle: edit, failed: "That couldn't be undone." });
+  const gone = get().data?.lists.every((l) => l.id !== id) ?? false;
+  if (!done && gone) set({ problem: null });
+  return gone;
 }
 
 export async function alsoKeep(id: string, label: string): Promise<boolean> {

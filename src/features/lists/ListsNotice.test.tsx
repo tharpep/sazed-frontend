@@ -17,7 +17,7 @@ import { answerAsk, takeBackList } from "@/api/lists";
 import { nameOf, pageText, panel, panelTitle, press, render } from "@/features/projects/map/mapHarness";
 
 import { HOUR, ago, all, ask, errands, list, places } from "./listFixtures";
-import { alerts, hasButton, installLists, menuItems, pick, sent, serve, tap } from "./listsHarness";
+import { alerts, hasButton, installLists, menuItems, pick, sent, serve, server, tap } from "./listsHarness";
 import { ListsPage } from "./ListsPage";
 
 const ERRANDS = "aaaaaaaaaaaa";
@@ -130,8 +130,19 @@ describe("a list Sazed started", () => {
     await page(begun());
     vi.mocked(takeBackList).mockRejectedValueOnce(new Error("the list was changed since Sazed started it, so it stays"));
     await tap("Undo");
-    expect(alerts().join(" ")).toContain("The list is still here.");
+    expect(alerts().join(" ")).toContain("That couldn't be undone.");
     expect(pageText()).toContain("Places to rent");
+  });
+
+  it("says nothing when the answer was lost but the list did go", async () => {
+    await page(begun());
+    vi.mocked(takeBackList).mockImplementationOnce(async (id) => {
+      server.lists = server.lists.filter((l) => l.id !== id);
+      throw new Error("Gateway timeout");
+    });
+    await tap("Undo");
+    expect(alerts()).toEqual([]);
+    expect(pageText()).not.toContain("Places to rent");
   });
 
   it("can still be undone after it was opened", async () => {
