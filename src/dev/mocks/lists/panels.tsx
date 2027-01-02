@@ -1,16 +1,16 @@
 import { useState } from "react";
+import { Pencil } from "lucide-react";
 
 import { DetailPanel } from "@/components/shell/DetailPanel";
-import { Note } from "@/components/system";
+import { Fold, Note } from "@/components/system";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 import { held, kept, say, ticks, type Fact, type FactValue, type Item, type List } from "./model";
-import { Picture } from "./views";
+import { PickList, Picture } from "./views";
 
 const TAP = "h-11 desk:h-8";
 
@@ -27,8 +27,11 @@ function FactLine({ fact, item, onSet }: { fact: Fact; item: Item; onSet: (value
       <span className="w-28 shrink-0 text-meta text-muted-foreground">{fact.label}</span>
       {draft === null ? (
         <Button variant="ghost" aria-label={`Change ${fact.label.toLowerCase()}`} onClick={() => setDraft(has ? String(has.value) : "")} className="h-auto min-h-11 min-w-0 flex-1 justify-between gap-2 px-2 font-normal whitespace-normal desk:min-h-8">
-          <span className={cn("text-left text-body", has ? "text-ink" : "text-muted-foreground")}>{has ? say(fact, has.value) : fact.looking ? "Looking…" : "The page doesn't say"}</span>
-          {has?.by === "you" && <span className="text-caption text-muted-foreground">you typed this</span>}
+          <span className={cn("text-left text-body", has ? "text-ink" : "text-muted-foreground")}>{has ? say(fact, has.value) : fact.looking ? "Looking…" : item.blocked ? "Not read" : item.url ? "The page doesn't say" : "Not filled in"}</span>
+          <span className="flex shrink-0 items-center gap-2 text-caption text-muted-foreground">
+            {has?.by === "you" && "yours"}
+            <Pencil className="size-3.5" aria-hidden="true" />
+          </span>
         </Button>
       ) : (
         <Input autoFocus aria-label={fact.label} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} className={cn(TAP, "flex-1")} />
@@ -44,11 +47,20 @@ interface ItemPanelProps {
   onClose: () => void;
   onChange: (next: Item) => void;
   onMove: (to: string) => void;
-  onRead: (words: string) => void;
+  onRead: () => void;
 }
 
 export function ItemPanel({ list, lists, item, onClose, onChange, onMove, onRead }: ItemPanelProps) {
   const [words, setWords] = useState("");
+  const [trying, setTrying] = useState(false);
+  const [tried, setTried] = useState(false);
+  const tryAgain = () => {
+    setTrying(true);
+    setTimeout(() => {
+      setTrying(false);
+      setTried(true);
+    }, 900);
+  };
   return (
     <DetailPanel
       open={item !== null}
@@ -64,16 +76,7 @@ export function ItemPanel({ list, lists, item, onClose, onChange, onMove, onRead
                 Open the page
               </Button>
             )}
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="outline" className={TAP} />}>Move to…</DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56">
-                {lists.filter((l) => l.id !== list.id).map((l) => (
-                  <DropdownMenuItem key={l.id} className="min-h-11 desk:min-h-8" onClick={() => onMove(l.id)}>
-                    {l.name}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <PickList label="Move to…" lists={lists.filter((l) => l.id !== list.id)} onPick={onMove} />
           </>
         )
       }
@@ -83,20 +86,39 @@ export function ItemPanel({ list, lists, item, onClose, onChange, onMove, onRead
           {item.picture && <Picture item={item} className="h-44 w-full rounded-lg" />}
           <div role="group" aria-label="Where it stands" className="flex flex-wrap gap-1.5">
             {list.stages.map((stage, n) => (
-              <Button key={stage.name} variant={n === item.stage ? "default" : "outline"} aria-pressed={n === item.stage} className={TAP} onClick={() => onChange({ ...item, stage: n })}>
+              <Button key={stage.name} variant="outline" aria-pressed={n === item.stage} className={cn(TAP, "font-normal aria-pressed:border-ink aria-pressed:bg-raised aria-pressed:font-medium")} onClick={() => onChange({ ...item, stage: n, on: n === item.stage ? item.on : undefined })}>
                 {stage.name}
               </Button>
             ))}
           </div>
+          {!ticks(list) && item.stage > 0 && !list.stages[item.stage].out && (
+            <label className="-mt-1 flex items-center gap-3 text-meta text-muted-foreground">
+              {list.stages[item.stage].name} on
+              <Input type="date" value={item.on ?? ""} onChange={(e) => onChange({ ...item, on: e.target.value || undefined })} className={cn(TAP, "w-44")} />
+            </label>
+          )}
           {item.blocked && (
             <div className="flex flex-col gap-2">
-              <Note tone="warn" lead="The page wouldn't open for Sazed.">
-                The link is safe here. Copy the page's words and paste them, and Sazed fills in the rest.
+              <Note tone="warn" lead="Sazed couldn't open this page.">
+                The link is saved. You can fill in what matters below.
               </Note>
-              <Textarea aria-label="Paste the page's words" placeholder="Paste the page's words" value={words} onChange={(e) => setWords(e.target.value)} />
-              <Button variant="outline" disabled={!words.trim()} className={cn(TAP, "self-start")} onClick={() => onRead(words)}>
-                Read this
+              <Button variant="outline" disabled={trying} className={cn(TAP, "self-start")} onClick={tryAgain}>
+                {trying ? "Trying…" : "Try again"}
               </Button>
+              {tried && !trying && (
+                <p role="status" className="text-meta text-ink-2">
+                  Still shut. Some sites let only people in.
+                </p>
+              )}
+              <Fold title="Paste the page instead">
+                <div className="flex flex-col gap-2">
+                  <p className="text-meta text-ink-2">Open the page, copy all of it, and paste it here. Sazed picks out the facts.</p>
+                  <Textarea aria-label="The page's words" value={words} onChange={(e) => setWords(e.target.value)} />
+                  <Button variant="outline" disabled={!words.trim()} className={cn(TAP, "self-start")} onClick={onRead}>
+                    Pick out the facts
+                  </Button>
+                </div>
+              </Fold>
             </div>
           )}
           {kept(list).length > 0 && (
@@ -158,12 +180,13 @@ export function SetupPanel({ open, list, onClose, onChange, onAsk, onAway }: Set
           <p className="mt-1.5 text-meta text-muted-foreground">Sazed looks for it in the pages it already has.</p>
         </div>
         {!ticks(list) && (
-          <div className="flex flex-col gap-2">
-            <h3 className="text-body font-medium text-ink">Where things stand</h3>
+          <Fold title="Steps" summary={list.stages.length}>
+            <div className="flex flex-col gap-2">
             {list.stages.map((stage, n) => (
               <Input key={n} aria-label={`Step ${n + 1}`} value={stage.name} onChange={(e) => onChange({ ...list, stages: list.stages.map((s, at) => (at === n ? { ...s, name: e.target.value } : s)) })} className={TAP} />
             ))}
-          </div>
+            </div>
+          </Fold>
         )}
       </div>
     </DetailPanel>

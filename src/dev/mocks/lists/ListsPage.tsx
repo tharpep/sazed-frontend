@@ -2,15 +2,17 @@ import { useState } from "react";
 import { ArrowLeft, Plus, SlidersHorizontal } from "lucide-react";
 
 import { ToolsRow } from "@/components/shell/ToolsRow";
+import { ViewPicker } from "@/components/shell/ViewPicker";
 import { EmptyState, Fold, Note, Segmented } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
 
 import { PARKING, PARKING_FOUND } from "./data";
-import { howMany, isOut, range, stageCounts, standing, ticks, VIEW_WORD, viewsFor, type Item, type List, type View } from "./model";
+import { amount, howMany, isMany, isOut, NEWEST, sortable, sorted, sortWord, stageCounts, standing, ticks, VIEW_WORD, viewsFor, type Item, type List, type View } from "./model";
 import { ItemPanel, SetupPanel } from "./panels";
-import { Picture, shortFacts, shownIn, VIEWS } from "./views";
+import { PickList, Picture, shortFacts, shownIn, VIEWS } from "./views";
 
 const TAP = "h-11 desk:h-8";
 const LOOK_MS = 1200;
@@ -18,7 +20,7 @@ const LOOK_MS = 1200;
 function summary(list: List, whole: boolean): string {
   const left = standing(list).length;
   const first = ticks(list) ? `${left} left` : howMany(list, left);
-  return [first, range(list), ...(whole ? stageCounts(list) : [])].filter(Boolean).join(" · ");
+  return [first, amount(list), ...(whole ? stageCounts(list) : [])].filter(Boolean).join(" · ");
 }
 
 function ListFrame({ list, onOpen }: { list: List; onOpen: () => void }) {
@@ -47,30 +49,63 @@ function ListFrame({ list, onOpen }: { list: List; onOpen: () => void }) {
   );
 }
 
-interface Landed {
+export type Landing = "reading" | "landed" | "unsure";
+
+interface LandedNoteProps {
+  how: Landing;
   item: Item;
   list: List;
+  lists: List[];
+  onLook: () => void;
+  onUndo: () => void;
+  onMove: (to: string) => void;
 }
 
-function LandedNote({ landed, onLook, onUndo }: { landed: Landed; onLook: () => void; onUndo: () => void }) {
-  const { item, list } = landed;
-  return (
-    <div role="status" className="flex items-center gap-3 rounded-lg border border-line bg-surface p-2">
-      <Picture item={item} className="h-14 w-20 shrink-0 rounded-md" />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-body text-ink">
-          <b className="font-medium">{item.title}</b> went on {list.name}
+const LANDED_CLASS = "flex flex-col gap-2 rounded-lg border border-line bg-surface p-2 desk:flex-row desk:items-center desk:gap-3";
+
+function LandedNote({ how, item, list, lists, onLook, onUndo, onMove }: LandedNoteProps) {
+  if (how === "reading")
+    return (
+      <div role="status" className={LANDED_CLASS}>
+        <span className="flex min-w-0 flex-1 items-center gap-3">
+          <span aria-hidden="true" className="h-14 w-20 shrink-0 animate-pulse rounded-md bg-raised motion-reduce:animate-none" />
+          <span className="flex min-w-0 flex-col">
+            <span className="text-body font-medium text-ink">Reading the page…</span>
+            <span className="truncate text-meta text-ink-2">{item.site}</span>
+          </span>
         </span>
-        <span className="text-meta text-ink-2">{shortFacts(list, item)}</span>
+      </div>
+    );
+  return (
+    <div role="status" className={LANDED_CLASS}>
+      <span className="flex min-w-0 flex-1 items-center gap-3">
+        <Picture item={item} className="h-14 w-20 shrink-0 rounded-md" />
+        <span className="flex min-w-0 flex-col">
+          <span className="line-clamp-2 text-body font-medium text-ink">{item.title}</span>
+          <span className="text-meta text-ink-2">{shortFacts(list, item)}</span>
+        </span>
       </span>
-      <span className="flex shrink-0 flex-col desk:flex-row">
-        <Button variant="ghost" className={cn(TAP, "text-primary")} onClick={onLook}>
-          Open
-        </Button>
-        <Button variant="ghost" className={TAP} onClick={onUndo}>
-          Undo
-        </Button>
-      </span>
+      {how === "unsure" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="w-full text-meta text-ink-2 desk:w-auto">Which list?</span>
+          {lists.slice(0, 2).map((l) => (
+            <Button key={l.id} variant="outline" className={TAP} onClick={() => onMove(l.id)}>
+              {l.name}
+            </Button>
+          ))}
+          <PickList label="Another" lists={lists.slice(2)} onPick={onMove} />
+        </span>
+      ) : (
+        <span className="flex items-center gap-2">
+          <PickList label={`On ${list.name}`} lists={lists} current={list.id} onPick={onMove} />
+          <Button variant="ghost" className={cn(TAP, "ml-auto")} onClick={onUndo}>
+            Undo
+          </Button>
+          <Button variant="ghost" className={cn(TAP, "text-primary")} onClick={onLook}>
+            Open
+          </Button>
+        </span>
+      )}
     </div>
   );
 }
@@ -82,6 +117,8 @@ function OneList({ list, lists, startView, startItem, startSetup, onBack, onList
   const [setup, setSetup] = useState(startSetup);
   const [stage, setStage] = useState<number | null>(null);
   const [text, setText] = useState("");
+  const [by, setBy] = useState(NEWEST);
+  const isMobile = useIsMobile();
   const [naming, setNaming] = useState(list.name === "");
   const name = (said: string) => {
     onList({ ...list, name: said.trim() || "New list" });
@@ -91,7 +128,8 @@ function OneList({ list, lists, startView, startItem, startSetup, onBack, onList
   const Shown = VIEWS[view];
   const counts = list.stages.map((s, n) => ({ ...s, n, count: list.items.filter((i) => i.stage === n).length })).filter((s) => !s.out && s.count > 0);
   const filter = counts.some((c) => c.n === stage) ? stage : null;
-  const items = shownIn(view, list).filter((i) => filter === null || i.stage === filter);
+  const items = sorted(list, shownIn(view, list).filter((i) => filter === null || i.stage === filter), by);
+  const sorts = view === "cards" && isMany(standing(list)) ? sortable(list) : [];
   const out = view === "ticks" ? [] : list.items.filter((i) => isOut(list, i));
   const change = (next: Item) => onList({ ...list, items: list.items.map((i) => (i.id === next.id ? next : i)) });
   const add = () => {
@@ -118,23 +156,30 @@ function OneList({ list, lists, startView, startItem, startSetup, onBack, onList
           {naming ? (
             <Input autoFocus aria-label="Name this list" placeholder="Name this list" className={cn(TAP, "max-w-sm")} onBlur={(e) => name(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name(e.currentTarget.value)} />
           ) : (
-            <h1 className="text-heading font-medium text-ink">{list.name}</h1>
+            <h1 className="line-clamp-2 text-heading font-medium text-ink">{list.name}</h1>
           )}
           <p className="text-meta text-ink-2">{summary(list, ticks(list))}</p>
         </div>
         <Button variant="ghost" aria-label="Set up this list" className={cn(TAP, "-mr-2 min-w-11 shrink-0 desk:mr-0")} onClick={() => setSetup(true)}>
           <SlidersHorizontal aria-hidden="true" />
-          <span className="phone:hidden">{list.facts.length ? `Keeps ${list.facts.length} facts` : "Set up"}</span>
+          <span className="phone:hidden">Set up</span>
         </Button>
       </div>
-      {views.length > 1 && <Segmented label="How to show it" value={view} onChange={setPicked} options={views.map((v) => ({ value: v, label: VIEW_WORD[v] }))} className="self-start" />}
-      {counts.length > 1 && (
-        <div role="group" aria-label="Only show" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 desk:mx-0 desk:flex-wrap desk:px-0">
-          {[{ n: null, name: "All", count: standing(list).length }, ...counts].map((c) => (
-            <Button key={c.name} variant="ghost" aria-pressed={filter === c.n} onClick={() => setStage(c.n)} className={cn(TAP, "shrink-0 font-normal aria-pressed:bg-raised aria-pressed:font-medium aria-pressed:text-ink")}>
-              {c.name} <span className="font-mono text-caption text-muted-foreground">{c.count}</span>
-            </Button>
-          ))}
+      {(views.length > 1 || counts.length > 1) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {views.length > 1 && <Segmented label="How to show it" value={view} onChange={setPicked} options={views.map((v) => ({ value: v, label: VIEW_WORD[v] }))} />}
+          {counts.length > 1 && (
+            <ViewPicker
+              title="Only show"
+              compact={!isMobile}
+              choices={[{ id: "all", label: "All", count: standing(list).length }, ...counts.map((c) => ({ id: String(c.n), label: c.name, count: c.count }))]}
+              value={filter === null ? "all" : String(filter)}
+              onChange={(id) => setStage(id === "all" ? null : Number(id))}
+            />
+          )}
+          {sorts.length > 0 && (
+            <ViewPicker title="Sort by" prefix="Sort" compact={!isMobile} choices={[{ id: NEWEST, label: "Newest first" }, ...sorts.map((f) => ({ id: f.key, label: sortWord(f) }))]} value={by} onChange={setBy} />
+          )}
         </div>
       )}
       <Shown list={list} items={items} onOpen={(i) => setOpenId(i.id)} onStage={(i, n) => change({ ...i, stage: n })} />
@@ -197,7 +242,7 @@ interface ListsPageProps {
   view: View | null;
   item: string | null;
   setup: boolean;
-  landed: boolean;
+  landed: Landing | null;
 }
 
 export function ListsPage({ load, start, open, view, item, setup, landed }: ListsPageProps) {
@@ -244,13 +289,22 @@ export function ListsPage({ load, start, open, view, item, setup, landed }: List
           <div className="flex flex-col gap-4">
             {note && first && (
               <LandedNote
-                landed={{ item: first.items[0], list: first }}
+                how={note}
+                item={first.items[0]}
+                list={first}
+                lists={here}
+                onMove={(to) => {
+                  setNote("landed");
+                  if (to !== first.id) {
+                    setLists((was) => was.map((l) => (l.id === first.id ? { ...l, items: l.items.slice(1) } : l.id === to ? { ...l, items: [first.items[0], ...l.items] } : l)).sort((a) => (a.id === to ? -1 : 0)));
+                  }
+                }}
                 onLook={() => {
                   setJump(first.items[0].id);
                   setOpenId(first.id);
                 }}
                 onUndo={() => {
-                  setNote(false);
+                  setNote(null);
                   change({ ...first, items: first.items.slice(1) });
                 }}
               />

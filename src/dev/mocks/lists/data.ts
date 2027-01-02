@@ -34,7 +34,7 @@ const link = (id: string, title: string, site: string, picture: string | undefin
 
 const HOME_FACTS: Fact[] = [
   { key: "rent", label: "Rent", kind: "money", unit: "a month", better: "low" },
-  { key: "beds", label: "Beds", kind: "number", unit: "beds" },
+  { key: "beds", label: "Beds", kind: "number", unit: "beds", one: "bed" },
   { key: "size", label: "Size", kind: "number", unit: "sq ft", better: "high" },
   { key: "area", label: "Area", kind: "words" },
   { key: "pets", label: "Pets", kind: "words" },
@@ -53,10 +53,10 @@ const apartments: List = {
   facts: HOME_FACTS,
   stages: [{ name: "Saved" }, { name: "Visit set" }, { name: "Seen" }, { name: "Ruled out", out: true }],
   items: [
-    link("maple", "Maple Court, unit 12", "homes.example", PLACE[0], 1, "Today", page({ rent: 1450, beds: 2, size: 910, area: "Northside", pets: "Cats only", free: "2027-02-01" }, { drive: 14 }), { note: "Visit Saturday at 11. Ask about the noise." }),
+    link("maple", "Maple Court, unit 12", "homes.example", PLACE[0], 1, "Today", page({ rent: 1450, beds: 2, size: 910, area: "Northside", pets: "Cats only", free: "2027-02-01" }, { drive: 14 }), { on: "2027-01-09", note: "At 11. Ask about the noise." }),
     link("foundry", "The Foundry Lofts", "rentals.example", PLACE[1], 2, "Yesterday", page({ rent: 1725, beds: 2, size: 1080, area: "Old Mill", pets: "Cats and dogs", free: "2027-01-15" }, { drive: 9 })),
     link("willow", "Willow Street duplex", "homes.example", PLACE[2], 0, "Yesterday", page({ rent: 1290, beds: 2, size: 840, area: "Eastgate", free: "2027-03-01" }, { drive: 22 })),
-    link("station", "Station House 4B", "rentals.example", PLACE[3], 1, "Dec 30", page({ rent: 1580, beds: 1, size: 760, area: "Old Mill", pets: "No pets", free: "2027-01-20" }, { drive: 7 })),
+    link("station", "Station House 4B", "rentals.example", PLACE[3], 1, "Dec 30", page({ rent: 1580, beds: 1, size: 760, area: "Old Mill", pets: "No pets", free: "2027-01-20" }, { drive: 7 }), { on: "2027-01-12" }),
     link("harbor", "Harbor Row", "flats.example", undefined, 0, "Dec 30", {}, { blocked: true }),
     link("elm", "Elm Terrace", "homes.example", PLACE[4], 3, "Dec 29", page({ rent: 1995, beds: 3, size: 1240, area: "Northside", pets: "Cats and dogs", free: "2027-02-15" }, { drive: 16 }), { note: "Over budget" }),
   ],
@@ -70,7 +70,7 @@ const desk: List = {
   facts: [
     { key: "price", label: "Price", kind: "money", better: "low" },
     { key: "rating", label: "Rating", kind: "number", unit: "of 5", better: "high" },
-    { key: "stock", label: "In stock", kind: "yes" },
+    { key: "stock", label: "In stock", kind: "yes", no: "Out of stock" },
   ],
   stages: [{ name: "Wanted" }, { name: "Bought", out: true }],
   view: "cards",
@@ -88,7 +88,7 @@ const shows: List = {
   one: "show",
   many: "shows",
   facts: [
-    { key: "when", label: "When", kind: "date" },
+    { key: "when", label: "When", kind: "date", event: true },
     { key: "where", label: "Where", kind: "words" },
     { key: "price", label: "Tickets", kind: "money", better: "low" },
   ],
@@ -128,7 +128,12 @@ const crowd: List = {
   ],
 };
 
-export function listsFor(set: DataSet): List[] {
+const shut: List = { ...apartments, id: "shut", name: "Apartments", items: apartments.items.slice(0, 3).map((i) => ({ ...i, facts: {}, picture: undefined, stage: 0, on: undefined, blocked: true })) };
+const fresh: List = { ...plain("fresh", "", [], 0), name: "" };
+
+export function listsFor(set: DataSet, open: string | null): List[] {
+  if (open === "shut") return structuredClone([shut]);
+  if (open === "fresh") return structuredClone([fresh, apartments]);
   if (set === "empty") return [];
   const all = [apartments, shows, desk, packing];
   return structuredClone(set === "worst" ? [crowd, ...all.slice(1), ...["Groceries", "Hardware store", "Gifts", "Ask the dentist", "Films from Sam", "Recipes that take more than one day to make"].map((name, n) => plain(`p${n}`, name, ["One thing", "Another thing with a rather long line that has to wrap on a phone", "A third"], n % 3))] : all);

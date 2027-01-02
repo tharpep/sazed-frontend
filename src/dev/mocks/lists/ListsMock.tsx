@@ -7,7 +7,7 @@ import { useNavStore } from "@/store/navStore";
 
 import { createAnswers } from "../morning/data";
 import { DATA_SETS, listsFor } from "./data";
-import { ListsPage } from "./ListsPage";
+import { ListsPage, type Landing } from "./ListsPage";
 import { VIEW_WORD, type View } from "./model";
 
 export function ListsMock() {
@@ -37,12 +37,12 @@ export function ListsMock() {
         <ListsPage
           key={search.toString()}
           load={set === "error" ? "failed" : set === "loading" ? "loading" : "ready"}
-          start={listsFor(set)}
+          start={listsFor(set, search.get("open"))}
           open={search.get("open")}
           view={view}
           item={search.get("item")}
           setup={search.has("keeps")}
-          landed={search.has("landed")}
+          landed={(["reading", "landed", "unsure"] as Landing[]).find((how) => how === search.get("landed")) ?? null}
         />
       </HubContent>
     </HubFrame>
