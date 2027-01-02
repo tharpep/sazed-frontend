@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
-import { best, dayWords, inShort, isBlocked, isMany, isOut, isPending, kept, say, spreadable, stands, titleOf } from "./model";
+import { best, dayWords, inShort, isBlocked, isMany, isOut, isPending, isReading, kept, say, spreadable, stands, titleOf } from "./model";
 
 export interface ViewProps {
   list: List;
@@ -33,7 +33,7 @@ export function Picture({ item, className, wide = false }: { item: { picture: st
   );
 }
 
-export const BLOCKED = "Sazed couldn't open its page";
+const BLOCKED = "Sazed couldn't open its page";
 const FACTS_SHOWN = 4;
 const names = (items: Item[]) => items.map((i) => titleOf(i)).join(", ");
 
@@ -47,8 +47,12 @@ export function shortFacts(list: List, item: Item, skip?: string): string {
 function sameFacts(list: List, item: Item): string {
   return kept(list)
     .slice(1, FACTS_SHOWN + 1)
-    .map((f) => (item.facts[f.key] ? inShort(f, item.facts[f.key].value) : `${f.label} not said`))
+    .flatMap((f) => (item.facts[f.key] ? [inShort(f, item.facts[f.key].value)] : item.looking.includes(f.key) ? [] : [`${f.label} not said`]))
     .join(" · ");
+}
+
+export function aboutItem(list: List, item: Item, skip?: string): string {
+  return shortFacts(list, item, skip) || (isBlocked(item) ? BLOCKED : isReading(item) ? "Reading the page…" : "");
 }
 
 const stoodAt = (list: List, item: Item) => item.step > 0 && !isOut(list, item) && <Badge variant="tag">{stands(list, item)}</Badge>;
@@ -67,9 +71,9 @@ function Card({ list, item, small, onOpen }: { list: List; item: Item; small: bo
       <span className={cn("flex min-w-0 flex-1 flex-col", small ? "gap-0.5 px-3 py-2 desk:gap-1 desk:p-3" : "gap-1 p-3")}>
         <span className={cn("text-body font-medium text-ink", small ? "line-clamp-1 desk:line-clamp-2" : "line-clamp-2")}>{titleOf(item)}</span>
         {main && <span className={cn("font-medium text-ink tabular-nums", small ? "text-body desk:text-title" : "text-title")}>{say(lead, main.value)}</span>}
-        {(read || isBlocked(item)) && (
-          <span className={cn("text-meta", isBlocked(item) ? "text-warn" : "text-ink-2", small && "line-clamp-1 desk:line-clamp-none")}>{isBlocked(item) ? BLOCKED : sameFacts(list, item)}</span>
-        )}
+        <span className={cn("text-meta empty:hidden", isBlocked(item) && !read ? "text-warn" : "text-ink-2", small && "line-clamp-1 desk:line-clamp-none")}>
+          {read && !isBlocked(item) ? sameFacts(list, item) : aboutItem(list, item, main && lead.key)}
+        </span>
         <span className={cn("empty:hidden", small ? "phone:hidden" : "mt-1")}>{stoodAt(list, item)}</span>
       </span>
     </Button>
@@ -103,7 +107,7 @@ export function Ticks({ list, items, onOpen, onStep }: ViewProps) {
                 <label className="flex min-w-11 items-center self-stretch desk:min-w-7">{box}</label>
                 <Button variant="ghost" onClick={() => onOpen(item)} className="h-auto min-h-11 min-w-0 flex-1 justify-between gap-3 px-1 py-2 font-normal whitespace-normal desk:min-h-0">
                   <span className={cn(words, "text-left")}>{titleOf(item)}</span>
-                  <span className="text-right text-meta text-muted-foreground">{isBlocked(item) ? BLOCKED : shortFacts(list, item)}</span>
+                  <span className="text-right text-meta text-muted-foreground">{aboutItem(list, item)}</span>
                 </Button>
               </>
             ) : (
@@ -339,7 +343,7 @@ export function Days({ list, items, onOpen }: ViewProps) {
                   <Picture item={item} className="h-12 w-16 shrink-0 rounded-md" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="text-body font-medium text-ink">{titleOf(item)}</span>
-                    <span className="text-meta text-ink-2">{isBlocked(item) ? BLOCKED : shortFacts(list, item, fact.key)}</span>
+                    <span className="text-meta text-ink-2">{aboutItem(list, item, fact.key)}</span>
                   </span>
                   {stoodAt(list, item)}
                 </Button>

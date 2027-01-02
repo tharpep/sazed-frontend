@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { errorText } from "@/api/homelab";
-import { answerAsk, askFact, changeList, getLists, newList, type Change, type List, type Lists } from "@/api/lists";
+import { answerAsk, askFact, changeList, getLists, lookSoon, newList, type Change, type List, type Lists } from "@/api/lists";
 
 import { useNavStore } from "@/store/navStore";
 
@@ -66,11 +66,13 @@ const settle = (list: List) => {
 export function change(id: string, ...changes: Change[]): Promise<boolean> {
   const { data } = get();
   if (data) set({ data: applyTo(data, id, changes), problem: null });
+  const links = changes.some((c) => c.do === "add" && /https?:\/\//i.test(c.text));
   const elsewhere = changes.some((c) => c.do === "move" || c.do === "back");
   return inTurn(
     () => changeList(id, changes),
     (list) => {
       settle(list);
+      if (links) lookSoon().catch(() => undefined);
       if (elsewhere && waiting === 0) void loadLists();
     },
     "That didn't save."

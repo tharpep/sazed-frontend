@@ -125,6 +125,10 @@ export async function askFact(list: string, label: string): Promise<List> {
   return apiFetch(`/notes/lists/${list}/facts`, post({ label })) as Promise<List>;
 }
 
+export async function lookSoon(): Promise<void> {
+  await apiFetch("/notes/lists/look", { method: "POST" });
+}
+
 export async function tryAgain(list: string, item: string): Promise<{ state: "ok" | "blocked" | "missing" | "not_allowed" }> {
   return apiFetch(`/notes/lists/${list}/items/${item}/again`, post({})) as Promise<{ state: "ok" | "blocked" | "missing" | "not_allowed" }>;
 }

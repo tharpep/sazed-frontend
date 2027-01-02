@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useNavStore } from "@/store/navStore";
 
-import { isBlocked, siteOf, titleOf, type Notice } from "./model";
+import { siteOf, titleOf, type Notice } from "./model";
 import { answer, change } from "./store";
-import { BLOCKED, PickList, Picture, shortFacts } from "./views";
+import { aboutItem, PickList, Picture } from "./views";
 
 const TAP = "h-11 desk:h-8";
 
@@ -61,7 +61,7 @@ export function NoticeCard({ notice, lists }: { notice: Notice; lists: List[] })
     void change(list.id, { do: "seen" });
   };
   return (
-    <Frame picture={<Picture item={item} className={PICTURE} />} title={titleOf(item)} about={isBlocked(item) ? BLOCKED : shortFacts(list, item) || (item.looking.length ? "Reading its facts…" : (siteOf(item) ?? ""))}>
+    <Frame picture={<Picture item={item} className={PICTURE} />} title={titleOf(item)} about={aboutItem(list, item) || (siteOf(item) ?? "")}>
       <span className="flex min-w-0 items-center gap-2">
         <PickList label={`On ${list.name}`} lists={lists} current={list.id} onPick={(to) => to !== list.id && void change(list.id, { do: "move", item: item.id, to })} />
         <Button variant="ghost" className={cn(TAP, "ml-auto")} onClick={() => void change(list.id, { do: "back" })}>

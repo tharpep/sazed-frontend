@@ -6,6 +6,7 @@ import { HubContent } from "@/components/shell/HubContent";
 import { HubFrame } from "@/components/shell/HubFrame";
 import { ListsPage } from "@/features/lists/ListsPage";
 import { useLists } from "@/features/lists/store";
+import { startHistorySync } from "@/nav/history";
 import { useNavStore } from "@/store/navStore";
 
 import { createAnswers } from "../morning/data";
@@ -58,8 +59,10 @@ export function ListsMock() {
     });
     if (item) useNavStore.getState().setPanel([`item:${item}`]);
     if (search.has("keeps")) useNavStore.getState().setPanel(["setup"]);
+    const stopHistory = startHistorySync();
     setReady(true);
     return () => {
+      stopHistory();
       window.fetch = original;
       undoPictures();
       setReady(false);

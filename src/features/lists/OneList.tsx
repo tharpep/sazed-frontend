@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { isMany, isOut, isPending, NEWEST, shownIn, sortable, sorted, sortWord, standing, summary, ticks, titleOf, VIEW_WORD, viewsFor } from "./model";
 import { ItemPanel, Problem, SetupPanel } from "./panels";
 import { alsoKeep, change } from "./store";
-import { shortFacts, VIEWS } from "./views";
+import { aboutItem, VIEWS } from "./views";
 
 const TAP = "h-11 desk:h-8";
 
@@ -111,7 +111,7 @@ export function OneList({ list, lists, problem, onBack }: OneListProps) {
               <li key={item.id}>
                 <Button variant="ghost" onClick={() => openItem(item)} className="h-auto min-h-11 w-full justify-between gap-3 px-1 font-normal whitespace-normal desk:min-h-9">
                   <span className="text-left text-ink-2">{titleOf(item)}</span>
-                  <span className="text-meta text-muted-foreground">{item.note ?? shortFacts(list, item).split(" · ")[0]}</span>
+                  <span className="text-meta text-muted-foreground">{item.note ?? aboutItem(list, item).split(" · ")[0]}</span>
                 </Button>
               </li>
             ))}

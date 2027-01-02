@@ -26,6 +26,7 @@ export function inShort(fact: Fact, value: FactValue): string {
 }
 
 export const isBlocked = (item: Item) => (item.state === "unknown" || item.state === "gone") && !item.has_words;
+export const isReading = (item: Item) => (item.state === "new" && item.url !== null) || item.looking.length > 0;
 export const isPending = (item: Item) => item.id.startsWith("new-");
 export const titleOf = (item: Pick<Item, "name" | "url"> & { text?: string }) => item.name ?? (item.url ? nameFromAddress(item.url) : (item.text ?? ""));
 export const siteOf = (item: { url: string | null }) => (item.url ? domainOf(item.url) : null);
@@ -135,7 +136,7 @@ export function noticeOf(all: Lists, now: number): Notice | null {
   return found.sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
 }
 
-export const isWorking = (all: Lists) => all.reading.length > 0 || all.lists.some((l) => !l.away && l.items.some((i) => i.looking.length > 0));
+export const isWorking = (all: Lists) => all.reading.length > 0 || all.lists.some((l) => !l.away && l.items.some(isReading));
 
 const bySaved = (a: Item, b: Item) => (b.saved ?? "").localeCompare(a.saved ?? "");
 
@@ -146,6 +147,7 @@ export function shownIn(view: View, list: List): Item[] {
 
 export function summary(list: List, whole: boolean): string {
   const left = standing(list).length;
-  const first = ticks(list) ? (left || !list.items.length ? `${left} left` : "All done") : howMany(list, left);
+  if (!list.items.length) return "Nothing on it yet";
+  const first = ticks(list) ? (left ? `${left} left` : "All done") : howMany(list, left);
   return [first, amount(list), ...(whole ? stepCounts(list) : [])].filter(Boolean).join(" · ");
 }
