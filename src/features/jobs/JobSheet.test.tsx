@@ -244,6 +244,22 @@ describe("the question", () => {
     expect(onOpenJob).toHaveBeenCalledWith("j-2");
   });
 
+  it("takes no tap on a choice in the first moment", async () => {
+    await open({ ...CASES.needs_input, choices: ["The compact one", "The fast one"] });
+    const guarded = () => button("The fast one").parentElement!.closest(".pointer-events-none") !== null;
+    expect(guarded()).toBe(true);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
+    expect(guarded()).toBe(false);
+  });
+
+  it.each([
+    ["swapped", `I compared both.\nNEEDS_INPUT: ${QUESTION}\nCHOICES: One way | Other way`],
+    ["fenced", `I compared both.\n\n\`\`\`\nCHOICES: One way | Other way\nNEEDS_INPUT: ${QUESTION}\n\`\`\``],
+  ])("leaves the answer clean when its two lines are %s", async (_name, result) => {
+    await open({ ...CASES.needs_input, choices: ["One way", "Other way"], result });
+    expect(clean(region("Result")!)).toBe("I compared both.");
+  });
+
   it("keeps the offered answers in words when they got no buttons", async () => {
     await open({ ...CASES.needs_input, choices: [], result: `Done.\nCHOICES: M | L\nNEEDS_INPUT: ${QUESTION}` });
     expect(clean(region("Result")!)).toBe("Done. It offered: M | L");

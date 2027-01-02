@@ -5,6 +5,7 @@ import type { JobDetail } from "@/api/jobs";
 import { Fold } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useSettleWhen } from "@/hooks/useSettleWhen";
 import { cn } from "@/lib/utils";
 
 import { rawJson, wentWrong } from "./format";
@@ -34,9 +35,16 @@ export function Say({ label, placeholder, verb, value, busy, onChange, onSend }:
 
 export const OR_YOUR_WAY = "Or say it your way";
 
-export function Choices({ choices, busy, onPick }: { choices: string[]; busy: boolean; onPick: (choice: string) => void }) {
+interface ChoicesProps {
+  choices: string[];
+  busy: boolean;
+  guard: string | undefined;
+  onPick: (choice: string) => void;
+}
+
+export function Choices({ choices, busy, guard, onPick }: ChoicesProps) {
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className={cn("grid grid-cols-2 gap-2", guard)}>
       {choices.map((choice) => (
         <Button
           key={choice}
@@ -58,10 +66,11 @@ interface QuestionProps extends Pick<SayProps, "value" | "busy" | "onChange" | "
 }
 
 export function Question({ asks, choices = [], ...say }: QuestionProps) {
+  const settling = useSettleWhen(asks ?? "");
   return (
     <section aria-label="Its question" className="flex flex-col gap-2.5 rounded-[10px] border border-warn bg-warn/10 p-3">
       <p className="text-body font-medium [overflow-wrap:anywhere] whitespace-pre-wrap text-ink">{asks || "It waits for your answer."}</p>
-      {choices.length > 0 && <Choices choices={choices} busy={say.busy} onPick={say.onSend} />}
+      {choices.length > 0 && <Choices choices={choices} busy={say.busy} guard={settling ? "pointer-events-none" : undefined} onPick={say.onSend} />}
       <Say label="Your answer" placeholder={choices.length > 0 ? OR_YOUR_WAY : "Your answer"} verb="Answer" {...say} />
     </section>
   );

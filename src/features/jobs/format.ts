@@ -76,15 +76,41 @@ export function wentWrong(job: Pick<JobDetail, "status" | "error" | "result">): 
   return { said: first.length > LONG_ERROR ? `${first.slice(0, LONG_ERROR)}…` : first, whole: error };
 }
 
-const ASK = /(?<=^|\n)(?:[*`_ ]*CHOICES:[ \t]*([^\n]*?)[*`_ \r]*\n\s*)?[*`_ ]*NEEDS_INPUT:\s*([^\n]*?)[*`_\s]*$/;
+const ASK_LINE = 2000;
+const MARKS = "*`_ \t\r";
 
+function bare(line: string): string {
+  let from = 0;
+  let to = line.length;
+  while (from < to && MARKS.includes(line[from])) from++;
+  while (to > from && MARKS.includes(line[to - 1])) to--;
+  return line.slice(from, to);
+}
+
+/** The answer without its closing question, which the sheet shows above it. */
 export function withoutAsk(result: string, shown?: string | null, choices: string[] = []): string {
-  return result
-    .replace(ASK, (_line, offered: string | undefined, asked: string) =>
-      [asked && asked === shown?.trim() ? "" : `It asked: ${asked}`, offered && choices.length === 0 ? `It offered: ${offered}` : ""]
-        .filter(Boolean)
-        .join("\n\n"),
-    )
+  const lines = result.split("\n");
+  const found: Record<string, string | undefined> = {};
+  let end = lines.length;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = bare(lines[i]);
+    if (line === "") continue;
+    const [, word, rest] = (line.length <= ASK_LINE && /^(NEEDS_INPUT|CHOICES):(.*)$/.exec(line)) || [];
+    if (!word || found[word] !== undefined) break;
+    found[word] = bare(rest);
+    end = i;
+  }
+  const { NEEDS_INPUT: asked, CHOICES: offered } = found;
+  if (asked === undefined) return result.trim();
+  const kept = lines.slice(0, end).join("\n").trimEnd();
+  const fenced = lines.slice(end).some((line) => line.trim() === "```");
+  return [
+    fenced ? kept.replace(/\n?```\w*$/, "") : kept,
+    asked && asked === shown?.trim() ? "" : `It asked: ${asked}`,
+    offered && choices.length === 0 ? `It offered: ${offered}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n")
     .trim();
 }
 

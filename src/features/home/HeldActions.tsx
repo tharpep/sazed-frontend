@@ -8,6 +8,7 @@ import { ListRow, ListSection, Note } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useLiveLoad } from "@/hooks/useLiveLoad";
+import { SETTLE_MS, useSettleWhen } from "@/hooks/useSettleWhen";
 import type { News } from "@/lib/liveStream";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +28,6 @@ import {
   type HeldApproval,
   type Notice,
 } from "./held";
-import { SETTLE_MS, useSettleWhen } from "./useSettleWhen";
 
 type Verdict = "approve" | "deny";
 
