@@ -111,6 +111,53 @@ describe("Changed", () => {
     expect(pressed(dialog()!)).toEqual(["Before"]);
   });
 
+  describe("the enlarged picture and Back", () => {
+    let pushed = 0;
+    const pop = () => act(async () => void window.dispatchEvent(new Event("popstate")));
+    const back = vi.fn(() => void window.dispatchEvent(new Event("popstate")));
+
+    beforeEach(async () => {
+      pushed = 0;
+      back.mockClear();
+      vi.spyOn(window.history, "pushState").mockImplementation(() => void pushed++);
+      vi.spyOn(window.history, "back").mockImplementation(back);
+      show(FIRST);
+      await press(pictures()[0].closest("button")!);
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const gone = () => dialog() === null || dialog()!.hasAttribute("data-closed");
+
+    it("adds one entry, and Back takes only the picture away", async () => {
+      expect(pushed).toBe(1);
+      await pop();
+      expect(gone()).toBe(true);
+      expect(back).not.toHaveBeenCalled();
+      expect(saying(SENTENCE)).toHaveLength(1);
+    });
+
+    it("takes its entry back when closed by its button, once", async () => {
+      const close = [...dialog()!.querySelectorAll("button")].find((b) => b.textContent === "Close")!;
+      await act(async () => {
+        close.click();
+        close.click();
+      });
+      expect(gone()).toBe(true);
+      expect(back).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens again after Back", async () => {
+      await pop();
+      await press(pictures()[0].closest("button")!);
+      expect(gone()).toBe(false);
+      expect(pushed).toBe(2);
+    });
+
+    it("lies under no live sheet: its backdrop is drawn above one", () => {
+      expect(document.body.querySelector('[data-slot="dialog-overlay"]')?.className).toContain("z-60");
+    });
+  });
+
   it.each([
     ["Before", { after: null }, BEFORE],
     ["After", { before: null }, AFTER],

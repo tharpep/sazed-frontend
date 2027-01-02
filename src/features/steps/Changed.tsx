@@ -6,6 +6,7 @@ import { Segmented } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Glyph } from "@/features/projects/map/Glyph";
+import { useBackCloses } from "@/hooks/useBackCloses";
 
 type When = "before" | "after";
 
@@ -14,7 +15,7 @@ const WORD: Record<When, string> = { before: "Before", after: "After" };
 
 function Pictures({ paths }: { paths: Pick<CardResult, When> }) {
   const [picked, setPicked] = useState<When>("after");
-  const [big, setBig] = useState(false);
+  const big = useBackCloses();
   const [broken, setBroken] = useState<string[]>([]);
   const held = ORDER.flatMap((when) => {
     const path = paths[when];
@@ -40,11 +41,11 @@ function Pictures({ paths }: { paths: Pick<CardResult, When> }) {
   return (
     <div className="flex flex-col gap-2">
       {pick}
-      <Button variant="ghost" aria-label={`Enlarge the picture of ${when}`} onClick={() => setBig(true)} className="h-auto w-full p-0 hover:bg-transparent">
+      <Button variant="ghost" aria-label={`Enlarge the picture of ${when}`} onClick={big.show} className="h-auto w-full p-0 hover:bg-transparent">
         <img src={src} alt="" onError={fail} className="h-auto max-h-[60dvh] w-auto max-w-full min-w-0 rounded-lg border border-line object-contain" />
       </Button>
-      <Dialog open={big} onOpenChange={setBig}>
-        <DialogContent className="z-60 max-h-[calc(100dvh-2rem)] overflow-auto sm:max-w-[min(1000px,calc(100%-4rem))]">
+      <Dialog open={big.open} onOpenChange={(open) => !open && big.close()}>
+        <DialogContent overlay={{ forceRender: true, className: "z-60" }} className="z-60 max-h-[calc(100dvh-2rem)] overflow-auto sm:max-w-[min(1000px,calc(100%-4rem))]">
           <DialogTitle className="sr-only">{`The page ${when}`}</DialogTitle>
           {pick}
           <div className="overflow-auto">

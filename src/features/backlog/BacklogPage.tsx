@@ -255,9 +255,9 @@ export function BacklogPage({ notReadyOpen = false }: { notReadyOpen?: boolean }
   }
 
   const openCard = openId ? (cards?.find((c) => backlogId(c) === openId) ?? null) : null;
-  const merge = useMergeSheet({ itemId: openId, card: openCard, swap: openInPlace, onClose: close, onChanged: reload });
-  const told = oneCard?.result && backlogId(oneCard) === openId ? oneCard : null;
+  const told = oneCard?.result && backlogId(oneCard) === openId && (openCard || openItem?.status === "done") ? oneCard : null;
   const sheetCard = useMemo(() => (told ? { ...(openCard ?? told), result: told.result } : openCard), [openCard, told]);
+  const merge = useMergeSheet({ itemId: openId, card: sheetCard, swap: openInPlace, onClose: close, onChanged: reload });
 
   function pickStage(id: CardStage) {
     saveStage(id);

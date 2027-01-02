@@ -23,7 +23,7 @@ export function Recent({ rows, nowMs, bare }: { rows: LiveDone[]; nowMs: number;
   const nav = useLiveNav();
   if (rows.length === 0) return null;
   const opener = (row: LiveDone) => {
-    const card = row.result ? row.card : null;
+    const card = row.result && (row.kind !== "job" || row.outcome === "done") ? row.card : null;
     if (card) return () => nav.openCard(card);
     if (row.kind === "job") return () => nav.openItem({ kind: "job", id: row.id });
     return undefined;

@@ -7,9 +7,13 @@ vi.mock("@/api/sessions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/sessions")>()),
   getSession: vi.fn(),
 }));
+vi.mock("@/api/backlog", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/backlog")>()),
+  planWrite: vi.fn(),
+}));
 vi.mock("@/lib/liveStream", () => ({ listen: () => () => undefined, isConnected: () => false }));
 
-import type { BacklogItem } from "@/api/backlog";
+import { planWrite, type BacklogItem } from "@/api/backlog";
 import { ApiError } from "@/api/client";
 import type { ProjectCard } from "@/api/projects";
 import { getSession, type SessionDetail } from "@/api/sessions";
@@ -206,6 +210,15 @@ describe("a card's sheet with a result", () => {
     const sentence = [...panel().querySelectorAll("p")].find((p) => p.textContent === SENTENCE)!;
     expect(sentence.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect([...plan.querySelectorAll("button")].map((b) => b.textContent)).toContain("Dismiss");
+  });
+
+  it("keeps the sentence when approving the plan answers with a card that lacks it", async () => {
+    const of = card({ stage: "needs_me", next: "Plan to approve", plan_approval: null, started: null });
+    vi.mocked(planWrite).mockResolvedValue({ card: { ...of, result: undefined }, error: null });
+    await open(of, item({ status: "new" }));
+    await act(async () => [...panel().querySelectorAll("button")].find((b) => /^Approve plan/.test(b.textContent ?? ""))!.click());
+    expect(planWrite).toHaveBeenCalledWith("approve", "c1");
+    expect(said()).toContain(SENTENCE);
   });
 
   it("keeps the approving form and its buttons on an open card", async () => {

@@ -12,7 +12,7 @@ import { whereWords } from "./words";
 
 interface Args {
   itemId: string | null;
-  card: Pick<ProjectCard, "merges" | "title" | "pr"> | null;
+  card: Pick<ProjectCard, "merges" | "title" | "pr" | "result"> | null;
   swap: (itemId: string) => void;
   onClose: () => void;
   onChanged: () => void;
@@ -45,6 +45,8 @@ export function useMergeSheet({ itemId, card, swap, onClose, onChanged }: Args):
   if (id) last.current = flow;
   const shown = id ? flow : last.current;
   const view = shown.view;
+  const told = useRef(card?.result);
+  if (id) told.current = card?.result;
   const quietUntil = useRef(0);
 
   const state = view?.state;
@@ -85,6 +87,6 @@ export function useMergeSheet({ itemId, card, swap, onClose, onChanged }: Args):
         On GitHub
       </a>
     ) : undefined,
-    children: <MergeBody flow={shown} onRetry={() => void readMerge(held)} />,
+    children: <MergeBody flow={shown} result={told.current} onRetry={() => void readMerge(held)} />,
   };
 }

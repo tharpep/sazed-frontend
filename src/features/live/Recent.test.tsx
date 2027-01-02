@@ -37,11 +37,13 @@ const JOB_ROWS = [
   done({ id: "j3", title: "Sweep the inbox", card: "c-4" }),
   done({ id: "j4", title: "Tidy the seed list", card: "c-5", result: null }),
   done({ id: "j5", title: "Compare note tools", card: null, result: RESULT }),
+  done({ id: "j6", title: "Press the flowers", card: "c-6", result: RESULT, outcome: "failed" }),
 ];
 const PLAIN_ROWS = [
   done({ id: "s2", kind: "session", title: "Trail map runner" }),
   done({ id: "s3", kind: "session", title: "Label maker fixes", card: null, result: null }),
   done({ id: "a1", kind: "automation", title: "Weekly tidy" }),
+  done({ id: "d1", kind: "dispatch", title: "Four small fixes" }),
 ];
 const ROWS = [...CARD_ROWS, ...JOB_ROWS, ...PLAIN_ROWS];
 const TITLES = ROWS.map((r) => r.title);
@@ -73,7 +75,7 @@ describe.each(VIEWPORTS)("finished rows in LivePanel on a %s", (viewport: Viewpo
     expect(opened()).toEqual([{ kind: "backlog", id: card }]);
   });
 
-  it.each(JOB_ROWS.map((r) => [r.title, r.id] as const))("opens the job of %s, which lacks a card or a result", async (title, id) => {
+  it.each(JOB_ROWS.map((r) => [r.title, r.id] as const))("opens the job of %s, which lacks a card or a result, or failed", async (title, id) => {
     await start();
     press(tappable(one(title))!);
     expect(opened()).toEqual([{ kind: "job", id }]);

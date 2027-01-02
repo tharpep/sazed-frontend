@@ -111,7 +111,8 @@ export function BacklogSheet({
     setBusy(true);
     setPending(action);
     setError(null);
-    const { card: next, error: refused } = await planWrite(action, id);
+    const { card: reply, error: refused } = await planWrite(action, id);
+    const next = reply && { ...reply, result: reply.result ?? card?.result };
     if (next) onCardChanged(next);
     if (shownId.current !== id) return;
     if (next) setAnswered(next);

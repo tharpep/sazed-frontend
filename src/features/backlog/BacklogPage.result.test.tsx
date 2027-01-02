@@ -75,4 +75,20 @@ describe("a finished card opened on the Board page", () => {
     expect(getItemCard).toHaveBeenCalledWith("c1");
     expect(document.body.querySelector('[data-slot="detail-panel"]')?.textContent).toContain(SENTENCE);
   });
+
+  it("keeps none of the card's old facts once it is dismissed and off the board", async () => {
+    vi.mocked(getBacklogItem).mockResolvedValue({ ...ITEM, status: "dismissed" } as BacklogItem);
+    vi.mocked(getBoard).mockResolvedValue({ stages: [], counts: { inbox: 0, next: 0, doing: 0, needs_me: 0, done: 0 }, cards: [] } as unknown as Board);
+    await act(async () => {
+      root.render(
+        <TooltipProvider>
+          <BacklogPage />
+        </TooltipProvider>,
+      );
+    });
+    await act(async () => undefined);
+    const panel = document.body.querySelector('[data-slot="detail-panel"]');
+    expect(panel?.textContent).toContain("Sort the jars");
+    expect(panel?.textContent).not.toContain(SENTENCE);
+  });
 });
