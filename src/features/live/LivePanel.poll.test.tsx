@@ -634,6 +634,7 @@ describe("LivePanel on the stream", () => {
     await mount();
     await ready();
     for (let s = 1; s <= 90; s++) {
+      if (s % 20 === 0) await hear(() => last().handlers.onBytes?.());
       await advance(1000);
       expect([s, pill().textContent?.trim()]).toEqual([s, "live"]);
     }
@@ -645,7 +646,6 @@ describe("LivePanel on the stream", () => {
     vi.mocked(getLive).mockResolvedValueOnce(payload());
     await hear(() => last().handlers.onReady());
     await advance(5000);
-    vi.mocked(getLive).mockResolvedValueOnce(payload());
     await hear(() => last().handlers.onSessions?.(["u1"]));
     await advance(18_000);
     await hear(() => last().drop());

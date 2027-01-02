@@ -13,7 +13,7 @@ const AGAIN_MS = 1000;
 
 export interface DetailState {
   detail: SessionDetail | null;
-  /** "gone" is a 404, never asked again; "failed" is tried again after EVERY_MS. */
+  /** "gone" is a 404; "failed" is any other error. */
   error: "gone" | "failed" | null;
 }
 
