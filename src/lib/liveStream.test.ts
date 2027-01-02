@@ -246,13 +246,51 @@ describe("a connection that drops", () => {
     }
   });
 
-  it("starts from 1 second again once ready was heard", async () => {
+  it("keeps backing off from a server that says ready and drops at once", async () => {
+    await join();
+    for (const wait of [1000, 2000, 4000]) {
+      const tried = conns.length;
+      await act(() => last().ready());
+      await act(() => last().end());
+      await advance(wait - 1);
+      expect(conns).toHaveLength(tried);
+      await advance(1);
+      expect(conns).toHaveLength(tried + 1);
+    }
+  });
+
+  it("gives up on a connection that went silent, and not on one that still sends", async () => {
+    await join();
+    await act(() => last().ready());
+    for (let i = 0; i < 5; i++) {
+      await advance(20_000);
+      await act(() => last().send("ping", "{}"));
+    }
+    expect(conns).toHaveLength(1);
+    await advance(49_000);
+    expect(stream.isConnected()).toBe(true);
+    await advance(1000);
+    expect(stream.isConnected()).toBe(false);
+    await advance(1000);
+    expect(conns).toHaveLength(2);
+    expect(openNow()).toBe(1);
+  });
+
+  it("gives up on a connection that never answers", async () => {
+    await join();
+    await advance(51_000);
+    expect(conns).toHaveLength(2);
+    expect(openNow()).toBe(1);
+  });
+
+  it("starts from 1 second again after a connection that lasted", async () => {
     await join();
     await act(() => last().refuse());
     await advance(1000);
     await act(() => last().refuse());
     await advance(2000);
     await act(() => last().ready());
+    await advance(10_000);
     await act(() => last().end());
     expect(conns).toHaveLength(3);
     await advance(999);

@@ -598,7 +598,11 @@ describe("LivePanel on the stream", () => {
     await mount();
     await ready();
     await advance(20_000);
-    const connected = await countOver(60_000);
+    let connected = 0;
+    for (let i = 0; i < 4; i++) {
+      await hear(() => last().handlers.onBytes?.());
+      connected += await countOver(15_000);
+    }
     expect(connected).toBeGreaterThanOrEqual(3);
     expect(connected).toBeLessThanOrEqual(5);
     await hear(() => last().drop());
@@ -633,6 +637,20 @@ describe("LivePanel on the stream", () => {
       await advance(1000);
       expect([s, pill().textContent?.trim()]).toEqual([s, "live"]);
     }
+  });
+
+  it("does not read old the moment the stream drops", async () => {
+    vi.mocked(getLive).mockImplementation(() => new Promise(() => undefined));
+    await mount();
+    vi.mocked(getLive).mockResolvedValueOnce(payload());
+    await hear(() => last().handlers.onReady());
+    await advance(5000);
+    vi.mocked(getLive).mockResolvedValueOnce(payload());
+    await hear(() => last().handlers.onSessions?.(["u1"]));
+    await advance(18_000);
+    await hear(() => last().drop());
+    await advance(1000);
+    expect(pill().textContent?.trim()).toBe("live");
   });
 
   it("calls a connected page old after three slow intervals with no answer", async () => {

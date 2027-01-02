@@ -11,7 +11,7 @@ interface Options {
   enabled?: boolean;
 }
 
-export function useLiveLoad(load: () => void, { hears, quickMs, slowMs, enabled = true }: Options) {
+export function useLiveLoad(load: (why?: News | Event) => void, { hears, quickMs, slowMs, enabled = true }: Options) {
   const latest = useRef({ load, hears });
   const loadedAt = useRef(0);
 
@@ -19,9 +19,9 @@ export function useLiveLoad(load: () => void, { hears, quickMs, slowMs, enabled 
     latest.current = { load, hears };
   });
 
-  const run = useCallback(() => {
+  const run = useCallback((why?: News | Event) => {
     loadedAt.current = Date.now();
-    latest.current.load();
+    latest.current.load(why);
   }, []);
 
   useEffect(() => {
@@ -36,7 +36,7 @@ export function useLiveLoad(load: () => void, { hears, quickMs, slowMs, enabled 
       if (!document.hidden && Date.now() >= due()) run();
       schedule();
     };
-    const onVisible = () => !document.hidden && run();
+    const onVisible = (e: Event) => !document.hidden && run(e);
     run();
     schedule();
     document.addEventListener("visibilitychange", onVisible);
@@ -51,19 +51,22 @@ export function useLiveLoad(load: () => void, { hears, quickMs, slowMs, enabled 
     let wasReady = isConnected();
     let newsAt = -Infinity;
     let trailing: ReturnType<typeof setTimeout> | undefined;
+    let newest: News;
     const byNews = () => {
       trailing = undefined;
       if (document.hidden) return;
       newsAt = Date.now();
-      run();
+      run(newest);
     };
     const stop = listen((news) => {
       if (news.kind === "ready") {
-        if (wasReady && !document.hidden) run();
+        if (!document.hidden && (wasReady || Date.now() - loadedAt.current >= BURST_MS)) run(news);
         wasReady = true;
         return;
       }
-      if (!latest.current.hears(news) || document.hidden || trailing !== undefined) return;
+      if (!latest.current.hears(news) || document.hidden) return;
+      newest = news;
+      if (trailing !== undefined) return;
       const wait = newsAt + BURST_MS - Date.now();
       if (wait <= 0) byNews();
       else trailing = setTimeout(byNews, wait);

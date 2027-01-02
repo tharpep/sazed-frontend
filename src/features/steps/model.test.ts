@@ -312,6 +312,7 @@ describe("planOf", () => {
       ["Write", null],
     ]);
     expect(drawn(parts, ran(2))).toEqual([
+      ["now", ["s0", "s1"]],
       ["next", []],
       ["next", []],
     ]);
@@ -337,6 +338,7 @@ describe("planOf", () => {
 
   it("gives the steps of two parts with one start to the later one", () => {
     expect(drawn([part("completed", 2), part("in_progress", 2)], ran(4))).toEqual([
+      ["done", ["s0", "s1"]],
       ["done", []],
       ["now", ["s2", "s3"]],
     ]);
@@ -346,6 +348,7 @@ describe("planOf", () => {
     const parts = [part("completed", 2), part("in_progress")];
     expect(planOf(parts, ran(4))!.map((p) => p.from)).toEqual([2, 2]);
     expect(drawn(parts, ran(4))).toEqual([
+      ["done", ["s0", "s1"]],
       ["done", []],
       ["now", ["s2", "s3"]],
     ]);
@@ -372,6 +375,16 @@ describe("planOf", () => {
 
   it("marks the current part as asking when the run waits for you", () => {
     expect(drawn([part("completed", 0), part("in_progress", 1), part("pending")], ran(2), "asks").map(([mark]) => mark)).toEqual(["done", "asks", "next"]);
+  });
+
+  it("keeps the steps from before the plan in a box of their own, in front", () => {
+    const plan = planOf([part("in_progress", 2), part("pending")], ran(4))!;
+    const blocks = blocksOf({ plan, steps: ran(4), state: "working" });
+    expect(blocks.map((b) => [b.title, b.n, b.steps.length])).toEqual([
+      ["Before the plan", undefined, 2],
+      [plan[0].title, 1, 2],
+      [plan[1].title, 2, 0],
+    ]);
   });
 
   it("is drawn as before for a plan that says nothing about done", () => {

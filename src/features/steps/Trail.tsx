@@ -6,7 +6,7 @@ import { Glyph } from "@/features/projects/map/Glyph";
 import type { Look } from "@/features/projects/map/words";
 import { cn } from "@/lib/utils";
 
-import { blocksOf, currentPart, linesOf, plural, type Block, type Mark, type Place, type Step, type Trail } from "./model";
+import { BEFORE, blocksOf, currentPart, linesOf, plural, type Block, type Mark, type Place, type Step, type Trail } from "./model";
 
 const PLACE_ICON: Record<Place, typeof Bell> = {
   look: BookOpen,
@@ -63,7 +63,7 @@ export function TrailLine({ run, className, quiet }: { run: Trail; className?: s
   if (run.plan)
     return (
       <span {...named} className={cn("grid auto-cols-fr grid-flow-col gap-[3px]", className)}>
-        {blocksOf(run).map((b) => (
+        {blocksOf(run).filter((b) => b.id !== BEFORE).map((b) => (
           <i key={b.id} className={cn("block h-1.5 min-w-0 rounded-[3px] transition-colors duration-500", SEGMENT[b.mark])} />
         ))}
       </span>
@@ -187,7 +187,8 @@ function Lines({ steps, icons }: { steps: Step[]; icons?: boolean }) {
 export function TrailMap({ run }: { run: Trail }) {
   const blocks = blocksOf(run);
   const most = Math.max(...blocks.map((b) => b.steps.length));
-  const lit = blocks.find((b) => b.mark === "now" || b.mark === "asks" || b.mark === "failed")?.id ?? null;
+  const going = blocks.filter((b) => b.mark === "now" || b.mark === "asks" || b.mark === "failed");
+  const lit = going[run.plan ? going.length - 1 : 0]?.id ?? null;
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
   const chosen = picked ? blocks.find((b) => b.steps.some((s) => s.id === picked)) : undefined;
   const open = picked === null ? undefined : (chosen ?? blocks.find((b) => b.id === lit && b.steps.length > 0));

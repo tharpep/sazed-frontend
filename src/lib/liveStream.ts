@@ -10,6 +10,8 @@ type Hear = (news: News) => void;
 
 const FIRST_RETRY_MS = 1000;
 const MAX_RETRY_MS = 15_000;
+const STEADY_MS = 10_000;
+const SILENT_MS = 50_000;
 
 const listeners = new Set<Hear>();
 let connection: AbortController | null = null;
@@ -25,6 +27,14 @@ function open() {
   if (connection || retry !== undefined || listeners.size === 0 || document.hidden) return;
   const ctrl = new AbortController();
   connection = ctrl;
+  let readyAt = Infinity;
+  let silent: ReturnType<typeof setTimeout>;
+  const alive = () => {
+    clearTimeout(silent);
+    silent = setTimeout(() => ctrl.abort(), SILENT_MS);
+  };
+  alive();
+  ctrl.signal.addEventListener("abort", () => clearTimeout(silent));
   const send = (news: News) => {
     if (connection === ctrl) tell(news);
   };
@@ -33,19 +43,22 @@ function open() {
     {
       onReady: () => {
         if (connection !== ctrl) return;
-        delay = FIRST_RETRY_MS;
+        readyAt = Date.now();
         connected = true;
         tell({ kind: "ready" });
       },
       onEvent: (event) => send({ kind: "activity", event }),
       onStep: (step) => send({ kind: "step", job: step.job }),
       onSessions: (ids) => send({ kind: "sessions", ids }),
+      onBytes: () => connection === ctrl && alive(),
     },
     ctrl.signal,
   )
     .catch(() => undefined)
     .then(() => {
+      clearTimeout(silent);
       if (connection !== ctrl) return;
+      if (Date.now() - readyAt >= STEADY_MS) delay = FIRST_RETRY_MS;
       connection = null;
       connected = false;
       retry = setTimeout(() => {

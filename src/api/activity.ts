@@ -102,6 +102,7 @@ export interface StreamHandlers {
   onEvent: (e: ActivityEvent) => void;
   onStep: (s: StepEvent) => void;
   onSessions?: (ids: string[]) => void;
+  onBytes?: () => void;
 }
 
 /** Follow /activity/stream until `signal` aborts or the connection drops (resolves either way;
@@ -127,6 +128,7 @@ export async function streamActivity(
   for (;;) {
     const { done, value } = await reader.read();
     if (done) return;
+    handlers.onBytes?.();
     buffer += decoder.decode(value, { stream: true });
     const parts = buffer.split("\n\n");
     buffer = parts.pop() ?? "";

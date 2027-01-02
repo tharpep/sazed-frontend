@@ -202,7 +202,11 @@ describe("useLiveLoad", () => {
     await show();
     await ready();
     await advance(SLOW);
-    const connected = await runsOver(SLOW * 4);
+    let connected = 0;
+    for (let i = 0; i < 4; i++) {
+      await does(() => last().handlers.onBytes?.());
+      connected += await runsOver(SLOW);
+    }
     expect(connected).toBeGreaterThanOrEqual(3);
     expect(connected).toBeLessThanOrEqual(5);
     await drop();
@@ -210,6 +214,13 @@ describe("useLiveLoad", () => {
     const alone = await runsOver(QUICK * 10);
     expect(alone).toBeGreaterThanOrEqual(9);
     expect(alone).toBeLessThanOrEqual(11);
+  });
+
+  it("loads on a first ready that came late, because something may have changed meanwhile", async () => {
+    await show({ quickMs: FAR, slowMs: FAR });
+    await advance(1000);
+    await ready();
+    expect(at).toHaveLength(2);
   });
 
   it("loads when ready is heard after a drop", async () => {

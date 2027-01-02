@@ -241,6 +241,8 @@ function stretches(steps: Step[]): Step[][] {
   return joined;
 }
 
+export const BEFORE = "before";
+
 export function blocksOf(run: Trail): Block[] {
   if (!run.plan)
     return stretches(run.steps).map((steps, i, all) => {
@@ -254,12 +256,17 @@ export function blocksOf(run: Trail): Block[] {
     const later = plan.flatMap((q) => (q.from !== null && q.from > from ? [q.from] : []));
     return steps.slice(from, Math.min(steps.length, ...later));
   };
-  return plan.map((p, i) => {
+  const starts = plan.flatMap((p) => (p.from === null ? [] : [p.from]));
+  const before = steps.slice(0, Math.min(steps.length, ...starts));
+  const early: Mark = starts.length > 0 || run.state === "done" || run.state === "still" ? "done" : run.state === "asks" || run.state === "failed" ? run.state : "now";
+  const first: Block[] = before.length > 0 ? [{ id: BEFORE, title: "Before the plan", steps: before, mark: early }] : [];
+  const parts = plan.map((p, i): Block => {
     const own = p.from === null ? [] : ownSteps(p.from, i);
     const done = run.state === "done" || (p.done ?? i < at);
     const mark: Mark = p.from === null ? "next" : done ? "done" : run.state === "asks" ? "asks" : run.state === "failed" ? "failed" : "now";
     return { id: `p${i}`, n: i + 1, title: p.title, steps: own, mark };
   });
+  return [...first, ...parts];
 }
 
 export interface Line {

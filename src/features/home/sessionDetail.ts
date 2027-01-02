@@ -9,6 +9,7 @@ import type { News } from "@/lib/liveStream";
 // card sheet's Now), so a sheet open over Home never doubles the requests for an id.
 const EVERY_MS = 10_000;
 const CONNECTED_MS = 30_000;
+const AGAIN_MS = 1000;
 
 export interface DetailState {
   detail: SessionDetail | null;
@@ -21,7 +22,7 @@ interface Entry extends DetailState {
   heard: string | null;
   seq: number;
   inflight: boolean;
-  news?: News;
+  why?: News | Event;
   stale?: boolean;
 }
 
@@ -47,7 +48,7 @@ export function loadSessionDetail(id: string, heard: string | null = null) {
   if (e && (e.inflight || (!e.stale && (gone || now - e.at < EVERY_MS)))) return;
   if (e && !e.stale && heard !== null && e.heard === heard && e.detail) return;
   const seq = (e?.seq ?? 0) + 1;
-  cache.set(id, { detail: e?.detail ?? null, error: e?.error ?? null, at: now, heard: e?.heard ?? null, seq, inflight: true, news: e?.news });
+  cache.set(id, { detail: e?.detail ?? null, error: e?.error ?? null, at: now, heard: e?.heard ?? null, seq, inflight: true, why: e?.why });
   getSession(id).then(
     (detail) => {
       const cur = cache.get(id);
@@ -55,7 +56,7 @@ export function loadSessionDetail(id: string, heard: string | null = null) {
       if (!cur || cur.seq !== seq) return;
       cache.set(id, { ...cur, detail, error: null, heard: detail.last_heard_at, inflight: false });
       emit(id);
-      if (cur.stale) loadSessionDetail(id);
+      if (cur.stale) setTimeout(() => loadSessionDetail(id), AGAIN_MS);
     },
     (err) => {
       const cur = cache.get(id);
@@ -63,14 +64,14 @@ export function loadSessionDetail(id: string, heard: string | null = null) {
       const gone = err instanceof ApiError && err.status === 404;
       cache.set(id, { ...cur, error: gone ? "gone" : "failed", heard: heard ?? cur.heard, at: Date.now(), inflight: false });
       emit(id);
-      if (cur.stale) loadSessionDetail(id);
+      if (cur.stale) setTimeout(() => loadSessionDetail(id), AGAIN_MS);
     }
   );
 }
 
-function outdate(id: string, news: News) {
+function outdate(id: string, why: News | Event) {
   const e = cache.get(id);
-  if (e && e.news !== news) cache.set(id, { ...e, news, stale: true });
+  if (e && e.why !== why) cache.set(id, { ...e, why, stale: true });
 }
 
 function subscribe(listener: () => void) {
@@ -84,14 +85,15 @@ function read(id: string | null): DetailState {
 
 export function useSessionDetail(id: string | null): DetailState {
   const state = useSyncExternalStore(subscribe, () => read(id));
-  const load = useCallback(() => {
-    if (id) loadSessionDetail(id);
-  }, [id]);
-  const hears = (news: News) => {
-    if (!id || news.kind !== "sessions" || !news.ids.includes(id)) return false;
-    outdate(id, news);
-    return true;
-  };
+  const load = useCallback(
+    (why?: News | Event) => {
+      if (!id) return;
+      if (why) outdate(id, why);
+      loadSessionDetail(id);
+    },
+    [id]
+  );
+  const hears = (news: News) => !!id && news.kind === "sessions" && news.ids.includes(id);
   useLiveLoad(load, { hears, quickMs: EVERY_MS, slowMs: CONNECTED_MS, enabled: !!id });
   return state;
 }

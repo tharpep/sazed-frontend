@@ -16,10 +16,11 @@ interface Seen {
   payload: LivePayload | null;
   receivedAt: number;
   failed: boolean;
+  heard: boolean;
 }
 
 export function useLive() {
-  const [seen, setSeen] = useState<Seen>({ payload: null, receivedAt: 0, failed: false });
+  const [seen, setSeen] = useState<Seen>({ payload: null, receivedAt: 0, failed: false, heard: false });
   const [clock, setClock] = useState(() => Date.now());
   const [wokeAt, setWokeAt] = useState(0);
 
@@ -37,7 +38,7 @@ export function useLive() {
       (payload) => {
         if (!isNews()) return;
         const at = Date.now();
-        setSeen({ payload, receivedAt: at, failed: false });
+        setSeen({ payload, receivedAt: at, failed: false, heard: isConnected() });
         setClock(at);
       },
       () => isNews() && setSeen((prev) => ({ ...prev, failed: true })),
@@ -59,8 +60,8 @@ export function useLive() {
     return () => clearInterval(id);
   }, []);
 
-  const { payload, receivedAt, failed } = seen;
+  const { payload, receivedAt, failed, heard } = seen;
   const nowMs = payload ? Date.parse(payload.now) + Math.max(0, clock - receivedAt) : clock;
-  const late = payload !== null && clock - Math.max(receivedAt, wokeAt) > LATE_AFTER * (isConnected() ? SLOW_MS : QUICK_MS);
+  const late = payload !== null && clock - Math.max(receivedAt, wokeAt) > LATE_AFTER * (heard || isConnected() ? SLOW_MS : QUICK_MS);
   return { payload, nowMs, failed: failed || late, retry: load };
 }
