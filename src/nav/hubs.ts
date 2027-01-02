@@ -42,6 +42,7 @@ const COMPONENTS: Record<ViewKey, ComponentType> = {
   "system:integrations": IntegrationsPage,
   "system:counts": UsePage,
   "library:notes": NotesPage,
+  "library:lists": NotesPage,
   "library:returns": ReturnsPage,
   "library:knowledge": KnowledgePage,
   "library:journal": JournalPage,
