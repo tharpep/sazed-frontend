@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Bar } from "@/pc/Bar";
 import type { Ask, View } from "@/pc/bridge";
 
-import { VIEWS } from "./pcBar/data";
+import { PORT, VIEWS } from "./pcBar/data";
 
 export default function Mock() {
   const [search] = useSearchParams();
@@ -24,6 +24,20 @@ export default function Mock() {
     if (a.do === "run") {
       setView((v) => ({ ...v, work: { state: "running", id: a.id } }));
       timer.current = setTimeout(() => setView((v) => ({ ...v, work: VIEWS.real.view.work })), 2000);
+    }
+    if (a.do === "hush") {
+      clearTimeout(timer.current);
+      setView((v) => ({ ...v, talk: v.talk.map((t) => (t.state === "thinking" || t.state === "starting" ? { ...t, state: "stopped" } : t)) }));
+    }
+    if (a.do === "ask") {
+      const said = (length: number, state: "thinking" | "done") =>
+        setView((v) => ({ ...v, talk: [...v.talk.slice(0, -1), { asked: a.text, said: PORT.said.slice(0, length), state, why: "" }] }));
+      setView((v) => ({ ...v, talk: [...(a.more ? v.talk : []), { asked: a.text, said: "", state: "thinking", why: "" }] }));
+      const write = (length: number) => {
+        said(length, length < PORT.said.length ? "thinking" : "done");
+        if (length < PORT.said.length) timer.current = setTimeout(() => write(length + 8), 80);
+      };
+      timer.current = setTimeout(() => write(8), 1000);
     }
   }, []);
   return (

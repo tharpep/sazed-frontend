@@ -4,22 +4,26 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { Bar } from "./Bar";
-import type { Ask, Report, View } from "./bridge";
+import type { Ask, Report, Turn, View } from "./bridge";
 import { headline } from "./words";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const finding = (id: string, level: "fix" | "look" = "fix") => ({ id, level, title: `T ${id}`, detail: `D ${id}`, means: `M ${id}`, next: `N ${id}` });
 const REPORT: Report = { findings: [finding("a"), finding("b", "look")], passed: [], unchecked: [] };
-const home: View = { routines: [{ id: "health", name: "Check my PC", does: "Crashes" }], sazed: "ready", work: null };
+const home: View = { routines: [{ id: "health", name: "Check my PC", does: "Crashes" }], sazed: "ready", work: null, talk: [] };
 const done: View = { ...home, work: { state: "done", id: "health", at: "Jan 1, 2:14 pm", report: REPORT } };
 const running: View = { ...home, work: { state: "running", id: "health" } };
+
+const turn = (asked: string, said: string, state: Turn["state"] = "done", why = ""): Turn => ({ asked, said, state, why });
+const talking = (...talk: Turn[]): View => ({ ...home, talk });
 
 let box: HTMLElement;
 let root: Root;
 const ask = vi.fn<(a: Ask) => void>();
 const asked = () => ask.mock.calls.map(([a]) => a).filter((a) => a.do !== "size");
 const draw = (view: View) => act(async () => root.render(<Bar view={view} ask={ask} />));
+const click = (name: string) => act(async () => [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === name)!.click());
 const field = () => box.querySelector("input")!;
 const press = (key: string) => act(async () => void field().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
 const type = (text: string) =>
@@ -68,12 +72,117 @@ it("moves through the findings with the arrows and unfolds one with Enter", asyn
   expect(box.textContent).not.toContain("M b D b");
 });
 
-it("says so when nothing has the typed name, and Enter does nothing", async () => {
+it("asks what was typed when no routine has that name", async () => {
   await draw(done);
-  await type("what is the weather");
-  expect(box.textContent).toContain("Nothing here has that name");
+  await type(" What is a mutex? ");
+  expect(box.textContent).not.toContain("Check my PC");
+  await press("Enter");
+  expect(asked()).toEqual([{ do: "ask", text: "What is a mutex?", more: false }]);
+  await draw(talking(turn("What is a mutex?", "", "starting")));
+  expect(box.textContent).toContain("Starting the local model");
+});
+
+it("offers the routine first and the question second while a name is typed", async () => {
+  await draw(home);
+  await type("check");
+  await press("ArrowDown");
+  await press("Enter");
+  expect(asked()).toEqual([{ do: "ask", text: "check", more: false }]);
+});
+
+it("keeps the answer on screen while a follow-up is typed, and sends it only once the answer is done", async () => {
+  await draw(talking(turn("one", "First", "thinking")));
+  await press("Enter");
+  await type("check");
+  expect(box.textContent).toContain("First");
   await press("Enter");
   expect(asked()).toEqual([]);
+  await draw(talking(turn("one", "First")));
+  await press("Enter");
+  expect(asked()).toEqual([{ do: "ask", text: "check", more: true }]);
+  expect(field().value).toBe("");
+});
+
+it("stops an answer, tries a failed one again with Enter, and starts over", async () => {
+  await draw(talking(turn("one", "", "thinking")));
+  await press("Enter");
+  await click("New question");
+  expect(box.textContent).toContain("Check my PC");
+  await type("");
+  await press("Enter");
+  await click("Stop");
+  await draw(talking(turn("one", "", "failed", "No model")));
+  expect(box.textContent).toContain("No model");
+  await press("Enter");
+  expect(asked()).toEqual([{ do: "hush" }, { do: "ask", text: "one", more: true }]);
+  await draw(talking(turn("one", "First")));
+  await click("New question");
+  expect(box.textContent).toContain('Back to "one"');
+});
+
+it("shows the question at once, so a second Enter starts nothing", async () => {
+  await draw(talking(turn("old", "Old answer")));
+  await type("new");
+  await press("Enter");
+  expect(box.textContent).toContain("Thinking");
+  expect(box.textContent).not.toContain("Old answer");
+  await press("Enter");
+  expect(asked()).toEqual([{ do: "ask", text: "new", more: false }]);
+});
+
+it("follows a growing answer until the arrows or the wheel move it", async () => {
+  const followed = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+  const grow = (said: string) => draw(talking(turn("one", said, "thinking")));
+  await grow("a");
+  await press("Enter");
+  followed.mockClear();
+  await grow("a b");
+  expect(followed).toHaveBeenCalledTimes(1);
+  await press("ArrowDown");
+  await grow("a b c");
+  expect(followed).toHaveBeenCalledTimes(1);
+  await draw(talking(turn("one", "a b c"), turn("two", "", "thinking")));
+  expect(followed).toHaveBeenCalledTimes(2);
+  await act(async () => void box.querySelector(".overflow-y-auto")!.dispatchEvent(new WheelEvent("wheel", { bubbles: true })));
+  await draw(talking(turn("one", "a b c"), turn("two", "d", "thinking")));
+  expect(followed).toHaveBeenCalledTimes(2);
+  followed.mockRestore();
+});
+
+it("says how each answer ended", async () => {
+  const ends: [Turn, string, string][] = [
+    [turn("one", "First"), "Answered", "It can be wrong"],
+    [turn("one", "First", "cut"), "Answered", "got too long"],
+    [turn("one", "", "stopped"), "Stopped", "Runs on this PC"],
+    [turn("one", "First", "failed", "W"), "The answer broke off", "W"],
+    [turn("one", "", "failed", "W"), "No answer this time", "W"],
+  ];
+  await draw(talking(ends[0][0]));
+  await press("Enter");
+  for (const [end, news, words] of ends) {
+    await draw(talking(end));
+    expect(box.querySelector('[role="status"]')!.textContent).toBe(news);
+    expect(box.textContent).toContain(words);
+  }
+});
+
+it("refuses a question that is too long and says so", async () => {
+  await draw(home);
+  await type("a".repeat(4001));
+  await press("Enter");
+  expect(box.textContent).toContain("Keep it under 4,000 characters");
+  expect(asked()).toEqual([]);
+});
+
+it("shows an answer's text as text: no link, no picture, no page code", async () => {
+  await draw(talking(turn("one", "[here](https://a.example/x) www.b.example me@c.example ![cat](https://a.example/c.png) <b>bold</b>\n\n```\ndir\n```")));
+  await press("Enter");
+  expect(box.querySelector("a, img, b")).toBeNull();
+  expect(box.textContent).toContain("here (https://a.example/x) www.b.example me@c.example");
+  const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+  await click("Copy");
+  expect(copy).toHaveBeenCalledWith("dir");
+  copy.mockRestore();
 });
 
 it("keeps the result on screen when only a space is typed", async () => {

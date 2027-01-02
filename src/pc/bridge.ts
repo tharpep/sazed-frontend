@@ -24,10 +24,18 @@ export type Work =
   | { state: "done"; id: string; at: string; report: Report }
   | { state: "failed"; id: string; why: string };
 
+export interface Turn {
+  asked: string;
+  said: string;
+  state: "starting" | "thinking" | "done" | "cut" | "stopped" | "failed";
+  why: string;
+}
+
 export interface View {
   routines: Routine[];
   sazed: "ready" | "away" | "off";
   work: Work | null;
+  talk: Turn[];
 }
 
 export type Ask =
@@ -36,6 +44,8 @@ export type Ask =
   | { do: "size"; height: number }
   | { do: "run"; id: string }
   | { do: "stop" }
+  | { do: "ask"; text: string; more: boolean }
+  | { do: "hush" }
   | { do: "hide" };
 
 export interface FromApp {

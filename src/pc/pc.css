@@ -2,6 +2,7 @@
 @import "../styles/globals.css";
 @source "../components/ui/button.tsx";
 @source "../components/ui/input.tsx";
+@source "../components/ui/table.tsx";
 @source "../components/system/tone.ts";
 
 html,
