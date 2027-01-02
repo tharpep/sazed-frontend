@@ -24,6 +24,7 @@ vi.mock("./useVoice", () => ({
   }),
 }));
 vi.mock("./TalkBar", () => ({ TalkBar: () => null }));
+vi.mock("@/lib/liveStream", () => ({ listen: () => () => undefined, isConnected: () => false }));
 
 import { apiFetch, gatewayFetch } from "@/api/client";
 
