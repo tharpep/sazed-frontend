@@ -111,15 +111,70 @@ it("stops an answer, tries a failed one again with Enter, and starts over", asyn
   expect(box.textContent).toContain("No model");
   await press("Enter");
   expect(asked()).toEqual([{ do: "hush" }, { do: "ask", text: "one", more: true }]);
+  await draw(talking(turn("one", "First")));
   await click("New question");
   expect(box.textContent).toContain('Back to "one"');
 });
 
+it("shows the question at once, so a second Enter starts nothing", async () => {
+  await draw(talking(turn("old", "Old answer")));
+  await type("new");
+  await press("Enter");
+  expect(box.textContent).toContain("Thinking");
+  expect(box.textContent).not.toContain("Old answer");
+  await press("Enter");
+  expect(asked()).toEqual([{ do: "ask", text: "new", more: false }]);
+});
+
+it("follows a growing answer until the arrows or the wheel move it", async () => {
+  const followed = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+  const grow = (said: string) => draw(talking(turn("one", said, "thinking")));
+  await grow("a");
+  await press("Enter");
+  followed.mockClear();
+  await grow("a b");
+  expect(followed).toHaveBeenCalledTimes(1);
+  await press("ArrowDown");
+  await grow("a b c");
+  expect(followed).toHaveBeenCalledTimes(1);
+  await draw(talking(turn("one", "a b c"), turn("two", "", "thinking")));
+  expect(followed).toHaveBeenCalledTimes(2);
+  await act(async () => void box.querySelector(".overflow-y-auto")!.dispatchEvent(new WheelEvent("wheel", { bubbles: true })));
+  await draw(talking(turn("one", "a b c"), turn("two", "d", "thinking")));
+  expect(followed).toHaveBeenCalledTimes(2);
+  followed.mockRestore();
+});
+
+it("says how each answer ended", async () => {
+  const ends: [Turn, string, string][] = [
+    [turn("one", "First"), "Answered", "It can be wrong"],
+    [turn("one", "First", "cut"), "Answered", "got too long"],
+    [turn("one", "", "stopped"), "Stopped", "Runs on this PC"],
+    [turn("one", "First", "failed", "W"), "The answer broke off", "W"],
+    [turn("one", "", "failed", "W"), "No answer this time", "W"],
+  ];
+  await draw(talking(ends[0][0]));
+  await press("Enter");
+  for (const [end, news, words] of ends) {
+    await draw(talking(end));
+    expect(box.querySelector('[role="status"]')!.textContent).toBe(news);
+    expect(box.textContent).toContain(words);
+  }
+});
+
+it("refuses a question that is too long and says so", async () => {
+  await draw(home);
+  await type("a".repeat(4001));
+  await press("Enter");
+  expect(box.textContent).toContain("Keep it under 4,000 characters");
+  expect(asked()).toEqual([]);
+});
+
 it("shows an answer's text as text: no link, no picture, no page code", async () => {
-  await draw(talking(turn("one", "[here](https://a.example/x) ![cat](https://a.example/c.png) <b>bold</b>\n\n```\ndir\n```")));
+  await draw(talking(turn("one", "[here](https://a.example/x) www.b.example me@c.example ![cat](https://a.example/c.png) <b>bold</b>\n\n```\ndir\n```")));
   await press("Enter");
   expect(box.querySelector("a, img, b")).toBeNull();
-  expect(box.textContent).toContain("here (https://a.example/x)");
+  expect(box.textContent).toContain("here (https://a.example/x) www.b.example me@c.example");
   const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
   await click("Copy");
   expect(copy).toHaveBeenCalledWith("dir");

@@ -21,6 +21,6 @@ export const answering = ({ state }: Turn) => state === "starting" || state === 
 
 export function answerNews(turn: Turn): string {
   if (answering(turn)) return "Answering";
-  if (turn.state === "failed") return "No answer this time";
+  if (turn.state === "failed") return turn.said ? "The answer broke off" : "No answer this time";
   return turn.state === "stopped" ? "Stopped" : "Answered";
 }

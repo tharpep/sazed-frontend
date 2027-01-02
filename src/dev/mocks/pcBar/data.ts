@@ -79,6 +79,8 @@ export const VIEWS: Record<string, { view: View; onWork?: boolean }> = {
   thinking: { view: talk(PORT, turn("and how do I stop it?", "", "thinking")), onWork: true },
   long: { view: talk(LONG), onWork: true },
   stopped: { view: talk(turn(PORT.asked, "1. Open **PowerShell**.", "stopped")), onWork: true },
+  stoppedearly: { view: talk(turn(PORT.asked, "", "stopped")), onWork: true },
+  brokeoff: { view: talk(turn(PORT.asked, "1. Open **PowerShell**.", "failed", "The local model stopped before it finished.")), onWork: true },
   noanswer: { view: talk(turn(PORT.asked, "", "failed", "The local part isn't installed on this PC.")), onWork: true },
   both: { view: { ...talk(LONG), work: done(REPORT) } },
 };

@@ -27,7 +27,7 @@ export default function Mock() {
     }
     if (a.do === "hush") {
       clearTimeout(timer.current);
-      setView((v) => ({ ...v, talk: v.talk.map((t) => (t.state === "thinking" ? { ...t, state: "stopped" } : t)) }));
+      setView((v) => ({ ...v, talk: v.talk.map((t) => (t.state === "thinking" || t.state === "starting" ? { ...t, state: "stopped" } : t)) }));
     }
     if (a.do === "ask") {
       const said = (length: number, state: "thinking" | "done") =>

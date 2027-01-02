@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Check, Copy, CornerDownLeft, LoaderCircle, Plus } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -7,18 +7,18 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 import type { Turn } from "./bridge";
-import { answering } from "./words";
+import { answering, answerNews } from "./words";
 
-function CopyButton({ text, name }: { text: () => string; name: string }) {
-  const [copied, setCopied] = useState(false);
+function CopyButton({ text, name, className }: { text: () => string; name: string; className?: string }) {
+  const [label, setLabel] = useState("");
   useEffect(() => {
-    if (!copied) return;
-    const back = setTimeout(() => setCopied(false), 1500);
+    if (!label) return;
+    const back = setTimeout(() => setLabel(""), 1500);
     return () => clearTimeout(back);
-  }, [copied]);
+  }, [label]);
   return (
-    <Button variant="outline" size="sm" onClick={() => void navigator.clipboard.writeText(text()).then(() => setCopied(true), () => {})}>
-      {copied ? <Check /> : <Copy />} {copied ? "Copied" : name}
+    <Button variant="outline" size="sm" className={className} onClick={() => void navigator.clipboard.writeText(text()).then(() => setLabel("Copied"), () => setLabel("Couldn't copy"))}>
+      {label === "Copied" ? <Check /> : <Copy />} {label || name}
     </Button>
   );
 }
@@ -30,12 +30,13 @@ function Block({ children }: { children?: ReactNode }) {
       <pre ref={code} className="min-w-0 flex-1 self-center font-mono text-meta whitespace-pre-wrap [overflow-wrap:anywhere] select-text">
         {children}
       </pre>
-      <CopyButton name="Copy" text={() => code.current?.textContent?.trimEnd() ?? ""} />
+      <CopyButton name="Copy" className="group-data-writing:hidden" text={() => code.current?.textContent?.trimEnd() ?? ""} />
     </div>
   );
 }
 
 const PLUGINS = [remarkGfm];
+const bare = (address: string) => address.replace(/^https?:\/\//i, "").replace(/\/$/, "");
 const head: Components["h1"] = ({ children }) => <p className="font-semibold">{children}</p>;
 const PARTS: Components = {
   h1: head,
@@ -51,10 +52,10 @@ const PARTS: Components = {
   ),
   li: ({ children }) => <li className="space-y-1">{children}</li>,
   strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
-  a: ({ href, children }) => (
+  a: ({ href = "", children }) => (
     <span>
       {children}
-      {href && String(children) !== href && ` (${href})`}
+      {/^https?:/i.test(href) && bare(String(children)) !== bare(href) && ` (${href})`}
     </span>
   ),
   img: ({ alt }) => <span>{alt}</span>,
@@ -68,9 +69,9 @@ const PARTS: Components = {
   td: ({ children }) => <TableCell className="align-top whitespace-normal">{children}</TableCell>,
 };
 
-const Said = memo(function Said({ text }: { text: string }) {
+const Said = memo(function Said({ text, writing }: { text: string; writing: boolean }) {
   return (
-    <div className="space-y-2.5 text-body [overflow-wrap:anywhere] text-ink">
+    <div data-writing={writing || undefined} className="group space-y-2.5 text-body [overflow-wrap:anywhere] text-ink">
       <ReactMarkdown remarkPlugins={PLUGINS} components={PARTS}>
         {text}
       </ReactMarkdown>
@@ -82,24 +83,24 @@ interface Props {
   turns: Turn[];
   again: () => void;
   fresh: () => void;
+  held: RefObject<boolean>;
 }
 
-export function Talk({ turns, again, fresh }: Props) {
+export function Talk({ turns, again, fresh, held }: Props) {
   const newest = useRef<HTMLDivElement>(null);
-  const moved = useRef(false);
   const last = turns[turns.length - 1];
   useEffect(() => {
-    moved.current = false;
-  }, [turns.length, last.asked]);
+    held.current = false;
+  }, [turns.length, last.asked, held]);
   useEffect(() => {
-    if (!moved.current) newest.current?.scrollIntoView({ block: "start" });
-  }, [turns.length, last.said, last.state]);
+    if (!held.current) newest.current?.scrollIntoView({ block: "start" });
+  }, [turns.length, last.said, last.state, held]);
   return (
-    <div className="flex flex-col divide-y divide-line" onWheel={() => (moved.current = true)}>
+    <div className="flex flex-col divide-y divide-line">
       {turns.map((turn, i) => (
         <div key={i} ref={turn === last ? newest : undefined} className="flex flex-col gap-3 p-4">
           <p className="text-meta [overflow-wrap:anywhere] text-muted-foreground">{turn.asked}</p>
-          {turn.said && <Said text={turn.said} />}
+          {turn.said && <Said text={turn.said} writing={answering(turn)} />}
           {answering(turn) && !turn.said && (
             <p className="flex items-center gap-2.5 text-body text-ink-2">
               <LoaderCircle aria-hidden="true" className="size-4 text-primary motion-safe:animate-spin" />
@@ -110,7 +111,7 @@ export function Talk({ turns, again, fresh }: Props) {
           {turn.state === "cut" && <p className="text-meta text-warn">The answer got too long and ends here.</p>}
           {turn.state === "failed" && (
             <>
-              <p className="text-title font-semibold text-ink">{turn.said ? "The answer broke off" : "No answer this time"}</p>
+              <p className="text-title font-semibold text-ink">{answerNews(turn)}</p>
               <p className="text-body [overflow-wrap:anywhere] text-ink-2 select-text">{turn.why}</p>
             </>
           )}
