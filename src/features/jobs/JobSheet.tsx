@@ -20,6 +20,8 @@ import { HowItWent } from "@/features/steps/HowItWent";
 import { missesMiddle, stepsOfJob } from "@/features/steps/jobEvents";
 import { fromJob } from "@/features/steps/model";
 import { TrailMap } from "@/features/steps/Trail";
+import { useLiveLoad } from "@/hooks/useLiveLoad";
+import type { News } from "@/lib/liveStream";
 import { cn } from "@/lib/utils";
 
 import { DispatchPreview, fullPlan } from "./DispatchPreview";
@@ -42,16 +44,24 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
   const [busy, setBusy] = useState(false);
   const [followUp, setFollowUp] = useState("");
   const shown = useRef(jobId);
+  const sent = useRef(0);
+  const applied = useRef(0);
 
   const load = useCallback(async () => {
     if (!jobId) return;
+    const id = ++sent.current;
+    const isNews = () => {
+      if (shown.current !== jobId || id < applied.current) return false;
+      applied.current = id;
+      return true;
+    };
     try {
       const next = await getJob(jobId);
-      if (shown.current !== jobId) return;
+      if (!isNews()) return;
       setJob(next);
       setError(null);
     } catch (err) {
-      if (shown.current === jobId) setError(errorText(err));
+      if (isNews()) setError(errorText(err));
     }
   }, [jobId]);
 
@@ -64,11 +74,9 @@ export function JobSheet({ jobId, onClose, onChanged, onOpenJob }: Props) {
     load();
   }, [jobId, load]);
 
-  useEffect(() => {
-    if (!job || !ACTIVE_STATUSES.includes(job.status)) return;
-    const id = setTimeout(load, 3000);
-    return () => clearTimeout(id);
-  }, [job, load]);
+  const ofThisJob = (news: News) =>
+    (news.kind === "step" && news.job === jobId) || (news.kind === "activity" && news.event.refs?.job === jobId);
+  useLiveLoad(load, { hears: ofThisJob, quickMs: 3000, slowMs: 15_000, enabled: !!job && ACTIVE_STATUSES.includes(job.status) });
 
   async function act(fn: () => Promise<unknown>) {
     const id = jobId;

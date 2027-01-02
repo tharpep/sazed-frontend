@@ -23,6 +23,7 @@ export const SOURCE_WORDS: Record<string, string> = {
   held: "held actions",
   plans: "maps",
   recent: "recent results",
+  trails: "the steps on each row",
 };
 
 export const LIST_SOURCES = ["command", "open_sessions"];

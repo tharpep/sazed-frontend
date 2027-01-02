@@ -7,7 +7,8 @@ import { errorText } from "@/api/homelab";
 import { ListRow, ListSection, Note } from "@/components/system";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { useVisiblePoll } from "@/hooks/useVisiblePoll";
+import { useLiveLoad } from "@/hooks/useLiveLoad";
+import type { News } from "@/lib/liveStream";
 import { cn } from "@/lib/utils";
 
 import {
@@ -32,6 +33,9 @@ type Verdict = "approve" | "deny";
 
 const NOTE_SHOWN_MS = 10_000;
 const REFUSED_NOTE = "Didn't run.";
+const CONNECTED_MS = 20_000;
+
+const hears = (news: News) => news.kind === "activity" || news.kind === "sessions";
 
 const TOOL_ICON: Record<string, ReactNode> = {
   send_email: <Mail />,
@@ -104,7 +108,7 @@ function useHeldActions(rootRef: RefObject<HTMLElement | null>, noteRef: RefObje
       }
     );
   }, [commit]);
-  useVisiblePoll(load, COMMAND_POLL_MS);
+  useLiveLoad(load, { hears, quickMs: COMMAND_POLL_MS, slowMs: CONNECTED_MS });
 
   const calmId = notices.find((n) => !n.warn)?.id;
   useEffect(() => {

@@ -10,15 +10,46 @@ vi.mock("@/api/sessions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/sessions")>()),
   getSession: vi.fn(() => new Promise(() => undefined)),
 }));
+vi.mock("@/api/activity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/activity")>()),
+  streamActivity: vi.fn(),
+}));
 vi.mock("@ricky0123/vad-web", () => ({ MicVAD: { new: vi.fn() } }));
 
+import { streamActivity, type StreamHandlers } from "@/api/activity";
 import { getLive } from "@/api/live";
 
 import { RECIPES, TIDE, computer, done, on, openUnit, payload, secondsAgo, toMerge, toRead } from "./liveFixtures";
-import { advance, installHarness, mount, one, pill, press, serve, tappable, text } from "./liveHarness";
+import { advance, installHarness, mount, one, pill, press, rowOf, serve, tappable, text } from "./liveHarness";
 import { button, mountNow, numbersIn, panel, panelText, panelTitle, partBox, row, tap } from "./nowHarness";
 
 installHarness("phone");
+
+interface Conn {
+  handlers: StreamHandlers & { onSessions?: (ids: string[]) => void };
+  drop: () => void;
+}
+
+const conns: Conn[] = [];
+const last = () => conns[conns.length - 1];
+
+beforeEach(() => {
+  conns.length = 0;
+  vi.mocked(streamActivity).mockImplementation(
+    (_after, handlers, signal) =>
+      new Promise<void>((resolve, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("aborted")));
+        conns.push({ handlers, drop: resolve });
+      }),
+  );
+});
+
+async function hear(fn: () => void) {
+  await act(async () => {
+    fn();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
 
 const calls = () => vi.mocked(getLive).mock.calls.length;
 
@@ -550,5 +581,131 @@ describe("the Now map after its first review", () => {
       expect([nav.hub, nav.view.work]).toEqual(["work", "now"]);
       expect(partBox("Dishes")).toBeTruthy();
     });
+  });
+});
+
+describe("LivePanel on the stream", () => {
+  const ready = () => hear(() => last().handlers.onReady());
+
+  const countOver = async (ms: number) => {
+    const before = calls();
+    await advance(ms);
+    return calls() - before;
+  };
+
+  it("asks every 15 seconds while connected, and every 5 again after a drop", async () => {
+    serve(payload());
+    await mount();
+    await ready();
+    await advance(20_000);
+    let connected = 0;
+    for (let i = 0; i < 4; i++) {
+      await hear(() => last().handlers.onBytes?.());
+      connected += await countOver(15_000);
+    }
+    expect(connected).toBeGreaterThanOrEqual(3);
+    expect(connected).toBeLessThanOrEqual(5);
+    await hear(() => last().drop());
+    await advance(20_000);
+    const alone = await countOver(50_000);
+    expect(alone).toBeGreaterThanOrEqual(9);
+    expect(alone).toBeLessThanOrEqual(11);
+  });
+
+  it("asks at once for a step, a session or an activity notice", async () => {
+    serve(payload());
+    await mount();
+    await ready();
+    const notices = [
+      () => last().handlers.onStep({ job: "j-1", at: secondsAgo(0), event: {} }),
+      () => last().handlers.onSessions?.(["u1"]),
+      () => last().handlers.onEvent({ id: 1, at: secondsAgo(0), kind: "job", title: "x", status: "ok", trace: null, refs: {}, duration_ms: null }),
+    ];
+    for (const notice of notices) {
+      await advance(2000);
+      const before = calls();
+      await hear(notice);
+      expect(calls()).toBe(before + 1);
+    }
+  });
+
+  it("never calls a connected quiet page old", async () => {
+    serve(payload());
+    await mount();
+    await ready();
+    for (let s = 1; s <= 90; s++) {
+      if (s % 20 === 0) await hear(() => last().handlers.onBytes?.());
+      await advance(1000);
+      expect([s, pill().textContent?.trim()]).toEqual([s, "live"]);
+    }
+  });
+
+  it("does not read old the moment the stream drops", async () => {
+    vi.mocked(getLive).mockImplementation(() => new Promise(() => undefined));
+    await mount();
+    vi.mocked(getLive).mockResolvedValueOnce(payload());
+    await hear(() => last().handlers.onReady());
+    await advance(5000);
+    await hear(() => last().handlers.onSessions?.(["u1"]));
+    await advance(18_000);
+    await hear(() => last().drop());
+    await advance(1000);
+    expect(pill().textContent?.trim()).toBe("live");
+  });
+
+  it("calls a connected page old after three slow intervals with no answer", async () => {
+    vi.mocked(getLive).mockImplementation(() => new Promise(() => undefined));
+    vi.mocked(getLive).mockResolvedValueOnce(payload());
+    await mount();
+    await ready();
+    await advance(40_000);
+    expect(pill().textContent).toContain("live");
+    await advance(7000);
+    expect(pill().textContent).toContain("old");
+  });
+});
+
+describe("a run that finishes while you watch", () => {
+  const OLD = done({ id: "j1", title: "Backfill the digest" });
+  const ALSO = done({ id: "j2", title: "Tidy the seed list" });
+  const NEW = done({ id: "j3", title: "Compare note tools" });
+  const TITLES = [OLD.title, ALSO.title, NEW.title];
+
+  const chain = (title: string, others: string[]) => {
+    const row = others.length ? rowOf(title, [title, ...others]) : one(title);
+    const around = [row, ...row.querySelectorAll("*")];
+    if (!others.length) for (let up = row.parentElement; up; up = up.parentElement) around.push(up);
+    return around.map((el) => el.getAttribute("class") ?? "").join(" ");
+  };
+  const ENTERS = /starting:/;
+
+  it("grows in, with motion off on request, while the first draw has no such row", async () => {
+    serve(payload({ recent: [OLD, ALSO] }), payload({ recent: [NEW, OLD, ALSO] }));
+    await mount();
+    expect(chain(OLD.title, [ALSO.title])).not.toMatch(ENTERS);
+    expect(chain(ALSO.title, [OLD.title])).not.toMatch(ENTERS);
+    await advance(5000);
+    const rest = (title: string) => TITLES.filter((t) => t !== title);
+    expect(chain(NEW.title, rest(NEW.title))).toMatch(ENTERS);
+    expect(chain(NEW.title, rest(NEW.title))).toContain("motion-reduce:");
+    expect(chain(OLD.title, rest(OLD.title))).not.toMatch(ENTERS);
+    expect(chain(ALSO.title, rest(ALSO.title))).not.toMatch(ENTERS);
+  });
+
+  it("grows in when it is the first run to finish on a page that showed none", async () => {
+    serve(payload(), payload({ recent: [NEW] }));
+    await mount();
+    await advance(5000);
+    expect(chain(NEW.title, [])).toMatch(ENTERS);
+  });
+
+  it.each([
+    ["done", "Done"],
+    ["failed", "Failed"],
+  ] as const)("reads a finished card that is %s as a job's outcome, ignoring keys it does not know", async (outcome, word) => {
+    const card = { ...done({ id: "c1", title: "Sort the jars", outcome }), kind: "card" as const, card_id: "item:c1", extra: 1 };
+    serve(payload({ recent: [card, OLD] }));
+    await mount();
+    expect(rowOf("Sort the jars", ["Sort the jars", OLD.title]).textContent).toContain(word);
   });
 });

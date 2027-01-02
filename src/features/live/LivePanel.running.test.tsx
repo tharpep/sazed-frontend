@@ -13,6 +13,10 @@ vi.mock("@/api/sessions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/sessions")>()),
   getSession: vi.fn(),
 }));
+vi.mock("@/api/activity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/activity")>()),
+  streamActivity: vi.fn(() => new Promise(() => undefined)),
+}));
 vi.mock("@ricky0123/vad-web", () => ({ MicVAD: { new: vi.fn() } }));
 
 import { ApiError, apiFetch } from "@/api/client";
@@ -611,5 +615,121 @@ describe.each(VIEWPORTS)("running work on the Now map on a %s", (viewport: Viewp
     expect(text()).not.toContain(ATLAS);
     await tap(button(/^Idle sessions/));
     expect(one(ATLAS)).toBeTruthy();
+  });
+});
+
+describe.each(VIEWPORTS)("a session's plan and trail on a %s", (viewport: Viewport) => {
+  installHarness(viewport);
+
+  const PLAN = [
+    { title: "Read the old screen", status: "completed" as const, began_at: secondsAgo(540) },
+    { title: "Draw the layout", status: "completed" as const, began_at: secondsAgo(480) },
+    { title: "Wire the buttons", status: "in_progress" as const, began_at: secondsAgo(420) },
+    { title: "Write the tests", status: "pending" as const },
+    { title: "Open the pull request", status: "pending" as const, began_at: null },
+  ];
+  const RUNS: [string, number, number][] = [
+    ["Read", 3, 0],
+    ["Edit", 2, 0],
+    ["Bash", 2, 0],
+  ];
+  const PULSE = "18 steps in the last 5 minutes";
+  const QUESTION = "Should the old rows move now, or should both be kept?";
+  const DOING = "Step 3 of 5: Wire the buttons to the new save path, then check it";
+  const titles = [TRAIL, RECIPE];
+  const other = openUnit({ id: "u2", title: RECIPE, state: "your_turn" });
+  const rowFor = async (over: Parameters<typeof openUnit>[0], computers = [computer()]) => {
+    serve(payload({ computers, open: [openUnit(over), other] }));
+    await mount();
+    return rowOf(TRAIL, titles);
+  };
+  const drawnSteps = (row: Element) => images(row).filter((name) => name !== PULSE && /step/i.test(name ?? ""));
+
+  it("shows how far a plan is before the current part's title, with the plan's line and the pulse", async () => {
+    const row = await rowFor({ plan: PLAN, trail: RUNS, doing: "Step 3 of 5: Old words" });
+    expect(row.textContent).toMatch(/3\/5\s*Wire the buttons/);
+    expect(row.textContent).not.toContain("Step 3 of 5");
+    expect(row.textContent).not.toContain("Old words");
+    expect(drawnSteps(row)).toEqual(["Step 3 of 5"]);
+    expect(images(row)).toContain(PULSE);
+  });
+
+  it.each([
+    ["working", "Step 2 of 7: Try it"],
+    ["needs_you", "Wants your OK to go on"],
+  ] as const)("draws the trail under a %s row with no plan", async (state, words) => {
+    const row = await rowFor({ state, asks: "Wants your OK to go on", trail: RUNS });
+    expect(row.textContent).toContain(words);
+    expect(row.textContent).not.toMatch(/\d\/\d/);
+    expect(drawnSteps(row)).toEqual(["7 steps"]);
+  });
+
+  it.each([
+    ["neither key", {}],
+    ["both null", { plan: null, trail: null }],
+    ["both empty", { plan: [], trail: [] }],
+  ])("keeps today's row when it has %s", async (_name, over) => {
+    const row = await rowFor(over);
+    expect(row.textContent).toContain("Step 2 of 7: Try it");
+    expect(row.textContent).not.toMatch(/\d\/\d/);
+    expect(drawnSteps(row)).toEqual([]);
+  });
+
+  it("falls back to the trail once every part is completed", async () => {
+    const row = await rowFor({ plan: PLAN.map((p) => ({ ...p, status: "completed" as const })), trail: RUNS });
+    expect(row.textContent).not.toMatch(/\d\/\d/);
+    expect(drawnSteps(row)).toEqual(["7 steps"]);
+  });
+
+  it.each([
+    ["an idle", { state: "your_turn" as const }, [computer()]],
+    ["a lost", {}, [silentPc()]],
+  ])("draws neither plan nor trail on %s row", async (_name, over, computers) => {
+    const row = await rowFor({ ...over, plan: PLAN, trail: RUNS }, computers);
+    expect(row.textContent).not.toMatch(/\d\/\d/);
+    expect(drawnSteps(row)).toEqual([]);
+  });
+
+  const main = [1, 2, 3, 4, 5].map((n) => step(n, `Main step ${n}`));
+  const openRow = async (over: Parameters<typeof openUnit>[0]) => {
+    vi.mocked(getSession).mockReset();
+    vi.mocked(getSession).mockResolvedValue({ ...detail(agent(null, main)), plan: over?.plan, main_steps: main.length } as SessionDetail);
+    serve(payload({ open: [openUnit(over)] }));
+    await mount();
+    await open(TRAIL);
+  };
+
+  it("names the coming parts in an opened row, shows the current part's steps and drops the repeated line", async () => {
+    await openRow({ plan: PLAN, doing: DOING });
+    for (const p of PLAN) expect(text()).toContain(p.title);
+    expect(byText(/^Main step \d$/).map((el) => el.textContent)).toEqual(["Main step 3", "Main step 4", "Main step 5"]);
+    expect(text()).not.toContain(DOING);
+    expect(images(document.body)).toContain("In flight");
+    expect(images(document.body)).not.toContain("Needs you");
+  });
+
+  it("marks the current part as waiting for you when the session asks", async () => {
+    await openRow({ plan: PLAN, state: "needs_you", asks: QUESTION });
+    expect(text()).toContain("Write the tests");
+    expect(images(document.body)).toContain("Needs you");
+    expect(images(document.body)).not.toContain("In flight");
+  });
+
+  it("keeps the line about what it is doing when no plan is drawn", async () => {
+    await openRow({ doing: DOING });
+    expect(text()).toContain(DOING.replace("Step 3 of 5: ", ""));
+    expect(text()).not.toContain("Write the tests");
+  });
+
+  it("says in words that the steps on each row failed to load", async () => {
+    serve(payload({ degraded: ["trails"] }));
+    await mount();
+    expect(text()).toContain("Couldn't load the steps on each row.");
+  });
+
+  it("says the same on the Now map", async () => {
+    serve(payload({ degraded: ["trails"] }));
+    await mountNow();
+    expect(text()).toContain("the steps on each row");
   });
 });

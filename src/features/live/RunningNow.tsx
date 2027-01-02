@@ -6,8 +6,8 @@ import type { LiveComputer, LiveOpenState, LiveOpenUnit, LiveUnitKind } from "@/
 import { getSession, type SessionDetail, type SessionStep } from "@/api/sessions";
 import { ListMore, ListRow, ListSection, SectionHead } from "@/components/system";
 import { Button } from "@/components/ui/button";
-import { fromSession } from "@/features/steps/model";
-import { TrailMap } from "@/features/steps/Trail";
+import { currentPart, fromRuns, fromSession, planOf, type Trail, type TrailState } from "@/features/steps/model";
+import { TrailLine, TrailMap } from "@/features/steps/Trail";
 import { cn } from "@/lib/utils";
 
 import { plural, secondsBetween, span } from "./format";
@@ -73,14 +73,23 @@ function summary(units: LiveOpenUnit[]): { text: string; warn: boolean } | null 
   return count("working") > 0 ? { text: `${count("working")} working`, warn: false } : null;
 }
 
-function line(unit: LiveOpenUnit, asOfMs: number, lost: boolean): { text: string; warn: boolean } {
+function line(unit: LiveOpenUnit, asOfMs: number, lost: boolean, part?: string): { text: string; warn: boolean } {
   if (unit.state === "needs_you" && lost) return { text: "It was waiting for you", warn: false };
   if (unit.state === "needs_you") return { text: unit.asks ?? "Waits for your answer", warn: true };
   if (unit.state === "your_turn") return { text: unit.doing ? `Last on: ${unit.doing.replace(STEP, "")}` : "Finished its turn", warn: false };
   const still = lost ? 0 : stillFor(unit, asOfMs);
   if (still > LONG_AFTER_S) return { text: "May be stuck", warn: true };
   if (still > NO_STEP_AFTER_S) return { text: `No new step for ${span(still)}`, warn: false };
-  return { text: unit.doing ?? KIND_WORD[unit.kind], warn: false };
+  return { text: part ?? unit.doing ?? KIND_WORD[unit.kind], warn: false };
+}
+
+function underRow(unit: LiveOpenUnit, lost: boolean, stuck: boolean): Trail | null {
+  if (lost || unit.state === "your_turn") return null;
+  const state: TrailState = unit.state === "needs_you" ? "asks" : stuck ? "stuck" : "working";
+  const plan = planOf(unit.plan, []);
+  if (plan) return { plan, steps: [], state };
+  const steps = fromRuns(unit.trail ?? [], state === "working");
+  return steps.length > 0 ? { steps, state } : null;
 }
 
 const mainSteps = (detail: SessionDetail) => detail.agents.find((a) => a.agent_id === null)?.steps ?? [];
@@ -127,27 +136,36 @@ function Steps({ unit, kept, lost }: { unit: LiveOpenUnit; kept: KeptSteps; lost
   const live = unit.state === "working" && !lost;
   const steps = seen && fromSession(seen, live);
   const title = unit.state === "needs_you" ? "Before this" : "Last steps";
-  if (failed)
+  const state: TrailState = unit.state === "needs_you" ? "asks" : live ? "working" : "still";
+  const plan = planOf(unit.plan, steps ?? []);
+  const failure = failed && (
+    <span className="flex items-center gap-3">
+      Couldn&apos;t load its steps
+      <Button variant="outline" size="sm" className="phone:min-h-11" onClick={retry}>
+        Try again
+      </Button>
+    </span>
+  );
+  if (plan)
     return (
-      <span className="flex items-center gap-3">
-        Couldn&apos;t load its steps
-        <Button variant="outline" size="sm" className="phone:min-h-11" onClick={retry}>
-          Try again
-        </Button>
-      </span>
+      <div className="flex flex-col gap-2">
+        {failure}
+        <TrailMap run={{ plan, steps: steps ?? [], state }} />
+      </div>
     );
+  if (failure) return failure;
   if (!steps) return <span>Loading its last steps…</span>;
   if (steps.length === 0) return <span>No steps yet</span>;
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-caption text-muted-foreground">{title}</h3>
-      <TrailMap run={{ steps, state: live ? "working" : "still" }} />
+      <TrailMap run={{ steps, state }} />
     </div>
   );
 }
 
 export function Opened({ unit, nowMs, lost, kept, flat }: { unit: LiveOpenUnit; nowMs: number; lost: boolean; kept: KeptSteps; flat?: boolean }) {
-  const full = unit.state === "needs_you" ? unit.asks : unit.doing;
+  const full = unit.state === "needs_you" ? unit.asks : planOf(unit.plan, []) ? null : unit.doing;
   const waits = unit.state !== "working";
   return (
     <div className={cn("flex flex-col gap-3 text-meta text-ink-2", !flat && "border-t border-line px-3 py-3 pl-11 md:px-4 md:pl-12")}>
@@ -189,8 +207,11 @@ interface RowProps {
 export function Row({ unit, asOfMs, nowMs, lost, open, onToggle, kept }: RowProps) {
   const nav = useLiveNav();
   const Icon = KIND_ICON[unit.kind];
-  const { text, warn } = line(unit, asOfMs, lost);
   const stuck = !lost && stillFor(unit, asOfMs) > LONG_AFTER_S;
+  const trail = underRow(unit, lost, stuck);
+  const plan = unit.state === "working" ? trail?.plan : undefined;
+  const at = plan ? currentPart(plan) : 0;
+  const { text, warn } = line(unit, asOfMs, lost, plan?.[at].title);
   const asks = unit.state === "needs_you" && !lost;
   const from = stuck ? unit.last_step_at : unit.since;
   const time = from && span(secondsBetween(from, nowMs));
@@ -202,8 +223,20 @@ export function Row({ unit, asOfMs, nowMs, lost, open, onToggle, kept }: RowProp
         leading={<Icon aria-label={KIND_WORD[unit.kind]} className={asks ? "text-warn" : "text-ink-2"} />}
         title={unit.title}
         wrap={asks}
-        description={<span className={cn(!asks && "block truncate", warn && !lost && "text-warn")}>{text}</span>}
-        detail={!lost && <Helpers unit={unit} />}
+        description={
+          <span className={cn(!asks && "block truncate", warn && !lost && "text-warn")}>
+            {plan && <span className="mr-2 font-mono text-caption text-muted-foreground">{`${at + 1}/${plan.length}`}</span>}
+            {text}
+          </span>
+        }
+        detail={
+          !lost && (
+            <>
+              {trail && <TrailLine run={trail} className="my-1" />}
+              <Helpers unit={unit} />
+            </>
+          )
+        }
         value={
           <span className={cn("flex items-center gap-1.5 text-meta font-medium", lost ? "text-muted-foreground" : stuck ? "text-warn" : STATE_TONE[unit.state])}>
             {!lost && <i aria-hidden="true" className={cn("block size-1.5 rounded-full", stuck ? "bg-warn" : STATE_DOT[unit.state])} />}

@@ -101,6 +101,8 @@ export interface StreamHandlers {
   onReady: () => void;
   onEvent: (e: ActivityEvent) => void;
   onStep: (s: StepEvent) => void;
+  onSessions?: (ids: string[]) => void;
+  onBytes?: () => void;
 }
 
 /** Follow /activity/stream until `signal` aborts or the connection drops (resolves either way;
@@ -126,6 +128,7 @@ export async function streamActivity(
   for (;;) {
     const { done, value } = await reader.read();
     if (done) return;
+    handlers.onBytes?.();
     buffer += decoder.decode(value, { stream: true });
     const parts = buffer.split("\n\n");
     buffer = parts.pop() ?? "";
@@ -142,6 +145,7 @@ export async function streamActivity(
         if (type === "ready") handlers.onReady();
         else if (type === "activity") handlers.onEvent(parsed as ActivityEvent);
         else if (type === "step") handlers.onStep(parsed as StepEvent);
+        else if (type === "session" && Array.isArray(parsed.session_ids)) handlers.onSessions?.(parsed.session_ids as string[]);
       } catch {
         // a malformed message is skipped, not fatal
       }
