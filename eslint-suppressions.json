@@ -207,14 +207,6 @@
       "count": 1
     }
   },
-  "src/features/chat/ToolCallCard.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 5
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/features/claude-usage/Card.tsx": {
     "better-tailwindcss/no-restricted-classes": {
       "count": 1
@@ -325,14 +317,6 @@
       "count": 9
     }
   },
-  "src/features/jobs/JobSheet.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
-      "count": 15
-    },
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "src/features/jobs/JobStartForm.tsx": {
     "better-tailwindcss/no-restricted-classes": {
       "count": 5
@@ -346,11 +330,6 @@
       "count": 6
     },
     "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/features/jobs/Timeline.tsx": {
-    "better-tailwindcss/no-restricted-classes": {
       "count": 1
     }
   },

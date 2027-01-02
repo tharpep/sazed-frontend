@@ -2,11 +2,21 @@ import { useEffect, useState } from "react";
 
 import type { SessionLink } from "@/api/projects";
 import { cn } from "@/lib/utils";
-import { AgentRows, AgentStepList, HostChip, RunGlyph } from "@/features/home/AgentSteps";
+import type { SessionAgent } from "@/api/sessions";
+import { AgentRows, HostChip, RunGlyph } from "@/features/home/AgentSteps";
 import { useSessionDetail } from "@/features/home/sessionDetail";
 import { agentName, heardOf, isWarn, sourceWord, statusWord } from "@/features/home/sessions";
 import { clockOf } from "@/features/home/shipped";
+import { fromSession } from "@/features/steps/model";
+import { TrailMap } from "@/features/steps/Trail";
 import { sessionLabel } from "@/widgets/projectWork";
+
+function AgentTrail({ agent }: { agent: SessionAgent }) {
+  const live = agent.state === "running";
+  const steps = fromSession(agent.steps, live);
+  if (steps.length === 0) return <p className="text-meta text-muted-foreground">{live ? "No steps yet" : "No steps kept"}</p>;
+  return <TrailMap run={{ steps, state: live ? "working" : "still" }} />;
+}
 
 /** What the card's live session is doing now, and its agents (mockup h-sheet-live). `liveId` comes
  * from the command poll and wins over the card's board snapshot, which can be minutes old; an
@@ -24,8 +34,8 @@ export function SessionNow({
   const id = liveId ?? link?.session_id ?? null;
   const ended = !liveId && link?.session_status === "ended";
   const { detail, error } = useSessionDetail(ended ? null : id);
-  const [picked, setPicked] = useState<string | null | undefined>(undefined);
-  useEffect(() => setPicked(undefined), [id]);
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [id]);
 
   if (!id) return null;
   const status = detail?.status ?? (liveId ? "" : (link?.session_status ?? ""));
@@ -42,7 +52,9 @@ export function SessionNow({
   }
 
   const word = statusWord(status);
-  const agent = picked === undefined ? null : (detail?.agents.find((a) => a.agent_id === picked) ?? null);
+  const main = detail?.agents.find((a) => a.agent_id === null);
+  const helpers = detail?.agents.filter((a) => a.agent_id !== null) ?? [];
+  const helper = helpers.find((a) => a.agent_id === picked);
   const meta = [
     !named && name,
     detail?.host && <HostChip key="host" host={detail.host} />,
@@ -85,19 +97,12 @@ export function SessionNow({
           <p className="mt-0.5 text-caption text-muted-foreground">Asked {clockOf(detail.question.asked_at)}. Answer it in Claude Code.</p>
         </div>
       )}
-      {detail && (
-        <AgentRows
-          agents={detail.agents}
-          onOpen={(a) => setPicked((cur) => (cur === a.agent_id ? undefined : a.agent_id))}
-          className="ml-2"
-        />
-      )}
-      {agent && (
-        <div className="mt-1 rounded-lg border border-line px-3 py-1.5">
-          <p className="pt-1 text-meta font-medium text-ink">
-            {agentName(agent)} <span className="font-normal text-muted-foreground">steps, newest last</span>
-          </p>
-          <AgentStepList agent={agent} />
+      {main && <AgentTrail key={id} agent={main} />}
+      {detail && <AgentRows agents={helpers} onOpen={(a) => setPicked((cur) => (cur === a.agent_id ? null : a.agent_id))} className="ml-2" />}
+      {helper && (
+        <div className="mt-1 flex flex-col gap-2">
+          <h4 className="text-meta font-medium text-ink">{agentName(helper)}</h4>
+          <AgentTrail key={helper.agent_id} agent={helper} />
         </div>
       )}
     </section>

@@ -8,9 +8,10 @@ import { Pencil } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { Message as MessageType, ToolBlock } from "@/mock/data";
-import { ToolCallCard } from "@/features/chat/ToolCallCard";
+import { ChatSteps } from "@/features/chat/ChatSteps";
 import { withoutClockLine } from "@/features/chat/clockLine";
 import { StreamingIndicator } from "@/features/chat/StreamingIndicator";
+import { fromChat } from "@/features/steps/model";
 import { WidgetRenderer } from "@/widgets/WidgetRenderer";
 import { useChatStore } from "@/store/chatStore";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -191,7 +192,7 @@ export const MessageBlock = memo(function MessageBlock({ message, index, isLastS
         {isUser ? "You" : "Sazed"}
       </div>
 
-      {toolBlocks.length > 0 && <ToolCallCard tools={toolBlocks} />}
+      <ChatSteps steps={fromChat(toolBlocks, isLastStreaming)} />
 
       {visibleBlocks.length > 0 ? (
         visibleBlocks.map((block, i) =>
