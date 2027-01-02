@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
-import { best, dayWords, inShort, isBlocked, isMany, isOut, isPending, isReading, kept, say, spreadable, stands, titleOf } from "./model";
+import { best, dayWords, inShort, isBlocked, isMany, isOut, isPending, isReading, kept, say, spreadable, stands, ticks, titleOf } from "./model";
 
 export interface ViewProps {
   list: List;
@@ -99,12 +99,12 @@ export function Ticks({ list, items, onOpen, onStep }: ViewProps) {
     <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface">
       {items.map((item) => {
         const words = cn("min-w-0 flex-1 text-body [overflow-wrap:anywhere]", isOut(list, item) ? "text-muted-foreground line-through" : "text-ink");
-        const box = <Checkbox checked={isOut(list, item)} disabled={isPending(item)} aria-label={item.url ? titleOf(item) : undefined} onCheckedChange={(on) => onStep(item, on ? 1 : 0)} />;
+        const box = ticks(list) && <Checkbox checked={isOut(list, item)} disabled={isPending(item)} aria-label={item.url ? titleOf(item) : undefined} onCheckedChange={(on) => onStep(item, on ? 1 : 0)} />;
         return (
           <li key={item.id} className="flex min-h-12 items-center px-3 desk:min-h-10">
-            {item.url ? (
+            {item.url || !box ? (
               <>
-                <label className="flex min-w-11 items-center self-stretch desk:min-w-7">{box}</label>
+                {box && <label className="flex min-w-11 items-center self-stretch desk:min-w-7">{box}</label>}
                 <Button variant="ghost" onClick={() => onOpen(item)} className="h-auto min-h-11 min-w-0 flex-1 justify-between gap-3 px-1 py-2 font-normal whitespace-normal desk:min-h-0">
                   <span className={cn(words, "text-left")}>{titleOf(item)}</span>
                   <span className="text-right text-meta text-muted-foreground">{aboutItem(list, item)}</span>
@@ -269,6 +269,19 @@ export function Spread({ list, items, onOpen }: ViewProps) {
   const placed = items.filter((i) => i.facts[x.key] && i.facts[y.key]);
   const rest = items.filter((i) => !placed.includes(i));
   const num = (i: Item, f: Fact) => Number(i.facts[f.key].value);
+  const axes = (
+    <div className="flex flex-wrap gap-x-4 gap-y-2">
+      <Axis label="Across" facts={facts.filter((f) => f !== y)} value={x.key} onPick={setAcross} />
+      <Axis label="Up" facts={facts.filter((f) => f !== x)} value={y.key} onPick={setUp} />
+    </div>
+  );
+  if (!placed.length)
+    return (
+      <div className="flex flex-col gap-3">
+        {axes}
+        <p className="text-body text-muted-foreground">None of these give both.</p>
+      </div>
+    );
   const xs = span(placed.map((i) => num(i, x)));
   const ys = span(placed.map((i) => num(i, y)));
   const crowded = isMany(placed);
@@ -276,10 +289,7 @@ export function Spread({ list, items, onOpen }: ViewProps) {
   const both = (i: Item) => `${say(x, num(i, x))}, ${say(y, num(i, y))}`;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-x-4 gap-y-2">
-        <Axis label="Across" facts={facts.filter((f) => f !== y)} value={x.key} onPick={setAcross} />
-        <Axis label="Up" facts={facts.filter((f) => f !== x)} value={y.key} onPick={setUp} />
-      </div>
+      {axes}
       <div className="relative h-96 overflow-hidden rounded-lg border border-line bg-surface desk:h-[28rem]">
         <span className="absolute top-2 left-3 text-caption text-muted-foreground">{say(y, ys.high)}</span>
         <span className="absolute bottom-7 left-3 text-caption text-muted-foreground">{say(y, ys.low)}</span>

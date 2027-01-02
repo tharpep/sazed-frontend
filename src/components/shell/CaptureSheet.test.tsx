@@ -12,6 +12,9 @@ vi.mock("@/api/lists", () => ({
   lookSoon: vi.fn(),
 }));
 
+import { act } from "react";
+
+import { changeList } from "@/api/lists";
 import { all, errands } from "@/features/lists/listFixtures";
 import { byLabel, enter, hasButton, hasLabel, installLists, sent, serve, tap, type } from "@/features/lists/listsHarness";
 import { loadLists } from "@/features/lists/store";
@@ -79,6 +82,32 @@ describe("with a list open", () => {
     await type(box(), lines.slice(1).join("\n"));
     await tap("Add 50");
     expect(sent()[0][1]).toHaveLength(50);
+  });
+
+  it("stays open with what was typed when it does not save", async () => {
+    await sheet();
+    await type(box(), "Oat milk");
+    vi.mocked(changeList).mockRejectedValueOnce(new Error("offline"));
+    await tap("Add");
+    expect(closed).not.toHaveBeenCalled();
+    expect(box().value).toBe("Oat milk");
+    expect(openPanel().textContent).toContain("That didn't save.");
+  });
+
+  it("refuses a line too long for a list", async () => {
+    await sheet();
+    await type(box(), "x".repeat(2001));
+    expect(openPanel().textContent).toContain("One line is too long.");
+    await enter(box(), { ctrlKey: true });
+    expect(sent()).toEqual([]);
+  });
+
+  it("keeps its list and its words when the page beneath moves on", async () => {
+    await sheet();
+    await type(box(), "Oat milk");
+    await act(async () => useNavStore.getState().closeItem("list"));
+    expect(title()).toBe("Add to Errands");
+    expect(box().value).toBe("Oat milk");
   });
 
   it("switches to writing a note, only while nothing is typed", async () => {

@@ -100,7 +100,7 @@ export type Change =
   | { do: "clear" }
   | { do: "rename"; name: string }
   | ({ do: "setup" } & Setup)
-  | { do: "back" }
+  | { do: "back"; item?: string }
   | { do: "seen" };
 
 const post = (body: unknown) => ({ method: "POST", body: JSON.stringify(body) });

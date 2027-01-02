@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-export function useDraft(value: string, save: (text: string) => void) {
+export function useDraft(value: string, save: (text: string) => Promise<boolean> | void) {
   const [draft, setDraft] = useState<string | null>(null);
   const live = useRef({ draft, value, save });
   useEffect(() => {
@@ -10,7 +10,10 @@ export function useDraft(value: string, save: (text: string) => void) {
     const now = live.current;
     live.current = { ...now, draft: null };
     setDraft(null);
-    if (now.draft !== null && now.draft.trim() !== now.value.trim()) now.save(now.draft.trim());
+    if (now.draft !== null && now.draft.trim() !== now.value.trim()) {
+      const text = now.draft.trim();
+      void Promise.resolve(now.save(text)).then((kept) => kept === false && setDraft((current) => current ?? text));
+    }
   };
   const last = useRef(keep);
   useEffect(() => {

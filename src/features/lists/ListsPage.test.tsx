@@ -12,14 +12,17 @@ vi.mock("@/api/lists", () => ({
   lookSoon: vi.fn(),
 }));
 
-import { changeList, getLists, newList } from "@/api/lists";
+import { act } from "react";
+
+import { changeList, getLists, newList, type Lists } from "@/api/lists";
 import { useNoteRequest } from "@/features/notes/noteRequest";
-import { advance, button, buttons, nameOf, pageText, panel, phoneBack, press, render, tab } from "@/features/projects/map/mapHarness";
+import { advance, button, buttons, deferred, nameOf, pageText, panel, panelTitle, phoneBack, press, render, tab } from "@/features/projects/map/mapHarness";
 import { useNavStore } from "@/store/navStore";
 
 import { all, errands, item, linked, places } from "./listFixtures";
 import { alerts, byLabel, hasButton, hasLabel, installLists, sent, serve, tap, type } from "./listsHarness";
 import { ListsPage } from "./ListsPage";
+import { loadLists } from "./store";
 
 const ERRANDS = "aaaaaaaaaaaa";
 const PLACES = "bbbbbbbbbbbb";
@@ -67,6 +70,33 @@ describe("the lists", () => {
     await openList(/^Places to rent/);
     expect(names()[0]).toContain("Willow Duplex");
     expect(names()[1]).toContain("Maple Court");
+  });
+
+  it("finds a list made since the lists were last read", async () => {
+    await loadLists();
+    serve(all([errands({ id: PLACES, name: "Books" })]));
+    const slow = deferred<Lists>();
+    vi.mocked(getLists).mockReturnValue(slow.promise);
+    useNavStore.getState().openItem({ kind: "list", id: PLACES });
+    await render(<ListsPage />);
+    expect(pageText()).not.toContain("isn't here");
+    await act(async () => slow.resolve(all([errands({ id: PLACES, name: "Books" })])));
+    expect(heading()).toBe("Books");
+  });
+
+  it("says the lists did not load when a missing list cannot be looked for", async () => {
+    await loadLists();
+    vi.mocked(getLists).mockRejectedValue(new Error("offline"));
+    useNavStore.getState().openItem({ kind: "list", id: "ffffffffffff" });
+    await page();
+    expect(pageText()).toContain("Couldn't load your lists.");
+  });
+
+  it("lets a list with steps be opened, not ticked, once no fact is on", async () => {
+    await openList(/^Places to rent/, all([places({ facts: [] })]));
+    expect(document.querySelector('[role="checkbox"]')).toBeNull();
+    await tap(/^Maple Court/);
+    expect(panelTitle()).toBe("Maple Court");
   });
 
   it("says a list that does not exist is not here, and leads back", async () => {

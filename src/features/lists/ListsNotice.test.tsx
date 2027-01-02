@@ -58,7 +58,7 @@ describe("a landed link", () => {
   it("is undone", async () => {
     await page();
     await tap("Undo");
-    expect(sent()).toEqual([[PLACES, [{ do: "back" }]]]);
+    expect(sent()).toEqual([[PLACES, [{ do: "back", item: "maple" }]]]);
     expect(notice()).toBeNull();
     expect(pageText()).toContain("1 place · $1,290 a month");
   });

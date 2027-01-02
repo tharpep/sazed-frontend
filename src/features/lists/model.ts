@@ -136,7 +136,10 @@ export function noticeOf(all: Lists, now: number): Notice | null {
   return found.sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
 }
 
-export const isWorking = (all: Lists) => all.reading.length > 0 || all.lists.some((l) => !l.away && l.items.some(isReading));
+export const working = (all: Lists) =>
+  [...all.reading.map((r) => r.note), ...all.lists.filter((l) => !l.away).flatMap((l) => l.items.filter(isReading).map((i) => `${i.id}:${i.state}:${i.looking.length}`))].join(" ");
+
+export const isWorking = (all: Lists) => working(all) !== "";
 
 const bySaved = (a: Item, b: Item) => (b.saved ?? "").localeCompare(a.saved ?? "");
 

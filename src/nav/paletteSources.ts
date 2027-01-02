@@ -16,6 +16,7 @@ import { STATUS_LABEL as JOB_STATUS } from "@/features/jobs/format";
 import { outcomeOf } from "@/features/plans/dispatchRun";
 import { journalItems } from "@/features/journal/journalItems";
 import { sourceItems } from "@/features/kb/sourceItems";
+import { getLists } from "@/api/lists";
 import { raiseKeyboardFromTap } from "@/lib/keyboardFromTap";
 import type { ItemKind, ItemRef } from "@/store/navStore";
 import { useUiStore } from "@/store/uiStore";
@@ -247,6 +248,8 @@ export function serviceItems(services: Service[], privateRevealed: boolean): Pal
 itemProviders.push(async () => serviceItems((await fetchServices()).services, useUiStore.getState().privateRevealed));
 
 itemProviders.push(conversationItems);
+
+itemProviders.push(async () => (await getLists()).lists.map((l) => ({ ref: { kind: "list", id: l.id }, label: l.name, hint: "List" })));
 
 itemProviders.push(async () =>
   (await listBacklog("open")).map((item) => ({

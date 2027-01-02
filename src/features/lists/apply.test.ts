@@ -11,6 +11,14 @@ afterEach(() => vi.useRealTimers());
 const ids = (list: List) => list.items.map((i) => i.id);
 const landedOn = (id: string) => ({ item: id, at: ago(0), reason: "Because it is a place" });
 
+describe("a list that has the link already", () => {
+  it("does not show it twice", () => {
+    const link = { do: "add" as const, text: "https://homes.example/maple" };
+    const once = applyChange(errands({ items: [] }), link, "new-1");
+    expect(applyChange(once, link, "new-2").items).toHaveLength(1);
+  });
+});
+
 describe("add", () => {
   it("puts words at the end, saved today, without touching the list given", () => {
     const before = errands();
@@ -169,5 +177,11 @@ describe("typedValue", () => {
 
   it("cuts words at 80 characters", () => {
     expect(typedValue(fact("words"), "a".repeat(100))).toBe("a".repeat(80));
+    expect(typedValue(fact("words"), `${"a".repeat(79)}🏠🏠`)).toBe(`${"a".repeat(79)}🏠`);
+  });
+
+  it("reads a figure that starts at its point, and is not fooled by words", () => {
+    expect(typedValue(fact("number"), ".99")).toBe(0.99);
+    expect(typedValue(fact("yes"), "not sure")).toBeUndefined();
   });
 });

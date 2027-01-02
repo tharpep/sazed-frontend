@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 import { isMany, isOut, isPending, NEWEST, shownIn, sortable, sorted, sortWord, standing, summary, ticks, titleOf, VIEW_WORD, viewsFor } from "./model";
 import { ItemPanel, Problem, SetupPanel } from "./panels";
-import { alsoKeep, change } from "./store";
+import { alsoKeep, change, keepFact } from "./store";
 import { aboutItem, VIEWS } from "./views";
 
 const TAP = "h-11 desk:h-8";
@@ -27,15 +27,21 @@ interface OneListProps {
   onBack: () => void;
 }
 
-function AddRow({ onAdd }: { onAdd: (text: string) => void }) {
+function leaveField() {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
+function AddRow({ onAdd }: { onAdd: (text: string) => Promise<boolean> }) {
   const [text, setText] = useState("");
   return (
     <form
       className="flex max-w-xl gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        if (text.trim()) onAdd(text.trim());
+        const said = text.trim();
+        if (!said) return;
         setText("");
+        void onAdd(said).then((kept) => !kept && setText((now) => now || said));
       }}
     >
       <Input aria-label="Add to this list" placeholder="Paste a link or type a thing" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className={cn(TAP, "flex-1")} />
@@ -98,7 +104,7 @@ export function OneList({ list, lists, problem, onBack }: OneListProps) {
         </div>
       )}
       <Shown list={list} items={items} onOpen={openItem} onStep={(i, n) => void change(list.id, { do: "set", item: i.id, step: n })} />
-      <AddRow onAdd={(text) => void change(list.id, { do: "add", text })} />
+      <AddRow onAdd={(text) => change(list.id, { do: "add", text })} />
       {view === "ticks" && out.length > 0 && (
         <Button variant="ghost" className={cn(TAP, "-ml-2 self-start text-ink-2")} onClick={() => void change(list.id, { do: "clear" })}>
           Clear {out.length} ticked
@@ -124,12 +130,14 @@ export function OneList({ list, lists, problem, onBack }: OneListProps) {
         item={opened}
         problem={problem}
         onClose={close}
-        onSet={(item, next) => void change(list.id, { do: "set", item: item.id, ...next })}
+        onSet={(item, next) => change(list.id, { do: "set", item: item.id, ...next })}
         onMove={(item, to) => {
+          leaveField();
           close();
           void change(list.id, { do: "move", item: item.id, to });
         }}
         onRemove={(item) => {
+          leaveField();
           close();
           void change(list.id, { do: "remove", item: item.id });
         }}
@@ -139,8 +147,9 @@ export function OneList({ list, lists, problem, onBack }: OneListProps) {
         list={list}
         problem={problem}
         onClose={close}
-        onRename={(name) => void change(list.id, { do: "rename", name })}
-        onSetup={(next) => void change(list.id, { do: "setup", ...next })}
+        onRename={(name) => change(list.id, { do: "rename", name })}
+        onSteps={(steps) => change(list.id, { do: "setup", steps })}
+        onKeep={(key, on) => void keepFact(list.id, key, on)}
         onAsk={(label) => alsoKeep(list.id, label)}
         onAway={() => {
           onBack();

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 
-import { pasteWords, tryAgain, type Fact, type FactValue, type Item, type ItemChange, type List, type Setup } from "@/api/lists";
+import { pasteWords, tryAgain, type Fact, type FactValue, type Item, type ItemChange, type List, type Step } from "@/api/lists";
 import { errorText } from "@/api/homelab";
 import { DetailPanel } from "@/components/shell/DetailPanel";
 import { Fold, Note } from "@/components/system";
@@ -35,7 +35,7 @@ function empty(fact: Fact, item: Item): string {
   return item.url && item.state !== "new" ? "The page doesn't say" : "Not filled in";
 }
 
-function FactLine({ fact, item, onSet }: { fact: Fact; item: Item; onSet: (value: FactValue | null) => void }) {
+function FactLine({ fact, item, onSet }: { fact: Fact; item: Item; onSet: (value: FactValue | null) => Promise<boolean> }) {
   const has = item.facts[fact.key];
   const was = has ? typed(fact, has.value) : "";
   const [draft, setDraft] = useState<string | null>(null);
@@ -49,8 +49,13 @@ function FactLine({ fact, item, onSet }: { fact: Fact; item: Item; onSet: (value
     }
     setDraft(null);
     setWrong(false);
-    if (value !== undefined && !(value === null && has?.by !== "you")) onSet(value);
+    if (value !== undefined && !(value === null && has?.by !== "you")) void onSet(value).then((kept) => !kept && setDraft((now) => now ?? draft));
   };
+  const last = useRef(save);
+  useEffect(() => {
+    last.current = save;
+  });
+  useEffect(() => () => last.current(), []);
   return (
     <div className="flex min-h-11 flex-wrap items-center gap-x-3 border-b border-line last:border-b-0 desk:min-h-9">
       <span className="w-28 shrink-0 text-meta text-muted-foreground">{fact.label}</span>
@@ -145,7 +150,7 @@ function Shut({ list, item }: { list: List; item: Item }) {
   );
 }
 
-function ItemBody({ list, item, onSet, onRemove }: { list: List; item: Item; onSet: (next: ItemChange) => void; onRemove: () => void }) {
+function ItemBody({ list, item, onSet, onRemove }: { list: List; item: Item; onSet: (next: ItemChange) => Promise<boolean>; onRemove: () => void }) {
   const note = useDraft(item.note ?? "", (text) => onSet({ note: text || null }));
   const step = list.steps[item.step];
   return (
@@ -158,7 +163,7 @@ function ItemBody({ list, item, onSet, onRemove }: { list: List; item: Item; onS
             variant="outline"
             aria-pressed={n === item.step}
             className={cn(TAP, "font-normal aria-pressed:border-ink aria-pressed:bg-raised aria-pressed:font-medium")}
-            onClick={() => n !== item.step && onSet({ step: n })}
+            onClick={() => n !== item.step && void onSet({ step: n })}
           >
             {s.name}
           </Button>
@@ -167,7 +172,7 @@ function ItemBody({ list, item, onSet, onRemove }: { list: List; item: Item; onS
       {!ticks(list) && item.step > 0 && !step?.out && (
         <label className="-mt-1 flex items-center gap-3 text-meta text-muted-foreground">
           {step?.name} on
-          <Input type="date" value={item.on ?? ""} onChange={(e) => onSet({ on: e.target.value || null })} className={cn(TAP, "w-44")} />
+          <Input type="date" value={item.on ?? ""} onChange={(e) => void onSet({ on: e.target.value || null })} className={cn(TAP, "w-44")} />
         </label>
       )}
       {isBlocked(item) && <Shut list={list} item={item} />}
@@ -178,7 +183,7 @@ function ItemBody({ list, item, onSet, onRemove }: { list: List; item: Item; onS
           ))}
         </div>
       )}
-      <Textarea aria-label="Your note" placeholder="Your note" value={note.value} onChange={(e) => note.set(e.target.value)} onBlur={note.keep} />
+      <Textarea aria-label="Your note" placeholder="Your note" maxLength={2000} value={note.value} onChange={(e) => note.set(e.target.value)} onBlur={note.keep} />
       <Button variant="ghost" className={cn(TAP, "-ml-2.5 self-start text-ink-2")} onClick={onRemove}>
         Take off the list
       </Button>
@@ -192,7 +197,7 @@ interface ItemPanelProps {
   item: Item | null;
   problem: string | null;
   onClose: () => void;
-  onSet: (item: Item, next: ItemChange) => void;
+  onSet: (item: Item, next: ItemChange) => Promise<boolean>;
   onMove: (item: Item, to: string) => void;
   onRemove: (item: Item) => void;
 }
@@ -228,9 +233,9 @@ export function ItemPanel({ list, lists, item, problem, onClose, onSet, onMove, 
   );
 }
 
-function NameInput({ label, value, onSave }: { label: string; value: string; onSave: (text: string) => void }) {
-  const draft = useDraft(value, (text) => text && onSave(text));
-  return <Input aria-label={label} value={draft.value} onChange={(e) => draft.set(e.target.value)} onBlur={draft.keep} onKeyDown={(e) => e.key === "Enter" && draft.keep()} className={TAP} />;
+function NameInput({ label, value, longest, onSave }: { label: string; value: string; longest: number; onSave: (text: string) => Promise<boolean> | void }) {
+  const draft = useDraft(value, (text) => (text ? onSave(text) : undefined));
+  return <Input aria-label={label} maxLength={longest} value={draft.value} onChange={(e) => draft.set(e.target.value)} onBlur={draft.keep} onKeyDown={(e) => e.key === "Enter" && draft.keep()} className={TAP} />;
 }
 
 interface SetupPanelProps {
@@ -238,14 +243,15 @@ interface SetupPanelProps {
   list: List;
   problem: string | null;
   onClose: () => void;
-  onRename: (name: string) => void;
-  onSetup: (next: Setup) => void;
+  onRename: (name: string) => Promise<boolean>;
+  onSteps: (steps: Step[]) => Promise<boolean>;
+  onKeep: (key: string, on: boolean) => void;
   onAsk: (label: string) => Promise<boolean>;
   onAway: () => void;
   onNote: () => void;
 }
 
-export function SetupPanel({ open, list, problem, onClose, onRename, onSetup, onAsk, onAway, onNote }: SetupPanelProps) {
+export function SetupPanel({ open, list, problem, onClose, onRename, onSteps, onKeep, onAsk, onAway, onNote }: SetupPanelProps) {
   const [ask, setAsk] = useState("");
   const [asking, setAsking] = useState<string | null>(null);
   const add = async () => {
@@ -257,7 +263,7 @@ export function SetupPanel({ open, list, problem, onClose, onRename, onSetup, on
   };
   const rename = (at: number, name: string) => {
     const taken = list.steps.some((s, n) => n !== at && s.name.toLowerCase() === name.toLowerCase());
-    if (!taken) onSetup({ steps: list.steps.map((s, n) => (n === at ? { ...s, name } : s)) });
+    return taken ? undefined : onSteps(list.steps.map((s, n) => (n === at ? { ...s, name } : s)));
   };
   return (
     <DetailPanel
@@ -278,7 +284,7 @@ export function SetupPanel({ open, list, problem, onClose, onRename, onSetup, on
       }
     >
       <div className="flex flex-col gap-5">
-        <NameInput label="Name" value={list.name} onSave={onRename} />
+        <NameInput label="Name" longest={120} value={list.name} onSave={onRename} />
         {problem && <Problem text={problem} />}
         <div>
           <h3 className="text-body font-medium text-ink">Facts it keeps</h3>
@@ -287,10 +293,7 @@ export function SetupPanel({ open, list, problem, onClose, onRename, onSetup, on
             <label key={fact.key} className="flex min-h-11 items-center gap-3 border-b border-line last:border-b-0 desk:min-h-9">
               <span className="min-w-0 flex-1 text-body text-ink">{fact.label}</span>
               <span className="text-caption text-muted-foreground tabular-nums">{list.items.some((i) => i.looking.includes(fact.key)) ? "Looking…" : held(list, fact)}</span>
-              <Switch
-                checked={!fact.off}
-                onCheckedChange={(on) => onSetup({ facts: list.facts.map((f) => (f.key === fact.key ? { ...f, off: on ? undefined : true } : f)) })}
-              />
+              <Switch checked={!fact.off} onCheckedChange={(on) => onKeep(fact.key, on)} />
             </label>
           ))}
           <form
@@ -311,7 +314,7 @@ export function SetupPanel({ open, list, problem, onClose, onRename, onSetup, on
           <Fold title="Steps" summary={list.steps.length}>
             <div className="flex flex-col gap-2">
               {list.steps.map((step, n) => (
-                <NameInput key={n} label={`Step ${n + 1}`} value={step.name} onSave={(name) => rename(n, name)} />
+                <NameInput key={n} label={`Step ${n + 1}`} longest={30} value={step.name} onSave={(name) => rename(n, name)} />
               ))}
             </div>
           </Fold>

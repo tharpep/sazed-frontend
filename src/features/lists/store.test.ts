@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/lists", () => ({
   getLists: vi.fn(),
@@ -12,14 +12,9 @@ vi.mock("@/api/lists", () => ({
   lookSoon: vi.fn(),
 }));
 
-import { act, createElement } from "react";
-import { createRoot } from "react-dom/client";
-
 import type { List, Lists } from "@/api/lists";
 
 import { all, ask, errands, item, places, RENT } from "./listFixtures";
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const ERRANDS = "aaaaaaaaaaaa";
 const PLACES = "bbbbbbbbbbbb";
@@ -149,7 +144,7 @@ describe("loading", () => {
     await loaded();
     const old = deferred<Lists>();
     const sent = deferred<List>();
-    vi.mocked(api.getLists).mockReturnValueOnce(old.promise);
+    vi.mocked(api.getLists).mockReturnValueOnce(old.promise).mockResolvedValue(all([withItems("stamps", "eggs")]));
     vi.mocked(api.changeList).mockReturnValue(sent.promise);
     const load = store.loadLists();
     const done = add("eggs");
@@ -223,45 +218,106 @@ describe("making, answering and asking", () => {
   });
 });
 
-describe("useListOnScreen", () => {
-  let seen: List | null;
-  let unmount = () => {};
-
-  function Probe() {
-    seen = store.useListOnScreen();
-    return null;
-  }
-
-  async function watch() {
-    await loaded(all([errands(), places()]));
-    const root = createRoot(document.createElement("div"));
-    await act(async () => root.render(createElement(Probe)));
-    unmount = () => act(() => root.unmount());
-  }
-
-  afterEach(() => unmount());
-
-  const go = (work: () => void) => act(async () => work());
-
+describe("listOnScreen", () => {
   it("is the open list only while the Lists view is on screen", async () => {
-    await watch();
-    expect(seen).toBeNull();
-    await go(() => store.openList(PLACES));
-    expect(seen?.name).toBe("Places to rent");
-    expect(nav.useNavStore.getState()).toMatchObject({ hub: "library", view: { library: "lists" } });
-    await go(() => nav.useNavStore.getState().go("library", "notes"));
-    expect(seen).toBeNull();
-    await go(() => nav.useNavStore.getState().go("home"));
-    expect(seen).toBeNull();
-    await go(() => nav.useNavStore.getState().go("library", "lists"));
-    expect(seen?.id).toBe(PLACES);
-    await go(() => nav.useNavStore.getState().closeItem("list"));
-    expect(seen).toBeNull();
+    await loaded(all([errands(), places()]));
+    expect(store.listOnScreen()).toBeNull();
+    store.openList(PLACES);
+    expect(store.listOnScreen()?.name).toBe("Places to rent");
+    nav.useNavStore.getState().go("library", "notes");
+    expect(store.listOnScreen()).toBeNull();
+    nav.useNavStore.getState().go("library", "lists");
+    expect(store.listOnScreen()?.id).toBe(PLACES);
+    nav.useNavStore.getState().closeItem("list");
+    expect(store.listOnScreen()).toBeNull();
   });
 
   it("is nothing for an id no list has", async () => {
-    await watch();
-    await go(() => store.openList("ffffffffffff"));
-    expect(seen).toBeNull();
+    await loaded(all([errands()]));
+    store.openList("ffffffffffff");
+    expect(store.listOnScreen()).toBeNull();
+  });
+});
+
+describe("what was not saved", () => {
+  it("leaves the screen even when the reload fails too", async () => {
+    await loaded();
+    vi.mocked(api.changeList).mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(api.getLists).mockRejectedValueOnce(new Error("offline"));
+    expect(await add("milk")).toBe(false);
+    expect(names()).toEqual(["stamps"]);
+    expect(store.useLists.getState()).toMatchObject({ failed: true, problem: expect.stringContaining("That didn't save.") });
+  });
+
+  it("leaves one list while a change to another is saved", async () => {
+    await loaded(all([withItems("stamps"), places()]));
+    vi.mocked(api.changeList).mockRejectedValueOnce(new Error("no")).mockResolvedValueOnce(places({ name: "Flats" }));
+    vi.mocked(api.getLists).mockRejectedValue(new Error("offline"));
+    await Promise.all([add("milk"), store.change(PLACES, { do: "rename", name: "Flats" })]);
+    expect(names()).toEqual(["stamps"]);
+    expect(data().lists.find((l) => l.id === PLACES)!.name).toBe("Flats");
+  });
+});
+
+describe("changes to two lists", () => {
+  it("leave both with what the server answered", async () => {
+    await loaded(all([withItems("stamps"), places()]));
+    vi.mocked(api.changeList).mockResolvedValueOnce(withItems("stamps", "milk")).mockResolvedValueOnce(places({ name: "Flats" }));
+    await Promise.all([add("milk"), store.change(PLACES, { do: "rename", name: "Flats" })]);
+    expect(names()).toEqual(["stamps", "milk"]);
+    expect(data().lists.find((l) => l.id === ERRANDS)!.items.some((i) => i.id.startsWith("new-"))).toBe(false);
+  });
+});
+
+describe("a load", () => {
+  it("that began during a save is asked again, so it cannot undo the save", async () => {
+    await loaded();
+    const saving = deferred<List>();
+    const old = deferred<Lists>();
+    vi.mocked(api.changeList).mockReturnValueOnce(saving.promise);
+    const change = add("milk");
+    await flush();
+    vi.mocked(api.getLists).mockReturnValueOnce(old.promise).mockResolvedValueOnce(all([withItems("stamps", "milk")]));
+    const load = store.loadLists();
+    saving.resolve(withItems("stamps", "milk"));
+    await change;
+    old.resolve(all([withItems("stamps")]));
+    await load;
+    expect(names()).toEqual(["stamps", "milk"]);
+  });
+});
+
+describe("turning a fact off", () => {
+  it("keeps a fact that was added while it waited", async () => {
+    await loaded(all([places({ facts: [RENT] })]));
+    const parking = { key: "parking", label: "Parking", kind: "yes" as const };
+    const asking = deferred<List>();
+    vi.mocked(api.askFact).mockReturnValueOnce(asking.promise);
+    vi.mocked(api.changeList).mockImplementationOnce(async (_, [c]) => places({ facts: c.do === "setup" ? c.facts : [] }));
+    const added = store.alsoKeep(PLACES, "Parking");
+    const flipped = store.keepFact(PLACES, RENT.key, false);
+    expect(data().lists[0].facts).toEqual([{ ...RENT, off: true }]);
+    asking.resolve(places({ facts: [RENT, parking] }));
+    await Promise.all([added, flipped]);
+    expect(api.changeList).toHaveBeenCalledWith(PLACES, [{ do: "setup", facts: [{ ...RENT, off: true }, parking] }]);
+  });
+});
+
+describe("a change to an item that is gone", () => {
+  it("is not sent", async () => {
+    await loaded();
+    expect(await store.change(ERRANDS, { do: "set", item: "ffffffffffffffffffff", note: "late" })).toBe(true);
+    expect(api.changeList).not.toHaveBeenCalled();
+  });
+});
+
+describe("starting a list", () => {
+  it("leaves the list that was open", async () => {
+    await loaded(all([errands()]));
+    store.openList(ERRANDS);
+    nav.useNavStore.getState().go("library", "notes");
+    store.startList();
+    expect(store.listOnScreen()).toBeNull();
+    expect(store.useLists.getState().making).toBe(true);
   });
 });

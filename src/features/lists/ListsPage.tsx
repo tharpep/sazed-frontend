@@ -88,6 +88,14 @@ function PutAway({ lists }: { lists: List[] }) {
   );
 }
 
+function NotHere({ onBack }: { onBack: () => void }) {
+  const [looked, setLooked] = useState(false);
+  const failed = useLists((s) => s.failed);
+  useEffect(() => void loadLists().then(() => setLooked(true)), []);
+  if (!looked) return <Loading />;
+  return failed ? <Failed /> : <EmptyState title="That list isn't here" action={{ label: "See your lists", onClick: onBack }} />;
+}
+
 export function ListsPage() {
   useListsFeed();
   const { data, failed, problem, making } = useLists();
@@ -106,7 +114,7 @@ export function ListsPage() {
   const body = () => {
     if (!data) return failed ? <Failed /> : <Loading />;
     if (list) return <OneList key={list.id} list={list} lists={here} problem={problem} onBack={back} />;
-    if (openId) return <EmptyState title="That list isn't here" action={{ label: "See your lists", onClick: back }} />;
+    if (openId) return <NotHere key={openId} onBack={back} />;
     if (making) return <NewList problem={problem} onDone={made} />;
     return (
       <div className="flex flex-col gap-4">

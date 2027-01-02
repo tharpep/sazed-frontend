@@ -12,8 +12,8 @@ vi.mock("@/api/lists", () => ({
   lookSoon: vi.fn(),
 }));
 
-import { askFact, getLists, pasteWords, tryAgain } from "@/api/lists";
-import { deferred, nameOf, pageText, panel, panelTitle, press, render } from "@/features/projects/map/mapHarness";
+import { askFact, changeList, getLists, pasteWords, tryAgain } from "@/api/lists";
+import { deferred, nameOf, pageText, panel, panelTitle, phoneBack, press, render } from "@/features/projects/map/mapHarness";
 
 import { all, errands, linked, onPage, places, typed } from "./listFixtures";
 import { alerts, byLabel, enter, hasLabel, installLists, leave, pick, sent, serve, server, tap, type } from "./listsHarness";
@@ -62,6 +62,25 @@ describe("an item's facts", () => {
     await type(byLabel("Area"), "Eastgate");
     await leave(byLabel("Area"));
     expect(sent()).toEqual([change("maple", { facts: { area: "Eastgate" } })]);
+  });
+
+  it("is saved when the panel closes under it", async () => {
+    await openItem();
+    await tap("Change area");
+    await type(byLabel("Area"), "Eastgate");
+    await phoneBack();
+    expect(panel()).toBeNull();
+    expect(sent()).toEqual([change("maple", { facts: { area: "Eastgate" } })]);
+  });
+
+  it("stays in the box when it does not save", async () => {
+    await openItem();
+    await tap("Change area");
+    await type(byLabel("Area"), "Eastgate");
+    vi.mocked(changeList).mockRejectedValueOnce(new Error("offline"));
+    await enter(byLabel("Area"));
+    expect(byLabel("Area").value).toBe("Eastgate");
+    expect(alerts().join()).toContain("That didn't save.");
   });
 
   it("sends nothing when left as it was", async () => {
