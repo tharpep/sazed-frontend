@@ -146,6 +146,14 @@ describe("Changed", () => {
       expect(back).toHaveBeenCalledTimes(1);
     });
 
+    it("takes its entry back when the last picture fails", async () => {
+      await breaks(pictures(dialog()!)[0]);
+      expect(back).not.toHaveBeenCalled();
+      await breaks(pictures(dialog()!)[0]);
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(gone()).toBe(true);
+    });
+
     it("opens again after Back", async () => {
       await pop();
       await press(pictures()[0].closest("button")!);

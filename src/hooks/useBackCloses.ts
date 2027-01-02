@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { pushOver } from "@/nav/history";
+
 /** Something opened over a sheet: Back closes it alone, and closing it takes its history entry away. */
 export function useBackCloses() {
   const [open, setOpen] = useState(false);
@@ -15,10 +17,19 @@ export function useBackCloses() {
     return () => window.removeEventListener("popstate", onPop);
   }, [open]);
 
+  useEffect(
+    () => () => {
+      if (!held.current) return;
+      held.current = false;
+      window.history.back();
+    },
+    []
+  );
+
   const show = () => {
     if (held.current) return;
     held.current = true;
-    window.history.pushState(window.history.state, "");
+    pushOver();
     setOpen(true);
   };
   const close = () => {

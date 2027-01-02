@@ -19,6 +19,7 @@ export type Intent = "navigate" | "follow" | "back";
 
 // history.state is shared with react-router's BrowserRouter, so the entry lives under its own key.
 const KEY = "sazed";
+const OVER = "sazed-over";
 
 const panelOf = (p: Place): string[] => p.panel?.trail ?? [];
 
@@ -125,6 +126,13 @@ export function parseEntry(state: unknown): Entry | null {
   return { place, below: parsePlace((raw as Record<string, unknown>).below) };
 }
 
+/** Adds the entry of something opened over a sheet. It holds the same place, so only Back means anything on it. */
+export function pushOver() {
+  window.history.pushState({ ...window.history.state, [OVER]: true }, "");
+}
+
+const isOver = (state: unknown) => !!state && typeof state === "object" && OVER in state;
+
 let intent: Intent = "navigate";
 
 function withIntent(next: Intent, write: () => void) {
@@ -200,6 +208,7 @@ export function startHistorySync(): () => void {
   };
 
   const saved = parseEntry(window.history.state);
+  const leftOver = isOver(window.history.state);
   if (saved) apply(saved, true);
   else {
     current = { place: placeOf(useNavStore.getState()), below: null };
@@ -213,6 +222,7 @@ export function startHistorySync(): () => void {
   });
 
   const onPop = (e: PopStateEvent) => {
+    if (isOver(e.state)) return window.history.back();
     const entry = parseEntry(e.state);
     if (!entry) return;
     const next = pending;
@@ -223,6 +233,7 @@ export function startHistorySync(): () => void {
     commit(next);
   };
   window.addEventListener("popstate", onPop);
+  if (leftOver) window.history.back();
 
   return () => {
     offNav();

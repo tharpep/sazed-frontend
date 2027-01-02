@@ -25,7 +25,10 @@ function Pictures({ paths }: { paths: Pick<CardResult, When> }) {
   if (!shown) return null;
   const { when, path } = shown;
   const src = sazedUrl(path);
-  const fail = () => setBroken((all) => [...all, path]);
+  const fail = () => {
+    if (held.length === 1) big.close();
+    setBroken((all) => [...all, path]);
+  };
   const pick =
     held.length > 1 ? (
       <Segmented
