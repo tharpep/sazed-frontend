@@ -12,6 +12,8 @@ vi.mock("@/api/lists", () => ({
   lookSoon: vi.fn(),
 }));
 
+import { act } from "react";
+
 import { askFact, changeList, getLists, pasteWords, tryAgain } from "@/api/lists";
 import { deferred, nameOf, pageText, panel, panelTitle, phoneBack, press, render } from "@/features/projects/map/mapHarness";
 
@@ -170,6 +172,34 @@ describe("the rest of an item", () => {
     await phoneBack();
     await tap(/Maple Court/);
     expect(byLabel("Your note").value).toBe("Quiet street");
+  });
+
+  it("lets a newer note stand when an older save fails late", async () => {
+    await openItem();
+    const slow = deferred<void>();
+    vi.mocked(changeList).mockImplementationOnce(() => slow.promise.then(() => Promise.reject(new Error("offline"))));
+    for (const text of ["Quiet", "Quiet street"]) {
+      await type(byLabel("Your note"), text);
+      await leave(byLabel("Your note"));
+    }
+    await act(async () => slow.resolve());
+    expect(byLabel("Your note").value).toBe("Quiet street");
+    await tap("Close");
+    expect(server.lists[0].items.find((i) => i.id === "maple")!.note).toBe("Quiet street");
+    expect(sent()).toHaveLength(2);
+  });
+
+  it("shows a note that fails to save after its panel was opened again", async () => {
+    await openItem();
+    const slow = deferred<void>();
+    vi.mocked(changeList).mockImplementationOnce(() => slow.promise.then(() => Promise.reject(new Error("offline"))));
+    await type(byLabel("Your note"), "Quiet");
+    await phoneBack();
+    await tap(/Maple Court/);
+    await act(async () => slow.resolve());
+    expect(byLabel("Your note").value).toBe("Quiet");
+    await tap("Close");
+    expect(server.lists[0].items.find((i) => i.id === "maple")!.note).toBe("Quiet");
   });
 
   it("keeps all of a note too long to save, and says so", async () => {

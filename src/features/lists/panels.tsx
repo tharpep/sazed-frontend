@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { typedValue } from "./apply";
 import { held, isBlocked, kept, savedWords, say, siteOf, ticks, titleOf } from "./model";
 import { loadLists } from "./store";
-import { unsent, useDraft } from "./useDraft";
+import { saveWords, useDraft, useUnsent } from "./useDraft";
 import { PickList, Picture } from "./views";
 
 const TAP = "h-11 desk:h-8";
@@ -39,7 +39,9 @@ function empty(fact: Fact, item: Item): string {
 function FactLine({ name, fact, item, onSet }: { name: string; fact: Fact; item: Item; onSet: (value: FactValue | null) => Promise<boolean> }) {
   const has = item.facts[fact.key];
   const was = has ? typed(fact, has.value) : "";
-  const [draft, setDraft] = useState<string | null>(unsent.get(name) ?? null);
+  const [words, setWords] = useState<string | null>(null);
+  const unsent = useUnsent((s) => s[name]);
+  const draft = words ?? unsent ?? null;
   const [wrong, setWrong] = useState(false);
   const save = () => {
     if (draft === null) return;
@@ -48,15 +50,10 @@ function FactLine({ name, fact, item, onSet }: { name: string; fact: Fact; item:
       setWrong(true);
       return;
     }
-    setDraft(null);
+    setWords(null);
     setWrong(false);
-    unsent.delete(name);
-    if (value === undefined || (value === null && has?.by !== "you")) return;
-    void onSet(value).then((kept) => {
-      if (kept) return;
-      unsent.set(name, draft);
-      setDraft((now) => now ?? draft);
-    });
+    if (value === undefined || (value === null && has?.by !== "you")) useUnsent.setState({ [name]: undefined });
+    else saveWords(name, draft, () => onSet(value));
   };
   const last = useRef(save);
   useEffect(() => {
@@ -67,7 +64,7 @@ function FactLine({ name, fact, item, onSet }: { name: string; fact: Fact; item:
     <div className="flex min-h-11 flex-wrap items-center gap-x-3 border-b border-line last:border-b-0 desk:min-h-9">
       <span className="w-28 shrink-0 text-meta text-muted-foreground">{fact.label}</span>
       {draft === null ? (
-        <Button variant="ghost" aria-label={`Change ${fact.label.toLowerCase()}`} onClick={() => setDraft(was)} className="h-auto min-h-11 min-w-0 flex-1 justify-between gap-2 px-2 font-normal whitespace-normal desk:min-h-8">
+        <Button variant="ghost" aria-label={`Change ${fact.label.toLowerCase()}`} onClick={() => setWords(was)} className="h-auto min-h-11 min-w-0 flex-1 justify-between gap-2 px-2 font-normal whitespace-normal desk:min-h-8">
           <span className={cn("text-left text-body", has ? "text-ink" : "text-muted-foreground")}>{has ? say(fact, has.value) : empty(fact, item)}</span>
           <span className="flex shrink-0 items-center gap-2 text-caption text-muted-foreground">
             {has?.by === "you" && "yours"}
@@ -76,14 +73,14 @@ function FactLine({ name, fact, item, onSet }: { name: string; fact: Fact; item:
         </Button>
       ) : (
         <Input
-          autoFocus
+          autoFocus={words !== null}
           type={fact.kind === "date" ? "date" : "text"}
           inputMode={fact.kind === "money" || fact.kind === "number" ? "decimal" : undefined}
           aria-label={fact.label}
           aria-invalid={wrong}
           value={draft}
           onChange={(e) => {
-            setDraft(e.target.value);
+            setWords(e.target.value);
             setWrong(false);
           }}
           onBlur={save}
@@ -158,7 +155,7 @@ function Shut({ list, item }: { list: List; item: Item }) {
 }
 
 function ItemBody({ list, item, onSet, onRemove }: { list: List; item: Item; onSet: (next: ItemChange) => Promise<boolean>; onRemove: () => void }) {
-  const note = useDraft(item.note ?? "", (text) => (text.length > LONGEST_NOTE ? Promise.resolve(false) : onSet({ note: text || null })), `${list.id} ${item.id} note`);
+  const note = useDraft(`${list.id} ${item.id} note`, item.note ?? "", (text) => (text.length > LONGEST_NOTE ? Promise.resolve(false) : onSet({ note: text || null })));
   const step = list.steps[item.step];
   return (
     <div className="flex flex-col gap-4">
@@ -241,8 +238,8 @@ export function ItemPanel({ list, lists, item, problem, onClose, onSet, onMove, 
   );
 }
 
-function NameInput({ label, value, longest, onSave }: { label: string; value: string; longest: number; onSave: (text: string) => Promise<boolean> | void }) {
-  const draft = useDraft(value, (text) => (text ? onSave(text) : undefined));
+function NameInput({ name, label, value, longest, onSave }: { name: string; label: string; value: string; longest: number; onSave: (text: string) => Promise<boolean> | undefined }) {
+  const draft = useDraft(name, value, (text) => (text && onSave(text)) || Promise.resolve(true));
   return <Input aria-label={label} maxLength={longest} value={draft.value} onChange={(e) => draft.set(e.target.value)} onBlur={draft.keep} onKeyDown={(e) => e.key === "Enter" && draft.keep()} className={TAP} />;
 }
 
@@ -292,7 +289,7 @@ export function SetupPanel({ open, list, problem, onClose, onRename, onSteps, on
       }
     >
       <div className="flex flex-col gap-5">
-        <NameInput label="Name" longest={120} value={list.name} onSave={onRename} />
+        <NameInput name={`${list.id} name`} label="Name" longest={120} value={list.name} onSave={onRename} />
         {problem && <Problem text={problem} />}
         <div>
           <h3 className="text-body font-medium text-ink">Facts it keeps</h3>
@@ -322,7 +319,7 @@ export function SetupPanel({ open, list, problem, onClose, onRename, onSteps, on
           <Fold title="Steps" summary={list.steps.length}>
             <div className="flex flex-col gap-2">
               {list.steps.map((step, n) => (
-                <NameInput key={n} label={`Step ${n + 1}`} longest={30} value={step.name} onSave={(name) => rename(n, name)} />
+                <NameInput key={n} name={`${list.id} step ${n}`} label={`Step ${n + 1}`} longest={30} value={step.name} onSave={(name) => rename(n, name)} />
               ))}
             </div>
           </Fold>
